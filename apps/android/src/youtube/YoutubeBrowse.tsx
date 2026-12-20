@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useState } from "react";
 import { ScrollView, View } from "react-native";
 import {
-  youtube_dismiss_progress,
-  youtube_feed,
-  youtube_history,
-  youtube_home,
-  youtube_library,
-  youtube_search,
-  youtube_subscriptions,
+  allPages,
+  delete_youtube_progress,
+  list_youtube_feed,
+  list_youtube_history,
+  get_youtube_home,
+  get_youtube_library,
+  find_youtube_videos,
+  list_youtube_subscriptions,
   type Api,
 } from "@foxytail/sdk";
 import type {
@@ -42,26 +43,26 @@ export function YoutubeHome({ api, open, run }: { api: Api; open: OpenView; run:
   const [expanded, setExpanded] = useState(false);
   const styles = useStyles();
   useEffect(() => {
-    void run(async () => setHome(await youtube_home(api, { region: deviceRegion() })));
-    void run(async () => setFeed(await youtube_feed(api)));
+    void run(async () => setHome(await get_youtube_home(api, { region: deviceRegion() })));
+    void run(async () => setFeed((await list_youtube_feed(api)).items));
   }, [api, run]);
   const dismiss = (video: YoutubeVideo) =>
     void run(async () => {
-      await youtube_dismiss_progress(api, { id: video.id });
+      await delete_youtube_progress(api, { id: video.id });
       setHome(
         (current) =>
           current && {
             ...current,
-            continue_watching: current.continue_watching.filter((item) => item.id !== video.id),
+            continue_watching: current.continueWatching.filter((item) => item.id !== video.id),
           },
       );
     });
   if (!home && !feed) return <Loading />;
   return (
     <ScrollView contentContainerStyle={{ paddingBottom: 32 }}>
-      {home && home.continue_watching.length > 0 && (
+      {home && home.continueWatching.length > 0 && (
         <Shelf title="Continue watching">
-          <VideoRow videos={home.continue_watching} open={open} dismiss={dismiss} />
+          <VideoRow videos={home.continueWatching} open={open} dismiss={dismiss} />
         </Shelf>
       )}
       {feed && feed.length > 0 && (
@@ -97,8 +98,10 @@ export function YoutubeSubscriptions({ api, open, run }: { api: Api; open: OpenV
   const [channels, setChannels] = useState<YoutubeChannel[] | null>(null);
   const [feed, setFeed] = useState<YoutubeVideo[] | null>(null);
   useEffect(() => {
-    void run(async () => setChannels(await youtube_subscriptions(api)));
-    void run(async () => setFeed(await youtube_feed(api)));
+    void run(async () =>
+      setChannels(await allPages((query) => list_youtube_subscriptions(api, query))),
+    );
+    void run(async () => setFeed((await list_youtube_feed(api)).items));
   }, [api, run]);
   if (!channels || !feed) return <Loading />;
   if (!channels.length) return <Empty title="No subscriptions yet" />;
@@ -121,7 +124,7 @@ export function YoutubeSubscriptions({ api, open, run }: { api: Api; open: OpenV
 export function YoutubeLibrary({ api, open, run }: { api: Api; open: OpenView; run: Run }) {
   const [library, setLibrary] = useState<Library | null>(null);
   useEffect(() => {
-    void run(async () => setLibrary(await youtube_library(api)));
+    void run(async () => setLibrary(await get_youtube_library(api)));
   }, [api, run]);
   if (!library) return <Loading />;
   if (!library.history.length && !library.liked.length && !library.playlists.length)
@@ -156,7 +159,7 @@ export function YoutubeLibrary({ api, open, run }: { api: Api; open: OpenView; r
 export function YoutubeHistory({ api, open, run }: { api: Api; open: OpenView; run: Run }) {
   const [videos, setVideos] = useState<YoutubeVideo[] | null>(null);
   useEffect(() => {
-    void run(async () => setVideos(await youtube_history(api)));
+    void run(async () => setVideos((await list_youtube_history(api)).items));
   }, [api, run]);
   if (!videos) return <Loading />;
   if (!videos.length) return <Empty title="No history yet" />;
@@ -178,15 +181,15 @@ export function YoutubeResults({
   const [loading, setLoading] = useState(false);
   useEffect(() => {
     setResults(null);
-    void run(async () => setResults(await youtube_search(api, { q: query })));
+    void run(async () => setResults(await find_youtube_videos(api, { q: query })));
   }, [api, run, query]);
   const more = useCallback(() => {
-    const page = results?.next;
-    if (!page || loading) return;
+    const cursor = results?.nextCursor;
+    if (!cursor || loading) return;
     setLoading(true);
     void run(async () => {
       try {
-        const found = await youtube_search(api, { q: query, page });
+        const found = await find_youtube_videos(api, { q: query, cursor });
         setResults(
           (current) =>
             current && {
@@ -200,7 +203,7 @@ export function YoutubeResults({
         setLoading(false);
       }
     });
-  }, [api, run, query, results?.next, loading]);
+  }, [api, run, query, results?.nextCursor, loading]);
   if (!results) return <Loading />;
   if (!results.videos.length && !results.channels.length && !results.playlists.length)
     return <Empty title={`No results for “${query}”`} />;

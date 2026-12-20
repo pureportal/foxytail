@@ -10,14 +10,14 @@ test("large smart matches keep rows bounded and require narrowing before playbac
   await enterCredentials(page);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
-  const identity: Identity = await (await page.request.get("/api/v1/auth/me")).json();
+  const identity: Identity = await (await page.request.get("/api/v1/me")).json();
   await withMusicLibrary(page, "Bounded smart music", async (root) => {
     const libraries: Library[] = await (await page.request.get("/api/v1/libraries")).json();
     const library = libraries.find((value) => value.name === "Bounded smart music")!;
     await expect
       .poll(async () => {
         const current: Library[] = await (await page.request.get("/api/v1/libraries")).json();
-        return Boolean(current.find((value) => value.id === library.id)?.scanned_at);
+        return Boolean(current.find((value) => value.id === library.id)?.scannedAt);
       })
       .toBe(true);
     const schema = process.env.MEDIA_DB_SCHEMA!;
@@ -38,7 +38,7 @@ test("large smart matches keep rows bounded and require narrowing before playbac
     } finally {
       await db.end();
     }
-    const created = await page.request.post("/api/v1/music/playlists", {
+    const created = await page.request.post("/api/v1/playlists", {
       headers: { "X-CSRF-Token": identity.csrf },
       data: {
         name: "Bounded rules",
@@ -65,7 +65,7 @@ test("large smart matches keep rows bounded and require narrowing before playbac
       const panel = page.getByRole("region", { name: "Playlists", exact: true });
       const selected = page.waitForResponse(
         (response) =>
-          new URL(response.url()).pathname === `/api/v1/music/playlists/${id}` &&
+          new URL(response.url()).pathname === `/api/v1/playlists/${id}` &&
           response.request().method() === "GET",
       );
       await panel.getByRole("button", { name: "Bounded rules", exact: true }).click();
@@ -102,12 +102,10 @@ test("large smart matches keep rows bounded and require narrowing before playbac
         panel.getByRole("navigation", { name: "Playlist pages", exact: true }),
       ).toHaveCount(0);
     } finally {
-      const playlist: Playlist = await (
-        await page.request.get(`/api/v1/music/playlists/${id}`)
-      ).json();
+      const playlist: Playlist = await (await page.request.get(`/api/v1/playlists/${id}`)).json();
       expect(
         (
-          await page.request.delete(`/api/v1/music/playlists/${id}?revision=${playlist.revision}`, {
+          await page.request.delete(`/api/v1/playlists/${id}?revision=${playlist.revision}`, {
             headers: { "X-CSRF-Token": identity.csrf },
           })
         ).status(),

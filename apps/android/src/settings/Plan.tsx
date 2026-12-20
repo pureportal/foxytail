@@ -76,11 +76,11 @@ export function PlanSettings({ api, admin }: { api: Api; admin: boolean }) {
   const upgrade = (current: PlanState, offer: PlanOffer) =>
     act(async () => {
       if (distribution.playBilling) {
-        await distribution.playBilling(api, current.account_url).purchase(offer.offer_id);
+        await distribution.playBilling(api, current.accountUrl).purchase(offer.offerId);
         show(await refreshPlan(api, channel));
         return;
       }
-      const checkout = await startCheckout(api, offer.offer_id, "web");
+      const checkout = await startCheckout(api, offer.offerId, "web");
       setReturning(true);
       await Linking.openURL(checkout.url);
     });
@@ -88,7 +88,7 @@ export function PlanSettings({ api, admin }: { api: Api; admin: boolean }) {
   const restore = (current: PlanState) =>
     act(async () => {
       if (distribution.playBilling) {
-        await distribution.playBilling(api, current.account_url).restore();
+        await distribution.playBilling(api, current.accountUrl).restore();
         show(await refreshPlan(api, channel));
         return;
       }
@@ -112,7 +112,7 @@ export function PlanSettings({ api, admin }: { api: Api; admin: boolean }) {
       {admin &&
         plan.plan === "free" &&
         plan.offers.map((offer) => (
-          <View key={offer.offer_id} style={styles.row}>
+          <View key={offer.offerId} style={styles.row}>
             <Text style={[styles.text, { flex: 1 }]}>{offerLabel(offer)}</Text>
             <Button
               primary

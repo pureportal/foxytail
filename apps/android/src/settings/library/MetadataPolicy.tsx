@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { View } from "react-native";
-import { metadata_policy, metadata_set_policy, type Api } from "@foxytail/sdk";
+import { get_metadata_policy, update_metadata_policy, type Api } from "@foxytail/sdk";
 import type { Library } from "@foxytail/contracts";
 import {
   chooseMetadataSource,
@@ -65,7 +65,7 @@ export function MetadataPolicy({
   const [error, setError] = useState("");
   useEffect(() => {
     let active = true;
-    metadata_policy(api, { id: library.id }).then(
+    get_metadata_policy(api, { id: library.id }).then(
       (loaded) => {
         if (!active) return;
         original.current = JSON.stringify(loaded);
@@ -81,7 +81,7 @@ export function MetadataPolicy({
     if (!policy || busy) return;
     setBusy(true);
     setError("");
-    metadata_set_policy(api, { id: library.id }, policy)
+    update_metadata_policy(api, { id: library.id }, policy)
       .then(close, () => setError("Could not save metadata sources. Try again."))
       .finally(() => setBusy(false));
   };

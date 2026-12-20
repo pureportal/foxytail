@@ -42,6 +42,7 @@ pub(crate) struct Target {
 }
 
 #[derive(Clone, Serialize, Deserialize, ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct ArtworkRef {
     pub kind: ArtworkKind,
     pub id: Uuid,
@@ -60,7 +61,7 @@ pub enum ArtworkVariant {
 
 #[derive(Default, Deserialize, utoipa::IntoParams)]
 #[serde(deny_unknown_fields)]
-#[into_params(parameter_in=Query)]
+#[into_params(rename_all = "camelCase", parameter_in=Query)]
 pub struct ArtworkQuery {
     #[serde(default)]
     #[param(inline)]
@@ -70,6 +71,7 @@ pub struct ArtworkQuery {
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct ArtworkCredit {
     pub provider: String,
     pub attribution: String,
@@ -91,6 +93,7 @@ pub enum ArtworkMode {
 pub enum ArtworkSelectionInput {
     Local,
     None,
+    #[schema(rename_all = "camelCase")]
     Provider {
         integration_id: Uuid,
         reference: crate::metadata::providers::Reference,
@@ -98,6 +101,7 @@ pub enum ArtworkSelectionInput {
 }
 
 #[derive(Serialize, Deserialize, ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct ArtworkProviderChoice {
     pub integration_id: Uuid,
     pub name: String,
@@ -107,6 +111,7 @@ pub struct ArtworkProviderChoice {
 }
 
 #[derive(Serialize, Deserialize, ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct ArtworkSelection {
     pub mode: ArtworkMode,
     pub integration_id: Option<Uuid>,
@@ -115,16 +120,18 @@ pub struct ArtworkSelection {
     pub artwork: Option<ArtworkRef>,
     pub refreshed_at: Option<chrono::DateTime<chrono::Utc>>,
     pub refreshes: bool,
-    pub scan: Option<crate::api::models::Job>,
-    pub pending: Option<crate::provider_operations::models::ProviderOperation>,
+    pub scan: Option<crate::api::models::WorkerJob>,
+    pub pending: Option<crate::provider_operations::models::Job>,
 }
 
 #[derive(Serialize, Deserialize, ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct ArtworkSelectionChanged {
     pub operation_id: Option<Uuid>,
 }
 
 #[derive(Serialize, Deserialize, ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct ArtworkCandidate {
     pub file: String,
     pub width: u32,
@@ -134,6 +141,7 @@ pub struct ArtworkCandidate {
 }
 
 #[derive(Serialize, Deserialize, ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct ArtworkCandidates {
     pub posters: Vec<ArtworkCandidate>,
     pub backdrops: Vec<ArtworkCandidate>,
@@ -141,17 +149,38 @@ pub struct ArtworkCandidates {
 
 #[derive(Deserialize, utoipa::IntoParams)]
 #[serde(deny_unknown_fields)]
-#[into_params(parameter_in = Query)]
+#[into_params(rename_all = "camelCase", parameter_in = Query)]
 pub struct ArtworkCandidateQuery {
+    pub kind: ArtworkKind,
     pub integration_id: Uuid,
+    #[param(max_length = 40)]
     pub entity: String,
+    #[param(max_length = 100)]
     pub provider_id: String,
 }
 
+#[derive(Deserialize, utoipa::IntoParams)]
+#[serde(deny_unknown_fields)]
+#[into_params(rename_all = "camelCase", parameter_in = Query)]
+pub struct ArtworkTarget {
+    pub kind: ArtworkKind,
+}
+
+#[derive(Deserialize, utoipa::IntoParams)]
+#[serde(deny_unknown_fields)]
+#[into_params(rename_all = "camelCase", parameter_in = Query)]
+pub struct ArtworkUpload {
+    pub kind: ArtworkKind,
+    pub variant: ArtworkVariant,
+}
+
 #[derive(Deserialize, ToSchema)]
+#[schema(rename_all = "camelCase")]
 #[serde(deny_unknown_fields)]
 pub struct ArtworkImageInput {
+    pub variant: ArtworkVariant,
     pub integration_id: Uuid,
     pub reference: crate::metadata::providers::Reference,
+    #[schema(max_length = 300)]
     pub file: String,
 }

@@ -46,7 +46,7 @@ impl Caller {
             token,
             address,
             Method::GET,
-            "/api/v1/remote/receivers",
+            "/api/v1/remote-receivers",
             Value::Null,
             200,
         )
@@ -136,19 +136,19 @@ async fn televisions_receive_commands_only_from_permitted_senders() {
                 &owner_browser,
                 "192.168.1.10",
                 Method::POST,
-                "/api/v1/remote/receiver",
+                "/api/v1/remote-receivers",
                 json!({"name":"Browser"}),
                 403,
             )
             .await;
-        assert_eq!(denied["error"], "device_required");
+        assert_eq!(denied["reason"], "device_required");
 
         let listen = |token: String, name: &'static str, address: &'static str| {
             let client = caller.client.clone();
             let origin = caller.origin.clone();
             tokio::spawn(async move {
                 client
-                    .post(format!("{origin}/api/v1/remote/receiver"))
+                    .post(format!("{origin}/api/v1/remote-receivers"))
                     .bearer_auth(token)
                     .header("x-forwarded-for", address)
                     .json(&json!({ "name": name }))
@@ -183,7 +183,7 @@ async fn televisions_receive_commands_only_from_permitted_senders() {
         );
 
         let ids: Vec<String> = caller
-            .expect(&owner_browser, "192.168.1.10", Method::GET, "/api/v1/remote/receivers", Value::Null, 200)
+            .expect(&owner_browser, "192.168.1.10", Method::GET, "/api/v1/remote-receivers", Value::Null, 200)
             .await
             .as_array()
             .unwrap()
@@ -191,24 +191,24 @@ async fn televisions_receive_commands_only_from_permitted_senders() {
             .map(|receiver| receiver["id"].as_str().unwrap().to_owned())
             .collect();
         let movie = Uuid::new_v4();
-        let command = json!({"type":"movie","movie_id":movie,"edition_id":null,"file_id":null,"expected_fingerprint":null,"resume":true,"start_at":null});
+        let command = json!({"type":"movie","movieId":movie,"editionId":null,"fileId":null,"expectedFingerprint":null,"resume":true,"start_at":null});
         let unavailable = caller
             .expect(
                 &bea_browser,
                 "203.0.113.9",
                 Method::POST,
-                &format!("/api/v1/remote/receivers/{}/commands", ids[0]),
+                &format!("/api/v1/remote-receivers/{}/commands", ids[0]),
                 command.clone(),
                 404,
             )
             .await;
-        assert_eq!(unavailable["error"], "receiver_unavailable");
+        assert_eq!(unavailable["reason"], "receiver_unavailable");
         caller
             .expect(
                 &owner_browser,
                 "192.168.1.10",
                 Method::POST,
-                &format!("/api/v1/remote/receivers/{}/commands", ids[0]),
+                &format!("/api/v1/remote-receivers/{}/commands", ids[0]),
                 command.clone(),
                 204,
             )
@@ -218,7 +218,7 @@ async fn televisions_receive_commands_only_from_permitted_senders() {
                 &cara_browser,
                 "192.168.1.10",
                 Method::POST,
-                &format!("/api/v1/remote/receivers/{}/commands", ids[2]),
+                &format!("/api/v1/remote-receivers/{}/commands", ids[2]),
                 json!({"type":"stop"}),
                 204,
             )
@@ -228,7 +228,7 @@ async fn televisions_receive_commands_only_from_permitted_senders() {
                 &owner_browser,
                 "192.168.1.10",
                 Method::POST,
-                &format!("/api/v1/remote/receivers/{}/commands", ids[2]),
+                &format!("/api/v1/remote-receivers/{}/commands", ids[2]),
                 json!({"type":"music","items":[],"position":0}),
                 400,
             )

@@ -22,7 +22,7 @@ test("provider search resolves canonical requests and keeps season and episode i
     await enterCredentials(page);
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
-    const identity = await (await page.request.get("/api/v1/auth/me")).json();
+    const identity = await (await page.request.get("/api/v1/me")).json();
     const configured = await page.request.post("/api/v1/integrations", {
       headers: { "X-CSRF-Token": identity.csrf },
       data: {
@@ -30,7 +30,7 @@ test("provider search resolves canonical requests and keeps season and episode i
         name: "Requester provider verification",
         base_url: "https://api.themoviedb.org",
         secret: "Controlled cache fixture",
-        options: { cache_ttl_seconds: 3600 },
+        options: { cacheTtlSeconds: 3600 },
       },
     });
     expect(configured.status()).toBe(200);
@@ -47,7 +47,7 @@ test("provider search resolves canonical requests and keeps season and episode i
           reference,
           kind,
           title,
-          original_title: null,
+          originalTitle: null,
           year: 2026,
           artist: null,
           disambiguation: null,
@@ -58,7 +58,7 @@ test("provider search resolves canonical requests and keeps season and episode i
         .digest("hex");
       await database.query(
         `INSERT INTO ${schema}.provider_search_cache(integration_id,query_hash,results,expires_at,configuration_signature) VALUES($1,$2,$3,now()+interval '1 hour',$4)`,
-        [integration, hash, { page: 1, next_page: null, items }, signature],
+        [integration, hash, { page: 1, nextPage: null, items }, signature],
       );
       await database.query(
         `INSERT INTO ${schema}.provider_cache(integration_id,entity,external_id,locale,patch,expires_at,configuration_signature) VALUES($1,$2,'42000','en',$3,now()+interval '1 hour',$4)`,
@@ -73,8 +73,8 @@ test("provider search resolves canonical requests and keeps season and episode i
               year: 2026,
               ...(kind === "series" ? { seasons: [{ number: 1 }] } : {}),
             },
-            external_ids: { [`tmdb:${entity}`]: { entity, id: "42000" } },
-            fetched_at: new Date().toISOString(),
+            externalIds: { [`tmdb:${entity}`]: { entity, id: "42000" } },
+            fetchedAt: new Date().toISOString(),
             attribution: "This product uses the TMDB API but is not endorsed or certified by TMDB.",
           },
           signature,
@@ -86,8 +86,8 @@ test("provider search resolves canonical requests and keeps season and episode i
       [
         integration,
         JSON.stringify([
-          { season: 1, episode: 1, provider_id: "420001", title: "First", air_date: "2026-01-01" },
-          { season: 1, episode: 2, provider_id: "420002", title: "Second", air_date: "2026-01-02" },
+          { season: 1, episode: 1, providerId: "420001", title: "First", airDate: "2026-01-01" },
+          { season: 1, episode: 2, providerId: "420002", title: "Second", airDate: "2026-01-02" },
         ]),
         signature,
       ],
@@ -147,8 +147,8 @@ test("provider search resolves canonical requests and keeps season and episode i
     }
   } finally {
     if (integration) {
-      const identity = await (await page.request.get("/api/v1/auth/me")).json();
-      await page.request.patch(`/api/v1/integrations/${integration}`, {
+      const identity = await (await page.request.get("/api/v1/me")).json();
+      await page.request.patch(`/api/v1/integrations/${integration}/enabled`, {
         headers: { "X-CSRF-Token": identity.csrf },
         data: { enabled: false },
       });

@@ -31,6 +31,7 @@ pub fn user_agent(options: &Value) -> Result<String> {
 }
 
 #[derive(Serialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct Manifest {
     pub provider: String,
     pub version: String,
@@ -124,10 +125,14 @@ pub fn validate_locale(locale: &str) -> Result<()> {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 #[serde(deny_unknown_fields)]
 pub struct Reference {
+    #[schema(max_length = 40)]
     pub entity: String,
+    #[schema(max_length = 100)]
     pub id: String,
+    #[schema(max_length = 35)]
     pub locale: String,
 }
 
@@ -190,6 +195,7 @@ impl Reference {
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct Patch {
     pub provider: String,
     pub reference: Reference,

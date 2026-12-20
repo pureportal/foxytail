@@ -51,7 +51,7 @@ async fn configure(
     let saved = client
         .put(&route)
         .bearer_auth(token)
-        .json(&json!({"revision":current["revision"],"auto_approve":false,"daily_limit":limit}))
+        .json(&json!({"revision":current["revision"],"autoApprove":false,"dailyLimit":limit}))
         .send()
         .await
         .unwrap();
@@ -79,15 +79,15 @@ async fn quotas_serialize_requests_preserve_usage_and_isolate_private_budgets() 
         let route = format!("{origin}/api/v1/requests");
         let usage_route = format!("{route}/quota");
         let usage:Value = client.get(&usage_route).bearer_auth(&viewer_token).send().await.unwrap().json().await.unwrap();
-        assert_eq!(usage["policy"]["daily_limit"],Value::Null);
+        assert_eq!(usage["policy"]["dailyLimit"],Value::Null);
         assert_eq!(usage["remaining"],Value::Null);
         assert_eq!(usage["used"],0);
         let saved = configure(&client,&origin,&admin_token,viewer.profile_id,false,Some(3)).await;
         let policy_route = format!("{origin}/api/v1/profiles/{}/request-policy",viewer.profile_id);
-        assert_eq!(client.put(&policy_route).bearer_auth(&admin_token).json(&json!({"revision":1,"auto_approve":false,"daily_limit":9})).send().await.unwrap().status(),409);
+        assert_eq!(client.put(&policy_route).bearer_auth(&admin_token).json(&json!({"revision":1,"autoApprove":false,"dailyLimit":9})).send().await.unwrap().status(),409);
         assert_eq!(client.get(&policy_route).bearer_auth(&viewer_token).send().await.unwrap().status(),403);
         for limit in [-1,10001] {
-            assert_eq!(client.put(&policy_route).bearer_auth(&admin_token).json(&json!({"revision":saved["revision"],"auto_approve":false,"daily_limit":limit})).send().await.unwrap().status(),400);
+            assert_eq!(client.put(&policy_route).bearer_auth(&admin_token).json(&json!({"revision":saved["revision"],"autoApprove":false,"dailyLimit":limit})).send().await.unwrap().status(),400);
         }
         assert_eq!(client.get(format!("{origin}/api/v1/profiles/{}/request-policy",Uuid::new_v4())).bearer_auth(&admin_token).send().await.unwrap().status(),404);
         let attempts = (0..8).map(|index| client.post(&route).bearer_auth(&viewer_token).json(&json!({"kind":"movie","title":format!("Concurrent quota {index}")})).send());
@@ -97,7 +97,7 @@ async fn quotas_serialize_requests_preserve_usage_and_isolate_private_budgets() 
             let response = response.unwrap();
             match response.status().as_u16() {
                 200 => accepted.push(response.json::<Value>().await.unwrap()),
-                429 => {let error:Value = response.json().await.unwrap();assert_eq!(error["error"],"request_quota_reached");rejected+=1;},
+                429 => {let error:Value = response.json().await.unwrap();assert_eq!(error["reason"],"request_quota_reached");rejected+=1;},
                 status => panic!("Unexpected quota status: {status}"),
             }
         }
@@ -106,7 +106,7 @@ async fn quotas_serialize_requests_preserve_usage_and_isolate_private_budgets() 
         let usage:Value = client.get(&usage_route).bearer_auth(&viewer_token).send().await.unwrap().json().await.unwrap();
         assert_eq!(usage["used"],3);
         assert_eq!(usage["remaining"],0);
-        assert!(usage["next_available_at"].is_string());
+        assert!(usage["nextAvailableAt"].is_string());
         let request = accepted[0]["id"].as_str().unwrap();
         let title:String = sqlx::query_scalar("SELECT title FROM requests WHERE id=$1").bind(request.parse::<Uuid>().unwrap()).fetch_one(&state.db).await.unwrap();
         let duplicate:Value = client.post(&route).bearer_auth(&viewer_token).json(&json!({"kind":"movie","title":title})).send().await.unwrap().json().await.unwrap();
@@ -134,15 +134,15 @@ async fn quotas_serialize_requests_preserve_usage_and_isolate_private_budgets() 
             .bind(viewer.profile_id).fetch_one(&state.db).await.unwrap();
         let tightened:Value = client.get(&usage_route).bearer_auth(&viewer_token).send().await.unwrap().json().await.unwrap();
         assert_eq!(tightened["remaining"],0);
-        assert_eq!(chrono::DateTime::parse_from_rfc3339(tightened["next_available_at"].as_str().unwrap()).unwrap(),expected);
+        assert_eq!(chrono::DateTime::parse_from_rfc3339(tightened["nextAvailableAt"].as_str().unwrap()).unwrap(),expected);
         sqlx::query("UPDATE request_quota_usage SET used_at=clock_timestamp()-interval '25 hours' WHERE profile_id=$1").bind(viewer.profile_id).execute(&state.db).await.unwrap();
         assert_eq!(client.post(&route).bearer_auth(&viewer_token).json(&json!({"kind":"movie","title":"After window expiry"})).send().await.unwrap().status(),200);
         let usage:Value = client.get(&usage_route).bearer_auth(&viewer_token).send().await.unwrap().json().await.unwrap();
         assert_eq!(usage["used"],1);
         assert_eq!(usage["remaining"],1);
-        assert_eq!(usage["next_available_at"],Value::Null);
+        assert_eq!(usage["nextAvailableAt"],Value::Null);
         assert_eq!(sqlx::query_scalar::<_,i64>("SELECT count(*) FROM request_quota_usage WHERE profile_id=$1").bind(viewer.profile_id).fetch_one(&state.db).await.unwrap(),1);
-        assert_eq!(other.profile_id,other_usage["policy"]["profile_id"].as_str().unwrap().parse::<Uuid>().unwrap());
+        assert_eq!(other.profile_id,other_usage["policy"]["profileId"].as_str().unwrap().parse::<Uuid>().unwrap());
         verify_profile_directory(&state,&client,&origin,&admin_token,&admin,&viewer_token).await;
         verify_private_scope(&state,&client,&origin,&admin_token,&admin).await;
     }).catch_unwind().await;
@@ -191,7 +191,7 @@ async fn verify_profile_directory(
         .execute(&state.db)
         .await
         .unwrap();
-    let route = format!("{origin}/api/v1/request-policy-profiles");
+    let route = format!("{origin}/api/v1/profiles");
     assert_eq!(
         client
             .get(&route)
@@ -214,7 +214,7 @@ async fn verify_profile_directory(
     assert_eq!(first["items"].as_array().unwrap().len(), 50);
     assert!(first["items"][0].get("account_name").is_some());
     assert!(first["items"][0].get("daily_limit").is_none());
-    let cursor = first["next_cursor"].as_str().unwrap();
+    let cursor = first["nextCursor"].as_str().unwrap();
     let (second_token, _) = auth::new_session(
         state,
         identity.account_id,
@@ -323,7 +323,7 @@ async fn verify_profile_directory(
                 .iter()
                 .map(|row| row["id"].as_str().unwrap().parse::<Uuid>().unwrap()),
         );
-        cursor = page["next_cursor"].as_str().map(str::to_owned);
+        cursor = page["nextCursor"].as_str().map(str::to_owned);
         if cursor.is_none() {
             break;
         }
@@ -542,7 +542,7 @@ async fn verify_managed_private_scope(
         .unwrap();
     assert_eq!(rejected.status(), 429);
     assert_eq!(
-        rejected.json::<Value>().await.unwrap()["error"],
+        rejected.json::<Value>().await.unwrap()["reason"],
         "request_quota_reached"
     );
     assert_eq!(
@@ -567,7 +567,7 @@ async fn verify_managed_private_scope(
         .unwrap();
     assert_eq!(usage["used"], 1);
     assert_eq!(usage["remaining"], 0);
-    assert_eq!(usage["policy"]["profile_id"], member.profile_id.to_string());
+    assert_eq!(usage["policy"]["profileId"], member.profile_id.to_string());
     let inspected: Value = client
         .get(&policy_route)
         .bearer_auth(token)
@@ -604,7 +604,7 @@ async fn verify_managed_private_scope(
         .await
         .unwrap();
     assert_eq!(
-        own["policy"]["profile_id"],
+        own["policy"]["profileId"],
         administrator.profile_id.to_string()
     );
     assert_eq!(own["used"], 1);
@@ -625,9 +625,12 @@ async fn verify_managed_private_scope(
         .send()
         .await
         .unwrap()
-        .json()
+        .json::<Value>()
         .await
-        .unwrap();
+        .unwrap()["items"]
+        .as_array()
+        .unwrap()
+        .clone();
     assert!(
         !visible
             .iter()
@@ -652,7 +655,7 @@ async fn verify_managed_private_scope(
         client
             .put(&policy_route)
             .bearer_auth(token)
-            .json(&json!({"revision":saved["revision"],"auto_approve":false,"daily_limit":9}))
+            .json(&json!({"revision":saved["revision"],"autoApprove":false,"dailyLimit":9}))
             .send()
             .await
             .unwrap()

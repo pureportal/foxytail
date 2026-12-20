@@ -4,25 +4,25 @@ import type { Identity } from "../packages/contracts/src/index.ts";
 import { Api, type FetchOptions, type Transport } from "../packages/sdk/src/index.ts";
 
 const identity: Identity = {
-  account_id: "00000000-0000-4000-8000-000000000001",
-  profile_id: "00000000-0000-4000-8000-000000000002",
-  session_id: "00000000-0000-4000-8000-000000000003",
-  profile_name: "Fixture",
+  accountId: "00000000-0000-4000-8000-000000000001",
+  profileId: "00000000-0000-4000-8000-000000000002",
+  sessionId: "00000000-0000-4000-8000-000000000003",
+  profileName: "Fixture",
   admin: false,
   adult: true,
   child: false,
   pin: false,
-  settings_approved: true,
-  settings_until: new Date(Date.now() + 3_600_000).toISOString(),
-  device_settings: "open",
+  settingsApproved: true,
+  settingsUntil: new Date(Date.now() + 3_600_000).toISOString(),
+  deviceSettings: "open",
   shared: false,
-  age_limit: null,
+  ageLimit: null,
   party: [],
-  unlock_minutes: 15,
+  unlockMinutes: 15,
   unlocked: false,
-  unlocked_until: null,
-  permissions_version: "00000000-0000-4000-8000-000000000004",
-  server_time: "2026-10-16T00:00:00Z",
+  unlockedUntil: null,
+  permissionsVersion: "00000000-0000-4000-8000-000000000004",
+  serverTime: "2026-10-16T00:00:00Z",
   csrf: "fixture-csrf",
 };
 const reply = (value: unknown, status = 200) => ({
@@ -37,33 +37,33 @@ test("adopting a saved device credential relocks its previous protected scope", 
   const api = new Api("https://media.example", null, async (url, options) => {
     paths.push(new URL(url).pathname);
     assert.equal(options.headers!.Authorization, "Bearer saved-token");
-    if (url.endsWith("/protected/lock")) {
+    if (url.endsWith("/protected-libraries/lock")) {
       unlocked = false;
       return reply(null, 204);
     }
     return reply({
       ...identity,
       unlocked,
-      unlocked_until: unlocked ? "2026-10-16T00:15:00Z" : null,
+      unlockedUntil: unlocked ? "2026-10-16T00:15:00Z" : null,
     });
   });
   const restored = await api.useDeviceSession("saved-token", "foxytail-tv");
   assert.equal(restored.unlocked, false);
   assert.equal(api.unlockRemainingMillis(), 0);
-  assert.deepEqual(paths, ["/api/v1/auth/me", "/api/v1/protected/lock", "/api/v1/auth/me"]);
+  assert.deepEqual(paths, ["/api/v1/me", "/api/v1/protected-libraries/lock", "/api/v1/me"]);
 });
 
 test("a rejected protected lock does not adopt the saved credential", async () => {
   const requests: FetchOptions[] = [];
   const api = new Api("https://media.example", null, async (url, options) => {
     requests.push(options);
-    return url.endsWith("/protected/lock")
-      ? reply({ error: "fixture_unavailable" }, 503)
-      : reply({ ...identity, unlocked: true, unlocked_until: "2026-10-16T00:15:00Z" });
+    return url.endsWith("/protected-libraries/lock")
+      ? reply({ code: "fixture_unavailable" }, 503)
+      : reply({ ...identity, unlocked: true, unlockedUntil: "2026-10-16T00:15:00Z" });
   });
   await assert.rejects(api.useDeviceSession("saved-token", "foxytail-tv"), { status: 503 });
   assert.equal(api.identity, null);
-  await api.request("/api/v1/auth/me");
+  await api.request("/api/v1/me");
   assert.equal(requests.at(-1)!.headers!.Authorization, undefined);
 });
 
@@ -79,14 +79,14 @@ test("an old credential lock cannot clear or relock a replacement session", asyn
   const tokens: Array<string | undefined> = [];
   const api = new Api("https://media.example", null, async (url, options) => {
     tokens.push(options.headers!.Authorization);
-    if (url.endsWith("/protected/lock")) {
+    if (url.endsWith("/protected-libraries/lock")) {
       locked();
       return held;
     }
     return reply(
       options.headers!.Authorization === "Bearer first-token"
-        ? { ...identity, unlocked: true, unlocked_until: "2026-10-16T00:15:00Z" }
-        : { ...identity, session_id: "00000000-0000-4000-8000-000000000005" },
+        ? { ...identity, unlocked: true, unlockedUntil: "2026-10-16T00:15:00Z" }
+        : { ...identity, sessionId: "00000000-0000-4000-8000-000000000005" },
     );
   });
   const previous = api.useDeviceSession("first-token", "foxytail-tv");
@@ -94,15 +94,15 @@ test("an old credential lock cannot clear or relock a replacement session", asyn
   const current = await api.useDeviceSession("second-token", "foxytail-tv");
   release(reply(null, 204));
   await assert.rejects(previous, { code: "session_changed" });
-  assert.equal(api.identity?.session_id, current.session_id);
+  assert.equal(api.identity?.sessionId, current.sessionId);
   assert.deepEqual(tokens, ["Bearer first-token", "Bearer first-token", "Bearer second-token"]);
 });
 
 test("a server that retains an elevated credential after locking is rejected", async () => {
   const api = new Api("https://media.example", null, async (url) =>
-    url.endsWith("/protected/lock")
+    url.endsWith("/protected-libraries/lock")
       ? reply(null, 204)
-      : reply({ ...identity, unlocked: true, unlocked_until: "2026-10-16T00:15:00Z" }),
+      : reply({ ...identity, unlocked: true, unlockedUntil: "2026-10-16T00:15:00Z" }),
   );
   await assert.rejects(api.useDeviceSession("saved-token", "foxytail-tv"), {
     code: "protected_lock_failed",
@@ -115,7 +115,7 @@ test("an expired authenticated session clears credentials and notifies once", as
   const requests: FetchOptions[] = [];
   const api = new Api("https://media.example", "original-token", async (_, options) => {
     requests.push(options);
-    return reply({ error: "sign_in_required" }, 401);
+    return reply({ code: "sign_in_required" }, 401);
   });
   api.identity = identity;
   api.subscribeSessionInvalidation(() => events++);
@@ -136,15 +136,18 @@ test("failed password verification and forbidden requests keep the session", asy
     [503, "sign_in_required"],
   ] as const) {
     const api = new Api("https://media.example", "original-token", async () =>
-      reply({ error: code }, status),
+      reply({ code }, status),
     );
     api.identity = identity;
     let events = 0;
     api.subscribeSessionInvalidation(() => events++);
-    await assert.rejects(api.request("/api/v1/protected/pin", "PUT", { password: "wrong" }), {
-      code,
-      status,
-    });
+    await assert.rejects(
+      api.request("/api/v1/settings/protected-pin", "PUT", { password: "wrong" }),
+      {
+        code,
+        status,
+      },
+    );
     assert.equal(api.identity, identity);
     assert.equal(events, 0);
   }
@@ -152,7 +155,7 @@ test("failed password verification and forbidden requests keep the session", asy
 
 test("anonymous sign-in errors do not publish a session expiry", async () => {
   const api = new Api("https://media.example", null, async () =>
-    reply({ error: "sign_in_required" }, 401),
+    reply({ code: "sign_in_required" }, 401),
   );
   let events = 0;
   api.subscribeSessionInvalidation(() => events++);
@@ -162,7 +165,7 @@ test("anonymous sign-in errors do not publish a session expiry", async () => {
 
 test("nested feature clients report expiry to their active owner", async () => {
   const api = new Api("https://media.example", "original-token", async () =>
-    reply({ error: "sign_in_required" }, 401),
+    reply({ code: "sign_in_required" }, 401),
   );
   api.identity = identity;
   const first = api.sessionClient().sessionClient();
@@ -179,7 +182,7 @@ test("an old feature client cannot expire a replacement connection", async () =>
   const requests: FetchOptions[] = [];
   const api = new Api("https://media.example", "original-token", async (url, options) => {
     requests.push(options);
-    return url.endsWith("/auth/me") ? reply(identity) : reply({ error: "sign_in_required" }, 401);
+    return url.endsWith("/api/v1/me") ? reply(identity) : reply({ code: "sign_in_required" }, 401);
   });
   api.identity = identity;
   const old = api.sessionClient().sessionClient();
@@ -187,7 +190,7 @@ test("an old feature client cannot expire a replacement connection", async () =>
   api.subscribeSessionInvalidation(() => events++);
   await api.useDeviceSession("replacement-token", "foxytail-tv");
   await assert.rejects(old.request("/api/v1/items"), { status: 401 });
-  assert.equal(api.identity?.session_id, identity.session_id);
+  assert.equal(api.identity?.sessionId, identity.sessionId);
   assert.equal(events, 0);
   await api.restore();
   assert.equal(requests.at(-1)!.headers!.Authorization, "Bearer replacement-token");
@@ -203,7 +206,7 @@ test("a late expiry body cannot invalidate the new session", async () => {
     finish = resolve;
   });
   const transport: Transport = async (url) =>
-    url.endsWith("/auth/me")
+    url.endsWith("/api/v1/me")
       ? reply(identity)
       : {
           ok: false,
@@ -220,15 +223,15 @@ test("a late expiry body cannot invalidate the new session", async () => {
   const pending = api.request("/api/v1/items");
   await started;
   await api.useDeviceSession("replacement-token", "foxytail-tv");
-  finish({ error: "sign_in_required" });
+  finish({ code: "sign_in_required" });
   await assert.rejects(pending, { code: "session_changed" });
-  assert.equal(api.identity?.session_id, identity.session_id);
+  assert.equal(api.identity?.sessionId, identity.sessionId);
   assert.equal(events, 0);
 });
 
 test("removing an expiry subscriber leaves session invalidation active", async () => {
   const api = new Api("https://media.example", "original-token", async () =>
-    reply({ error: "sign_in_required" }, 401),
+    reply({ code: "sign_in_required" }, 401),
   );
   api.identity = identity;
   let events = 0;
@@ -241,9 +244,9 @@ test("removing an expiry subscriber leaves session invalidation active", async (
 
 test("session verification rejects replaced cookies and server profile conflicts", async () => {
   for (const response of [
-    reply({ ...identity, session_id: "00000000-0000-4000-8000-000000000004" }),
-    reply({ ...identity, profile_id: "00000000-0000-4000-8000-000000000005" }),
-    reply({ error: "session_changed" }, 409),
+    reply({ ...identity, sessionId: "00000000-0000-4000-8000-000000000004" }),
+    reply({ ...identity, profileId: "00000000-0000-4000-8000-000000000005" }),
+    reply({ code: "session_changed" }, 409),
   ]) {
     const api = new Api("https://media.example", null, async () => response);
     api.identity = identity;
@@ -258,7 +261,7 @@ test("session verification rejects replaced cookies and server profile conflicts
 test("session verification preserves the existing protected deadline", async (context) => {
   let elapsed = 0;
   context.mock.method(performance, "now", () => elapsed);
-  const unlocked = { ...identity, unlocked: true, unlocked_until: "2026-10-16T00:00:05Z" };
+  const unlocked = { ...identity, unlocked: true, unlockedUntil: "2026-10-16T00:00:05Z" };
   const api = new Api("https://media.example", null, async () => reply(unlocked));
   await api.restore();
   const original = api.identity;
@@ -283,7 +286,7 @@ test("changed account capabilities require a fresh connection", async () => {
 });
 
 test("a server-side relock invalidates an already unlocked client", async () => {
-  const unlocked = { ...identity, unlocked: true, unlocked_until: "2026-10-16T00:05:00Z" };
+  const unlocked = { ...identity, unlocked: true, unlockedUntil: "2026-10-16T00:05:00Z" };
   const api = new Api("https://media.example", null, async () => reply(identity));
   api.identity = unlocked;
   const reasons: string[] = [];
@@ -300,9 +303,9 @@ test("an explicit local lock cannot be mistaken for an external session change",
     finish = resolve;
   });
   const api = new Api("https://media.example", null, async (url) =>
-    url.endsWith("/auth/me") ? response : reply(null, 204),
+    url.endsWith("/api/v1/me") ? response : reply(null, 204),
   );
-  api.identity = { ...identity, unlocked: true, unlocked_until: "2026-10-16T00:05:00Z" };
+  api.identity = { ...identity, unlocked: true, unlockedUntil: "2026-10-16T00:05:00Z" };
   let events = 0;
   api.subscribeSessionInvalidation(() => events++);
   const pending = api.verifySession();
@@ -334,7 +337,7 @@ test("authenticated requests bind the permission snapshot and anonymous restore 
   await api.restore();
   assert.equal(requests[0]!.headers!["X-Foxytail-Permissions"], undefined);
   await api.sessionClient().request("/api/v1/items");
-  assert.equal(requests[1]!.headers!["X-Foxytail-Permissions"], identity.permissions_version);
+  assert.equal(requests[1]!.headers!["X-Foxytail-Permissions"], identity.permissionsVersion);
   api.forgetSession();
   await api.restore();
   assert.equal(requests[2]!.headers!["X-Foxytail-Permissions"], undefined);
@@ -342,7 +345,7 @@ test("authenticated requests bind the permission snapshot and anonymous restore 
 
 test("permission conflicts in nested feature clients clear their active owner once", async () => {
   const api = new Api("https://media.example", "original-token", async () =>
-    reply({ error: "session_changed" }, 409),
+    reply({ code: "session_changed" }, 409),
   );
   api.identity = identity;
   const first = api.sessionClient().sessionClient();
@@ -362,7 +365,7 @@ test("ordinary conflicts and malformed permission scopes preserve the active ses
     [403, "session_changed"],
   ] as const) {
     const api = new Api("https://media.example", "original-token", async () =>
-      reply({ error: code }, status),
+      reply({ code }, status),
     );
     api.identity = identity;
     let events = 0;
@@ -375,7 +378,7 @@ test("ordinary conflicts and malformed permission scopes preserve the active ses
 
 test("session verification detects a changed permission version without a role change", async () => {
   const api = new Api("https://media.example", "original-token", async () =>
-    reply({ ...identity, permissions_version: "00000000-0000-4000-8000-000000000005" }),
+    reply({ ...identity, permissionsVersion: "00000000-0000-4000-8000-000000000005" }),
   );
   api.identity = identity;
   const events: string[] = [];
@@ -395,7 +398,7 @@ test("a late permission conflict cannot clear a replacement device session", asy
     finish = resolve;
   });
   const api = new Api("https://media.example", "original-token", async (url) =>
-    url.endsWith("/auth/me")
+    url.endsWith("/api/v1/me")
       ? reply(identity)
       : {
           ok: false,
@@ -412,15 +415,15 @@ test("a late permission conflict cannot clear a replacement device session", asy
   const pending = api.request("/api/v1/items");
   await started;
   await api.useDeviceSession("replacement-token", "foxytail-tv");
-  finish({ error: "session_changed" });
+  finish({ code: "session_changed" });
   await assert.rejects(pending, { code: "session_changed", status: 409 });
-  assert.equal(api.identity?.permissions_version, identity.permissions_version);
+  assert.equal(api.identity?.permissionsVersion, identity.permissionsVersion);
   assert.equal(events, 0);
 });
 
 test("an old feature permission conflict cannot invalidate its replacement connection", async () => {
   const api = new Api("https://media.example", "original-token", async (url) =>
-    url.endsWith("/auth/me") ? reply(identity) : reply({ error: "session_changed" }, 409),
+    url.endsWith("/api/v1/me") ? reply(identity) : reply({ code: "session_changed" }, 409),
   );
   api.identity = identity;
   const old = api.sessionClient().sessionClient();
@@ -428,7 +431,7 @@ test("an old feature permission conflict cannot invalidate its replacement conne
   api.subscribeSessionInvalidation(() => events++);
   await api.useDeviceSession("replacement-token", "foxytail-tv");
   await assert.rejects(old.request("/api/v1/items"), { status: 409 });
-  assert.equal(api.identity?.permissions_version, identity.permissions_version);
+  assert.equal(api.identity?.permissionsVersion, identity.permissionsVersion);
   assert.equal(events, 0);
 });
 

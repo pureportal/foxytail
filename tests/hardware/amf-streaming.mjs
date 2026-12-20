@@ -107,11 +107,11 @@ try {
       max_bitrate: 4000000,
     },
   };
-  const plan = await api("/api/v1/playback/plans", "POST", input);
+  const plan = await api("/api/v1/playback-plans", "POST", input);
   assert.equal(plan.mode, "video-transcode");
   assert.equal(plan.output.width, 1280);
   assert.equal(plan.output.height, 720);
-  session = await api("/api/v1/playback/sessions", "POST", input);
+  session = await api("/api/v1/playback-sessions", "POST", input);
   assert.deepEqual(session.plan, plan);
   const playlist = await until(
     () => media(session.media_url),
@@ -192,7 +192,7 @@ try {
   assert(artifact.bytes > 0);
   assert.equal(await hash(source), sourceSha256);
   await copyFile(source, path.join(directory, "source.mp4"));
-  await api(`/api/v1/playback/sessions/${session.session_id}`, "DELETE");
+  await api(`/api/v1/playback-sessions/${session.session_id}`, "DELETE");
   assert.equal((await media(session.media_url)).status, 404);
   assert.equal((await media(resources[1])).status, 404);
   const executable = path.resolve(

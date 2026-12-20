@@ -15,12 +15,14 @@ const THEME_LIMIT: usize = 16 * 1024;
 const THEME_VERSION: u64 = 2;
 
 #[derive(Serialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct Appearance {
     #[schema(value_type = Option<Object>)]
     pub theme: Option<Value>,
 }
 
 #[derive(Deserialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 #[serde(deny_unknown_fields)]
 pub struct AppearanceInput {
     #[schema(value_type = Object)]
@@ -33,7 +35,16 @@ fn acceptable(theme: &Value) -> bool {
         && theme.to_string().len() <= THEME_LIMIT
 }
 
-#[utoipa::path(get, path = "/api/v1/profile/appearance", operation_id = "profile_appearance", tag = "auth", responses((status = 200, body = Appearance), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [])))]
+#[utoipa::path(
+    get,
+    path = "/settings/appearance",
+    operation_id = "get_appearance",
+    tag = "settings",
+    summary = "Get the caller's appearance",
+    description = "Returns the caller's theme and accent colour.",
+    responses((status = 200, description = "OK", body = Appearance)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "household"})))
+)]
 pub async fn inspect(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -46,12 +57,22 @@ pub async fn inspect(
     Ok(Json(Appearance { theme }))
 }
 
-#[utoipa::path(put, path = "/api/v1/profile/appearance", operation_id = "profile_appearance_update", tag = "auth", request_body = AppearanceInput, responses((status = 204), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [], "csrf" = [])))]
+#[utoipa::path(
+    put,
+    path = "/settings/appearance",
+    operation_id = "update_appearance",
+    tag = "settings",
+    summary = "Change the caller's appearance",
+    description = "Sets the caller's theme and accent colour.",
+    request_body = AppearanceInput,
+    responses((status = 200, description = "OK", body = Appearance)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "household", "synonyms": ["theme", "dark mode", "colour"]})))
+)]
 pub async fn update(
     State(state): State<AppState>,
     headers: HeaderMap,
     Json(input): Json<AppearanceInput>,
-) -> ApiResult<StatusCode> {
+) -> ApiResult<Json<Appearance>> {
     let identity = authenticate(&state, &headers).await?;
     if !acceptable(&input.theme) {
         return Err(ApiError(StatusCode::BAD_REQUEST, "invalid_appearance"));
@@ -61,7 +82,7 @@ pub async fn update(
         .bind(&input.theme)
         .execute(&state.db)
         .await?;
-    Ok(StatusCode::NO_CONTENT)
+    inspect(State(state), headers).await
 }
 
 #[cfg(test)]

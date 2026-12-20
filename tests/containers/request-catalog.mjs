@@ -68,7 +68,7 @@ await withCacheContainers(
     await nfo("86420");
     await api(`/api/v1/libraries/${library.id}/scan`, "POST");
     await until(async () => (await detail()).request.status === "available");
-    const playback = await api("/api/v1/playback/sessions", "POST", {
+    const playback = await api("/api/v1/playback-sessions", "POST", {
       item_id: (await detail()).items[0].id,
       capabilities: { containers: ["mkv"], video_codecs: ["h264"], audio_codecs: ["aac"] },
     });

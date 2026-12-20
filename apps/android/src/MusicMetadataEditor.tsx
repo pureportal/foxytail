@@ -151,7 +151,7 @@ export function MusicMetadataEditor({
                   <View
                     key={entry.id}
                     focusable={Platform.isTV}
-                    accessibilityLabel={new Date(entry.changed_at).toLocaleString()}
+                    accessibilityLabel={new Date(entry.changedAt).toLocaleString()}
                     onFocus={() => setFocusedHistory(entry.id)}
                     onBlur={() => setFocusedHistory(null)}
                     style={[
@@ -160,7 +160,7 @@ export function MusicMetadataEditor({
                       focusedHistory === entry.id && styles.focused,
                     ]}
                   >
-                    <Text style={styles.text}>{new Date(entry.changed_at).toLocaleString()}</Text>
+                    <Text style={styles.text}>{new Date(entry.changedAt).toLocaleString()}</Text>
                     {musicMetadataFields[kind]
                       .filter(
                         ({ key }) => entry.previous.overrides[key] !== entry.next.overrides[key],

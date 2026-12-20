@@ -1,7 +1,7 @@
 import { Text } from "./ThemedText";
 import { useEffect, useState } from "react";
 import { FlatList, Platform, StyleSheet, View } from "react-native";
-import { requests_detail, type Api } from "@foxytail/sdk";
+import { get_request, type Api } from "@foxytail/sdk";
 import type { MediaRequest, components } from "@foxytail/contracts";
 import { Button, useStyles } from "./controls";
 import { useBack } from "./useBack";
@@ -30,7 +30,7 @@ export function RequestEpisodes({
     setLoading(true);
     void run(async () => {
       try {
-        const detail = await requests_detail(api, { id: request.id });
+        const detail = await get_request(api, { id: request.id });
         if (active) setEpisodes(detail.episodes);
       } finally {
         if (active) setLoading(false);

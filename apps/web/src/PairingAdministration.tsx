@@ -34,7 +34,7 @@ export function PairingAdministrationPanel({
             approvers:
               state.policy.approvers.mode === "all"
                 ? { mode: "all" }
-                : { mode: "selected", account_ids: [...state.policy.approvers.account_ids] },
+                : { mode: "selected", accountIds: [...state.policy.approvers.accountIds] },
           }
         : null,
     );
@@ -44,7 +44,7 @@ export function PairingAdministrationPanel({
     return () => onBusyChange?.(false);
   }, [onBusyChange, state.saving]);
   const busy = state.loading || state.saving;
-  const selected = draft?.approvers.mode === "selected" ? draft.approvers.account_ids : [];
+  const selected = draft?.approvers.mode === "selected" ? draft.approvers.accountIds : [];
   return (
     <section className="pairing-settings">
       <h2>Device pairing</h2>
@@ -86,7 +86,7 @@ export function PairingAdministrationPanel({
                   name="pairing-approvers"
                   checked={draft.approvers.mode === "selected"}
                   onChange={() =>
-                    setDraft({ ...draft, approvers: { mode: "selected", account_ids: [] } })
+                    setDraft({ ...draft, approvers: { mode: "selected", accountIds: [] } })
                   }
                 />
                 Selected accounts
@@ -104,7 +104,7 @@ export function PairingAdministrationPanel({
                             ...draft,
                             approvers: {
                               mode: "selected",
-                              account_ids: event.target.checked
+                              accountIds: event.target.checked
                                 ? [...selected, account.id]
                                 : selected.filter((id) => id !== account.id),
                             },
@@ -164,20 +164,20 @@ export function PairingAdministrationPanel({
                 <tbody>
                   {state.history.map((entry) => (
                     <tr key={entry.id}>
-                      <td>{entry.device_name}</td>
+                      <td>{entry.deviceName}</td>
                       <td>{pairingEventLabels[entry.event]}</td>
                       <td>
-                        {entry.account_name}
-                        {entry.profile_name && (
-                          <span className="pairing-access">{entry.profile_name}</span>
+                        {entry.accountName}
+                        {entry.profileName && (
+                          <span className="pairing-access">{entry.profileName}</span>
                         )}
-                        {entry.actor_name && entry.actor_name !== entry.account_name && (
-                          <span className="pairing-access">By {entry.actor_name}</span>
+                        {entry.actorName && entry.actorName !== entry.accountName && (
+                          <span className="pairing-access">By {entry.actorName}</span>
                         )}
                       </td>
                       <td>
-                        <time dateTime={entry.occurred_at}>
-                          {new Date(entry.occurred_at).toLocaleString()}
+                        <time dateTime={entry.occurredAt}>
+                          {new Date(entry.occurredAt).toLocaleString()}
                         </time>
                       </td>
                     </tr>

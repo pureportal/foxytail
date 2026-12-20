@@ -11,7 +11,17 @@ use axum::{
 use serde_json::{Value, json};
 use uuid::Uuid;
 
-#[utoipa::path(get,path="/api/v1/collections/{id}/entries",operation_id="collections_entries",tag="collections",params(("id"=Uuid,Path),EntryQuery),responses((status=200,body=CollectionEntryPage),(status="default",body=crate::api::models::Error)),security(("bearer"=[]),("cookie"=[])))]
+#[utoipa::path(
+    get,
+    path = "/collections/{id}/entries",
+    operation_id = "list_collection_entries",
+    tag = "collections",
+    summary = "List a collection's titles",
+    description = "Lists the titles in a collection in their order.",
+    params(("id"=Uuid,Path),EntryQuery),
+    responses((status = 200, description = "OK", body = CollectionEntryPage)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "library", "synonyms": ["contents"]})))
+)]
 pub async fn get(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -67,7 +77,18 @@ pub async fn get(
     )
 }
 
-#[utoipa::path(post,path="/api/v1/collections/{id}/entries",operation_id="collections_edit",tag="collections",params(("id"=Uuid,Path)),request_body=CollectionEdit,responses((status=200,body=Collection),(status="default",body=crate::api::models::Error)),security(("bearer"=[]),("cookie"=[],"csrf"=[])))]
+#[utoipa::path(
+    post,
+    path = "/collections/{id}/entries",
+    operation_id = "change_collection_entries",
+    tag = "collections",
+    summary = "Change a collection's titles",
+    description = "Adds, removes or reorders titles in a collection. Send the `revision` from the collection; a changed collection answers with a conflict.",
+    params(("id"=Uuid,Path)),
+    request_body=CollectionEdit,
+    responses((status = 200, description = "OK", body = Collection)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "library", "synonyms": ["add to collection", "remove from collection", "reorder"]})))
+)]
 pub async fn edit(
     State(state): State<AppState>,
     headers: HeaderMap,

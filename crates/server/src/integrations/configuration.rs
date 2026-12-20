@@ -6,35 +6,68 @@ use crate::{
 };
 use axum::{
     Json,
-    extract::{Path, State},
+    extract::{Path, Query, State},
     http::{HeaderMap, StatusCode},
 };
+use pureportal_api::cursor::Page;
 use serde::Deserialize;
 use serde_json::{Value, json};
 use uuid::Uuid;
 
-#[utoipa::path(get, path = "/api/v1/integrations", operation_id = "integrations_list", tag = "integrations", responses((status = 200, body = Vec<crate::api::models::Integration>), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [])))]
+const INTEGRATION: &str = "jsonb_build_object('id',id,'kind',kind,'name',name,'base_url',base_url,'enabled',enabled,'contact',options->>'contact','cache_ttl_seconds',options->'cache_ttl_seconds')";
+
+#[utoipa::path(
+    get,
+    path = "/integrations",
+    operation_id = "list_integrations",
+    tag = "integrations",
+    summary = "List integrations",
+    description = "Lists the connected metadata providers, indexers and download clients with their state. Administrators only.",
+    params(crate::api::Pagination),
+    responses((status = 200, description = "OK", body = Page<crate::api::models::Integration>)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "server", "synonyms": ["providers", "indexers", "connections", "services"]})))
+)]
 pub async fn list(
     State(state): State<AppState>,
     headers: HeaderMap,
-) -> ApiResult<Json<Vec<crate::api::models::Integration>>> {
+    Query(page): Query<crate::api::Pagination>,
+) -> ApiResult<Json<Page<crate::api::models::Integration>>> {
     auth::authenticate(&state, &headers)
         .await?
         .require_admin()?;
-    crate::api::response(json!(sqlx::query_scalar::<_, Value>("SELECT jsonb_build_object('id',id,'kind',kind,'name',name,'base_url',base_url,'enabled',enabled,'contact',options->>'contact','cache_ttl_seconds',options->'cache_ttl_seconds') FROM integrations ORDER BY CASE kind WHEN 'newznab' THEN 0 ELSE 1 END,priority,name").fetch_all(&state.db).await?))
+    let Json(items) = crate::api::response(json!(sqlx::query_scalar::<_, Value>(sqlx::AssertSqlSafe(format!("SELECT {INTEGRATION} FROM integrations ORDER BY CASE kind WHEN 'newznab' THEN 0 ELSE 1 END,priority,name"))).fetch_all(&state.db).await?))?;
+    Ok(Json(page.apply(
+        items,
+        |integration: &crate::api::models::Integration| integration.id,
+    )?))
 }
 
 #[derive(Deserialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct IntegrationInput {
+    #[schema(max_length = 40)]
     kind: String,
+    #[schema(max_length = 80)]
     name: String,
+    #[schema(max_length = 2048)]
     base_url: String,
+    #[schema(max_length = 4096)]
     secret: String,
     #[serde(default)]
     options: Value,
 }
 
-#[utoipa::path(post, path = "/api/v1/integrations", operation_id = "integrations_create", tag = "integrations", request_body = IntegrationInput, responses((status = 200, body = crate::api::models::Id), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [], "csrf" = [])))]
+#[utoipa::path(
+    post,
+    path = "/integrations",
+    operation_id = "create_integration",
+    tag = "integrations",
+    summary = "Add an integration",
+    description = "Connects a metadata provider, indexer or download client. Administrators with approved settings access only.",
+    request_body = IntegrationInput,
+    responses((status = 200, description = "OK", body = crate::api::models::Id)),
+    extensions(("x-pureportal" = json!({"mcp": "excluded", "area": "server", "reason": "Integrations take service credentials"})))
+)]
 pub async fn create(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -69,23 +102,38 @@ pub async fn create(
 }
 
 #[derive(Deserialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 #[serde(deny_unknown_fields)]
 pub struct IntegrationUpdate {
+    #[schema(max_length = 80)]
     name: String,
+    #[schema(max_length = 2048)]
     base_url: String,
     #[serde(default)]
+    #[schema(max_length = 4096)]
     secret: Option<String>,
     #[serde(default)]
     options: Value,
 }
 
-#[utoipa::path(put, path = "/api/v1/integrations/{id}", operation_id = "integrations_update", tag = "integrations", params(("id" = Uuid, Path)), request_body = IntegrationUpdate, responses((status = 204), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [], "csrf" = [])))]
+#[utoipa::path(
+    patch,
+    path = "/integrations/{id}",
+    operation_id = "update_integration",
+    tag = "integrations",
+    summary = "Change an integration",
+    description = "Changes an integration's name, address, credentials or options. Administrators with approved settings access only.",
+    params(("id" = Uuid, Path)),
+    request_body = IntegrationUpdate,
+    responses((status = 200, description = "OK", body = crate::api::models::Integration)),
+    extensions(("x-pureportal" = json!({"mcp": "excluded", "area": "server", "reason": "Integrations take service credentials"})))
+)]
 pub async fn update(
     State(state): State<AppState>,
     headers: HeaderMap,
     Path(id): Path<Uuid>,
     Json(input): Json<IntegrationUpdate>,
-) -> ApiResult<StatusCode> {
+) -> ApiResult<Json<crate::api::models::Integration>> {
     auth::authenticate(&state, &headers)
         .await?
         .require_settings()?;
@@ -132,7 +180,13 @@ pub async fn update(
         crate::metadata::ratings::enqueue_libraries(&mut tx).await?;
     }
     tx.commit().await?;
-    Ok(StatusCode::NO_CONTENT)
+    let query = format!("SELECT {INTEGRATION} FROM integrations WHERE id=$1");
+    crate::api::response(
+        sqlx::query_scalar::<_, Value>(sqlx::AssertSqlSafe(query))
+            .bind(id)
+            .fetch_one(&state.db)
+            .await?,
+    )
 }
 
 async fn validate(
@@ -176,19 +230,31 @@ fn encrypt(state: &AppState, secret: &str) -> ApiResult<String> {
         .map_err(|_| ApiError(StatusCode::INTERNAL_SERVER_ERROR, "encryption_failed"))
 }
 
-#[derive(Deserialize, utoipa::ToSchema)]
+#[derive(Deserialize, utoipa::ToSchema, serde::Serialize)]
+#[schema(rename_all = "camelCase")]
 #[serde(deny_unknown_fields)]
 pub struct IntegrationState {
     enabled: bool,
 }
 
-#[utoipa::path(patch, path = "/api/v1/integrations/{id}", operation_id = "integrations_set_enabled", tag = "integrations", params(("id" = Uuid, Path)), request_body = IntegrationState, responses((status = 204), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [], "csrf" = [])))]
+#[utoipa::path(
+    put,
+    path = "/integrations/{id}/enabled",
+    operation_id = "set_integration_enabled",
+    tag = "integrations",
+    summary = "Turn an integration on or off",
+    description = "Enables or disables an integration without removing its settings. Administrators with approved settings access only.",
+    params(("id" = Uuid, Path)),
+    request_body = IntegrationState,
+    responses((status = 200, description = "OK", body = IntegrationState)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "server", "synonyms": ["enable", "disable", "pause provider"]})))
+)]
 pub async fn set_enabled(
     State(state): State<AppState>,
     headers: HeaderMap,
     Path(id): Path<Uuid>,
     Json(input): Json<IntegrationState>,
-) -> ApiResult<StatusCode> {
+) -> ApiResult<Json<IntegrationState>> {
     auth::authenticate(&state, &headers)
         .await?
         .require_settings()?;
@@ -203,10 +269,20 @@ pub async fn set_enabled(
         crate::metadata::ratings::enqueue_libraries(&mut tx).await?;
     }
     tx.commit().await?;
-    Ok(StatusCode::NO_CONTENT)
+    Ok(Json(input))
 }
 
-#[utoipa::path(delete, path = "/api/v1/integrations/{id}", operation_id = "integrations_delete", tag = "integrations", params(("id" = Uuid, Path)), responses((status = 204), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [], "csrf" = [])))]
+#[utoipa::path(
+    delete,
+    path = "/integrations/{id}",
+    operation_id = "delete_integration",
+    tag = "integrations",
+    summary = "Remove an integration",
+    description = "Disconnects a metadata provider, indexer or download client and forgets its credentials. Administrators with approved settings access only.",
+    params(("id" = Uuid, Path)),
+    responses((status = 204, description = "No Content")),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "server", "synonyms": ["disconnect", "remove provider"], "confirm": true})))
+)]
 pub async fn delete(
     State(state): State<AppState>,
     headers: HeaderMap,

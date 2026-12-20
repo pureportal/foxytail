@@ -13,6 +13,7 @@ use serde_json::json;
 use uuid::Uuid;
 
 #[derive(Serialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct RequestPolicyProfile {
     pub id: Uuid,
     pub name: String,
@@ -20,6 +21,7 @@ pub struct RequestPolicyProfile {
 }
 
 #[derive(Serialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct RequestPolicyProfilePage {
     pub items: Vec<RequestPolicyProfile>,
     pub next_cursor: Option<String>,
@@ -27,11 +29,14 @@ pub struct RequestPolicyProfilePage {
 
 #[derive(Deserialize, utoipa::IntoParams)]
 #[serde(deny_unknown_fields)]
-#[into_params(parameter_in=Query)]
+#[into_params(rename_all = "camelCase", parameter_in=Query)]
 pub struct ProfileQuery {
     #[serde(default)]
+    #[param(max_length = 200)]
     query: String,
+    #[param(max_length = 500)]
     cursor: Option<String>,
+    #[param(minimum = 1, maximum = 100)]
     limit: Option<u32>,
 }
 
@@ -44,7 +49,17 @@ struct Continuation {
     id: Uuid,
 }
 
-#[utoipa::path(get, path = "/api/v1/request-policy-profiles", operation_id = "requests_policy_profiles", tag = "requests", params(ProfileQuery), responses((status = 200, body = RequestPolicyProfilePage), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [])))]
+#[utoipa::path(
+    get,
+    path = "/profiles",
+    operation_id = "list_profiles",
+    tag = "profiles",
+    summary = "List profiles",
+    description = "Lists the household's profiles with their account names, for example to pick one whose request policy to change. `query` matches profile and account names. Administrators only.",
+    params(ProfileQuery),
+    responses((status = 200, description = "OK", body = RequestPolicyProfilePage)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "household", "synonyms": ["people", "users", "family members"]})))
+)]
 pub async fn list(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -52,7 +67,7 @@ pub async fn list(
 ) -> ApiResult<Json<RequestPolicyProfilePage>> {
     let identity = auth::authenticate(&state, &headers).await?;
     identity.require_admin()?;
-    let limit = input.limit.unwrap_or(50);
+    let limit = input.limit.unwrap_or(crate::api::DEFAULT_LIMIT);
     if input.query.chars().count() > 200
         || input.query.chars().any(char::is_control)
         || !(1..=100).contains(&limit)

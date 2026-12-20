@@ -70,7 +70,7 @@ export function DownloadRow({
   const importable =
     history &&
     download.status === "Completed" &&
-    [null, "validating", "needs_attention"].includes(download.import_state ?? null);
+    [null, "validating", "needs_attention"].includes(download.importState ?? null);
   const poster = Platform.isTV ? 48 : 56;
   return (
     <View
@@ -180,12 +180,12 @@ export function DownloadRow({
       <ActionRow>
         {importable && (
           <Button
-            title={download.import_state === "needs_attention" ? "Retry import" : "Import download"}
+            title={download.importState === "needs_attention" ? "Retry import" : "Import download"}
             disabled={busy || !libraries.length}
             action={importFile}
           />
         )}
-        {history && download.import_state === "needs_attention" && (
+        {history && download.importState === "needs_attention" && (
           <Button
             title="Review import"
             disabled={busy || !libraries.length}

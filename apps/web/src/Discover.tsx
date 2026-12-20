@@ -4,7 +4,7 @@ import {
   bookCategoryLabels,
   discoverBookCategories as bookCategories,
   discoverFiltersFor as filtersFor,
-  discoverGenresPath,
+  discoverGenres,
   discoverKinds as kinds,
   discoverLanguages as languages,
   discoverListsFor as listsFor,
@@ -161,9 +161,7 @@ export function Discover({
     if (!supported.genre) return;
     let active = true;
     void run(async () => {
-      const result = await api.request<DiscoverGenre[]>(
-        discoverGenresPath(filters.kind, filters.category),
-      );
+      const result = await discoverGenres(api, filters.kind, filters.category);
       if (active) setGenres(result);
     });
     return () => {

@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
-  metadata_inspect,
-  metadata_history,
-  metadata_restore,
-  catalog_edit_item,
-  metadata_reset_override,
+  allPages,
+  get_item_metadata,
+  list_metadata_history,
+  restore_metadata,
+  update_item,
+  delete_metadata_override,
   type Api,
 } from "@foxytail/sdk";
 import type { Item, ArtworkKind, ArtworkRef, components } from "@foxytail/contracts";
@@ -73,17 +74,17 @@ export function MetadataEditor({
     record &&
     draft &&
     baseline &&
-    (metadataChanged(draft, baseline) || metadataLocksChanged(locks, record.locked_fields)),
+    (metadataChanged(draft, baseline) || metadataLocksChanged(locks, record.lockedFields)),
   );
   const load = async () => {
     const [record, history] = await Promise.all([
-      metadata_inspect(api, { id: item.id }),
-      metadata_history(api, { id: item.id }),
+      get_item_metadata(api, { id: item.id }),
+      allPages((query) => list_metadata_history(api, { id: item.id }, query)),
     ]);
     setRecord(record);
     setHistory(history);
     setDraft(metadataDraft(record, metadataFields(item.kind, record.metadata)));
-    setLocks(record.locked_fields);
+    setLocks(record.lockedFields);
   };
   useEffect(() => {
     void run(load);
@@ -105,13 +106,13 @@ export function MetadataEditor({
       return;
     }
     work(async () => {
-      await catalog_edit_item(
+      await update_item(
         api,
         { id: item.id },
         {
           title: draft.title.trim(),
           metadata: metadataPatch(record.metadata, fields, draft),
-          locked_fields: locks,
+          lockedFields: locks,
         },
       );
       await load();
@@ -141,7 +142,7 @@ export function MetadataEditor({
         onLock={(locked) => lock(field, locked)}
         onReset={() =>
           work(async () => {
-            await metadata_reset_override(api, { id: item.id, field });
+            await delete_metadata_override(api, { id: item.id, field });
             await load();
           })
         }
@@ -248,7 +249,7 @@ export function MetadataEditor({
                   disabled={busy}
                   onClick={() => {
                     setDraft(baseline);
-                    setLocks(record.locked_fields);
+                    setLocks(record.lockedFields);
                   }}
                 >
                   Revert
@@ -308,15 +309,15 @@ export function MetadataEditor({
                 {history.map((entry) => (
                   <li key={entry.id}>
                     <span>{entry.previous.title}</span>
-                    <time dateTime={entry.changed_at}>
-                      {new Date(entry.changed_at).toLocaleString()}
+                    <time dateTime={entry.changedAt}>
+                      {new Date(entry.changedAt).toLocaleString()}
                     </time>
                     <button
                       disabled={busy}
                       aria-label={`Restore ${entry.previous.title}`}
                       onClick={() =>
                         work(async () => {
-                          await metadata_restore(api, { id: item.id, history_id: entry.id });
+                          await restore_metadata(api, { id: item.id }, { historyId: entry.id });
                           await load();
                           setTab("details");
                         })

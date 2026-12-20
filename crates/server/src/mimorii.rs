@@ -24,15 +24,19 @@ pub const DEFAULT_URL: &str = "https://mimorii.app";
 pub use reporting::run;
 
 #[derive(Deserialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 #[serde(deny_unknown_fields)]
 pub struct Enrollment {
+    #[schema(max_length = 2048)]
     pub base_url: Option<String>,
+    #[schema(max_length = 128)]
     pub enrollment_code: String,
     #[serde(default)]
     pub policy: ReportingPolicy,
 }
 
 #[derive(Serialize, sqlx::FromRow, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct ConnectionStatus {
     pub connected: bool,
     pub base_url: String,
@@ -77,7 +81,16 @@ fn enrollment_token(value: &str) -> ApiResult<&str> {
     Ok(token)
 }
 
-#[utoipa::path(get, path="/api/v1/server/mimorii", operation_id="mimorii_status", tag="monitoring", responses((status=200,body=ConnectionStatus),(status="default",body=crate::api::models::Error)),security(("bearer"=[]),("cookie"=[])))]
+#[utoipa::path(
+    get,
+    path = "/settings/mimorii",
+    operation_id = "get_mimorii_connection",
+    tag = "monitoring",
+    summary = "Get the Mimorii connection",
+    description = "Shows whether the server reports its health to Mimorii and what it shares.",
+    responses((status = 200, description = "OK", body = ConnectionStatus)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "server"})))
+)]
 pub async fn inspect(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -102,7 +115,17 @@ pub async fn inspect(
     Ok(Json(status))
 }
 
-#[utoipa::path(put, path="/api/v1/server/mimorii", operation_id="mimorii_enroll", tag="monitoring", request_body=Enrollment, responses((status=200,body=ConnectionStatus),(status="default",body=crate::api::models::Error)),security(("bearer"=[]),("cookie"=[],"csrf"=[])))]
+#[utoipa::path(
+    put,
+    path = "/settings/mimorii",
+    operation_id = "connect_mimorii",
+    tag = "monitoring",
+    summary = "Connect to Mimorii",
+    description = "Connects the server to Mimorii with an enrolment code so it reports its health.",
+    request_body=Enrollment,
+    responses((status = 200, description = "OK", body = ConnectionStatus)),
+    extensions(("x-pureportal" = json!({"mcp": "excluded", "area": "server", "reason": "Enrolment takes a code from Mimorii"})))
+)]
 pub async fn enroll(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -133,7 +156,17 @@ pub async fn enroll(
     inspect(State(state), headers).await
 }
 
-#[utoipa::path(patch, path="/api/v1/server/mimorii", operation_id="mimorii_preferences", tag="monitoring", request_body=ReportingPolicy, responses((status=200,body=ConnectionStatus),(status="default",body=crate::api::models::Error)),security(("bearer"=[]),("cookie"=[],"csrf"=[])))]
+#[utoipa::path(
+    patch,
+    path = "/settings/mimorii",
+    operation_id = "update_mimorii_reporting",
+    tag = "monitoring",
+    summary = "Change what is reported to Mimorii",
+    description = "Sets which health data the server reports to Mimorii. Administrators with approved settings access only.",
+    request_body=ReportingPolicy,
+    responses((status = 200, description = "OK", body = ConnectionStatus)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "server"})))
+)]
 pub async fn preferences(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -162,7 +195,16 @@ pub async fn preferences(
     inspect(State(state), headers).await
 }
 
-#[utoipa::path(delete, path="/api/v1/server/mimorii", operation_id="mimorii_disconnect", tag="monitoring", responses((status=204),(status="default",body=crate::api::models::Error)),security(("bearer"=[]),("cookie"=[],"csrf"=[])))]
+#[utoipa::path(
+    delete,
+    path = "/settings/mimorii",
+    operation_id = "disconnect_mimorii",
+    tag = "monitoring",
+    summary = "Disconnect from Mimorii",
+    description = "Stops reporting the server's health to Mimorii. Administrators with approved settings access only.",
+    responses((status = 204, description = "No Content")),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "server", "confirm": true})))
+)]
 pub async fn disconnect(
     State(state): State<AppState>,
     headers: HeaderMap,

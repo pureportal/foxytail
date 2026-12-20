@@ -1,8 +1,9 @@
 import type { components } from "@foxytail/contracts";
 import {
-  auto_requests,
-  auto_requests_update,
-  franchises_auto_request,
+  allPages,
+  list_auto_request_rules,
+  save_auto_request_rule,
+  update_franchise_auto_request,
   type Api,
 } from "@foxytail/sdk";
 
@@ -33,18 +34,19 @@ export function findAutoRequest(rules: readonly AutoRequestRule[], target: AutoR
 }
 
 export function loadAutoRequests(api: Api) {
-  return auto_requests(api);
+  return allPages((query) => list_auto_request_rules(api, query));
 }
 
-export function saveAutoRequest(
+export async function saveAutoRequest(
   api: Api,
   target: AutoRequestTarget,
   enabled: boolean,
   { top, minimumRating }: AutoRequestSettings,
 ) {
-  return auto_requests_update(api, target, { enabled, top, minimum_rating: minimumRating });
+  await save_auto_request_rule(api, { ...target, enabled, top, minimumRating });
+  return loadAutoRequests(api);
 }
 
 export function saveFranchiseAutoRequest(api: Api, id: string, enabled: boolean) {
-  return franchises_auto_request(api, { id }, { enabled });
+  return update_franchise_auto_request(api, { id }, { enabled });
 }

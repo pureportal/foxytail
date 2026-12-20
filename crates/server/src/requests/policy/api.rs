@@ -19,7 +19,17 @@ fn check_scope(identity: &auth::Identity, protected: bool) -> ApiResult<()> {
     Ok(())
 }
 
-#[utoipa::path(get, path = "/api/v1/requests/quota", operation_id = "requests_quota", tag = "requests", params(RequestPolicyScope), responses((status = 200, body = RequestQuotaUsage), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [])))]
+#[utoipa::path(
+    get,
+    path = "/requests/quota",
+    operation_id = "get_request_quota",
+    tag = "requests",
+    summary = "Get the caller's request quota",
+    description = "Shows how many requests the caller's profile may still make today under its request policy. `protected` selects the policy for protected titles.",
+    params(RequestPolicyScope),
+    responses((status = 200, description = "OK", body = RequestQuotaUsage)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "requests", "synonyms": ["limit", "allowance", "remaining requests"]})))
+)]
 pub async fn inspect_usage(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -45,7 +55,17 @@ pub async fn inspect_usage(
     Ok(Json(usage))
 }
 
-#[utoipa::path(get, path = "/api/v1/profiles/{id}/request-policy", operation_id = "requests_policy", tag = "requests", params(("id" = Uuid, Path), RequestPolicyScope), responses((status = 200, body = RequestPolicy), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [])))]
+#[utoipa::path(
+    get,
+    path = "/profiles/{profileId}/request-policy",
+    operation_id = "get_request_policy",
+    tag = "requests",
+    summary = "Get a profile's request policy",
+    description = "Returns the daily request limit and whether requests of a profile are approved automatically. Administrators only.",
+    params(("profileId" = Uuid, Path, description = "Profile ID"), RequestPolicyScope),
+    responses((status = 200, description = "OK", body = RequestPolicy)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "requests", "synonyms": ["request limit", "auto approve", "quota"]})))
+)]
 pub async fn inspect_policy(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -73,7 +93,18 @@ pub async fn inspect_policy(
     Ok(Json(policy))
 }
 
-#[utoipa::path(put, path = "/api/v1/profiles/{id}/request-policy", operation_id = "requests_update_policy", tag = "requests", request_body = RequestPolicyInput, params(("id" = Uuid, Path), RequestPolicyScope), responses((status = 200, body = RequestPolicy), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [], "csrf" = [])))]
+#[utoipa::path(
+    put,
+    path = "/profiles/{profileId}/request-policy",
+    operation_id = "update_request_policy",
+    tag = "requests",
+    summary = "Change a profile's request policy",
+    description = "Sets the daily request limit and automatic approval of a profile. Send the `revision` from `get_request_policy`; a changed policy answers with a conflict. Administrators with approved settings access only.",
+    request_body = RequestPolicyInput,
+    params(("profileId" = Uuid, Path, description = "Profile ID"), RequestPolicyScope),
+    responses((status = 200, description = "OK", body = RequestPolicy)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "requests", "synonyms": ["request limit", "auto approve", "quota"]})))
+)]
 pub async fn update_policy(
     State(state): State<AppState>,
     headers: HeaderMap,

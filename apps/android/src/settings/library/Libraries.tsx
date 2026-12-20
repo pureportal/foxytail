@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { ScrollView, View } from "react-native";
-import { catalog_libraries, type Api } from "@foxytail/sdk";
+import { allPages, list_libraries, type Api } from "@foxytail/sdk";
 import type { Library } from "@foxytail/contracts";
 import { librarySections, startLibraryScan } from "@foxytail/features";
 import { Button, listEndPadding, useStyles } from "../../controls";
@@ -21,7 +21,7 @@ export function LibrarySettings({ api, run }: { api: Api; run: Run }) {
   const [scanning, setScanning] = useState<string | null>(null);
   const [scanned, setScanned] = useState<string | null>(null);
   const refresh = useCallback(async () => {
-    setLibraries(await catalog_libraries(api));
+    setLibraries(await allPages((query) => list_libraries(api, query)));
   }, [api]);
   useEffect(() => {
     void run(refresh);
@@ -53,7 +53,7 @@ export function LibrarySettings({ api, run }: { api: Api; run: Run }) {
         </Text>
       ) : (
         libraries
-          .filter((library) => !library.parent_id)
+          .filter((library) => !library.parentId)
           .map((library) => (
             <LibraryCard
               key={library.id}

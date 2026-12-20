@@ -96,7 +96,6 @@ async fn content(path: &Path, root: &Path, source: &Source) -> ApiResult<Option<
     Ok(Some((value.as_bytes().to_vec(), timed)))
 }
 
-#[utoipa::path(method(get, head), path="/api/v1/playback/sessions/{id}/lyrics", operation_id="playback_lyrics", tag="music", params(("id"=Uuid,Path)), responses((status=200,body=Option<Lyrics>),(status="default",body=crate::api::models::Error)), security(("bearer"=[]),("cookie"=[])))]
 pub async fn get(
     State(state): State<AppState>,
     AxumPath(id): AxumPath<Uuid>,

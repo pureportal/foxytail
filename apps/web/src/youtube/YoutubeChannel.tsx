@@ -1,9 +1,9 @@
 import { useEffect, useEffectEvent, useState } from "react";
 import {
-  youtube_channel,
-  youtube_channel_playlists,
-  youtube_channel_videos,
-  youtube_subscribe,
+  get_youtube_channel,
+  get_youtube_channel_playlists,
+  get_youtube_channel_videos,
+  update_youtube_subscription,
   type Api,
 } from "@foxytail/sdk";
 import type { YoutubeChannelPage, YoutubePlaylist, YoutubeVideo } from "@foxytail/contracts";
@@ -44,7 +44,7 @@ export function YoutubeChannel({
   const [busy, setBusy] = useState(false);
   useEffect(() => {
     setPage(null);
-    void run(async () => setPage(await youtube_channel(api, { id: channel })));
+    void run(async () => setPage(await get_youtube_channel(api, { id: channel })));
   }, [api, run, channel]);
   const id = page?.channel.id;
   const load = (cursor: string | null) =>
@@ -52,26 +52,26 @@ export function YoutubeChannel({
       if (!id || !page) return;
       setLoading(true);
       try {
-        const query = cursor ? { page: cursor } : {};
+        const query = cursor ? { cursor } : {};
         if (tab === "playlists") {
-          const found = await youtube_channel_playlists(api, { id }, query);
+          const found = await get_youtube_channel_playlists(api, { id }, query);
           setListing((current) => ({
             kind: "playlists",
             items: [
               ...(cursor && current?.kind === "playlists" ? current.items : []),
               ...found.items,
             ],
-            next: found.next ?? null,
+            next: found.nextCursor ?? null,
           }));
         } else {
           const found =
             tab === "videos" && !cursor
               ? page.videos
-              : await youtube_channel_videos(api, { id }, { kind: tab, ...query });
+              : await get_youtube_channel_videos(api, { id }, { kind: tab, ...query });
           setListing((current) => ({
             kind: "videos",
             items: [...(cursor && current?.kind === "videos" ? current.items : []), ...found.items],
-            next: found.next ?? null,
+            next: found.nextCursor ?? null,
           }));
         }
       } finally {
@@ -91,7 +91,7 @@ export function YoutubeChannel({
     run(async () => {
       setBusy(true);
       try {
-        const result = await youtube_subscribe(
+        const result = await update_youtube_subscription(
           api,
           { id: details.id },
           { subscribed: !page.subscribed },
@@ -115,11 +115,11 @@ export function YoutubeChannel({
           <p className="yt-channel-facts">
             {[
               details.handle,
-              details.subscriber_count !== null && details.subscriber_count !== undefined
-                ? youtubeSubscribers(details.subscriber_count)
+              details.subscriberCount !== null && details.subscriberCount !== undefined
+                ? youtubeSubscribers(details.subscriberCount)
                 : null,
-              details.video_count !== null && details.video_count !== undefined
-                ? youtubeVideoCount(details.video_count)
+              details.videoCount !== null && details.videoCount !== undefined
+                ? youtubeVideoCount(details.videoCount)
                 : null,
             ]
               .filter(Boolean)

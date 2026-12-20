@@ -62,7 +62,7 @@ async function signIn(page: Page) {
 }
 
 async function csrf(page: Page) {
-  const identity = await (await page.request.get("/api/v1/auth/me")).json();
+  const identity = await (await page.request.get("/api/v1/me")).json();
   return { "X-CSRF-Token": identity.csrf as string };
 }
 
@@ -99,7 +99,7 @@ test("started movies and the next episode of a followed series lead Home", async
   await expect
     .poll(
       async () =>
-        (await (await page.request.get(`/api/v1/items?library_id=${movieLibrary}`)).json()).items
+        (await (await page.request.get(`/api/v1/items?libraryId=${movieLibrary}`)).json()).items
           .length,
       { timeout: 60000 },
     )
@@ -107,7 +107,7 @@ test("started movies and the next episode of a followed series lead Home", async
   await expect
     .poll(
       async () =>
-        (await (await page.request.get(`/api/v1/items?library_id=${seriesLibrary}`)).json()).items
+        (await (await page.request.get(`/api/v1/items?libraryId=${seriesLibrary}`)).json()).items
           .length,
       { timeout: 60000 },
     )
@@ -149,7 +149,7 @@ test("started movies and the next episode of a followed series lead Home", async
   await expect(player).toHaveCount(0);
 
   const episodes = (
-    await (await page.request.get(`/api/v1/items?library_id=${seriesLibrary}`)).json()
+    await (await page.request.get(`/api/v1/items?libraryId=${seriesLibrary}`)).json()
   ).items as { id: string; title: string; metadata: Record<string, unknown> }[];
   const first = episodes.find((item) => JSON.stringify(item).includes("S01E01")) ?? episodes[0]!;
   const second = episodes.find((item) => item.id !== first.id)!;
@@ -175,7 +175,7 @@ test("started movies and the next episode of a followed series lead Home", async
     page.waitForResponse(
       (response) =>
         response.request().method() === "DELETE" &&
-        new URL(response.url()).pathname.startsWith("/api/v1/continue-watching/") &&
+        new URL(response.url()).pathname.startsWith("/api/v1/continue-watching-items/") &&
         response.status() === 204,
     );
   let removed = removal();
@@ -222,8 +222,8 @@ test("started movies and the next episode of a followed series lead Home", async
     .click();
   await expect(player.getByRole("heading", { name: first.title, exact: true })).toBeVisible();
   await expect.poll(() => videoTime(page), { timeout: 65000 }).toBeGreaterThan(0.1);
-  const queue = await (await page.request.get("/api/v1/television/queue")).json();
-  expect(queue.next.item_id).toBe(second.id);
+  const queue = await (await page.request.get("/api/v1/video-queues/current")).json();
+  expect(queue.next.itemId).toBe(second.id);
   await player.getByRole("button", { name: "Next episode", exact: true }).click();
   await expect(player.getByRole("heading", { name: second.title, exact: true })).toBeVisible();
   await expect
@@ -241,7 +241,7 @@ test("started movies and the next episode of a followed series lead Home", async
   await expect(player).toHaveCount(0);
   await openScreen(page, "Home");
 
-  const movie = (await (await page.request.get(`/api/v1/items?library_id=${movieLibrary}`)).json())
+  const movie = (await (await page.request.get(`/api/v1/items?libraryId=${movieLibrary}`)).json())
     .items[0];
   await page.request.put(`/api/v1/items/${movie.id}/watched`, {
     headers: await csrf(page),

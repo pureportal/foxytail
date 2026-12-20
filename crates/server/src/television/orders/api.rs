@@ -8,17 +8,28 @@ use crate::{
 };
 use axum::{
     Json,
-    extract::{Path, State},
+    extract::{Path, Query, State},
     http::{HeaderMap, StatusCode},
 };
+use pureportal_api::cursor::Page;
 use serde_json::{Value, json};
 use uuid::Uuid;
-#[utoipa::path(get,path="/api/v1/television/series/{id}/order-members",operation_id="television_order_members",tag="television",params(("id"=Uuid,Path),ChoiceQuery),responses((status=200,body=EpisodeChoicePage),(status="default",body=crate::api::models::Error)),security(("bearer"=[]),("cookie"=[])))]
+#[utoipa::path(
+    get,
+    path = "/series/{id}/order-members",
+    operation_id = "search_order_members",
+    tag = "series",
+    summary = "Find episodes for an episode order",
+    description = "Searches the episodes of a series that can go into a custom episode order.",
+    params(("id"=Uuid,Path),ChoiceQuery),
+    responses((status = 200, description = "OK", body = EpisodeChoicePage)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "library"})))
+)]
 pub async fn members(
     State(state): State<AppState>,
     headers: HeaderMap,
     Path(id): Path<Uuid>,
-    axum::extract::Query(input): axum::extract::Query<ChoiceQuery>,
+    Query(input): Query<ChoiceQuery>,
 ) -> ApiResult<Json<EpisodeChoicePage>> {
     let identity = auth::authenticate(&state, &headers).await?;
     crate::television::catalog::authorize(&state, &identity, id).await?;
@@ -60,25 +71,48 @@ pub(in crate::television) async fn authorize(
     Ok(row)
 }
 
-#[utoipa::path(get,path="/api/v1/television/series/{id}/orders",operation_id="television_orders",tag="television",params(("id"=Uuid,Path)),responses((status=200,body=Vec<TelevisionOrder>),(status="default",body=crate::api::models::Error)),security(("bearer"=[]),("cookie"=[])))]
+#[utoipa::path(
+    get,
+    path = "/series/{id}/orders",
+    operation_id = "list_episode_orders",
+    tag = "series",
+    summary = "List a series' episode orders",
+    description = "Lists the episode orders of a series, such as aired, DVD or a custom order.",
+    params(("id" = Uuid, Path, description = "Series ID"), crate::api::Pagination),
+    responses((status = 200, description = "OK", body = Page<TelevisionOrder>)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "library"})))
+)]
 pub async fn list(
     State(state): State<AppState>,
     headers: HeaderMap,
     Path(id): Path<Uuid>,
-) -> ApiResult<Json<Vec<TelevisionOrder>>> {
+    Query(page): Query<crate::api::Pagination>,
+) -> ApiResult<Json<Page<TelevisionOrder>>> {
     let identity = auth::authenticate(&state, &headers).await?;
     crate::television::catalog::authorize(&state, &identity, id).await?;
     let rows:Vec<Value>=sqlx::query_scalar("SELECT jsonb_build_object('id',o.id,'series_id',o.series_id,'name',o.name,'revision',o.revision,'entry_count',(SELECT count(*) FROM tv_order_entries e WHERE e.order_id=o.id)) FROM tv_orders o WHERE o.series_id=$1 ORDER BY lower(o.name),o.id LIMIT 50").bind(id).fetch_all(&state.db).await?;
-    crate::api::response(json!(rows))
+    let Json(items) = crate::api::response(json!(rows))?;
+    Ok(Json(page.apply(items, |order: &TelevisionOrder| order.id)?))
 }
 
-#[utoipa::path(post,path="/api/v1/television/series/{id}/orders",operation_id="television_create_order",tag="television",params(("id"=Uuid,Path)),request_body=OrderDefinition,responses((status=200,body=TelevisionOrder),(status="default",body=crate::api::models::Error)),security(("bearer"=[]),("cookie"=[],"csrf"=[])))]
+#[utoipa::path(
+    post,
+    path = "/series/{id}/orders",
+    operation_id = "create_episode_order",
+    tag = "series",
+    summary = "Create an episode order",
+    description = "Creates a custom episode order for a series.",
+    params(("id"=Uuid,Path)),
+    request_body=OrderDefinition,
+    responses((status = 201, description = "Created", body = TelevisionOrder)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "library"})))
+)]
 pub async fn create(
     State(state): State<AppState>,
     headers: HeaderMap,
     Path(id): Path<Uuid>,
     Json(input): Json<OrderDefinition>,
-) -> ApiResult<Json<TelevisionOrder>> {
+) -> ApiResult<axum::response::Response> {
     let identity = auth::authenticate(&state, &headers).await?;
     identity.require_admin()?;
     let series = crate::television::catalog::authorize(&state, &identity, id).await?;
@@ -115,12 +149,26 @@ pub async fn create(
     .await?;
     save(&mut tx, order, id, library, &input).await?;
     tx.commit().await?;
-    crate::api::response(
+    let Json(created): Json<TelevisionOrder> = crate::api::response(
         json!({"id":order,"series_id":id,"name":input.name.trim(),"revision":1,"entry_count":input.entries.len()}),
-    )
+    )?;
+    Ok(crate::api::created(
+        format!("/api/v1/episode-orders/{order}"),
+        created,
+    ))
 }
 
-#[utoipa::path(get,path="/api/v1/television/orders/{id}",operation_id="television_order",tag="television",params(("id"=Uuid,Path)),responses((status=200,body=OrderDefinition),(status="default",body=crate::api::models::Error)),security(("bearer"=[]),("cookie"=[])))]
+#[utoipa::path(
+    get,
+    path = "/episode-orders/{id}",
+    operation_id = "get_episode_order",
+    tag = "series",
+    summary = "Get an episode order",
+    description = "Returns a custom episode order with its seasons and episodes.",
+    params(("id"=Uuid,Path)),
+    responses((status = 200, description = "OK", body = OrderDefinition)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "library"})))
+)]
 pub async fn inspect(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -134,13 +182,24 @@ pub async fn inspect(
     crate::api::response(value)
 }
 
-#[utoipa::path(put,path="/api/v1/television/orders/{id}",operation_id="television_update_order",tag="television",params(("id"=Uuid,Path)),request_body=OrderDefinition,responses((status=204),(status="default",body=crate::api::models::Error)),security(("bearer"=[]),("cookie"=[],"csrf"=[])))]
+#[utoipa::path(
+    patch,
+    path = "/episode-orders/{id}",
+    operation_id = "update_episode_order",
+    tag = "series",
+    summary = "Change an episode order",
+    description = "Changes the name, seasons or episodes of a custom episode order.",
+    params(("id"=Uuid,Path)),
+    request_body=OrderDefinition,
+    responses((status = 200, description = "OK", body = OrderDefinition)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "library"})))
+)]
 pub async fn update(
     State(state): State<AppState>,
     headers: HeaderMap,
     Path(id): Path<Uuid>,
     Json(input): Json<OrderDefinition>,
-) -> ApiResult<StatusCode> {
+) -> ApiResult<Json<OrderDefinition>> {
     let identity = auth::authenticate(&state, &headers).await?;
     identity.require_admin()?;
     let (series, library, _) = authorize(&state, &identity, id).await?;
@@ -155,10 +214,20 @@ pub async fn update(
     }
     save(&mut tx, id, series, library, &input).await?;
     tx.commit().await?;
-    Ok(StatusCode::NO_CONTENT)
+    inspect(State(state), headers, Path(id)).await
 }
 
-#[utoipa::path(delete,path="/api/v1/television/orders/{id}",operation_id="television_delete_order",tag="television",params(("id"=Uuid,Path)),responses((status=204),(status="default",body=crate::api::models::Error)),security(("bearer"=[]),("cookie"=[],"csrf"=[])))]
+#[utoipa::path(
+    delete,
+    path = "/episode-orders/{id}",
+    operation_id = "delete_episode_order",
+    tag = "series",
+    summary = "Delete an episode order",
+    description = "Deletes a custom episode order.",
+    params(("id"=Uuid,Path)),
+    responses((status = 204, description = "No Content")),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "library", "confirm": true})))
+)]
 pub async fn delete(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -188,13 +257,24 @@ pub async fn delete(
     Ok(StatusCode::NO_CONTENT)
 }
 
-#[utoipa::path(put,path="/api/v1/television/series/{id}/order",operation_id="television_select_order",tag="television",params(("id"=Uuid,Path)),request_body=OrderSelection,responses((status=204),(status="default",body=crate::api::models::Error)),security(("bearer"=[]),("cookie"=[],"csrf"=[])))]
+#[utoipa::path(
+    put,
+    path = "/series/{id}/order",
+    operation_id = "select_episode_order",
+    tag = "series",
+    summary = "Choose a series' episode order",
+    description = "Sets which episode order a series is shown and played in.",
+    params(("id"=Uuid,Path)),
+    request_body=OrderSelection,
+    responses((status = 200, description = "OK", body = OrderSelection)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "library"})))
+)]
 pub async fn select(
     State(state): State<AppState>,
     headers: HeaderMap,
     Path(id): Path<Uuid>,
     Json(input): Json<OrderSelection>,
-) -> ApiResult<StatusCode> {
+) -> ApiResult<Json<OrderSelection>> {
     let identity = auth::authenticate(&state, &headers).await?;
     let series = crate::television::catalog::authorize(&state, &identity, id).await?;
     if input.basis.is_some() == input.order_id.is_some() {
@@ -207,5 +287,5 @@ pub async fn select(
         }
     }
     sqlx::query("INSERT INTO tv_order_preferences(profile_id,series_id,library_id,basis,order_id) VALUES($1,$2,$3,$4,$5) ON CONFLICT(profile_id,series_id) DO UPDATE SET basis=$4,order_id=$5").bind(identity.profile_id).bind(id).bind(series["library_id"].as_str().unwrap().parse::<Uuid>().unwrap()).bind(input.basis.map(|b|b.value())).bind(input.order_id).execute(&state.db).await?;
-    Ok(StatusCode::NO_CONTENT)
+    Ok(Json(input))
 }

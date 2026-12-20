@@ -41,7 +41,7 @@ function metadata(change: Partial<OfflineMetadata> = {}): OfflineMetadata {
     disc: null,
     track: null,
     artist: null,
-    movie_id: null,
+    movieId: null,
     ...change,
   };
 }
@@ -49,18 +49,18 @@ function metadata(change: Partial<OfflineMetadata> = {}): OfflineMetadata {
 function download(itemId: string, change: Partial<OfflineDownload> = {}): OfflineDownload {
   return {
     id: `download-${itemId}`,
-    item_id: itemId,
-    file_id: `file-${itemId}`,
-    source_fingerprint: "a".repeat(64),
+    itemId: itemId,
+    fileId: `file-${itemId}`,
+    sourceFingerprint: "a".repeat(64),
     delivery: "original",
     state: "ready",
     progress: null,
     error: null,
     size: 1000,
-    media_url: `https://media.example/${itemId}`,
-    artwork_url: null,
+    mediaUrl: `https://media.example/${itemId}`,
+    artworkUrl: null,
     subtitles: [],
-    expires_at: "2030-01-01T00:00:00Z",
+    expiresAt: "2030-01-01T00:00:00Z",
     metadata: metadata(),
     ...change,
   };
@@ -84,13 +84,13 @@ class MemoryStore implements OfflineStore {
   }
   async save(owner: string, value: OfflineDownload) {
     this.saved.push(value);
-    const previous = this.items.get(value.item_id);
-    this.items.set(value.item_id, {
-      item_id: value.item_id,
+    const previous = this.items.get(value.itemId);
+    this.items.set(value.itemId, {
+      item_id: value.itemId,
       download_id: value.id,
       owner,
-      file_id: value.file_id,
-      source_fingerprint: value.source_fingerprint,
+      file_id: value.fileId,
+      source_fingerprint: value.sourceFingerprint,
       delivery: value.delivery,
       state: value.state === "preparing" ? "preparing" : "downloading",
       received: previous?.received ?? 0,
@@ -122,12 +122,12 @@ class MemoryStore implements OfflineStore {
 
 const capabilities = async () => ({
   containers: ["mp4"],
-  video_codecs: ["h264"],
-  audio_codecs: ["aac"],
+  videoCodecs: ["h264"],
+  audioCodecs: ["aac"],
   hdr: false,
-  max_bitrate: 0,
-  max_width: 3840,
-  max_height: 2160,
+  maxBitrate: 0,
+  maxWidth: 3840,
+  maxHeight: 2160,
 });
 
 test("saving applies the chosen quality once per title and owner", async () => {
@@ -136,13 +136,13 @@ test("saving applies the chosen quality once per title and owner", async () => {
   const library = new OfflineLibrary(store, capabilities);
   await library.reload();
   const calls: Call[] = [];
-  const client = api(({ body }) => download((body as { item_id: string }).item_id), calls);
+  const client = api(({ body }) => download((body as { itemId: string }).itemId), calls);
   await library.add(client, "server:account", ["one", "two"]);
   await library.add(client, "server:account", ["one"]);
   assert.equal(calls.length, 2);
-  const requested = calls[0]!.body as { capabilities: { max_width: number; max_height: number } };
-  assert.equal(requested.capabilities.max_width, 1280);
-  assert.equal(requested.capabilities.max_height, 720);
+  const requested = calls[0]!.body as { capabilities: { maxWidth: number; maxHeight: number } };
+  assert.equal(requested.capabilities.maxWidth, 1280);
+  assert.equal(requested.capabilities.maxHeight, 720);
   assert.deepEqual(
     library.owned("server:account").map((entry) => entry.item_id),
     ["one", "two"],
@@ -159,11 +159,11 @@ test("sync reports finished copies, removes revoked ones and keeps the newest pr
   await store.update("kept", {
     state: "ready",
     progress: {
-      item_id: "kept",
+      itemId: "kept",
       position: 40,
       duration: 100,
       watched: false,
-      updated_at: "2026-11-01T00:00:00Z",
+      updatedAt: "2026-11-01T00:00:00Z",
     },
   });
   await store.update("changed", { state: "ready" });
@@ -173,17 +173,17 @@ test("sync reports finished copies, removes revoked ones and keeps the newest pr
     if (path.endsWith("/complete")) return undefined;
     return {
       copies: [
-        { item_id: "kept", status: "active" },
-        { item_id: "revoked", status: "revoked" },
-        { item_id: "changed", status: "changed" },
+        { itemId: "kept", status: "active" },
+        { itemId: "revoked", status: "revoked" },
+        { itemId: "changed", status: "changed" },
       ],
       progress: [
         {
-          item_id: "kept",
+          itemId: "kept",
           position: 70,
           duration: 100,
           watched: false,
-          updated_at: "2026-11-02T00:00:00Z",
+          updatedAt: "2026-11-02T00:00:00Z",
         },
       ],
     };
@@ -193,10 +193,10 @@ test("sync reports finished copies, removes revoked ones and keeps the newest pr
     .filter((call) => call.path.endsWith("/complete"))
     .map((call) => call.path);
   assert.deepEqual(completed, [
-    "/api/v1/offline/downloads/download-kept/complete",
-    "/api/v1/offline/downloads/download-changed/complete",
+    "/api/v1/offline-downloads/download-kept/complete",
+    "/api/v1/offline-downloads/download-changed/complete",
   ]);
-  const sent = calls.find((call) => call.path === "/api/v1/offline/sync")!.body as {
+  const sent = calls.find((call) => call.path === "/api/v1/offline-downloads/sync")!.body as {
     progress: { position: number }[];
   };
   assert.equal(sent.progress[0]!.position, 40);
@@ -222,21 +222,20 @@ test("smart downloads replace a watched episode with the next one", async () => 
     state: "ready",
     reported: true,
     progress: {
-      item_id: "first",
+      itemId: "first",
       position: 0,
       duration: 100,
       watched: true,
-      updated_at: "2026-11-02T00:00:00Z",
+      updatedAt: "2026-11-02T00:00:00Z",
     },
   });
   await library.reload();
   const client = api(({ path, body }) => {
-    if (path === "/api/v1/offline/sync")
-      return { copies: [{ item_id: "first", status: "active" }], progress: [] };
-    if (path.startsWith("/api/v1/television/series/series/next"))
-      return { item_id: "second", episode: null };
-    if (path === "/api/v1/offline/downloads")
-      return download((body as { item_id: string }).item_id, { metadata: episode(2) });
+    if (path === "/api/v1/offline-downloads/sync")
+      return { copies: [{ itemId: "first", status: "active" }], progress: [] };
+    if (path.startsWith("/api/v1/series/series/next")) return { itemId: "second", episode: null };
+    if (path === "/api/v1/offline-downloads")
+      return download((body as { itemId: string }).itemId, { metadata: episode(2) });
     return undefined;
   });
   await library.sync(client, "owner");
@@ -293,7 +292,7 @@ test("groups collect episodes and album tracks in order", async () => {
   );
   await store.save(
     "owner",
-    download("m1", { metadata: metadata({ title: "Arrival", movie_id: "m" }) }),
+    download("m1", { metadata: metadata({ title: "Arrival", movieId: "m" }) }),
   );
   const groups = offlineGroups(await store.entries());
   assert.deepEqual(

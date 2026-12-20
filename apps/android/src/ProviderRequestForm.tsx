@@ -36,7 +36,7 @@ export function ProviderRequestForm({
   useEffect(() => () => model.clear(), [model]);
   function input(page: number) {
     return {
-      integration_id: provider,
+      integrationId: provider,
       query,
       kind,
       locale: Intl.DateTimeFormat().resolvedOptions().locale,
@@ -54,7 +54,7 @@ export function ProviderRequestForm({
             ? { type: scope, episode: Number(episode) }
             : { type: "title" };
     const result = await model.request({
-      integration_id: provider,
+      integrationId: provider,
       reference: hit.reference,
       kind: hit.kind,
       scope: selected,
@@ -215,12 +215,12 @@ export function ProviderRequestForm({
               </View>
             </View>
           ))}
-          {snapshot.page.next_page && (
+          {snapshot.page.nextPage && (
             <View style={styles.row}>
               <Button
                 title="Next titles"
                 disabled={busy}
-                action={() => void run(() => model.search(input(snapshot.page!.next_page!)))}
+                action={() => void run(() => model.search(input(snapshot.page!.nextPage!)))}
               />
             </View>
           )}

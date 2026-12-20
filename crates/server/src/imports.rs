@@ -6,9 +6,10 @@ use crate::{
 use anyhow::{Result, ensure};
 use axum::{
     Json,
-    extract::{Path as AxumPath, State},
+    extract::{Path as AxumPath, Query, State},
     http::{HeaderMap, StatusCode},
 };
+use pureportal_api::cursor::Page;
 use serde::Deserialize;
 use serde_json::{Value, json};
 use std::path::Path;
@@ -18,6 +19,7 @@ use uuid::Uuid;
 mod assets;
 
 const COPY_BUFFER_BYTES: usize = 8 * 1024 * 1024;
+const IMPORT: &str = "jsonb_build_object('id',j.id,'library_id',j.library_id,'state',j.state,'error_code',j.error_code)";
 
 pub(crate) fn matches_kind(probe: &Value, kind: &str) -> bool {
     let Some(streams) = probe["streams"].as_array() else {
@@ -76,33 +78,59 @@ pub(crate) async fn prepare_parent(root: &Path, directory: &Path) -> Result<()> 
     Ok(())
 }
 
-#[utoipa::path(get, path = "/api/v1/imports", operation_id = "imports_list", tag = "imports", responses((status = 200, body = Vec<crate::api::models::Import>), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [])))]
+#[utoipa::path(
+    get,
+    path = "/imports",
+    operation_id = "list_imports",
+    tag = "imports",
+    summary = "List imports",
+    description = "Lists imports of files into libraries with their state and errors, newest first. Administrators only.",
+    params(crate::api::Pagination),
+    responses((status = 200, description = "OK", body = Page<crate::api::models::Import>)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "downloads", "synonyms": ["moving files", "import history"]})))
+)]
 pub async fn list(
     State(state): State<AppState>,
     headers: HeaderMap,
-) -> ApiResult<Json<Vec<crate::api::models::Import>>> {
+    Query(page): Query<crate::api::Pagination>,
+) -> ApiResult<Json<Page<crate::api::models::Import>>> {
     let identity = auth::authenticate(&state, &headers).await?;
     identity.require_admin()?;
     let query = format!(
-        "SELECT jsonb_build_object('id',j.id,'library_id',j.library_id,'state',j.state,'error_code',j.error_code) FROM import_journal j JOIN libraries l ON l.id=j.library_id WHERE {} ORDER BY j.updated_at DESC LIMIT 100",
+        "SELECT {IMPORT} FROM import_journal j JOIN libraries l ON l.id=j.library_id WHERE {} ORDER BY j.updated_at DESC LIMIT 100",
         crate::catalog::ACCESS
     );
-    crate::api::response(json!(
+    let Json(items) = crate::api::response(json!(
         sqlx::query_scalar::<_, Value>(sqlx::AssertSqlSafe(query))
             .bind(identity.age_limit)
             .bind(identity.profile_id)
             .bind(identity.unlocked)
             .fetch_all(&state.db)
             .await?
+    ))?;
+    Ok(Json(
+        page.apply(items, |import: &crate::api::models::Import| import.id)?,
     ))
 }
 #[derive(Deserialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct ImportInput {
     library_id: Uuid,
     folder_id: Option<Uuid>,
+    #[schema(max_length = 4096)]
     source: String,
 }
-#[utoipa::path(post, path = "/api/v1/imports", operation_id = "imports_create", tag = "imports", request_body = ImportInput, responses((status = 200, body = crate::api::models::Id), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [], "csrf" = [])))]
+#[utoipa::path(
+    post,
+    path = "/imports",
+    operation_id = "create_import",
+    tag = "imports",
+    summary = "Import files into a library",
+    description = "Moves or copies files from a folder on the server into a library. Administrators with approved settings access only.",
+    request_body = ImportInput,
+    responses((status = 200, description = "OK", body = crate::api::models::Id)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "downloads", "synonyms": ["add files", "move into library"]})))
+)]
 pub async fn create(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -170,12 +198,22 @@ pub async fn create(
     tx.commit().await?;
     crate::api::response(json!({"id":id}))
 }
-#[utoipa::path(post, path = "/api/v1/imports/{id}/retry", operation_id = "imports_retry", tag = "imports", params(("id" = Uuid, Path)), responses((status = 202), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [], "csrf" = [])))]
+#[utoipa::path(
+    post,
+    path = "/imports/{id}/retry",
+    operation_id = "retry_import",
+    tag = "imports",
+    summary = "Retry an import",
+    description = "Runs a failed import again. Administrators only.",
+    params(("id" = Uuid, Path)),
+    responses((status = 200, description = "OK", body = crate::api::models::Import)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "downloads", "synonyms": ["try again"]})))
+)]
 pub async fn retry(
     State(state): State<AppState>,
     headers: HeaderMap,
     AxumPath(id): AxumPath<Uuid>,
-) -> ApiResult<StatusCode> {
+) -> ApiResult<Json<crate::api::models::Import>> {
     let identity = auth::authenticate(&state, &headers).await?;
     identity.require_admin()?;
     let query = format!(
@@ -195,7 +233,7 @@ pub async fn retry(
         let download = Uuid::parse_str(&download)
             .map_err(|_| ApiError(StatusCode::CONFLICT, "download_not_ready"))?;
         crate::acquisition_import::schedule(&state, &identity, download, None).await?;
-        return Ok(StatusCode::ACCEPTED);
+        return import(&state, id).await;
     }
     jobs::enqueue(
         &state,
@@ -204,7 +242,17 @@ pub async fn retry(
         format!("import:{id}"),
     )
     .await?;
-    Ok(StatusCode::ACCEPTED)
+    import(&state, id).await
+}
+
+async fn import(state: &AppState, id: Uuid) -> ApiResult<Json<crate::api::models::Import>> {
+    let query = format!("SELECT {IMPORT} FROM import_journal j WHERE j.id=$1");
+    crate::api::response(
+        sqlx::query_scalar::<_, Value>(sqlx::AssertSqlSafe(query))
+            .bind(id)
+            .fetch_one(&state.db)
+            .await?,
+    )
 }
 pub async fn run(state: &AppState, id: Uuid) -> Result<()> {
     let outcome = publish(state, id).await;

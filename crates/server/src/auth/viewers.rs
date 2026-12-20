@@ -5,13 +5,15 @@ use crate::{
 };
 use axum::{
     Json,
-    extract::State,
+    extract::{Query, State},
     http::{HeaderMap, StatusCode},
 };
+use pureportal_api::cursor::Page;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 #[derive(Serialize, sqlx::FromRow, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct Viewer {
     pub id: Uuid,
     pub name: String,
@@ -20,8 +22,10 @@ pub struct Viewer {
 }
 
 #[derive(Deserialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 #[serde(deny_unknown_fields)]
 pub struct ViewerSelection {
+    #[schema(max_items = 32)]
     pub accounts: Vec<Uuid>,
 }
 
@@ -45,17 +49,41 @@ async fn candidates(
     Ok(viewers)
 }
 
-#[utoipa::path(get, path = "/api/v1/auth/session/viewers", operation_id = "auth_session_viewers", tag = "auth", responses((status = 200, body = Vec<Viewer>), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [])))]
+#[utoipa::path(
+    get,
+    path = "/sessions/viewers",
+    operation_id = "list_session_viewers",
+    tag = "sessions",
+    summary = "List who can watch on this device",
+    description = "Lists the profiles that can join the caller on a shared device.",
+    params(crate::api::Pagination),
+    responses((status = 200, description = "OK", body = Page<Viewer>)),
+    extensions(("x-pureportal" = json!({"mcp": "excluded", "area": "household", "reason": "Changes the caller's own device session"})))
+)]
 pub async fn list(
     State(state): State<AppState>,
     headers: HeaderMap,
-) -> ApiResult<Json<Vec<Viewer>>> {
+    Query(page): Query<crate::api::Pagination>,
+) -> ApiResult<Json<Page<Viewer>>> {
     let identity = authenticate_session(&state, &headers, true).await?;
     let mut connection = state.db.acquire().await?;
-    Ok(Json(candidates(&mut connection, &identity).await?))
+    Ok(Json(page.apply(
+        candidates(&mut connection, &identity).await?,
+        |viewer| viewer.id,
+    )?))
 }
 
-#[utoipa::path(put, path = "/api/v1/auth/session/viewers", operation_id = "auth_choose_viewers", tag = "auth", request_body = ViewerSelection, responses((status = 200, body = crate::auth::Identity), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [], "csrf" = [])))]
+#[utoipa::path(
+    put,
+    path = "/sessions/viewers",
+    operation_id = "choose_session_viewers",
+    tag = "sessions",
+    summary = "Choose who is watching",
+    description = "Sets which profiles watch together on a shared device.",
+    request_body = ViewerSelection,
+    responses((status = 200, description = "OK", body = crate::auth::Identity)),
+    extensions(("x-pureportal" = json!({"mcp": "excluded", "area": "household", "reason": "Changes the caller's own device session"})))
+)]
 pub async fn choose(
     State(state): State<AppState>,
     headers: HeaderMap,

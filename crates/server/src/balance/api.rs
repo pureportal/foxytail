@@ -21,15 +21,18 @@ use std::{collections::HashSet, path::Path};
 use uuid::Uuid;
 
 #[derive(Serialize, Deserialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 #[serde(deny_unknown_fields)]
 pub struct BalanceSettings {
     pub enabled: bool,
     pub strategy: Strategy,
     pub tolerance_percent: u16,
     pub tolerance_gib: u32,
+    #[schema(max_items = 7)]
     pub days: Vec<u8>,
     pub start_minute: u16,
     pub duration_minutes: u16,
+    #[schema(max_length = 64)]
     pub timezone: String,
     pub run_limit_gib: Option<u32>,
     pub revision: i64,
@@ -63,6 +66,7 @@ pub enum RunOutcome {
 }
 
 #[derive(Serialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct BalanceRun {
     pub started_at: DateTime<Utc>,
     pub until: Option<DateTime<Utc>>,
@@ -84,6 +88,7 @@ pub enum MoveState {
 }
 
 #[derive(Serialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct BalanceMove {
     pub id: Uuid,
     pub library_id: Uuid,
@@ -99,6 +104,7 @@ pub struct BalanceMove {
 }
 
 #[derive(Serialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct BalanceFolder {
     pub id: Uuid,
     pub library_id: Uuid,
@@ -109,6 +115,7 @@ pub struct BalanceFolder {
 }
 
 #[derive(Serialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct BalanceDisk {
     pub mount: String,
     pub total_bytes: u64,
@@ -118,6 +125,7 @@ pub struct BalanceDisk {
 }
 
 #[derive(Serialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct StorageBalance {
     pub settings: BalanceSettings,
     pub next_run_at: Option<DateTime<Utc>>,
@@ -127,6 +135,7 @@ pub struct StorageBalance {
 }
 
 #[derive(Serialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct PlannedMove {
     pub library_id: Uuid,
     pub name: String,
@@ -136,6 +145,7 @@ pub struct PlannedMove {
 }
 
 #[derive(Serialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct BalancePlan {
     pub moves: Vec<PlannedMove>,
     pub count: u32,
@@ -187,7 +197,16 @@ fn parent(path: &str) -> String {
         .to_owned()
 }
 
-#[utoipa::path(get, path = "/api/v1/storage-balance", operation_id = "storage_balance", tag = "storage", responses((status = 200, body = StorageBalance), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [])))]
+#[utoipa::path(
+    get,
+    path = "/settings/storage-balance",
+    operation_id = "get_storage_balance",
+    tag = "storage",
+    summary = "Get storage balancing",
+    description = "Shows how media is spread over the server's disks and whether balancing runs.",
+    responses((status = 200, description = "OK", body = StorageBalance)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "server", "synonyms": ["disks", "spread", "free space"]})))
+)]
 pub async fn inspect(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -267,7 +286,16 @@ pub async fn inspect(
     }))
 }
 
-#[utoipa::path(get, path = "/api/v1/storage-balance/plan", operation_id = "storage_balance_plan", tag = "storage", responses((status = 200, body = BalancePlan), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [])))]
+#[utoipa::path(
+    get,
+    path = "/storage-balance-runs/plan",
+    operation_id = "preview_storage_balance",
+    tag = "storage",
+    summary = "Preview storage balancing",
+    description = "Lists the moves a balancing run would make, without moving anything.",
+    responses((status = 200, description = "OK", body = BalancePlan)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "server"})))
+)]
 pub async fn preview(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -329,7 +357,17 @@ fn valid(input: &BalanceSettings) -> bool {
             .is_none_or(|limit| (1..=1_000_000).contains(&limit))
 }
 
-#[utoipa::path(put, path = "/api/v1/storage-balance", operation_id = "storage_balance_update", tag = "storage", request_body = BalanceSettings, responses((status = 200, body = BalanceSettings), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [], "csrf" = [])))]
+#[utoipa::path(
+    put,
+    path = "/settings/storage-balance",
+    operation_id = "update_storage_balance",
+    tag = "storage",
+    summary = "Change storage balancing",
+    description = "Sets how media is spread over the server's disks. Administrators with approved settings access only.",
+    request_body = BalanceSettings,
+    responses((status = 200, description = "OK", body = BalanceSettings)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "server"})))
+)]
 pub async fn update(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -387,12 +425,21 @@ pub async fn update(
     Ok(Json(BalanceSettings::from(&settings)))
 }
 
-#[utoipa::path(post, path = "/api/v1/storage-balance/run", operation_id = "storage_balance_run", tag = "storage", responses((status = 204), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [], "csrf" = [])))]
+#[utoipa::path(
+    post,
+    path = "/storage-balance-runs/start",
+    operation_id = "start_storage_balance",
+    tag = "storage",
+    summary = "Start storage balancing",
+    description = "Starts moving media between disks as planned by `preview_storage_balance`. Administrators with approved settings access only.",
+    responses((status = 200, description = "OK", body = StorageBalance)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "server", "confirm": true})))
+)]
 pub async fn start(
     State(state): State<AppState>,
     headers: HeaderMap,
     entitlements: pureportal_billing::Entitlements,
-) -> ApiResult<StatusCode> {
+) -> ApiResult<Json<StorageBalance>> {
     auth::authenticate(&state, &headers)
         .await?
         .require_settings()?;
@@ -406,16 +453,28 @@ pub async fn start(
     wake(&state)
         .await
         .map_err(|_| ApiError(StatusCode::INTERNAL_SERVER_ERROR, "database_failure"))?;
-    Ok(StatusCode::NO_CONTENT)
+    inspect(State(state), headers).await
 }
 
-#[utoipa::path(post, path = "/api/v1/storage-balance/stop", operation_id = "storage_balance_stop", tag = "storage", responses((status = 204), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [], "csrf" = [])))]
-pub async fn stop(State(state): State<AppState>, headers: HeaderMap) -> ApiResult<StatusCode> {
+#[utoipa::path(
+    post,
+    path = "/storage-balance-runs/stop",
+    operation_id = "stop_storage_balance",
+    tag = "storage",
+    summary = "Stop storage balancing",
+    description = "Stops a running balancing after the current file. Administrators only.",
+    responses((status = 200, description = "OK", body = StorageBalance)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "server"})))
+)]
+pub async fn stop(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+) -> ApiResult<Json<StorageBalance>> {
     auth::authenticate(&state, &headers)
         .await?
         .require_settings()?;
     finish(&state, "stopped")
         .await
         .map_err(|_| ApiError(StatusCode::INTERNAL_SERVER_ERROR, "database_failure"))?;
-    Ok(StatusCode::NO_CONTENT)
+    inspect(State(state), headers).await
 }

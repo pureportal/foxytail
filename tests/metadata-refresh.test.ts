@@ -4,7 +4,7 @@ import { Api, ApiError } from "../packages/sdk/src/index.ts";
 import { MetadataRefresh } from "../packages/features/src/metadata-refresh.ts";
 
 const input = {
-  integration_id: "provider",
+  integrationId: "provider",
   reference: { entity: "movie", id: "42", locale: "en" },
 };
 const reply = (value: unknown, status = 200) => ({
@@ -12,18 +12,18 @@ const reply = (value: unknown, status = 200) => ({
   status,
   json: async () => value,
 });
-const ready = { state: "ready", result: { type: "metadata_refreshed", item_id: "film" } };
+const ready = { status: "completed", result: { type: "metadata_refreshed", itemId: "film" } };
 
 test("metadata refresh follows queued work and applies only a confirmed item result", async () => {
   let polls = 0;
   const api = new Api("", null, async (url, options) => {
-    if (url.endsWith("/refresh")) {
+    if (url.endsWith("/refresh-metadata")) {
       assert.equal(options.method, "POST");
       assert.deepEqual(JSON.parse(options.body as string), input);
       return reply({ id: "operation" }, 202);
     }
     polls++;
-    return reply(polls < 3 ? { state: polls === 1 ? "queued" : "running" } : ready);
+    return reply(polls < 3 ? { status: "working" } : ready);
   });
   const model = new MetadataRefresh(api, "film", async () => {});
   const pending = model.refresh(input);
@@ -40,7 +40,7 @@ test("cleared metadata scopes discard delayed starts and results", async () => {
   const api = new Api("", null, async (url) => {
     calls++;
     return new Promise<ReturnType<typeof reply>>((resolve) => {
-      if (url.endsWith("/refresh")) start = resolve;
+      if (url.endsWith("/refresh-metadata")) start = resolve;
       else finish = resolve;
     });
   });
@@ -63,12 +63,12 @@ test("cancel before the enqueue response cancels the accepted server operation",
   let start!: (value: ReturnType<typeof reply>) => void;
   let cancelled = false;
   const api = new Api("", null, async (url, options) => {
-    if (url.endsWith("/refresh"))
+    if (url.endsWith("/refresh-metadata"))
       return new Promise<ReturnType<typeof reply>>((resolve) => {
         start = resolve;
       });
     assert.equal(options.method, "DELETE");
-    assert(url.endsWith("/provider-operations/operation"));
+    assert(url.endsWith("/jobs/operation"));
     cancelled = true;
     return reply(null, 204);
   });
@@ -88,7 +88,7 @@ test("failed cancellation can be retried without starting duplicate provider wor
   let cancels = 0;
   let starts = 0;
   const api = new Api("", null, async (url, options) => {
-    if (url.endsWith("/refresh")) {
+    if (url.endsWith("/refresh-metadata")) {
       starts++;
       return reply({ id: "operation" }, 202);
     }
@@ -97,7 +97,7 @@ test("failed cancellation can be retried without starting duplicate provider wor
       if (cancels === 1) throw new Error("Connection lost");
       return reply(null, 204);
     }
-    return reply({ state: "running" });
+    return reply({ status: "working" });
   });
   const model = new MetadataRefresh(
     api,
@@ -121,32 +121,35 @@ test("failed cancellation can be retried without starting duplicate provider wor
 
 test("provider failures and mismatched item results release metadata controls", async () => {
   for (const result of [
-    { state: "failed", error_code: "provider_configuration_changed" },
-    { ...ready, result: { type: "metadata_refreshed", item_id: "another-film" } },
+    { status: "failed", error: { code: "unavailable", reason: "provider_configuration_changed" } },
+    { ...ready, result: { type: "metadata_refreshed", itemId: "another-film" } },
   ]) {
     const api = new Api("", null, async (url) =>
-      reply(url.endsWith("/refresh") ? { id: "operation" } : result),
+      reply(url.endsWith("/refresh-metadata") ? { id: "operation" } : result),
     );
     const model = new MetadataRefresh(api, "film");
     await assert.rejects(model.refresh(input), {
       code:
-        result.state === "failed" ? "provider_configuration_changed" : "invalid_provider_response",
+        result.status === "failed" ? "provider_configuration_changed" : "invalid_provider_response",
     });
     assert.deepEqual(model.getSnapshot(), { running: false, cancelling: false });
   }
 });
 
 test("cancellation racing a completed refresh reports the committed result only once", async () => {
-  for (const result of [ready, { state: "failed", error_code: "metadata_changed" }]) {
+  for (const result of [
+    ready,
+    { status: "failed", error: { code: "unavailable", reason: "metadata_changed" } },
+  ]) {
     let resume!: () => void;
     let cancelled = false;
     const api = new Api("", null, async (url, options) => {
-      if (url.endsWith("/refresh")) return reply({ id: "operation" }, 202);
+      if (url.endsWith("/refresh-metadata")) return reply({ id: "operation" }, 202);
       if (options.method === "DELETE") {
         cancelled = true;
-        return reply({ error: "operation_finished" }, 409);
+        return reply({ code: "operation_finished" }, 409);
       }
-      return reply(cancelled ? result : { state: "running" });
+      return reply(cancelled ? result : { status: "working" });
     });
     const model = new MetadataRefresh(
       api,
@@ -158,7 +161,7 @@ test("cancellation racing a completed refresh reports the committed result only 
     );
     const refreshing = model.refresh(input);
     while (!resume) await new Promise((resolve) => setTimeout(resolve, 0));
-    if (result.state === "ready") assert.equal(await model.cancel(), true);
+    if (result.status === "completed") assert.equal(await model.cancel(), true);
     else
       await assert.rejects(
         model.cancel(),

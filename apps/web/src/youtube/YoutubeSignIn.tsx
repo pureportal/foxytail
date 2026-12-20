@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
 import QRCode from "qrcode";
 import {
-  youtube_cancel_sign_in,
-  youtube_sign_in,
-  youtube_sign_in_poll,
+  cancel_youtube_sign_in,
+  start_youtube_sign_in,
+  poll_youtube_sign_in,
   type Api,
 } from "@foxytail/sdk";
 import type { YoutubeAccount } from "@foxytail/contracts";
@@ -39,22 +39,22 @@ export function YoutubeSignIn({
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
-  const pending = account.sign_in;
+  const pending = account.signIn;
   const qr = useQrCode(pending?.url);
   useEffect(() => {
     if (!pending) return;
     let active = true;
     const timer = window.setTimeout(
       () =>
-        void youtube_sign_in_poll(api).then(
+        void poll_youtube_sign_in(api).then(
           (next) => active && onChange(next),
           (failure: unknown) => {
             if (!active) return;
             setError(message(failure));
-            onChange({ ...account, sign_in: null });
+            onChange({ ...account, signIn: null });
           },
         ),
-      Math.max(2, pending.interval_seconds) * 1000,
+      Math.max(2, pending.intervalSeconds) * 1000,
     );
     return () => {
       active = false;
@@ -65,7 +65,7 @@ export function YoutubeSignIn({
     setBusy(true);
     setError("");
     try {
-      onChange(await youtube_sign_in(api));
+      onChange(await start_youtube_sign_in(api));
     } catch (failure) {
       setError(message(failure));
     } finally {
@@ -121,8 +121,8 @@ export function YoutubeSignIn({
           <button
             type="button"
             onClick={() =>
-              void youtube_cancel_sign_in(api).then(
-                () => onChange({ ...account, sign_in: null }),
+              void cancel_youtube_sign_in(api).then(
+                () => onChange({ ...account, signIn: null }),
                 (failure: unknown) => setError(message(failure)),
               )
             }

@@ -43,7 +43,6 @@ pub(crate) async fn stored(
     }
 }
 
-#[utoipa::path(get, path = "/api/v1/artwork/{kind}/{id}", operation_id = "artwork_get", tag = "catalog", params(("kind" = models::ArtworkKind, Path), ("id" = Uuid, Path), models::ArtworkQuery), responses((status = 200, content_type = "image/jpeg", body = Vec<u8>), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [])))]
 pub async fn get(
     State(state): State<AppState>,
     headers: HeaderMap,

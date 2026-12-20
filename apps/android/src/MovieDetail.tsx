@@ -100,7 +100,7 @@ function VersionCard({
         {mediaFormats(version.tracks).map((format) => (
           <Badge key={format} label={format} />
         ))}
-        {version.extra_type && <Badge label={extraTypes[version.extra_type]} />}
+        {version.extraType && <Badge label={extraTypes[version.extraType]} />}
         {!version.available && <Badge label="Unavailable" />}
       </View>
       {facts.length > 0 && <Text style={styles.text}>{facts.join(" · ")}</Text>}
@@ -176,7 +176,7 @@ export function MovieDetail({
   const styles = useStyles();
   const [chapterVersion, setChapterVersion] = useState<MovieVersion | null>(null);
   const [editing, setEditing] = useState(false);
-  const editableItem = state.versions.find((version) => !version.extra_type)?.item;
+  const editableItem = state.versions.find((version) => !version.extraType)?.item;
   const [resolution, setResolution] = useState<number | null>(null);
   useBack(back.action);
   const selected = state.selected!;
@@ -194,7 +194,7 @@ export function MovieDetail({
   const chosenResolution =
     resolution !== null && resolutions.includes(resolution) ? resolution : (resolutions[0] ?? null);
   const editionVersions = state.versions.filter(
-    (version) => !version.extra_type && version.edition_id === state.edition && version.available,
+    (version) => !version.extraType && version.editionId === state.edition && version.available,
   );
   const chosenVersion =
     resolutions.length > 1
@@ -206,20 +206,20 @@ export function MovieDetail({
   const start: Start = (version, resume = true, position) =>
     void run(() =>
       play(movie.id, {
-        edition_id: version?.extra_type ? null : state.edition,
-        file_id: version?.file_id ?? null,
-        expected_fingerprint: version?.fingerprint ?? null,
+        editionId: version?.extraType ? null : state.edition,
+        fileId: version?.fileId ?? null,
+        expectedFingerprint: version?.fingerprint ?? null,
         resume,
-        start_at: position ?? null,
+        startPosition: position ?? null,
       }),
     );
   const versions = (rows: MovieVersion[]) =>
     rows.map((version) => (
       <VersionCard
-        key={version.file_id}
+        key={version.fileId}
         version={version}
         disabled={disabled}
-        resume={resumes(version.edition_id)}
+        resume={resumes(version.editionId)}
         start={start}
         chapters={() => setChapterVersion(version)}
         onDelete={
@@ -233,7 +233,7 @@ export function MovieDetail({
                     {
                       text: "Delete",
                       style: "destructive",
-                      onPress: () => void run(() => model.deleteFile(version.file_id)),
+                      onPress: () => void run(() => model.deleteFile(version.fileId)),
                     },
                   ],
                 )
@@ -277,7 +277,7 @@ export function MovieDetail({
         {overview !== "" && <HeroOverview text={overview} />}
         <KeyCrew details={details} browse={browse} />
         <RememberedLanguages api={api} title={{ kind: "movie", id: movie.id }} run={run} />
-        {movie.available_count === 0 && <Text style={styles.muted}>Not on disk</Text>}
+        {movie.availableCount === 0 && <Text style={styles.muted}>Not on disk</Text>}
         {selected.editions.length > 1 && (
           <View style={styles.row}>
             {selected.editions.map((item) => (
@@ -311,14 +311,14 @@ export function MovieDetail({
               preferredFocus
               icon="play"
               title={edition.resume?.position ? "Resume movie" : "Play movie"}
-              disabled={disabled || !edition.available_count}
+              disabled={disabled || !edition.availableCount}
               action={() => start(chosenVersion)}
             />
           )}
           {offlineVersion && !movie.protected && (
             <DownloadAction
               items={[offlineVersion.item.id]}
-              fileId={offlineVersion.file_id}
+              fileId={offlineVersion.fileId}
               title={movie.title}
               compact
             />
@@ -340,7 +340,7 @@ export function MovieDetail({
         </View>
       </MediaHero>
       <TitleCast api={api} details={details} browse={browse} />
-      <TitleFranchises api={api} run={run} filter={{ movie_id: movie.id }} open={openFranchise} />
+      <TitleFranchises api={api} run={run} filter={{ movieId: movie.id }} open={openFranchise} />
       {state.versions.length > 0 && (
         <TitleSection title={state.versions.length > 1 ? "Versions" : "File"}>
           {versions(state.versions)}
@@ -361,7 +361,7 @@ export function MovieDetail({
           )}
         </TitleSection>
       )}
-      {selected.extra_count > 0 && (
+      {selected.extraCount > 0 && (
         <TitleSection title="Extras">
           {versions(state.extras)}
           {state.extraCursor && (

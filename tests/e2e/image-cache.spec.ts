@@ -35,11 +35,11 @@ test("artwork is kept in the browser and reused after a reload", async ({ page }
 test("Settings show artwork updates and change the interval", async ({ page }) => {
   const unhandled = await designFixture(page);
   const saved: unknown[] = [];
-  await page.route("**/api/v1/server/artwork-refresh", async (route) => {
+  await page.route("**/api/v1/settings/artwork-refresh", async (route) => {
     if (route.request().method() !== "PUT") return route.fallback();
     saved.push(route.request().postDataJSON());
     await route.fulfill({
-      json: { policy: { interval_days: 7, revision: 2 }, refreshing: 12, due: 5, kept: 1 },
+      json: { policy: { intervalDays: 7, revision: 2 }, refreshing: 12, due: 5, kept: 1 },
     });
   });
   await page.goto("/settings/metadata");
@@ -47,6 +47,6 @@ test("Settings show artwork updates and change the interval", async ({ page }) =
   await expect(section.getByText("Due for update")).toBeVisible();
   await section.getByRole("combobox", { name: "Update provider artwork" }).selectOption("7");
   await expect(section.getByRole("combobox", { name: "Update provider artwork" })).toHaveValue("7");
-  expect(saved).toEqual([{ interval_days: 7, revision: 1 }]);
+  expect(saved).toEqual([{ intervalDays: 7, revision: 1 }]);
   expect(unhandled).toEqual([]);
 });

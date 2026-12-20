@@ -14,12 +14,12 @@ const request = (change: Partial<MediaRequest> = {}) =>
     kind: "movie",
     status: "monitoring",
     reason: null,
-    submission_pending: false,
-    automatic_acquisition: true,
-    release: { date: "2007-05-01", home_date: "2007-09-01" },
+    submissionPending: false,
+    automaticAcquisition: true,
+    release: { date: "2007-05-01", homeDate: "2007-09-01" },
     activity: {
       searching: false,
-      last_search: {
+      lastSearch: {
         found: 5,
         usable: 0,
         rejected: 5,
@@ -32,7 +32,7 @@ const request = (change: Partial<MediaRequest> = {}) =>
 const searched = (usable: number) =>
   ({
     searching: false,
-    last_search: { found: 5, usable, rejected: 5 - usable, reason: null },
+    lastSearch: { found: 5, usable, rejected: 5 - usable, reason: null },
   }) as unknown as MediaRequest["activity"];
 
 test("a release choice is offered once automatic search found nothing usable", () => {
@@ -41,7 +41,7 @@ test("a release choice is offered once automatic search found nothing usable", (
   assert.equal(
     offersReleaseChoice(
       request({
-        activity: { ...searched(2)!, monitor_error: "automatic_identity_review" },
+        activity: { ...searched(2)!, monitorError: "automatic_identity_review" },
       }),
       now,
     ),
@@ -59,13 +59,13 @@ test("a release choice is offered once automatic search found nothing usable", (
 
 test("a release choice is always offered when nothing downloads automatically", () => {
   const manual = {
-    automatic_acquisition: false,
+    automaticAcquisition: false,
     activity: { ...searched(2)!, searching: true },
   };
   assert.equal(offersReleaseChoice(request(manual), now), true);
   assert.equal(
     offersReleaseChoice(
-      request({ ...manual, release: { date: "2027-01-16", home_date: null } }),
+      request({ ...manual, release: { date: "2027-01-16", homeDate: null } }),
       now,
     ),
     true,
@@ -89,23 +89,23 @@ test("no release choice while automation is still working or nothing can be chos
     offersReleaseChoice(request({ activity: { ...searched(0)!, searching: true } }), now),
     false,
   );
-  assert.equal(offersReleaseChoice(request({ submission_pending: true }), now), false);
+  assert.equal(offersReleaseChoice(request({ submissionPending: true }), now), false);
   assert.equal(offersReleaseChoice(request({ status: "downloading" }), now), false);
   assert.equal(
-    offersReleaseChoice(request({ release: { date: "2027-01-16", home_date: null } }), now),
+    offersReleaseChoice(request({ release: { date: "2027-01-16", homeDate: null } }), now),
     false,
   );
 });
 
 test("release searches stay selectable for a day", () => {
-  const search = (expires_at: string) =>
+  const search = (expiresAt: string) =>
     ({
       id: "s",
-      indexer_id: "i",
+      indexerId: "i",
       total: 1,
       loaded: 1,
-      next_offset: null,
-      expires_at,
+      nextOffset: null,
+      expiresAt,
     }) as const;
   assert.equal(releaseSearchFresh(search("2026-12-01T13:00:00Z"), now.getTime()), true);
   assert.equal(releaseSearchFresh(search("2026-12-01T11:00:00Z"), now.getTime()), false);

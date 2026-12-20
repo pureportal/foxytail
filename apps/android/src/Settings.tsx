@@ -275,18 +275,16 @@ export function Settings({
     setOpened(next);
     setPage(next);
   };
-  const approved = identity.shared
-    ? identity.device_settings === "open"
-    : identity.settings_approved;
+  const approved = identity.shared ? identity.deviceSettings === "open" : identity.settingsApproved;
   useBack(back, approved && page !== null);
   useEffect(() => {
-    if (!identity.settings_until) return;
+    if (!identity.settingsUntil) return;
     const timer = setTimeout(
       () => void run(expire),
-      Math.max(0, Date.parse(identity.settings_until) - Date.parse(identity.server_time)),
+      Math.max(0, Date.parse(identity.settingsUntil) - Date.parse(identity.serverTime)),
     );
     return () => clearTimeout(timer);
-  }, [identity.settings_until, identity.server_time, expire, run]);
+  }, [identity.settingsUntil, identity.serverTime, expire, run]);
   return (
     <AdvancedSettingsProvider value={advanced}>
       <View style={{ flex: 1, minHeight: 0 }}>

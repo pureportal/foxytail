@@ -5,7 +5,7 @@ import {
   Api,
   validateOrigin,
   serverConnectionFromQr,
-  catalog_items,
+  search_library,
 } from "../packages/sdk/src/index.ts";
 
 const reactNativeStub = "data:text/javascript,export const NativeModules = {};";
@@ -53,7 +53,7 @@ test("Android URL parsing preserves scope and normalizes server identities", asy
   ])
     await assert.rejects(api.request(path), /Invalid API path/);
   assert.equal(requests.length, 0);
-  await catalog_items(api, { query: "Björk & 東京", limit: 20 });
+  await search_library(api, { query: "Björk & 東京", limit: 20 });
   const request = new URL(requests[0]);
   assert.equal(request.origin, "https://media.example");
   assert.equal(request.searchParams.get("query"), "Björk & 東京");

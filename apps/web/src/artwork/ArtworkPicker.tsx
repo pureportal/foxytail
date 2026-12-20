@@ -50,7 +50,7 @@ function Slot({
 }) {
   const input = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
-  const shown = variant === "backdrop" ? artwork?.backdrop_fingerprint : artwork?.fingerprint;
+  const shown = variant === "backdrop" ? artwork?.backdropFingerprint : artwork?.fingerprint;
   const drop = (event: DragEvent) => {
     event.preventDefault();
     setDragging(false);
@@ -233,7 +233,7 @@ export function ArtworkPicker({
   const [candidates, setCandidates] = useState<ArtworkCandidates | null>(null);
   const [busy, setBusy] = useState<ArtworkVariant | null>(null);
   const [choosing, setChoosing] = useState<string | null>(null);
-  const sourceKey = source ? `${source.integration_id}:${source.reference.id}` : "";
+  const sourceKey = source ? `${source.integrationId}:${source.reference.id}` : "";
   useEffect(() => {
     setCandidates(null);
     setBrowsing(null);

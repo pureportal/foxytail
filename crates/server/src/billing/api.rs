@@ -55,13 +55,15 @@ impl OfferChannel {
 }
 
 #[derive(Deserialize, IntoParams)]
-#[into_params(parameter_in = Query)]
+#[into_params(rename_all = "camelCase", parameter_in = Query)]
 pub struct PlanQuery {
     #[serde(default)]
+    #[param(inline)]
     channel: OfferChannel,
 }
 
 #[derive(Serialize, ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct PlanOffer {
     pub offer_id: String,
     pub plan: String,
@@ -72,6 +74,7 @@ pub struct PlanOffer {
 }
 
 #[derive(Serialize, ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct Plan {
     pub plan: String,
     pub entitlements: Vec<String>,
@@ -83,13 +86,16 @@ pub struct Plan {
 }
 
 #[derive(Deserialize, ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct CheckoutInput {
+    #[schema(max_length = 200)]
     offer_id: String,
     #[serde(default)]
     channel: PurchaseChannel,
 }
 
 #[derive(Serialize, ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct Checkout {
     id: String,
     url: String,
@@ -97,22 +103,27 @@ pub struct Checkout {
 }
 
 #[derive(Serialize, ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct CheckoutProgress {
     status: String,
     plan: Plan,
 }
 
 #[derive(Serialize, ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct RestoreLink {
     url: String,
 }
 
 #[derive(Deserialize, ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct PlayPurchaseInput {
+    #[schema(max_length = 200)]
     offer_id: Option<String>,
 }
 
 #[derive(Serialize, ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct PlayPurchaseIds {
     obfuscated_account_id: String,
     obfuscated_profile_id: String,
@@ -120,7 +131,9 @@ pub struct PlayPurchaseIds {
 }
 
 #[derive(Deserialize, ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct LicenceFileInput {
+    #[schema(max_length = 65536)]
     licence: String,
 }
 
@@ -184,7 +197,17 @@ fn intent_status(status: IntentStatus) -> String {
     .to_owned()
 }
 
-#[utoipa::path(get, path = "/api/v1/plan", operation_id = "plan", tag = "plan", params(PlanQuery), responses((status = 200, body = Plan), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [])))]
+#[utoipa::path(
+    get,
+    path = "/plans/current",
+    operation_id = "get_plan",
+    tag = "plan",
+    summary = "Get the server's plan",
+    description = "Shows the server's Foxytail plan, its features and when it renews.",
+    params(PlanQuery),
+    responses((status = 200, description = "OK", body = Plan)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "server", "synonyms": ["subscription", "licence", "plus"]})))
+)]
 pub async fn inspect(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -195,7 +218,17 @@ pub async fn inspect(
     Ok(Json(plan(&state.licence, current, query.channel.channel())))
 }
 
-#[utoipa::path(post, path = "/api/v1/plan/refresh", operation_id = "plan_refresh", tag = "plan", params(PlanQuery), responses((status = 200, body = Plan), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [], "csrf" = [])))]
+#[utoipa::path(
+    post,
+    path = "/plans/refresh",
+    operation_id = "refresh_plan",
+    tag = "plan",
+    summary = "Refresh the server's plan",
+    description = "Checks the PurePortal account for plan changes now instead of waiting for the next check.",
+    params(PlanQuery),
+    responses((status = 200, description = "OK", body = Plan)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "server", "openWorld": true})))
+)]
 pub async fn refresh(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -208,12 +241,22 @@ pub async fn refresh(
     Ok(Json(plan(&state.licence, current, query.channel.channel())))
 }
 
-#[utoipa::path(post, path = "/api/v1/plan/checkouts", operation_id = "plan_checkout", tag = "plan", request_body = CheckoutInput, responses((status = 200, body = Checkout), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [], "csrf" = [])))]
+#[utoipa::path(
+    post,
+    path = "/plan-checkouts",
+    operation_id = "create_plan_checkout",
+    tag = "plan",
+    summary = "Start buying a plan",
+    description = "Starts a checkout for a Foxytail plan and returns the payment page.",
+    request_body = CheckoutInput,
+    responses((status = 201, description = "Created", body = Checkout)),
+    extensions(("x-pureportal" = json!({"mcp": "excluded", "area": "server", "reason": "Purchases happen in the app"})))
+)]
 pub async fn checkout(
     State(state): State<AppState>,
     headers: HeaderMap,
     Json(input): Json<CheckoutInput>,
-) -> ApiResult<Json<Checkout>> {
+) -> ApiResult<axum::response::Response> {
     auth::authenticate(&state, &headers)
         .await?
         .require_admin()?;
@@ -229,14 +272,27 @@ pub async fn checkout(
                 .await
         })
         .await?;
-    Ok(Json(Checkout {
-        id: intent.id,
-        url: intent.url,
-        status: intent_status(intent.status),
-    }))
+    Ok(crate::api::created(
+        format!("/api/v1/plan-checkouts/{}", intent.id),
+        Checkout {
+            id: intent.id,
+            url: intent.url,
+            status: intent_status(intent.status),
+        },
+    ))
 }
 
-#[utoipa::path(get, path = "/api/v1/plan/checkouts/{id}", operation_id = "plan_checkout_progress", tag = "plan", params(("id" = String, Path), PlanQuery), responses((status = 200, body = CheckoutProgress), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [])))]
+#[utoipa::path(
+    get,
+    path = "/plan-checkouts/{id}",
+    operation_id = "get_plan_checkout",
+    tag = "plan",
+    summary = "Get a plan checkout",
+    description = "Shows whether a plan checkout is paid.",
+    params(("id" = String, Path, max_length = 100), PlanQuery),
+    responses((status = 200, description = "OK", body = CheckoutProgress)),
+    extensions(("x-pureportal" = json!({"mcp": "excluded", "area": "server", "reason": "Purchases happen in the app"})))
+)]
 pub async fn checkout_progress(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -261,7 +317,16 @@ pub async fn checkout_progress(
     }))
 }
 
-#[utoipa::path(post, path = "/api/v1/plan/restore", operation_id = "plan_restore", tag = "plan", responses((status = 200, body = RestoreLink), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [], "csrf" = [])))]
+#[utoipa::path(
+    post,
+    path = "/plans/restore",
+    operation_id = "restore_plan",
+    tag = "plan",
+    summary = "Restore a purchased plan",
+    description = "Returns a link that restores a plan bought on another server.",
+    responses((status = 200, description = "OK", body = RestoreLink)),
+    extensions(("x-pureportal" = json!({"mcp": "excluded", "area": "server", "reason": "Purchases happen in the app"})))
+)]
 pub async fn restore(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -274,7 +339,17 @@ pub async fn restore(
     Ok(Json(RestoreLink { url: link.url }))
 }
 
-#[utoipa::path(post, path = "/api/v1/plan/play-purchase-ids", operation_id = "plan_play_purchase_ids", tag = "plan", request_body = PlayPurchaseInput, responses((status = 200, body = PlayPurchaseIds), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [], "csrf" = [])))]
+#[utoipa::path(
+    post,
+    path = "/play-purchases",
+    operation_id = "create_play_purchase",
+    tag = "plan",
+    summary = "Prepare a Google Play purchase",
+    description = "Returns the identifiers a Google Play purchase of a plan needs.",
+    request_body = PlayPurchaseInput,
+    responses((status = 200, description = "OK", body = PlayPurchaseIds)),
+    extensions(("x-pureportal" = json!({"mcp": "excluded", "area": "server", "reason": "Purchases happen in the app"})))
+)]
 pub async fn play_purchase_ids(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -302,7 +377,18 @@ pub async fn play_purchase_ids(
     }))
 }
 
-#[utoipa::path(put, path = "/api/v1/plan/licence-file", operation_id = "plan_import_licence", tag = "plan", request_body = LicenceFileInput, responses((status = 200, body = Plan), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [], "csrf" = [])))]
+#[utoipa::path(
+    post,
+    path = "/licences/import",
+    operation_id = "import_licence",
+    tag = "plan",
+    summary = "Import a licence file",
+    description = "Activates a plan from a licence file for servers without internet access.",
+    params(PlanQuery),
+    request_body = LicenceFileInput,
+    responses((status = 200, description = "OK", body = Plan)),
+    extensions(("x-pureportal" = json!({"mcp": "excluded", "area": "server", "reason": "Licence files come from the user's account download"})))
+)]
 pub async fn import_licence(
     State(state): State<AppState>,
     headers: HeaderMap,

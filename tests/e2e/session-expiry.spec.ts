@@ -22,7 +22,7 @@ async function signIn(page: Page) {
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   expect((await signedIn).status()).toBe(200);
   await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
-  return (await page.request.get("/api/v1/auth/me")).json();
+  return (await page.request.get("/api/v1/me")).json();
 }
 
 test("server sign-out clears playing audio and OS media metadata", async ({ page }) => {
@@ -71,7 +71,7 @@ for (const change of ["session expires", "PIN resets"] as const) {
     const pin = String(randomInt(10_000_000, 100_000_000));
     expect(
       (
-        await page.request.put("/api/v1/protected/pin", {
+        await page.request.put("/api/v1/settings/protected-pin", {
           headers,
           data: { pin },
         })
@@ -93,9 +93,9 @@ for (const change of ["session expires", "PIN resets"] as const) {
     const library = (
       (await (await page.request.get("/api/v1/libraries")).json()) as {
         id: string;
-        parent_id?: string | null;
+        parentId?: string | null;
       }[]
-    ).find((entry) => entry.parent_id === parent.id)!;
+    ).find((entry) => entry.parentId === parent.id)!;
     try {
       await page.getByRole("button", { name: "Unlock protected libraries", exact: true }).click();
       await page.getByLabel("PIN", { exact: true }).fill(pin);
@@ -106,7 +106,7 @@ for (const change of ["session expires", "PIN resets"] as const) {
       await expect
         .poll(
           async () =>
-            (await (await page.request.get(`/api/v1/movies?library_id=${library.id}`)).json()).items
+            (await (await page.request.get(`/api/v1/movies?libraryId=${library.id}`)).json()).items
               .length,
           { timeout: 30000 },
         )
@@ -129,13 +129,13 @@ for (const change of ["session expires", "PIN resets"] as const) {
       } else {
         expect(
           (
-            await page.request.put("/api/v1/protected/pin", {
+            await page.request.put("/api/v1/settings/protected-pin", {
               headers,
               data: { pin },
             })
           ).status(),
         ).toBe(204);
-        const relocked = await page.request.get("/api/v1/auth/me");
+        const relocked = await page.request.get("/api/v1/me");
         expect(relocked.status()).toBe(200);
         const relockedIdentity = await relocked.json();
         expect(relockedIdentity.unlocked).toBe(false);
@@ -150,8 +150,8 @@ for (const change of ["session expires", "PIN resets"] as const) {
       else {
         await page.reload();
         await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
-        expect((await (await page.request.get("/api/v1/auth/me")).json()).session_id).toBe(
-          identity.session_id,
+        expect((await (await page.request.get("/api/v1/me")).json()).sessionId).toBe(
+          identity.sessionId,
         );
       }
       await expect(
@@ -202,7 +202,7 @@ test.describe("phone", () => {
     await pin.fill("2468");
     const saved = page.waitForResponse(
       (response) =>
-        response.url().endsWith("/protected/pin") && response.request().method() === "PUT",
+        response.url().endsWith("/settings/protected-pin") && response.request().method() === "PUT",
     );
     await page.getByRole("button", { name: "Save PIN", exact: true }).click();
     expect((await saved).status()).toBe(204);
@@ -221,6 +221,6 @@ test.describe("phone", () => {
     await expect(
       page.getByRole("button", { name: "Hide protected libraries", exact: true }),
     ).toBeVisible();
-    expect((await (await page.request.get("/api/v1/auth/me")).json()).unlocked).toBe(true);
+    expect((await (await page.request.get("/api/v1/me")).json()).unlocked).toBe(true);
   });
 });

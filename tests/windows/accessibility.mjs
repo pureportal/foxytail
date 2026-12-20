@@ -60,7 +60,7 @@ try {
         );
         assert(pending.rows.length <= 1);
         if (pending.rows[0]) {
-          await api("/api/v1/auth/device/approve", "POST", {
+          await api("/api/v1/device-pairings/approve", "POST", {
             user_code: pending.rows[0].user_code,
             administration: false,
           });

@@ -1,5 +1,5 @@
 import { useRef } from "react";
-import { ApiError, type Api } from "@foxytail/sdk";
+import { ApiError, get_item, report_playback_progress, type Api } from "@foxytail/sdk";
 import type { ClientTelemetry, Item } from "@foxytail/contracts";
 
 const SILENT_FAILURES = 2;
@@ -34,9 +34,9 @@ export function usePlaybackProgress({
   async function post(state: ProgressSnapshot & { position: number; duration: number }) {
     if (sequence.current.session !== state.session)
       sequence.current = { session: state.session, value: 0 };
-    const result = await api.request<{ revision: number }>(
-      `/api/v1/playback/sessions/${state.session}/progress`,
-      "POST",
+    const result = await report_playback_progress(
+      api,
+      { id: state.session },
       {
         position: state.position,
         duration: state.duration,
@@ -68,7 +68,7 @@ export function usePlaybackProgress({
       await post(progress);
     } catch (error) {
       if (!advanced || !(error instanceof ApiError) || error.code !== "stale_revision") throw error;
-      revision.current = (await api.request<Item>(`/api/v1/items/${item.id}`)).revision ?? 0;
+      revision.current = (await get_item(api, { id: item.id })).revision ?? 0;
       await post(progress);
     }
     saved.current = { session: state.session, position: state.position };

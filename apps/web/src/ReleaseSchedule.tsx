@@ -125,9 +125,9 @@ export function ReleaseSchedule({
         {state.saving ? "Saving schedule…" : "Save search schedule"}
       </button>
       {state.monitor?.enabled && (
-        <p>Next search: {new Date(state.monitor.next_search_at).toLocaleString()}</p>
+        <p>Next search: {new Date(state.monitor.nextSearchAt).toLocaleString()}</p>
       )}
-      {state.monitor?.last_error && <p>{message(new ApiError(state.monitor.last_error, 502))}</p>}
+      {state.monitor?.lastError && <p>{message(new ApiError(state.monitor.lastError, 502))}</p>}
     </details>
   );
 }

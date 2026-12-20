@@ -12,13 +12,13 @@ test("scheduled release searches persist preferences and respect future starts a
     await enterCredentials(page);
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
-    const identity = await (await page.request.get("/api/v1/auth/me")).json();
+    const identity = await (await page.request.get("/api/v1/me")).json();
     const create = await page.request.post("/api/v1/integrations", {
       headers: { "X-CSRF-Token": identity.csrf },
       data: {
         kind: "newznab",
         name: "Scheduled indexer",
-        base_url: indexer.url,
+        baseUrl: indexer.url,
         secret: indexer.secret,
       },
     });

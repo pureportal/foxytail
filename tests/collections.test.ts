@@ -20,17 +20,17 @@ function api(request: (path: string, method?: string, body?: unknown) => Promise
 const collection = (id: string, revision = 3) => ({
   id,
   name: id,
-  library_id: "library",
+  libraryId: "library",
   revision,
   protected: false,
-  entry_count: 1,
+  entryCount: 1,
 });
 const page = (id: string) => ({
   collection: collection(id),
   items: [
     { id: "entry", position: 0, choice: { target: { type: "item", id: "item" }, title: id } },
   ],
-  next_cursor: null,
+  nextCursor: null,
 });
 
 test("collection selection and profile clear reject delayed data and stale mutation results", async () => {
@@ -44,7 +44,7 @@ test("collection selection and profile clear reject delayed data and stale mutat
       if (path === "/api/v1/collections/old/entries") return held.promise;
       if (path.endsWith("/entries")) return page("new");
       if (path === "/api/v1/libraries") return [];
-      return { items: [], next_cursor: null };
+      return { items: [], nextCursor: null };
     }),
   );
   const selecting = model.select("old");
@@ -70,7 +70,7 @@ test("watchlist filters and choice kinds are sent with every page request", asyn
     api(async (path) => {
       paths.push(path);
       if (path === "/api/v1/libraries") return [];
-      return { items: [], next_cursor: path.includes("cursor=") ? null : "next" };
+      return { items: [], nextCursor: path.includes("cursor=") ? null : "next" };
     }),
   );
   await model.refresh();
@@ -80,7 +80,7 @@ test("watchlist filters and choice kinds are sent with every page request", asyn
   await model.more("choices");
   assert.ok(
     paths.includes(
-      "/api/v1/watchlist?kind=series&query=Show&available=true&sort=title&cursor=next",
+      "/api/v1/watchlist-items?kind=series&query=Show&available=true&sort=title&cursor=next",
     ),
   );
   assert.ok(paths.includes("/api/v1/collections/choices?kind=music&query=Alpha&cursor=next"));
@@ -93,8 +93,8 @@ test("entry pagination pins the revision and surfaces a concurrent edit", async 
     api(async (path) => {
       paths.push(path);
       if (path.includes("cursor=")) throw new Error("collection_changed");
-      if (path.endsWith("/entries")) return { ...page("saved"), next_cursor: "entry" };
-      return { items: [], next_cursor: null };
+      if (path.endsWith("/entries")) return { ...page("saved"), nextCursor: "entry" };
+      return { items: [], nextCursor: null };
     }),
   );
   await model.select("saved");
@@ -108,7 +108,7 @@ test("watchlist writes update visible choices and never publish an obsolete prof
   const choice: CollectionChoice = {
     target: { type: "series", id: "show" },
     title: "Show",
-    library_id: "library",
+    libraryId: "library",
     protected: false,
     available: false,
     kind: "series",
@@ -118,14 +118,14 @@ test("watchlist writes update visible choices and never publish an obsolete prof
   const writes: unknown[] = [];
   const model = new Collections(
     api(async (path, method, body) => {
-      if (method === "PUT") {
+      if (method === "POST") {
         writes.push(body);
         if (holding) return held.promise;
         return undefined;
       }
       if (path.startsWith("/api/v1/collections/choices"))
-        return { items: [choice], next_cursor: null };
-      return { items: [], next_cursor: null };
+        return { items: [choice], nextCursor: null };
+      return { items: [], nextCursor: null };
     }),
   );
   await model.search("");
@@ -153,17 +153,17 @@ test("collection mutations send the selected revision and refresh the edited ent
       }
       if (path.endsWith("/entries"))
         return { ...page("saved"), collection: collection("saved", revision) };
-      return { items: [], next_cursor: null };
+      return { items: [], nextCursor: null };
     }),
   );
   await model.select("saved");
   const selections: (string | undefined)[] = [];
   const unsubscribe = model.subscribe(() => selections.push(model.getSnapshot().selected?.id));
-  await model.edit({ type: "remove", entry_id: "entry" });
+  await model.edit({ type: "remove", entryId: "entry" });
   unsubscribe();
   assert.ok(selections.length > 0);
   assert.ok(selections.every((id) => id === "saved"));
-  assert.deepEqual(writes, [{ revision: 3, action: { type: "remove", entry_id: "entry" } }]);
+  assert.deepEqual(writes, [{ revision: 3, action: { type: "remove", entryId: "entry" } }]);
   assert.equal(model.getSnapshot().selected?.revision, 4);
   assert.equal(model.getSnapshot().busy, false);
 });
@@ -180,11 +180,11 @@ test("an edited collection reports a failed follow-up read rather than silently 
         if (fail) throw new Error("Reload failed");
         return page("saved");
       }
-      return { items: [], next_cursor: null };
+      return { items: [], nextCursor: null };
     }),
   );
   await model.select("saved");
-  await assert.rejects(model.edit({ type: "remove", entry_id: "entry" }), /Reload failed/);
+  await assert.rejects(model.edit({ type: "remove", entryId: "entry" }), /Reload failed/);
   assert.equal(model.getSnapshot().selected?.id, "saved");
   assert.equal(model.getSnapshot().entries.length, 1);
   assert.equal(model.getSnapshot().busy, false);

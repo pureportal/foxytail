@@ -1,7 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import type { PlaybackSession } from "@foxytail/contracts";
 export async function loadNativePlayer(origin: string, session: PlaybackSession) {
-  await invoke("load_player", { origin, mediaUrl: session.media_url });
+  await invoke("load_player", { origin, mediaUrl: session.mediaUrl });
 }
 export async function controlNativePlayer(action: "play" | "pause" | "stop", position?: number) {
   await invoke("control_player", { action, position });

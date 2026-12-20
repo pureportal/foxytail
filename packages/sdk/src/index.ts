@@ -6,6 +6,7 @@ import {
   type DeviceCredentialVault,
 } from "./device-credentials.ts";
 import { oauthRequest, type OAuthClient } from "./oauth.ts";
+import { allPages } from "./pages.ts";
 import { validateOrigin, serverDescriptor } from "./server-origin.ts";
 export { validateOrigin } from "./server-origin.ts";
 export { ApiError } from "./errors.ts";
@@ -13,16 +14,18 @@ export * from "./device-credentials.ts";
 export * from "./oauth.ts";
 export * from "./server-discovery.ts";
 import {
-  auth_approve_settings,
-  auth_choose_viewers,
-  auth_lock,
-  auth_lock_session,
-  auth_me,
-  auth_resume_session,
-  auth_session_viewers,
-  auth_update_me,
+  approve_settings,
+  choose_session_viewers,
+  lock_protected_content,
+  lock_session,
+  get_me,
+  resume_session,
+  list_session_viewers,
+  update_me,
 } from "./generated-api.ts";
 export * from "./generated-api.ts";
+export * from "./protocol-api.ts";
+export * from "./pages.ts";
 
 export type DocumentRange = { document: string; offset: number; size: number };
 export interface FetchOptions {
@@ -48,11 +51,13 @@ const browserTransport: Transport = (url, { body, ...options }) => {
   return fetch(url, { ...options, body });
 };
 const monotonicClock = (globalThis as unknown as { performance: { now(): number } }).performance;
+const problemCode = (value: unknown) => {
+  if (!value || typeof value !== "object") return "request_failed";
+  if ("reason" in value && typeof value.reason === "string") return value.reason;
+  return "code" in value && typeof value.code === "string" ? value.code : "request_failed";
+};
 const expiredAccess = (value: unknown) =>
-  !!value &&
-  typeof value === "object" &&
-  "error" in value &&
-  (value.error === "access_token_expired" || value.error === "sign_in_required");
+  ["access_token_expired", "sign_in_required"].includes(problemCode(value));
 export type SessionInvalidation = "expired" | "changed";
 export class Api {
   identity: Identity | null = null;
@@ -95,8 +100,8 @@ export class Api {
     if (body !== undefined) headers["Content-Type"] = "application/json";
     if (this.identity) {
       headers["X-CSRF-Token"] = this.identity.csrf;
-      headers["X-Foxytail-Profile"] = this.identity.profile_id;
-      headers["X-Foxytail-Permissions"] = this.identity.permissions_version;
+      headers["X-Foxytail-Profile"] = this.identity.profileId;
+      headers["X-Foxytail-Permissions"] = this.identity.permissionsVersion;
     }
     const options: FetchOptions = {
       method,
@@ -124,8 +129,8 @@ export class Api {
     if (!path.startsWith("/api/v1/") || /[\\#]/.test(path)) throw new Error("Invalid API path");
     const headers: Record<string, string> = {};
     if (this.identity) {
-      headers["X-Foxytail-Profile"] = this.identity.profile_id;
-      headers["X-Foxytail-Permissions"] = this.identity.permissions_version;
+      headers["X-Foxytail-Profile"] = this.identity.profileId;
+      headers["X-Foxytail-Permissions"] = this.identity.permissionsVersion;
     }
     return this.authorized(
       generation,
@@ -153,8 +158,8 @@ export class Api {
     const headers: Record<string, string> = { "Content-Type": "application/octet-stream" };
     if (this.identity) {
       headers["X-CSRF-Token"] = this.identity.csrf;
-      headers["X-Foxytail-Profile"] = this.identity.profile_id;
-      headers["X-Foxytail-Permissions"] = this.identity.permissions_version;
+      headers["X-Foxytail-Profile"] = this.identity.profileId;
+      headers["X-Foxytail-Permissions"] = this.identity.permissionsVersion;
     }
     return (await this.authorized(
       generation,
@@ -215,10 +220,7 @@ export class Api {
     }
   }
   private rejected(status: number, value: unknown): never {
-    const code =
-      value && typeof value === "object" && "error" in value
-        ? String(value.error)
-        : "request_failed";
+    const code = problemCode(value);
     if (
       status === 401 &&
       [
@@ -246,7 +248,7 @@ export class Api {
   async restore() {
     const generation = this.generation;
     const started = monotonicClock.now();
-    return this.acceptIdentity(await auth_me(this), generation, started);
+    return this.acceptIdentity(await get_me(this), generation, started);
   }
   async useDeviceSession(token: string, client: OAuthClient) {
     this.forgetSession();
@@ -307,13 +309,13 @@ export class Api {
     return restored;
   }
   async approveSettings(secret: { pin: string }) {
-    await auth_approve_settings(this, secret);
+    await approve_settings(this, secret);
     return this.restore();
   }
-  async updateAccount(changes: { name?: string; unlock_minutes?: number }) {
+  async updateAccount(changes: { name?: string; unlockMinutes?: number }) {
     const generation = this.generation;
     const started = monotonicClock.now();
-    return this.acceptIdentity(await auth_update_me(this, changes), generation, started);
+    return this.acceptIdentity(await update_me(this, changes), generation, started);
   }
   async resumeDeviceSession(token: string, client: OAuthClient, pin?: string) {
     this.forgetSession();
@@ -321,7 +323,7 @@ export class Api {
     this.client = client;
     const generation = this.generation;
     try {
-      await auth_resume_session(this, pin === undefined ? {} : { pin });
+      await resume_session(this, pin === undefined ? {} : { pin });
       if (generation !== this.generation) throw new ApiError("session_changed", 409);
       return await this.restoreDeviceIdentity(generation);
     } catch (error) {
@@ -330,19 +332,19 @@ export class Api {
     }
   }
   viewers() {
-    return auth_session_viewers(this);
+    return allPages((query) => list_session_viewers(this, query));
   }
   async chooseViewers(accounts: string[]) {
     const generation = this.generation;
     const started = monotonicClock.now();
-    const identity = await auth_choose_viewers(this, { accounts });
+    const identity = await choose_session_viewers(this, { accounts });
     if (generation !== this.generation) throw new ApiError("session_changed", 409);
     this.generation++;
     return this.acceptIdentity(identity, this.generation, started);
   }
   async lockSession() {
     const generation = this.generation;
-    await auth_lock_session(this, { keepalive: true });
+    await lock_session(this, { keepalive: true });
     if (generation === this.generation) {
       this.identity = null;
       this.unlockDeadline = 0;
@@ -354,7 +356,7 @@ export class Api {
     const generation = this.generation;
     let current: Identity;
     try {
-      current = await auth_me(this);
+      current = await get_me(this);
     } catch (error) {
       if (
         generation === this.generation &&
@@ -368,9 +370,9 @@ export class Api {
     }
     if (generation !== this.generation || expected !== this.identity) return;
     if (
-      current.session_id !== expected.session_id ||
-      current.profile_id !== expected.profile_id ||
-      current.permissions_version !== expected.permissions_version ||
+      current.sessionId !== expected.sessionId ||
+      current.profileId !== expected.profileId ||
+      current.permissionsVersion !== expected.permissionsVersion ||
       current.admin !== expected.admin ||
       current.shared !== expected.shared ||
       current.adult !== expected.adult ||
@@ -420,8 +422,8 @@ export class Api {
   private updateUnlockDeadline(started: number) {
     const identity = this.identity;
     const remaining =
-      identity?.unlocked && identity.unlocked_until
-        ? Date.parse(identity.unlocked_until) - Date.parse(identity.server_time)
+      identity?.unlocked && identity.unlockedUntil
+        ? Date.parse(identity.unlockedUntil) - Date.parse(identity.serverTime)
         : 0;
     this.unlockDeadline =
       started + (Number.isFinite(remaining) ? Math.min(900_000, Math.max(0, remaining)) : 0);
@@ -485,9 +487,9 @@ export class Api {
     }
   }
   lockProtected() {
-    if (this.identity) this.identity = { ...this.identity, unlocked: false, unlocked_until: null };
+    if (this.identity) this.identity = { ...this.identity, unlocked: false, unlockedUntil: null };
     this.unlockDeadline = 0;
-    return auth_lock(this, { keepalive: true });
+    return lock_protected_content(this, { keepalive: true });
   }
 }
 

@@ -16,7 +16,17 @@ use axum::{
 use reqwest::Method;
 use serde_json::json;
 
-#[utoipa::path(get, path = "/api/v1/youtube/channels/{id}", operation_id = "youtube_channel", tag = "youtube", params(("id" = String, Path, description = "Channel ID or @handle")), responses((status = 200, body = YoutubeChannelPage), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [])))]
+#[utoipa::path(
+    get,
+    path = "/youtube-channels/{id}",
+    operation_id = "get_youtube_channel",
+    tag = "youtube",
+    summary = "Get a YouTube channel",
+    description = "Returns a YouTube channel's details, latest videos and whether the caller subscribes to it.",
+    params(("id" = String, Path, max_length = 100, description = "YouTube channel ID or @handle")),
+    responses((status = 200, description = "OK", body = YoutubeChannelPage)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "youtube", "openWorld": true})))
+)]
 pub async fn detail(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -44,7 +54,17 @@ pub async fn detail(
     }))
 }
 
-#[utoipa::path(get, path = "/api/v1/youtube/channels/{id}/videos", operation_id = "youtube_channel_videos", tag = "youtube", params(("id" = String, Path), YoutubeUploadsQuery), responses((status = 200, body = YoutubeVideoPage), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [])))]
+#[utoipa::path(
+    get,
+    path = "/youtube-channels/{id}/videos",
+    operation_id = "get_youtube_channel_videos",
+    tag = "youtube",
+    summary = "Get a YouTube channel's videos",
+    description = "Returns a channel's videos, shorts or live streams. Pass `nextCursor` from a previous result as `cursor` for more.",
+    params(("id" = String, Path, max_length = 100, description = "YouTube channel ID or @handle"), YoutubeUploadsQuery),
+    responses((status = 200, description = "OK", body = YoutubeVideoPage)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "youtube", "openWorld": true})))
+)]
 pub async fn videos(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -53,7 +73,7 @@ pub async fn videos(
 ) -> ApiResult<Json<YoutubeVideoPage>> {
     let identity = auth::authenticate(&state, &headers).await?;
     let channel = catalog::channel_id(&id)?;
-    let page = catalog::page(query.page.as_deref())?;
+    let page = catalog::page(query.cursor.as_deref())?;
     let session = session::open(&state, &identity).await?;
     Ok(Json(
         browse::uploads_page(
@@ -67,7 +87,17 @@ pub async fn videos(
     ))
 }
 
-#[utoipa::path(get, path = "/api/v1/youtube/channels/{id}/playlists", operation_id = "youtube_channel_playlists", tag = "youtube", params(("id" = String, Path), YoutubePageQuery), responses((status = 200, body = YoutubePlaylists), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [])))]
+#[utoipa::path(
+    get,
+    path = "/youtube-channels/{id}/playlists",
+    operation_id = "get_youtube_channel_playlists",
+    tag = "youtube",
+    summary = "Get a YouTube channel's playlists",
+    description = "Returns a channel's playlists. Pass `nextCursor` from a previous result as `cursor` for more.",
+    params(("id" = String, Path, max_length = 100, description = "YouTube channel ID or @handle"), YoutubePageQuery),
+    responses((status = 200, description = "OK", body = YoutubePlaylists)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "youtube", "openWorld": true})))
+)]
 pub async fn playlists(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -76,14 +106,25 @@ pub async fn playlists(
 ) -> ApiResult<Json<YoutubePlaylists>> {
     let identity = auth::authenticate(&state, &headers).await?;
     let channel = catalog::channel_id(&id)?;
-    let page = catalog::page(query.page.as_deref())?;
+    let page = catalog::page(query.cursor.as_deref())?;
     let session = session::open(&state, &identity).await?;
     Ok(Json(
         browse::channel_playlists(&state, &session, channel, page).await?,
     ))
 }
 
-#[utoipa::path(put, path = "/api/v1/youtube/channels/{id}/subscription", operation_id = "youtube_subscribe", tag = "youtube", params(("id" = String, Path)), request_body = YoutubeSubscriptionInput, responses((status = 200, body = YoutubeSubscription), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [], "csrf" = [])))]
+#[utoipa::path(
+    put,
+    path = "/youtube-channels/{id}/subscription",
+    operation_id = "update_youtube_subscription",
+    tag = "youtube",
+    summary = "Subscribe to or unsubscribe from a YouTube channel",
+    description = "Subscribes the caller's YouTube account to a channel or ends the subscription.",
+    params(("id" = String, Path, max_length = 100, description = "YouTube channel ID or @handle")),
+    request_body = YoutubeSubscriptionInput,
+    responses((status = 200, description = "OK", body = YoutubeSubscription)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "youtube", "openWorld": true})))
+)]
 pub async fn subscribe(
     State(state): State<AppState>,
     headers: HeaderMap,

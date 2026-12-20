@@ -51,13 +51,13 @@ internal class MusicControllerFixture : AutoCloseable {
                 val input = if (body.isEmpty()) JSONObject() else JSONObject(body)
                 val output =
                     when {
-                        route == "/api/v1/auth/me" ->
+                        route == "/api/v1/me" ->
                             JSONObject()
-                                .put("profile_id", profile)
-                                .put("session_id", session)
-                                .put("permissions_version", permissions)
-                        route == "/api/v1/music/queue" -> queue.json()
-                        route == "/api/v1/music/queue/navigate" -> {
+                                .put("profileId", profile)
+                                .put("sessionId", session)
+                                .put("permissionsVersion", permissions)
+                        route == "/api/v1/music-queues/current" -> queue.json()
+                        route == "/api/v1/music-queues/navigate" -> {
                             require(input.getLong("revision") == queue.revision) {
                                 "Stale queue revision"
                             }
@@ -79,7 +79,7 @@ internal class MusicControllerFixture : AutoCloseable {
                                 )
                             JSONObject()
                                 .put("queue", queue.json())
-                                .put("item_id", position?.let(queue.items::get) ?: JSONObject.NULL)
+                                .put("itemId", position?.let(queue.items::get) ?: JSONObject.NULL)
                         }
                         route.startsWith("/api/v1/items/") ->
                             JSONObject()
@@ -88,23 +88,23 @@ internal class MusicControllerFixture : AutoCloseable {
                                 .put("title", "Track")
                                 .put("metadata", JSONObject())
                                 .put("revision", revisions[request.url.pathSegments.last()] ?: 0)
-                        route == "/api/v1/playback/sessions" -> {
+                        route == "/api/v1/playback-sessions" -> {
                             val id = UUID.randomUUID().toString()
-                            val item = input.getString("item_id")
+                            val item = input.getString("itemId")
                             sessionItems[id] = item
                             createdItems.add(item)
                             JSONObject()
-                                .put("session_id", id)
-                                .put("file_id", UUID.randomUUID().toString())
-                                .put("source_fingerprint", "a".repeat(64))
+                                .put("sessionId", id)
+                                .put("fileId", UUID.randomUUID().toString())
+                                .put("sourceFingerprint", "a".repeat(64))
                                 .put(
-                                    "media_url",
+                                    "mediaUrl",
                                     "https://media.test/api/v1/playback/sessions/$id/original?ticket=fixture",
                                 )
                                 .put("plan", JSONObject().put("duration", 600))
                         }
                         route.endsWith("/progress") -> {
-                            val item = requireNotNull(sessionItems[request.url.pathSegments[4]])
+                            val item = requireNotNull(sessionItems[request.url.pathSegments[3]])
                             val revision =
                                 revisions.compute(item) { _, current ->
                                     require((current ?: 0) == input.getLong("revision")) {

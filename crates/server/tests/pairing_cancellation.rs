@@ -19,8 +19,8 @@ use uuid::Uuid;
 
 async fn cancel(client: &Client, origin: &str, code: &Value) -> Response {
     client
-        .post(format!("{origin}/api/v1/auth/device/cancel"))
-        .json(&json!({"device_code":code}))
+        .post(format!("{origin}/api/v1/device-pairings/cancel"))
+        .json(&json!({"deviceCode":code}))
         .send()
         .await
         .unwrap()
@@ -63,7 +63,7 @@ async fn cancellation_serializes_with_approval_redemption_and_revokes_issued_acc
         let (bearer,_) = auth::new_session(&state,account,profile,"Approver",false).await.unwrap();
         let owner = browser::sign_in(&state,account).await;
         let client = Client::new();
-        let approve = |challenge: &Value| owner.sign(client.post(format!("{origin}/api/v1/auth/device/approve"))).json(&json!({"user_code":challenge["user_code"]})).send();
+        let approve = |challenge: &Value| owner.sign(client.post(format!("{origin}/api/v1/device-pairings/approve"))).json(&json!({"userCode":challenge["user_code"]})).send();
         let challenge = |client: &Client, origin: &str| { let client = client.clone(); let origin = origin.to_owned(); async move { device_credentials::start(&client,&origin).await } };
         let pending = challenge(&client,&origin).await;
         for invalid in [json!(""),json!("A".repeat(64)),pending["user_code"].clone(),json!("a".repeat(65))] {
@@ -96,19 +96,19 @@ async fn cancellation_serializes_with_approval_redemption_and_revokes_issued_acc
         assert_eq!(issued["token_type"],"Bearer");
         assert_eq!(cancelling.await.unwrap().status(),204);
         let token = issued["access_token"].as_str().unwrap();
-        assert_eq!(client.get(format!("{origin}/api/v1/auth/me")).bearer_auth(token).send().await.unwrap().status(),401);
+        assert_eq!(client.get(format!("{origin}/api/v1/me")).bearer_auth(token).send().await.unwrap().status(),401);
         let (session,revoked,unlocked): (Uuid,bool,bool) = sqlx::query_as("SELECT s.id,s.revoked,s.unlocked_until IS NOT NULL FROM pairing p JOIN sessions s ON s.id=p.session_id WHERE p.secret_hash=$1 AND p.status='cancelled'")
             .bind(security::digest(racing["device_code"].as_str().unwrap())).fetch_one(&state.db).await.unwrap();
         assert!(revoked && !unlocked);
         assert_eq!(cancel(&client,&origin,&racing["device_code"]).await.status(),204);
         let count: i64 = sqlx::query_scalar("SELECT count(*) FROM sessions WHERE device").fetch_one(&state.db).await.unwrap(); assert_eq!(count,1);
         assert_ne!(session,owner.session_id);
-        assert_eq!(client.get(format!("{origin}/api/v1/auth/me")).bearer_auth(&bearer).send().await.unwrap().status(),200);
+        assert_eq!(client.get(format!("{origin}/api/v1/me")).bearer_auth(&bearer).send().await.unwrap().status(),200);
 
         let late = challenge(&client,&origin).await;
         let mut hold = state.db.begin().await.unwrap();
         sqlx::query("SELECT id FROM pairing WHERE secret_hash=$1 FOR UPDATE").bind(security::digest(late["device_code"].as_str().unwrap())).fetch_one(&mut *hold).await.unwrap();
-        let request = owner.sign(client.post(format!("{origin}/api/v1/auth/device/approve"))).json(&json!({"user_code":late["user_code"]}));
+        let request = owner.sign(client.post(format!("{origin}/api/v1/device-pairings/approve"))).json(&json!({"userCode":late["user_code"]}));
         let approving = tokio::spawn(async move {request.send().await.unwrap()});
         tokio::time::timeout(Duration::from_secs(5),async {
             loop {

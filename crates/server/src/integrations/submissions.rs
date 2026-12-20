@@ -29,6 +29,7 @@ pub(crate) struct Submission {
 }
 
 #[derive(Deserialize, Serialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct SubmissionStarted {
     pub acquisition_id: Uuid,
 }

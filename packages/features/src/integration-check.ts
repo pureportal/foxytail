@@ -1,5 +1,5 @@
 import type { components } from "@foxytail/contracts";
-import { Api, ApiError, integrations_test } from "@foxytail/sdk";
+import { Api, ApiError, test_integration } from "@foxytail/sdk";
 import { ProviderTask } from "./provider-task.ts";
 
 export type IntegrationDiagnostic = components["schemas"]["Diagnostic"];
@@ -34,7 +34,7 @@ export class IntegrationCheck {
     this.task.clear();
   }
   test() {
-    return this.task.start(() => integrations_test(this.api, { id: this.integration }));
+    return this.task.start(() => test_integration(this.api, { id: this.integration }));
   }
   cancel() {
     return this.task.cancel();

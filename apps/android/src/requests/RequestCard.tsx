@@ -73,8 +73,8 @@ export function RequestCard({
     request.resolution ? resolutionLabel(request.resolution) : null,
     languages.length ? languages.join(", ") : null,
   ].filter((tag): tag is string => Boolean(tag));
-  const release = download?.release_title
-    ? [download.library, formatBytes(download.release_size), ...releaseFacts(download.traits)]
+  const release = download?.releaseTitle
+    ? [download.library, formatBytes(download.releaseSize), ...releaseFacts(download.traits)]
         .filter(Boolean)
         .join("  ·  ")
     : null;
@@ -83,7 +83,7 @@ export function RequestCard({
   const meta = [
     requestOrigin(request),
     requestKindLabels[request.kind],
-    `Updated ${requestAge(request.updated_at)}`,
+    `Updated ${requestAge(request.updatedAt)}`,
   ]
     .filter(Boolean)
     .join("  ·  ");
@@ -132,9 +132,9 @@ export function RequestCard({
             </View>
           )}
           <RequestProgressView request={request} />
-          {request.episode_summary && (
+          {request.episodeSummary && (
             <Text style={[textStyles.small, { color: palette.muted }]}>
-              {request.episode_summary.available} of {request.episode_summary.total} episodes
+              {request.episodeSummary.available} of {request.episodeSummary.total} episodes
             </Text>
           )}
           {release && (

@@ -17,7 +17,15 @@ import {
   skippedFileText,
   type TitleTarget,
 } from "@foxytail/features";
-import { downloads_action, requests_detail, type Api } from "@foxytail/sdk";
+import {
+  approve_request,
+  cancel_request,
+  control_download,
+  get_request,
+  reject_request,
+  retry_request,
+  type Api,
+} from "@foxytail/sdk";
 import type { Identity, Item, MediaRequest } from "@foxytail/contracts";
 import { ActionDialog } from "./ActionDialog";
 import { useConfirm } from "./Confirmation";
@@ -128,22 +136,22 @@ export function RequestCard({
   const scope = scopeLabel(request.scope);
   const languages = (request.languages ?? []).map((code) => languageName(code) || code);
   const download = request.download;
-  const facts = download?.release_title ? releaseFacts(download.traits) : [];
+  const facts = download?.releaseTitle ? releaseFacts(download.traits) : [];
   const reason = request.reason ?? "";
   const actions = requestActions(request);
   const showsMedia = request.status === "available" || pendingMedia.includes(reason);
   const singleVideo = media?.length === 1 && (request.kind === "movie" || request.kind === "adult");
 
-  const transition = (status: string) =>
+  const transition = (change: (api: Api, parameters: { id: string }) => Promise<unknown>) =>
     run(async () => {
-      await api.request(`/api/v1/requests/${request.id}`, "PATCH", { status });
+      await change(api, { id: request.id });
       await refresh();
     });
 
   const openMedia = () => {
     setMedia(null);
     void run(async () => {
-      const detail = await requests_detail(api, { id: request.id });
+      const detail = await get_request(api, { id: request.id });
       const titles = itemTitles(detail.items);
       if (!isVideoKind(request.kind) && titles.length === 1) {
         openTitle(titles[0]!.target);
@@ -155,7 +163,7 @@ export function RequestCard({
 
   const checkAgain = () =>
     run(async () => {
-      await downloads_action(api, { action: "reinspect", download_id: download!.download_id! });
+      await control_download(api, { action: "reinspect", downloadId: download!.downloadId! });
       await refresh();
     });
 
@@ -164,12 +172,12 @@ export function RequestCard({
       !actions.discardsDownload ||
       (await confirm("Delete the downloaded files and look for another release?", "Search again"))
     )
-      await transition("monitoring");
+      await transition(retry_request);
   };
 
   const cancel = async () => {
     if (await confirm(`Stop downloading ${request.title}?`, "Cancel request"))
-      await transition("cancelled");
+      await transition(cancel_request);
   };
 
   return (
@@ -202,15 +210,15 @@ export function RequestCard({
             </ul>
           </header>
           <RequestProgressView request={request} />
-          {request.episode_summary && (
+          {request.episodeSummary && (
             <p className="request-episode-summary">
-              {request.episode_summary.available} of {request.episode_summary.total} episodes
+              {request.episodeSummary.available} of {request.episodeSummary.total} episodes
             </p>
           )}
-          {download?.release_title && (
-            <p className="request-release" title={download.release_title}>
-              {formatBytes(download.release_size) && (
-                <span>{formatBytes(download.release_size)}</span>
+          {download?.releaseTitle && (
+            <p className="request-release" title={download.releaseTitle}>
+              {formatBytes(download.releaseSize) && (
+                <span>{formatBytes(download.releaseSize)}</span>
               )}
               {facts.map((fact) => (
                 <span key={fact}>{fact}</span>
@@ -238,8 +246,8 @@ export function RequestCard({
               </span>
             )}
             {requestKindLabels[request.kind] && <span>{requestKindLabels[request.kind]}</span>}
-            <span title={new Date(request.updated_at).toLocaleString()}>
-              Updated {requestAge(request.updated_at)}
+            <span title={new Date(request.updatedAt).toLocaleString()}>
+              Updated {requestAge(request.updatedAt)}
             </span>
           </p>
         </div>
@@ -247,10 +255,16 @@ export function RequestCard({
       <div className="request-card-actions">
         {admin && request.status === "awaiting_approval" && (
           <>
-            <button className="primary" onClick={() => void transition("monitoring")}>
+            <button className="primary" onClick={() => void transition(approve_request)}>
               Approve
             </button>
-            <button onClick={() => void transition("rejected")}>Reject</button>
+            <button
+              onClick={() =>
+                void transition((api, parameters) => reject_request(api, parameters, {}))
+              }
+            >
+              Reject
+            </button>
           </>
         )}
         {admin && actions.reviewFiles && (
@@ -259,7 +273,7 @@ export function RequestCard({
               <RequestImport
                 api={api}
                 request={request}
-                download={download!.download_id!}
+                download={download!.downloadId!}
                 run={run}
                 changed={async () => {
                   await refresh();
@@ -278,7 +292,7 @@ export function RequestCard({
           </button>
         )}
         {admin && actions.retryImport && (
-          <button className="primary" onClick={() => void transition("monitoring")}>
+          <button className="primary" onClick={() => void transition(retry_request)}>
             Retry import
           </button>
         )}
@@ -314,7 +328,7 @@ export function RequestCard({
             Choose release
           </button>
         )}
-        {(request.scope.type === "season" || request.episode_summary) && (
+        {(request.scope.type === "season" || request.episodeSummary) && (
           <button
             aria-expanded={panel === "episodes"}
             onClick={() => setPanel((value) => (value === "episodes" ? null : "episodes"))}
@@ -322,7 +336,7 @@ export function RequestCard({
             Episodes
           </button>
         )}
-        {admin && request.activity?.last_search_at && (
+        {admin && request.activity?.lastSearchAt && (
           <button type="button" onClick={() => setPanel("searches")}>
             Search history
           </button>

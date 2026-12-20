@@ -127,10 +127,10 @@ export class PlaybackTelemetry {
     const report: ClientTelemetry = {
       paused: this.media.paused,
       stalls: this.stalls,
-      stall_seconds: this.stallMs / 1000,
+      stallMs: this.stallMs,
       frames,
-      dropped_frames: dropped,
-      buffer_seconds: bufferedAhead(this.media),
+      droppedFrames: dropped,
+      bufferMs: bufferedAhead(this.media) * 1000,
       bandwidth:
         stats && Number.isFinite(stats.estimatedBandwidth) ? stats.estimatedBandwidth : null,
       bitrate:
@@ -141,8 +141,8 @@ export class PlaybackTelemetry {
       height: video?.videoHeight || null,
       decoder: this.decoder,
       player: this.adaptive ? "shaka" : "html",
-      startup_ms: this.startupReported ? null : this.startup,
-      latency_ms: latency,
+      startupMs: this.startupReported ? null : this.startup,
+      latencyMs: latency,
       cpu: null,
     };
     if (this.startup !== null) this.startupReported = true;

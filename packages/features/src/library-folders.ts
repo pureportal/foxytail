@@ -44,19 +44,19 @@ export function displayPath(path: string) {
 }
 
 export function diskLabel(disk: StorageDisk) {
-  const free = formatBytes(disk.free_bytes) ?? "0 MB";
-  return `${disk.name} · ${free} free of ${formatBytes(disk.total_bytes)}`;
+  const free = formatBytes(disk.freeBytes) ?? "0 MB";
+  return `${disk.name} · ${free} free of ${formatBytes(disk.totalBytes)}`;
 }
 
 export function folderCapacity(folder: LibraryFolder) {
-  if (folder.free_bytes == null) return folder.available ? null : "Offline";
-  const free = formatBytes(folder.free_bytes) ?? "0 MB";
-  return folder.total_bytes ? `${free} free of ${formatBytes(folder.total_bytes)}` : `${free} free`;
+  if (folder.freeBytes == null) return folder.available ? null : "Offline";
+  const free = formatBytes(folder.freeBytes) ?? "0 MB";
+  return folder.totalBytes ? `${free} free of ${formatBytes(folder.totalBytes)}` : `${free} free`;
 }
 
 export function folderUsage(folder: LibraryFolder) {
-  if (folder.free_bytes == null || !folder.total_bytes) return null;
-  return Math.min(1, Math.max(0, 1 - folder.free_bytes / folder.total_bytes));
+  if (folder.freeBytes == null || !folder.totalBytes) return null;
+  return Math.min(1, Math.max(0, 1 - folder.freeBytes / folder.totalBytes));
 }
 
 export type LibraryRoot = { path: string; folder: LibraryFolder };

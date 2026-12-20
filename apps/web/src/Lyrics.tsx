@@ -36,7 +36,7 @@ export function Lyrics({
   const index = active[0];
   useEffect(() => {
     void model.select(source);
-  }, [model, source?.session_id, source?.file_id, source?.source_fingerprint]);
+  }, [model, source?.sessionId, source?.fileId, source?.sourceFingerprint]);
   useEffect(() => () => model.detach(), [model]);
   useEffect(() => {
     if (index === undefined || !state.visible) return;

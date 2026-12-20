@@ -12,10 +12,10 @@ test("home loads recently added shelves, reading and requests and skips empty sh
       url.pathname === "/api/v1/items"
         ? {
             items: url.searchParams.get("section") === "movies" ? [{ id: "movie" }] : [],
-            next_cursor: null,
+            nextCursor: null,
           }
         : url.pathname === "/api/v1/books"
-          ? { items: [{ id: "book" }], next_cursor: null }
+          ? { items: [{ id: "book" }], nextCursor: null }
           : { active: 1, attention: 0, approval: 0 };
     return { ok: true, status: 200, json: async () => body } as Response;
   });
@@ -29,7 +29,7 @@ test("home loads recently added shelves, reading and requests and skips empty sh
     ["book"],
   );
   assert.deepEqual(home.requests, { active: 1, attention: 0, approval: 0 });
-  assert(paths.includes("/api/v1/items?section=series&sort=added&group_titles=true&limit=20"));
+  assert(paths.includes("/api/v1/items?section=series&sort=added&groupTitles=true&limit=20"));
   assert(paths.includes("/api/v1/requests/summary"));
   assert.equal((await loadHome(api, { requests: false })).requests, null);
 });

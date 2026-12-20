@@ -93,7 +93,7 @@ async fn unlocked_owner_searches_protected_anime_with_romanized_titles() {
     .unwrap();
     let server_state = state.clone();
     let server = tokio::spawn(async move {
-        axum::serve(listener, media_server::router(server_state))
+        axum::serve(listener, media_server::router(server_state).unwrap())
             .await
             .unwrap();
     });
@@ -121,7 +121,7 @@ async fn unlocked_owner_searches_protected_anime_with_romanized_titles() {
             client
                 .request(method, format!("{origin}/api/v1{path}"))
                 .header("Cookie", &cookie)
-                .header("X-CSRF-Token", identity["csrf"].as_str().unwrap())
+                .header("X-CSRF-Token", identity["csrf"].as_str().unwrap()).header("Origin", origin.to_string())
                 .json(&body)
                 .send()
         };
@@ -133,7 +133,7 @@ async fn unlocked_owner_searches_protected_anime_with_romanized_titles() {
         let indexer: Value = call(
             Method::POST,
             "/integrations".into(),
-            json!({"kind":"newznab","name":"Indexer","base_url":indexer_origin,"secret":"indexer-secret"}),
+            json!({"kind":"newznab","name":"Indexer","baseUrl":indexer_origin,"secret":"indexer-secret"}),
         )
         .await
         .unwrap()
@@ -181,8 +181,8 @@ async fn unlocked_owner_searches_protected_anime_with_romanized_titles() {
             .execute(&state.db)
             .await
             .unwrap();
-        let search_path = format!("/requests/{request}/release-search");
-        let body = json!({"indexer_id":indexer});
+        let search_path = format!("/requests/{request}/find-releases");
+        let body = json!({"indexerId":indexer});
         let started = call(Method::POST, search_path.clone(), body.clone())
             .await
             .unwrap();
@@ -191,7 +191,7 @@ async fn unlocked_owner_searches_protected_anime_with_romanized_titles() {
         assert!(job_dispatch::run_next(&state).await.unwrap());
         let operation: Value = call(
             Method::GET,
-            format!("/provider-operations/{}", operation["id"].as_str().unwrap()),
+            format!("/jobs/{}", operation["id"].as_str().unwrap()),
             Value::Null,
         )
         .await
@@ -199,7 +199,7 @@ async fn unlocked_owner_searches_protected_anime_with_romanized_titles() {
         .json()
         .await
         .unwrap();
-        assert_eq!(operation["state"], "ready", "{operation}");
+        assert_eq!(operation["status"], "completed", "{operation}");
         assert_eq!(
             *searches.lock().unwrap(),
             [
@@ -209,7 +209,7 @@ async fn unlocked_owner_searches_protected_anime_with_romanized_titles() {
         );
         let search = &operation["result"]["search"];
         assert_eq!(search["total"], 3);
-        assert!(search["next_offset"].is_null());
+        assert!(search["nextOffset"].is_null());
         let candidates = search["candidates"].as_array().unwrap();
         let mut eligible: Vec<(String, Value, Value)> = candidates
             .iter()
@@ -255,8 +255,8 @@ async fn unlocked_owner_searches_protected_anime_with_romanized_titles() {
         let monitor = json!({
             "generation":null,
             "enabled":true,
-            "interval_seconds":3600,
-            "next_search_at":chrono::Utc::now()+chrono::Duration::hours(1),
+            "intervalSeconds":3600,
+            "nextSearchAt":chrono::Utc::now()+chrono::Duration::hours(1),
             "automatic":true
         });
         let saved = call(Method::PUT, format!("/requests/{request}/search-monitor"), monitor)
@@ -269,8 +269,8 @@ async fn unlocked_owner_searches_protected_anime_with_romanized_titles() {
             .json()
             .await
             .unwrap();
-        assert_eq!(detail["request"]["automatic_acquisition"], true);
-        assert_eq!(detail["request"]["activity"]["target_library"], "Anime (Private)");
+        assert_eq!(detail["request"]["automaticAcquisition"], true);
+        assert_eq!(detail["request"]["activity"]["targetLibrary"], "Anime (Private)");
         unlock(false).await.unwrap();
         assert_eq!(
             call(Method::POST, search_path, body).await.unwrap().status(),

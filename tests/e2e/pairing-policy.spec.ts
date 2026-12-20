@@ -34,9 +34,9 @@ async function settings(page: Page) {
     await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
     cookies = await page.context().cookies();
   }
-  const identity: Identity = await (await page.request.get("/api/v1/auth/me")).json();
-  const policy: Policy = await (await page.request.get("/api/v1/server/pairing-policy")).json();
-  const response = await page.request.put("/api/v1/server/pairing-policy", {
+  const identity: Identity = await (await page.request.get("/api/v1/me")).json();
+  const policy: Policy = await (await page.request.get("/api/v1/settings/pairing")).json();
+  const response = await page.request.put("/api/v1/settings/pairing", {
     headers: { "X-CSRF-Token": identity.csrf },
     data: { enabled: true, revision: policy.revision, approvers: { mode: "all" } },
   });
@@ -78,7 +78,7 @@ test("disabling enrollment needs consent, cancels pending codes and preserves es
   });
   expect(blocked.status()).toBe(403);
   expect(await blocked.json()).toEqual({ error: "pairing_disabled" });
-  expect((await page.request.get("/api/v1/auth/me")).status()).toBe(200);
+  expect((await page.request.get("/api/v1/me")).status()).toBe(200);
   const history = page.getByRole("button", { name: "Pairing history", exact: true });
   await history.click();
   const rows = page
@@ -86,14 +86,14 @@ test("disabling enrollment needs consent, cancels pending codes and preserves es
     .filter({ hasText: "Pending policy television" });
   await expect(rows).toHaveCount(2);
   await expect(rows.filter({ hasText: "Cancelled" })).toHaveCount(1);
-  await expect(page.locator(".pairing-history")).not.toContainText(challenge.device_code);
-  await expect(page.locator(".pairing-history")).not.toContainText(challenge.user_code);
+  await expect(page.locator(".pairing-history")).not.toContainText(challenge.deviceCode);
+  await expect(page.locator(".pairing-history")).not.toContainText(challenge.userCode);
   await expect(page.locator(".pairing-history")).not.toContainText(identity.csrf);
   await toggle.check();
   await save.click();
   await expect(save).toBeDisabled();
   const cancelled = await request.post("/api/v1/auth/device/poll", {
-    data: { device_code: challenge.device_code },
+    data: { device_code: challenge.deviceCode },
   });
   expect(cancelled.status()).toBe(200);
   expect(await cancelled.json()).toEqual({ status: "cancelled" });
@@ -114,8 +114,8 @@ test("selected approvers persist and stale settings recover without overwriting 
   await openPairingPermissions(page);
   await expect(page.getByRole("radio", { name: "Selected accounts", exact: true })).toBeChecked();
   await expect(page.getByRole("checkbox", { name: "e2e-admin", exact: true })).toBeChecked();
-  const current: Policy = await (await page.request.get("/api/v1/server/pairing-policy")).json();
-  const update = await page.request.put("/api/v1/server/pairing-policy", {
+  const current: Policy = await (await page.request.get("/api/v1/settings/pairing")).json();
+  const update = await page.request.put("/api/v1/settings/pairing", {
     headers: { "X-CSRF-Token": identity.csrf },
     data: { ...current, enabled: false },
   });
@@ -135,8 +135,8 @@ test("pairing controls and lazy history fit a narrow viewport", async ({ page, r
   await page.setViewportSize({ width: 390, height: 844 });
   await settings(page);
   const challenge = await start(request, "Living room television with a longer name");
-  const cancelled = await request.post("/api/v1/auth/device/cancel", {
-    data: { device_code: challenge.device_code },
+  const cancelled = await request.post("/api/v1/device-pairings/cancel", {
+    data: { device_code: challenge.deviceCode },
   });
   expect(cancelled.status()).toBe(204);
   await page.getByRole("button", { name: "Pairing history", exact: true }).click();
@@ -167,7 +167,7 @@ test("switching accounts clears pairing history and administration controls", as
   const pending = new Promise<void>((resolve) => {
     received = resolve;
   });
-  await page.route("**/api/v1/server/pairing-history", async (route) => {
+  await page.route("**/api/v1/pairing-events", async (route) => {
     received();
     await held;
     await route.continue();
@@ -185,7 +185,7 @@ test("switching accounts clears pairing history and administration controls", as
   await expect(page.getByRole("button", { name: "Pairing history", exact: true })).toHaveCount(0);
   await expect(page.locator(".pairing-history")).toHaveCount(0);
   await expect(page.getByRole("alert")).toHaveCount(0);
-  const current: Identity = await (await page.request.get("/api/v1/auth/me")).json();
-  expect(current.account_id).toBe(account.id);
+  const current: Identity = await (await page.request.get("/api/v1/me")).json();
+  expect(current.accountId).toBe(account.id);
   expect(current.admin).toBe(false);
 });

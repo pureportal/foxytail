@@ -107,6 +107,13 @@ impl Config {
         self.public_url.clone()
     }
 
+    pub(crate) fn origin(&self) -> String {
+        self.public_url
+            .as_ref()
+            .map(|url| url.origin().ascii_serialization())
+            .unwrap_or_default()
+    }
+
     pub(crate) fn allows_client_origin(&self, origin: &str) -> bool {
         self.public_url
             .as_ref()

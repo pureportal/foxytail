@@ -8,12 +8,14 @@ use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 #[derive(Serialize, Deserialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct OfflineReference {
     pub id: Uuid,
     pub title: String,
 }
 
 #[derive(Serialize, Deserialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct OfflineMetadata {
     pub kind: String,
     pub title: String,

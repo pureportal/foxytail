@@ -7,10 +7,11 @@ import {
   waitForProviderOperation,
 } from "@foxytail/features";
 import {
+  allPages,
   type Api,
-  catalog_libraries,
-  metadata_search_providers,
-  catalog_import,
+  list_libraries,
+  list_title_providers,
+  import_library_catalog,
 } from "@foxytail/sdk";
 import type { Library, SearchHit, SearchProvider } from "@foxytail/contracts";
 import { Modal } from "./Modal";
@@ -78,7 +79,10 @@ function CatalogImportDialog({
   useEffect(() => {
     let active = true;
     mounted.current = true;
-    void Promise.all([catalog_libraries(client), metadata_search_providers(client)])
+    void Promise.all([
+      allPages((query) => list_libraries(client, query)),
+      allPages((query) => list_title_providers(client, query)),
+    ])
       .then(([allLibraries, allProviders]) => {
         if (!active) return;
         const libraries = catalogImportLibraries(allLibraries, kind);
@@ -109,7 +113,7 @@ function CatalogImportDialog({
     setError("");
     try {
       await search.search({
-        integration_id: provider,
+        integrationId: provider,
         kind,
         query: query.trim(),
         locale,
@@ -129,11 +133,11 @@ function CatalogImportDialog({
     setError("");
     let imported = false;
     try {
-      const result = await catalog_import(
+      const result = await import_library_catalog(
         client,
         { id: library },
         {
-          integration_id: provider,
+          integrationId: provider,
           kind: catalogImportKind(
             libraries.find((entry) => entry.id === library),
             kind,
@@ -146,13 +150,13 @@ function CatalogImportDialog({
       await onAdded();
       const current = await waitForProviderOperation(
         client,
-        result.artwork_operation_id,
+        result.artworkOperationId,
         () => mounted.current,
         () => new Promise((resolve) => setTimeout(resolve, 500)),
       );
       if (!mounted.current) return;
       await onAdded();
-      if (current?.state === "ready") onClose();
+      if (current?.status === "completed") onClose();
       else setError("Title added, but artwork could not be loaded. Retry artwork from the title.");
     } catch (error) {
       if (mounted.current)
@@ -281,8 +285,8 @@ function CatalogImportDialog({
                     <div>
                       <h3>{hit.title}</h3>
                       {hit.year && <span>{hit.year}</span>}
-                      {hit.original_title && hit.original_title !== hit.title && (
-                        <p>{hit.original_title}</p>
+                      {hit.originalTitle && hit.originalTitle !== hit.title && (
+                        <p>{hit.originalTitle}</p>
                       )}
                     </div>
                     <button
@@ -304,8 +308,8 @@ function CatalogImportDialog({
               {state.page.items.length === 0 && (
                 <p role="status">No matching titles. Try another name.</p>
               )}
-              {state.page.next_page && (
-                <button disabled={busy} onClick={() => void find(state.page!.next_page!)}>
+              {state.page.nextPage && (
+                <button disabled={busy} onClick={() => void find(state.page!.nextPage!)}>
                   More results
                 </button>
               )}

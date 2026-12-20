@@ -11,17 +11,17 @@ const reference = { entity: "movie", id: "42", locale: "en" };
 const artwork = { kind: "movie" as const, id: "movie", fingerprint: "a".repeat(64) };
 const selection = {
   mode: "local",
-  integration_id: null,
+  integrationId: null,
   reference: null,
   providers: [],
   artwork,
   scan: null,
   pending: null,
 };
-const provider = { mode: "provider" as const, integration_id: "provider", reference };
+const provider = { mode: "provider" as const, integrationId: "provider", reference };
 const ready = {
   id: "operation",
-  state: "ready",
+  status: "completed",
   result: { type: "artwork_updated", kind: "movie", id: "movie" },
 };
 const reply = (value: unknown) => ({ ok: true, status: 200, json: async () => value });
@@ -36,7 +36,7 @@ function deferred<T>() {
 test("artwork choices pin the owning session and discard reads after clearing", async () => {
   const held = deferred<ReturnType<typeof reply>>();
   const api = new Api("https://media.example", "owner", async (url, options) => {
-    assert.equal(url, "https://media.example/api/v1/artwork/movie/movie/selection");
+    assert.equal(url, "https://media.example/api/v1/artworks/movie/selection?kind=movie");
     assert.equal(options.headers?.Authorization, "Bearer owner");
     return held.promise;
   });
@@ -58,14 +58,14 @@ test("provider artwork publishes once and ignores concurrent submissions", async
         writes++;
         return held.promise;
       }
-      return reply(_url.endsWith("/selection") ? { ...selection, mode: "provider" } : ready);
+      return reply(_url.includes("/selection") ? { ...selection, mode: "provider" } : ready);
     }),
     "movie",
     "movie",
   );
   const applying = model.apply(provider);
   assert.equal(await model.apply(provider), false);
-  held.resolve(reply({ operation_id: "operation" }));
+  held.resolve(reply({ operationId: "operation" }));
   assert.equal(await applying, true);
   assert.equal(writes, 1);
   assert.equal(model.getSnapshot().selection?.mode, "provider");
@@ -74,15 +74,15 @@ test("provider artwork publishes once and ignores concurrent submissions", async
 
 test("failed or mismatched provider results retain the last artwork choice", async () => {
   for (const result of [
-    { state: "failed", error_code: "provider_artwork_unavailable" },
+    { status: "failed", error: { code: "unavailable", reason: "provider_artwork_unavailable" } },
     { ...ready, result: { ...ready.result, id: "other" } },
   ]) {
     const model = new ArtworkSelection(
       new Api("", null, async (url, options) =>
         reply(
           options.method === "PUT"
-            ? { operation_id: "operation" }
-            : url.endsWith("/selection")
+            ? { operationId: "operation" }
+            : url.includes("/selection")
               ? selection
               : result,
         ),
@@ -104,13 +104,13 @@ test("cancelling an artwork operation cannot publish its late successful respons
   let deleted = false;
   const model = new ArtworkSelection(
     new Api("", null, async (url, options) => {
-      if (options.method === "PUT") return reply({ operation_id: "operation" });
+      if (options.method === "PUT") return reply({ operationId: "operation" });
       if (options.method === "DELETE") {
         deleted = true;
         return { ...reply(null), status: 204 };
       }
-      if (url.endsWith("/selection")) return reply(selection);
-      return reply({ state: "running" });
+      if (url.includes("/selection")) return reply(selection);
+      return reply({ status: "working" });
     }),
     "movie",
     "movie",
@@ -135,7 +135,7 @@ test("reopening artwork resumes its existing operation without resubmitting", as
     new Api("", null, async (url, options) => {
       assert.notEqual(options.method, "PUT");
       return reply(
-        url.endsWith("/selection")
+        url.includes("/selection")
           ? { ...selection, pending: reads++ === 0 ? { id: "operation" } : null }
           : ready,
       );
@@ -155,7 +155,7 @@ test("local artwork waits for the scan and reports a failed scan", async () => {
       new Api("", null, async (_url, options) =>
         reply(
           options.method === "PUT"
-            ? { operation_id: null }
+            ? { operationId: null }
             : {
                 ...selection,
                 scan: { id: "scan", state: reads++ === 0 ? "queued" : failed ? "failed" : "done" },
@@ -180,18 +180,18 @@ test("artwork search appends pages and invalidates an edited query", async () =>
   let hit = 0;
   const model = new ArtworkSelection(
     new Api("", null, async (url) => {
-      if (url.endsWith("/search")) return reply({ id: `operation${++hit}` });
+      if (url.endsWith("/title-searches")) return reply({ id: `operation${++hit}` });
       if (hit === 3) {
         queued.resolve();
         return held.promise;
       }
       return reply({
-        state: "ready",
+        status: "completed",
         result: {
           type: "search",
           page: {
             page: hit,
-            next_page: hit + 1,
+            nextPage: hit + 1,
             items: [
               {
                 title: `Film${hit}`,
@@ -207,7 +207,7 @@ test("artwork search appends pages and invalidates an edited query", async () =>
     "movie",
   );
   const input = {
-    integration_id: "provider",
+    integrationId: "provider",
     kind: "movie",
     query: "Film",
     locale: "en",
@@ -223,7 +223,9 @@ test("artwork search appends pages and invalidates an edited query", async () =>
   const pending = model.search({ ...input, page: 3 });
   await queued.promise;
   model.resetSearch();
-  held.resolve(reply({ state: "ready", result: { type: "search", page: { page: 3, items: [] } } }));
+  held.resolve(
+    reply({ status: "completed", result: { type: "search", page: { page: 3, items: [] } } }),
+  );
   await pending;
   assert.equal(model.getSnapshot().page, null);
   assert.equal(model.getSnapshot().searching, false);
@@ -235,12 +237,12 @@ test("artwork projections preserve selection, loaded versions and cursor without
     request: async (url: string) => {
       calls++;
       if (url.includes("/versions"))
-        return { items: [{ file_id: "file" }], next_cursor: "next-file" };
-      if (url.includes("?")) return { items: [{ id: "movie" }], next_cursor: "next-movie" };
+        return { items: [{ fileId: "file" }], nextCursor: "next-file" };
+      if (url.includes("?")) return { items: [{ id: "movie" }], nextCursor: "next-movie" };
       return {
         movie: { id: "movie" },
         editions: [{ id: "edition" }],
-        selected_edition_id: "edition",
+        selectedEditionId: "edition",
       };
     },
   };
@@ -265,7 +267,7 @@ test("album artwork updates preserve loaded tracks, discs and release paging", a
   const model = new MusicLibrary({
     request: async (url: string) =>
       url.includes("/tracks")
-        ? { items: [{ item: { id: "track" } }], next_cursor: "next-track" }
+        ? { items: [{ item: { id: "track" } }], nextCursor: "next-track" }
         : { release: { id: "album", artists: [] }, discs: [{ id: "disc" }] },
   } as unknown as Api);
   await model.selectRelease("album");

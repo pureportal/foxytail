@@ -6,7 +6,7 @@ import { ReleaseCatalog } from "../packages/features/src/release-catalog.ts";
 const items = (offset: number, count = 50, search = "search") =>
   Array.from({ length: count }, (_, index) => ({
     id: `release-${offset + index}`,
-    search_id: search,
+    searchId: search,
   }));
 const response = (offset: number, count = 50, next: string | null = `page-${offset + count}`) => ({
   ok: true,
@@ -14,8 +14,8 @@ const response = (offset: number, count = 50, next: string | null = `page-${offs
   json: async () => ({
     items: items(offset, count),
     cursor: `page-${offset}`,
-    next_cursor: next,
-    search: { id: "search", next_offset: null, total: 607, loaded: 607 },
+    nextCursor: next,
+    search: { id: "search", nextOffset: null, total: 607, loaded: 607 },
   }),
 });
 
@@ -42,7 +42,7 @@ test("release navigation retains snapshot cursors and bounds rendered candidates
   assert.equal(model.getSnapshot().canPrevious, false);
   for (const url of urls) {
     assert.equal(url.pathname, "/api/v1/requests/request/releases");
-    assert.equal(url.searchParams.get("search_id"), "search");
+    assert.equal(url.searchParams.get("searchId"), "search");
     assert.equal(url.searchParams.get("limit"), "50");
   }
 });
@@ -65,7 +65,7 @@ test("failed or malformed release pages retain the current page and permit retry
   assert.equal(model.getSnapshot().items[0].id, "release-50");
   for (const invalid of [
     { ...(await response(0).json()), items: items(0, 51) },
-    { ...(await response(0).json()), next_cursor: "page-0" },
+    { ...(await response(0).json()), nextCursor: "page-0" },
     { ...(await response(0).json()), items: items(0, 50, "other") },
     { ...(await response(0).json()), items: [...items(0, 49), items(0, 1)[0]] },
   ]) {
@@ -88,7 +88,7 @@ test("refresh and privacy clears discard delayed release pages and obsolete fail
     "token",
     async (path) =>
       new Promise((resolve, reject) => {
-        pending.set(new URL(path).searchParams.get("search_id") ?? "all", { resolve, reject });
+        pending.set(new URL(path).searchParams.get("searchId") ?? "all", { resolve, reject });
       }),
   );
   const model = new ReleaseCatalog(api, "request");

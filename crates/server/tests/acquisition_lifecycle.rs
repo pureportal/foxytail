@@ -83,7 +83,7 @@ async fn durable_download_lifecycle_and_scoped_deduplication() {
     });
     let api_listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let api_origin = format!("http://{}", api_listener.local_addr().unwrap());
-    let api_router = media_server::router(state.clone());
+    let api_router = media_server::router(state.clone()).unwrap();
     let api_server = tokio::spawn(async move {
         axum::serve(api_listener, api_router).await.unwrap();
     });
@@ -120,9 +120,9 @@ async fn durable_download_lifecycle_and_scoped_deduplication() {
         let duplicate=sqlx::query("INSERT INTO acquisitions(id,request_id,integration_id,fingerprint,status) VALUES($1,$2,$3,'identical-nzb','submitted')")
             .bind(Uuid::new_v4()).bind(request).bind(integration).execute(&state.db).await.unwrap_err();
         assert_eq!(duplicate.as_database_error().unwrap().code().as_deref(),Some("23505"));
-        let slot=|status:&str|json!({"download_id":nzo,"status":status,"loaded":false,"percentage":"25.5","filename":format!("foxytail-{acquisition}"),"name":format!("foxytail-{acquisition}"),"password":"not-client-data","storage":"not-client-data"});
+        let slot=|status:&str|json!({"downloadId":nzo,"status":status,"loaded":false,"percentage":"25.5","filename":format!("foxytail-{acquisition}"),"name":format!("foxytail-{acquisition}"),"password":"not-client-data","storage":"not-client-data"});
         *replies.write().await=json!({"queue":{"slots":[slot("Downloading")]},"history":{"slots":[]}});
-        let job=jobs::enqueue(&state,"reconcile",json!({"integration_id":integration}),format!("reconcile:{integration}")).await.unwrap();
+        let job=jobs::enqueue(&state,"reconcile",json!({"integrationId":integration}),format!("reconcile:{integration}")).await.unwrap();
         poll(&state,job).await;
         assert_eq!(request_state(&state,request).await,("downloading".into(),Some("download_active".into())));
         let (job_state,attempts,delay):(String,i32,bool)=sqlx::query_as("SELECT state,attempts,available_at BETWEEN now()+interval '10 seconds' AND now()+interval '26 seconds' FROM jobs WHERE id=$1")
@@ -155,18 +155,18 @@ async fn durable_download_lifecycle_and_scoped_deduplication() {
         assert_eq!(login.status(),200);
         let cookie=login.headers()["set-cookie"].to_str().unwrap().split(';').next().unwrap().to_owned();
         let identity:Value=login.json().await.unwrap();
-        let retry_call=||client.post(format!("{api_origin}/api/v1/integrations/{integration}/action")).header("Cookie",&cookie).header("X-CSRF-Token",identity["csrf"].as_str().unwrap()).json(&json!({"action":"retry","download_id":nzo}));
+        let retry_call=||client.post(format!("{api_origin}/api/v1/integrations/{integration}/action")).header("Cookie",&cookie).header("X-CSRF-Token",identity["csrf"].as_str().unwrap()).header("Origin", api_origin.to_string()).json(&json!({"action":"retry","downloadId":nzo}));
         replies.write().await["retry"]=json!({"status":false,"error":"No such item"});
         let rejected=retry_call().send().await.unwrap();
         assert_eq!(rejected.status(),502);
-        assert_eq!(rejected.json::<Value>().await.unwrap()["error"],"download_retry_rejected");
+        assert_eq!(rejected.json::<Value>().await.unwrap()["reason"],"download_retry_rejected");
         let rejected:(String,Option<String>)=sqlx::query_as("SELECT status,download_id FROM acquisitions WHERE id=$1").bind(acquisition).fetch_one(&state.db).await.unwrap();
         assert_eq!(rejected,("needs_attention".into(),Some(nzo.to_string())));
         assert_eq!(request_state(&state,request).await,("needs_attention".into(),Some("download_retry_rejected".into())));
-        replies.write().await["retry"]=json!({"status":true,"download_id":"all"});
+        replies.write().await["retry"]=json!({"status":true,"downloadId":"all"});
         let ambiguous=retry_call().send().await.unwrap();
         assert_eq!(ambiguous.status(),502);
-        assert_eq!(ambiguous.json::<Value>().await.unwrap()["error"],"retry_pending_reconciliation");
+        assert_eq!(ambiguous.json::<Value>().await.unwrap()["reason"],"retry_pending_reconciliation");
         let recorded=history_count(&state,request).await;
         poll(&state,job).await;
         let pending:(String,Option<String>)=sqlx::query_as("SELECT status,download_id FROM acquisitions WHERE id=$1").bind(acquisition).fetch_one(&state.db).await.unwrap();
@@ -174,7 +174,7 @@ async fn durable_download_lifecycle_and_scoped_deduplication() {
         assert_eq!(history_count(&state,request).await,recorded);
         let recovered=Uuid::new_v4();
         let mut retried=slot("Downloading");
-        retried["download_id"]=json!(recovered);
+        retried["downloadId"]=json!(recovered);
         *replies.write().await=json!({"queue":{"slots":[retried]},"history":{"slots":[slot("Failed")]}});
         poll(&state,job).await;
         let persisted:String=sqlx::query_scalar("SELECT download_id FROM acquisitions WHERE id=$1").bind(acquisition).fetch_one(&state.db).await.unwrap();

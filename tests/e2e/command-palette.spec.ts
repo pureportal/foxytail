@@ -20,27 +20,27 @@ test("command palette opens from the keyboard and the header and navigates to pa
         items: [
           {
             id: movieId,
-            library_id: "9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d",
+            libraryId: "9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d",
             title: "The Glass Harbor",
             year: 2024,
-            external_ids: {},
+            externalIds: {},
             protected: false,
-            edition_count: 1,
-            version_count: 1,
-            available_count: 1,
+            editionCount: 1,
+            versionCount: 1,
+            availableCount: 1,
             watched: false,
             genres: [],
             artwork: null,
           },
         ],
-        next_cursor: null,
+        nextCursor: null,
       },
     });
   });
-  await page.route("**/api/v1/television/series?**", async (route) => {
+  await page.route("**/api/v1/series?**", async (route) => {
     const url = new URL(route.request().url());
     if (url.searchParams.get("query") !== "harbor") return route.fallback();
-    await route.fulfill({ json: { items: [], next_cursor: null } });
+    await route.fulfill({ json: { items: [], nextCursor: null } });
   });
   await signIn(page);
 
@@ -83,20 +83,20 @@ test("command palette finds franchises, filters by category and scrolls long res
   const unhandled = await designFixture(page);
   const movie = (index: number) => ({
     id: `star-${index}`,
-    library_id: "films",
+    libraryId: "films",
     title: `Star Wars Episode ${index}`,
     year: 1976 + index,
-    external_ids: {},
+    externalIds: {},
     protected: false,
-    edition_count: 1,
-    version_count: 1,
-    available_count: 1,
+    editionCount: 1,
+    versionCount: 1,
+    availableCount: 1,
     watched: false,
     favorite: false,
     genres: [],
     artwork: null,
   });
-  const empty = { json: { items: [], next_cursor: null } };
+  const empty = { json: { items: [], nextCursor: null } };
   await page.route("**/api/v1/movies?**", (route) =>
     route.fulfill({
       json: {
@@ -104,13 +104,13 @@ test("command palette finds franchises, filters by category and scrolls long res
           { length: Number(new URL(route.request().url()).searchParams.get("limit")) },
           (_, index) => movie(index + 1),
         ),
-        next_cursor: null,
+        nextCursor: null,
       },
     }),
   );
-  await page.route("**/api/v1/television/series?**", (route) => route.fulfill(empty));
+  await page.route("**/api/v1/series?**", (route) => route.fulfill(empty));
   await page.route("**/api/v1/books?**", (route) => route.fulfill(empty));
-  await page.route("**/api/v1/music/releases?**", (route) => route.fulfill(empty));
+  await page.route("**/api/v1/albums?**", (route) => route.fulfill(empty));
   const franchiseQueries: string[] = [];
   await page.route("**/api/v1/franchises?**", (route) => {
     franchiseQueries.push(new URL(route.request().url()).searchParams.get("query") ?? "");
@@ -122,9 +122,9 @@ test("command palette finds franchises, filters by category and scrolls long res
           name: "Star Wars Collection",
           poster: null,
           backdrop: null,
-          part_count: 9,
-          owned_count: 6,
-          watched_count: 2,
+          partCount: 9,
+          ownedCount: 6,
+          watchedCount: 2,
           started: true,
         },
       ],

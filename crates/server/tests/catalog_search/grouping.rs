@@ -67,7 +67,7 @@ pub(super) async fn verify(state: &AppState, client: &CatalogClient, identity: &
             visited.len() <= expected.len(),
             "Repeated series on a later page"
         );
-        let Some(cursor) = page["next_cursor"].as_str() else {
+        let Some(cursor) = page["nextCursor"].as_str() else {
             break;
         };
         parameters.truncate(3);
@@ -85,7 +85,7 @@ pub(super) async fn verify(state: &AppState, client: &CatalogClient, identity: &
         .map(|item| {
             (
                 item["title"].as_str().unwrap(),
-                item["parent_title"].as_str(),
+                item["parentTitle"].as_str(),
             )
         })
         .collect();

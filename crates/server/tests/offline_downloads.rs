@@ -13,14 +13,14 @@ use support::{remux, run_case};
 use uuid::Uuid;
 
 fn original() -> Value {
-    json!({"capabilities":{"containers":["mkv"],"video_codecs":["h264"],"audio_codecs":["aac"]}})
+    json!({"capabilities":{"containers":["mkv"],"videoCodecs":["h264"],"audioCodecs":["aac"]}})
 }
 
 async fn prepare(fixture: &support::Fixture, body: Value, token: &str) -> Value {
     let mut body = body;
-    body["item_id"] = json!(fixture.item);
+    body["itemId"] = json!(fixture.item);
     let response = fixture
-        .call(Method::POST, "/api/v1/offline/downloads", body, token)
+        .call(Method::POST, "/api/v1/offline-downloads", body, token)
         .await;
     assert_eq!(response.status(), 200, "{}", response.text().await.unwrap());
     response.json().await.unwrap()
@@ -28,7 +28,7 @@ async fn prepare(fixture: &support::Fixture, body: Value, token: &str) -> Value 
 
 async fn sync(fixture: &support::Fixture, body: Value, token: &str) -> Value {
     let response = fixture
-        .call(Method::POST, "/api/v1/offline/sync", body, token)
+        .call(Method::POST, "/api/v1/offline-downloads/sync", body, token)
         .await;
     assert_eq!(response.status(), 200, "{}", response.text().await.unwrap());
     response.json().await.unwrap()
@@ -56,7 +56,7 @@ async fn original_copies_resume_rotate_tickets_and_follow_access() {
         assert_eq!(first["size"], size);
         assert_eq!(first["metadata"]["kind"], "movie");
         assert!(first["metadata"]["duration"].as_f64().unwrap() > 2.);
-        let url = first["media_url"].as_str().unwrap();
+        let url = first["mediaUrl"].as_str().unwrap();
         let whole = fixture.client.get(url).send().await.unwrap();
         assert_eq!(whole.status(), 200);
         assert_eq!(whole.bytes().await.unwrap().len() as i64, size);
@@ -73,13 +73,13 @@ async fn original_copies_resume_rotate_tickets_and_follow_access() {
         let renewed = prepare(&fixture, original(), &fixture.token).await;
         assert_eq!(renewed["id"], first["id"]);
         assert_eq!(status(&fixture, url).await, 404);
-        let url = renewed["media_url"].as_str().unwrap().to_owned();
+        let url = renewed["mediaUrl"].as_str().unwrap().to_owned();
         assert_eq!(status(&fixture, &url).await, 200);
 
-        let copy = json!({"item_id":fixture.item,"file_id":renewed["file_id"],"source_fingerprint":renewed["source_fingerprint"]});
+        let copy = json!({"itemId":fixture.item,"fileId":renewed["fileId"],"sourceFingerprint":renewed["sourceFingerprint"]});
         let stored = sync(
             &fixture,
-            json!({"copies":[copy.clone()],"progress":[{"item_id":fixture.item,"position":1.5,"duration":3.0,"watched":false,"updated_at":"2030-01-01T00:00:00Z"}]}),
+            json!({"copies":[copy.clone()],"progress":[{"itemId":fixture.item,"position":1.5,"duration":3.0,"watched":false,"updatedAt":"2030-01-01T00:00:00Z"}]}),
             &fixture.token,
         )
         .await;
@@ -87,7 +87,7 @@ async fn original_copies_resume_rotate_tickets_and_follow_access() {
         assert_eq!(stored["progress"][0]["position"], 1.5);
         let older = sync(
             &fixture,
-            json!({"copies":[],"progress":[{"item_id":fixture.item,"position":0.5,"duration":3.0,"watched":true,"updated_at":"2001-01-01T00:00:00Z"}]}),
+            json!({"copies":[],"progress":[{"itemId":fixture.item,"position":0.5,"duration":3.0,"watched":true,"updatedAt":"2001-01-01T00:00:00Z"}]}),
             &fixture.token,
         )
         .await;
@@ -106,7 +106,7 @@ async fn original_copies_resume_rotate_tickets_and_follow_access() {
         let removed = fixture
             .call(
                 Method::DELETE,
-                &format!("/api/v1/offline/downloads/{}", renewed["id"].as_str().unwrap()),
+                &format!("/api/v1/offline-downloads/{}", renewed["id"].as_str().unwrap()),
                 Value::Null,
                 &fixture.token,
             )
@@ -137,8 +137,8 @@ async fn copies_respect_library_grants_protection_and_temporary_sessions() {
         let denied = fixture
             .call(
                 Method::POST,
-                "/api/v1/offline/downloads",
-                json!({"item_id":fixture.item,"capabilities":original()["capabilities"]}),
+                "/api/v1/offline-downloads",
+                json!({"itemId":fixture.item,"capabilities":original()["capabilities"]}),
                 &child,
             )
             .await;
@@ -150,9 +150,9 @@ async fn copies_respect_library_grants_protection_and_temporary_sessions() {
             .await
             .unwrap();
         let granted = prepare(&fixture, original(), &child).await;
-        let url = granted["media_url"].as_str().unwrap().to_owned();
+        let url = granted["mediaUrl"].as_str().unwrap().to_owned();
         assert_eq!(status(&fixture, &url).await, 200);
-        let copy = json!({"item_id":fixture.item,"file_id":granted["file_id"],"source_fingerprint":granted["source_fingerprint"]});
+        let copy = json!({"itemId":fixture.item,"fileId":granted["fileId"],"sourceFingerprint":granted["sourceFingerprint"]});
         sqlx::query("DELETE FROM library_grants WHERE library_id=$1 AND profile_id=$2")
             .bind(fixture.library)
             .bind(profile)
@@ -171,8 +171,8 @@ async fn copies_respect_library_grants_protection_and_temporary_sessions() {
         let temporary = fixture
             .call(
                 Method::POST,
-                "/api/v1/offline/downloads",
-                json!({"item_id":fixture.item,"capabilities":original()["capabilities"]}),
+                "/api/v1/offline-downloads",
+                json!({"itemId":fixture.item,"capabilities":original()["capabilities"]}),
                 &fixture.second,
             )
             .await;
@@ -197,8 +197,8 @@ async fn copies_respect_library_grants_protection_and_temporary_sessions() {
         let protected = fixture
             .call(
                 Method::POST,
-                "/api/v1/offline/downloads",
-                json!({"item_id":fixture.item,"capabilities":original()["capabilities"]}),
+                "/api/v1/offline-downloads",
+                json!({"itemId":fixture.item,"capabilities":original()["capabilities"]}),
                 &fixture.token,
             )
             .await;
@@ -214,7 +214,7 @@ async fn converted_copies_prepare_the_whole_title_before_delivery() {
         let pending = prepare(&fixture, remux(), &fixture.token).await;
         assert_eq!(pending["delivery"], "converted");
         assert_eq!(pending["state"], "preparing");
-        assert!(pending["media_url"].is_null());
+        assert!(pending["mediaUrl"].is_null());
         assert!(
             jobs::run_one(&fixture.state, jobs::Workload::Playback)
                 .await
@@ -224,7 +224,7 @@ async fn converted_copies_prepare_the_whole_title_before_delivery() {
         assert_eq!(ready["id"], pending["id"]);
         assert_eq!(ready["state"], "ready");
         assert!(ready["size"].as_i64().unwrap() > 0);
-        let manifest_url = ready["media_url"].as_str().unwrap();
+        let manifest_url = ready["mediaUrl"].as_str().unwrap();
         let manifest = fixture
             .client
             .get(manifest_url)
@@ -251,7 +251,7 @@ async fn converted_copies_prepare_the_whole_title_before_delivery() {
             .call(
                 Method::POST,
                 &format!(
-                    "/api/v1/offline/downloads/{}/complete",
+                    "/api/v1/offline-downloads/{}/complete",
                     ready["id"].as_str().unwrap()
                 ),
                 Value::Null,

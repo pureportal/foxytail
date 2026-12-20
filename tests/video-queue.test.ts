@@ -7,7 +7,7 @@ const queue = (revision: number, status = "ready") => ({
   id: "queue",
   revision,
   status,
-  current: { item_id: "item" },
+  current: { itemId: "item" },
 });
 function api(request: (path: string, method?: string, body?: unknown) => Promise<unknown>) {
   const value = { request, sessionClient: () => value };
@@ -27,10 +27,9 @@ test("queue attachment precedes navigation and every command uses the latest rev
   const model = new VideoQueue(
     api(async (path, _method, body) => {
       commands.push({ path, body });
-      if (path.endsWith("/claim")) return { queue: queue(3), lease_id: "lease", item_id: "item" };
+      if (path.endsWith("/claim")) return { queue: queue(3), leaseId: "lease", itemId: "item" };
       if (path.endsWith("/attach")) return held.promise;
-      if (path.endsWith("/navigate"))
-        return { queue: queue(5), lease_id: "lease", item_id: "next" };
+      if (path.endsWith("/navigate")) return { queue: queue(5), leaseId: "lease", itemId: "next" };
       if (path.includes("/items/"))
         return { id: path.split("/").at(-1), watched: false, position: 12 };
       return queue(body ? 2 : 1);
@@ -49,7 +48,7 @@ test("queue attachment precedes navigation and every command uses the latest rev
   await attaching;
   assert.equal((await next)?.item.id, "next");
   assert.deepEqual(commands.find((call) => call.path.endsWith("/navigate"))?.body, {
-    control: { queue_id: "queue", lease_id: "lease", revision: 4 },
+    control: { queueId: "queue", leaseId: "lease", revision: 4 },
     direction: 1,
     completed: true,
   });
@@ -62,7 +61,7 @@ test("profile clear discards a held restore and rejects controls from the previo
   const model = new VideoQueue(
     api(async (path, method) => {
       if (method === "POST") writes++;
-      if (path.endsWith("/claim")) return { queue: queue(2), lease_id: "lease", item_id: "item" };
+      if (path.endsWith("/claim")) return { queue: queue(2), leaseId: "lease", itemId: "item" };
       if (path.includes("/items/")) return { id: "item", watched: true, position: 25 };
       if (holding) return held.promise;
       return queue(1);
@@ -90,7 +89,7 @@ test("missing episodes remain blocked without claiming or fetching another item"
     }),
   );
   assert.equal(await model.start(), null);
-  assert.deepEqual(paths, ["/api/v1/television/queue"]);
+  assert.deepEqual(paths, ["/api/v1/video-queues/current"]);
   assert.equal(model.getSnapshot().queue?.status, "blocked");
 });
 
@@ -100,7 +99,7 @@ test("a changed player cannot attach a held playback session after a new start",
   const model = new VideoQueue(
     api(async (path) => {
       if (path.endsWith("/claim"))
-        return { queue: queue(++claims), lease_id: `lease-${claims}`, item_id: "item" };
+        return { queue: queue(++claims), leaseId: `lease-${claims}`, itemId: "item" };
       if (path.endsWith("/attach")) return held.promise;
       if (path.includes("/items/")) return { id: "item" };
       return queue(0);

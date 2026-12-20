@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { catalog_purge_removed_titles, catalog_removed_titles, type Api } from "@foxytail/sdk";
+import { purge_removed_titles, count_removed_titles, type Api } from "@foxytail/sdk";
 import { showDialog } from "../../ConfirmDialog";
 import { ActionRow, Button, useStyles } from "../../controls";
 import { Text } from "../../ThemedText";
@@ -11,7 +11,7 @@ export function RemovedTitles({ api, revision, run }: { api: Api; revision: unkn
   useEffect(() => {
     let disposed = false;
     void run(async () => {
-      const removed = await catalog_removed_titles(api);
+      const removed = await count_removed_titles(api);
       if (!disposed) setCount(removed.count);
     });
     return () => {
@@ -31,7 +31,7 @@ export function RemovedTitles({ api, revision, run }: { api: Api; revision: unkn
           style: "destructive",
           onPress: () =>
             void run(async () => {
-              await catalog_purge_removed_titles(api);
+              await purge_removed_titles(api);
               setCount(0);
             }),
         },

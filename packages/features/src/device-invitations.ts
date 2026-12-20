@@ -1,4 +1,9 @@
-import type { Api } from "@foxytail/sdk";
+import {
+  cancel_device_invitation,
+  create_device_invitation,
+  get_device_invitation,
+  type Api,
+} from "@foxytail/sdk";
 import type { components } from "@foxytail/contracts";
 
 type DeviceInvitationLink = components["schemas"]["Invitation"];
@@ -59,11 +64,7 @@ export class DeviceInvitations {
     const generation = ++this.generation;
     this.publish({ busy: true, error: null });
     try {
-      const invitation = await this.api.request<DeviceInvitationLink>(
-        "/api/v1/auth/device/invitations",
-        "POST",
-        {},
-      );
+      const invitation = await create_device_invitation(this.api);
       if (generation !== this.generation) return;
       this.publish({ invitation, review: null });
     } catch (error) {
@@ -79,9 +80,7 @@ export class DeviceInvitations {
     const generation = this.generation;
     this.reading = true;
     try {
-      const review = await this.api.request<DeviceInvitationReview>(
-        `/api/v1/auth/device/invitations/${invitation.id}`,
-      );
+      const review = await get_device_invitation(this.api, { id: invitation.id });
       if (generation === this.generation) this.publish({ review, error: null });
     } catch (error) {
       if (generation === this.generation) this.publish({ error });
@@ -97,7 +96,7 @@ export class DeviceInvitations {
     this.reading = false;
     this.publish({ busy: true, error: null });
     try {
-      await this.api.request(`/api/v1/auth/device/invitations/${invitation.id}`, "DELETE");
+      await cancel_device_invitation(this.api, { id: invitation.id });
       if (generation === this.generation) this.clear();
     } catch (error) {
       if (generation === this.generation) this.publish({ error, busy: false });

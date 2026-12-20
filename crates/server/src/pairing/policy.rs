@@ -16,10 +16,15 @@ use uuid::Uuid;
 #[serde(tag = "mode", rename_all = "snake_case", deny_unknown_fields)]
 pub enum PairingApprovers {
     All,
-    Selected { account_ids: Vec<Uuid> },
+    #[schema(rename_all = "camelCase")]
+    Selected {
+        #[schema(max_items = 256)]
+        account_ids: Vec<Uuid>,
+    },
 }
 
 #[derive(Serialize, Deserialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 #[serde(deny_unknown_fields)]
 pub struct PairingPolicy {
     pub enabled: bool,
@@ -91,7 +96,16 @@ async fn snapshot(
     })
 }
 
-#[utoipa::path(get,path="/api/v1/server/pairing-policy",operation_id="pairing_policy",tag="pairing",responses((status=200,body=PairingPolicy),(status="default",body=crate::api::models::Error)),security(("bearer"=[]),("cookie"=[])))]
+#[utoipa::path(
+    get,
+    path = "/settings/pairing",
+    operation_id = "get_pairing_policy",
+    tag = "settings",
+    summary = "Get device pairing rules",
+    description = "Returns who may pair new devices and how long device sign-ins last.",
+    responses((status = 200, description = "OK", body = PairingPolicy)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "household"})))
+)]
 pub async fn inspect(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -109,7 +123,17 @@ pub async fn inspect(
     Ok(Json(policy))
 }
 
-#[utoipa::path(put,path="/api/v1/server/pairing-policy",operation_id="pairing_update_policy",tag="pairing",request_body=PairingPolicy,responses((status=200,body=PairingPolicy),(status="default",body=crate::api::models::Error)),security(("bearer"=[]),("cookie"=[],"csrf"=[])))]
+#[utoipa::path(
+    put,
+    path = "/settings/pairing",
+    operation_id = "update_pairing_policy",
+    tag = "settings",
+    summary = "Change device pairing rules",
+    description = "Sets who may pair new devices and how long device sign-ins last.",
+    request_body=PairingPolicy,
+    responses((status = 200, description = "OK", body = PairingPolicy)),
+    extensions(("x-pureportal" = json!({"mcp": "excluded", "area": "household", "reason": "Sign-in rules are changed by a person in the app"})))
+)]
 pub async fn update(
     State(state): State<AppState>,
     headers: HeaderMap,

@@ -14,7 +14,7 @@ import {
   type RequestSort,
   type TitleTarget,
 } from "@foxytail/features";
-import { requests_quota, type Api } from "@foxytail/sdk";
+import { allPages, get_request_quota, list_requests, type Api } from "@foxytail/sdk";
 import type { Identity, MediaRequest, Item, RequestQuotaUsage } from "@foxytail/contracts";
 import { RequestComposer } from "./RequestComposer";
 import { ActionDialog } from "./ActionDialog";
@@ -97,8 +97,8 @@ export function Requests({
   const refresh = useCallback(async () => {
     const scope = generation.current;
     const [result, quota] = await Promise.all([
-      api.request<MediaRequest[]>("/api/v1/requests"),
-      requests_quota(api),
+      allPages((query) => list_requests(api, query)),
+      get_request_quota(api),
     ]);
     if (scope === generation.current) {
       setRequests(result);
@@ -111,11 +111,11 @@ export function Requests({
   }, [run, refresh]);
   useEffect(() => {
     for (const request of requests) {
-      if (!request.submission_operation_id) continue;
+      if (!request.submissionOperationId) continue;
       const model = submission(request.id);
       if (model.getSnapshot().running) continue;
       void run(async () => {
-        if (await model.follow(request.submission_operation_id!)) await refresh();
+        if (await model.follow(request.submissionOperationId!)) await refresh();
       });
     }
   }, [requests, submission, run, refresh]);
@@ -129,7 +129,7 @@ export function Requests({
       pending = true;
       void run(async () => {
         try {
-          const requests = await api.request<MediaRequest[]>("/api/v1/requests");
+          const requests = await allPages((query) => list_requests(api, query));
           if (active) setRequests(requests);
         } finally {
           pending = false;

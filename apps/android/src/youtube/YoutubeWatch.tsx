@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react";
 import { Image, Linking, Platform, ScrollView, Share, View } from "react-native";
 import {
-  youtube_playlist,
-  youtube_rate,
-  youtube_subscribe,
-  youtube_video,
+  get_youtube_playlist,
+  rate_youtube_video,
+  update_youtube_subscription,
+  get_youtube_video,
   type Api,
 } from "@foxytail/sdk";
 import type { YoutubePlaylistPage, YoutubeRating, YoutubeVideoDetail } from "@foxytail/contracts";
@@ -42,9 +42,9 @@ function Chapters({ detail, play }: { detail: YoutubeVideoDetail; play: (start: 
       <ScrollView horizontal showsHorizontalScrollIndicator={false}>
         {detail.chapters.map((chapter) => (
           <Button
-            key={chapter.start_seconds}
-            title={`${youtubeDuration(chapter.start_seconds)}  ${chapter.title}`}
-            action={() => play(chapter.start_seconds)}
+            key={chapter.startSeconds}
+            title={`${youtubeDuration(chapter.startSeconds)}  ${chapter.title}`}
+            action={() => play(chapter.startSeconds)}
           />
         ))}
       </ScrollView>
@@ -102,11 +102,11 @@ export function YoutubeWatch({
   useEffect(() => {
     setDetail(null);
     setShared(false);
-    void run(async () => setDetail(await youtube_video(api, { id: video })));
+    void run(async () => setDetail(await get_youtube_video(api, { id: video })));
   }, [api, run, video]);
   useEffect(() => {
     setQueue(null);
-    if (list) void run(async () => setQueue(await youtube_playlist(api, { id: list })));
+    if (list) void run(async () => setQueue(await get_youtube_playlist(api, { id: list })));
   }, [api, run, list]);
   if (!detail) return <Loading />;
   const resume = start ?? youtubeResume(detail.video);
@@ -125,8 +125,8 @@ export function YoutubeWatch({
   const rate = (rating: YoutubeRating) =>
     change(async () => {
       const next = detail.rating === rating ? "none" : rating;
-      await youtube_rate(api, { id: video }, { rating: next });
-      const likes = detail.like_count;
+      await rate_youtube_video(api, { id: video }, { rating: next });
+      const likes = detail.likeCount;
       return {
         ...detail,
         rating: next,
@@ -138,7 +138,7 @@ export function YoutubeWatch({
     });
   const subscribe = () =>
     change(async () => {
-      const result = await youtube_subscribe(
+      const result = await update_youtube_subscription(
         api,
         { id: detail.channel.id },
         { subscribed: !detail.subscribed },
@@ -224,8 +224,8 @@ export function YoutubeWatch({
               disabled={busy}
               action={() => void rate("like")}
             />
-            {detail.like_count !== null && detail.like_count !== undefined && (
-              <Text style={styles.muted}>{youtubeCount(detail.like_count)}</Text>
+            {detail.likeCount !== null && detail.likeCount !== undefined && (
+              <Text style={styles.muted}>{youtubeCount(detail.likeCount)}</Text>
             )}
             <IconButton
               icon="thumbsDown"
@@ -236,8 +236,8 @@ export function YoutubeWatch({
             />
             <Button title={shared ? "Copied" : "Share"} action={share} />
           </View>
-          {detail.channel.subscriber_count ? (
-            <Text style={styles.muted}>{youtubeSubscribers(detail.channel.subscriber_count)}</Text>
+          {detail.channel.subscriberCount ? (
+            <Text style={styles.muted}>{youtubeSubscribers(detail.channel.subscriberCount)}</Text>
           ) : null}
         </View>
       </View>
@@ -251,9 +251,9 @@ export function YoutubeWatch({
           />
         </Shelf>
       )}
-      {detail.more_from_channel.length > 0 && (
+      {detail.moreFromChannel.length > 0 && (
         <Shelf title={`More from ${detail.channel.title}`}>
-          <VideoRow videos={detail.more_from_channel} open={open} />
+          <VideoRow videos={detail.moreFromChannel} open={open} />
         </Shelf>
       )}
     </ScrollView>

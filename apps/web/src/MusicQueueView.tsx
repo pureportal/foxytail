@@ -52,7 +52,7 @@ export function MusicQueueView({
             <label>
               Repeat
               <select
-                value={state.queue.repeat_mode}
+                value={state.queue.repeatMode}
                 disabled={!state.loaded || state.busy}
                 onChange={(event) =>
                   void run(async () => {

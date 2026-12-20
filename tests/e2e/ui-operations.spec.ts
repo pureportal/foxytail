@@ -112,14 +112,14 @@ for (const width of [1440, 390]) {
       host: "news.example.com",
       port: 563,
       username: "reader",
-      has_password: true,
+      hasPassword: true,
       connections: 10,
       tls: true,
       vpn: "wireguard",
-      has_vpn_secret: true,
-      keep_free: 20_000_000_000,
+      hasVpnSecret: true,
+      keepFree: 20_000_000_000,
       state: "ready",
-      public_address: "203.0.113.7",
+      publicAddress: "203.0.113.7",
     };
     const library: Library = {
       id: "films",
@@ -129,7 +129,7 @@ for (const width of [1440, 390]) {
         {
           id: "films-folder",
           kind: "movie",
-          section: "movies/tv",
+          section: "movies_tv",
           root: "/media/films",
           path: "/media/films/Movies/TV",
           available: true,
@@ -147,28 +147,28 @@ for (const width of [1440, 390]) {
       status: "monitoring",
       scope: { type: "title" },
       protected: false,
-      automatic_acquisition: false,
+      automaticAcquisition: false,
       automatic: false,
-      submission_pending: false,
-      created_at: new Date().toISOString(),
-      updated_at: new Date().toISOString(),
+      submissionPending: false,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
     };
     const download: Download = {
-      download_id: "active",
+      downloadId: "active",
       title: "Nightfall",
       status: "Downloading",
       percentage: 42,
       size: 7_400_000_000,
       downloaded: 3_108_000_000,
       speed: 24_000_000,
-      request_id: request.id,
-      acquisition_id: "acquisition",
+      requestId: request.id,
+      acquisitionId: "acquisition",
       stale: false,
     };
     const importActions: unknown[] = [];
     await page.route("**/api/v1/**", async (route) => {
       const path = new URL(route.request().url()).pathname.replace("/api/v1", "");
-      if (path === "/downloader") await route.fulfill({ json: settings });
+      if (path === "/settings/downloader") await route.fulfill({ json: settings });
       else if (path === "/libraries") await route.fulfill({ json: [library] });
       else if (path === "/requests") await route.fulfill({ json: [request] });
       else if (path === "/downloads")
@@ -178,43 +178,43 @@ for (const width of [1440, 390]) {
             history: [
               {
                 ...download,
-                download_id: "completed",
+                downloadId: "completed",
                 status: "Completed",
                 percentage: 100,
-                import_state: "needs_attention",
+                importState: "needs_attention",
               },
               {
                 ...download,
                 title: "The Last Horizon",
-                download_id: "ready",
+                downloadId: "ready",
                 status: "Completed",
                 percentage: 100,
-                import_state: null,
+                importState: null,
               },
             ],
             submissions: [],
           },
         });
-      else if (path === "/downloads/action") {
+      else if (path === "/downloads/control") {
         importActions.push(route.request().postDataJSON());
         await route.fulfill({ json: { ok: true } });
       } else if (path === "/downloads/completed/import-review")
         await route.fulfill({
           json: {
-            acquisition_id: "acquisition",
-            request_id: request.id,
+            acquisitionId: "acquisition",
+            requestId: request.id,
             title: request.title,
-            library_id: library.id,
-            manifest_hash: "a".repeat(64),
-            can_reinspect: true,
+            libraryId: library.id,
+            manifestHash: "a".repeat(64),
+            canReinspect: true,
             scope: { type: "title" },
             episodes: [],
             files: [
               {
-                file_index: 0,
+                fileIndex: 0,
                 path: "Nightfall.mkv",
                 fingerprint: "b".repeat(64),
-                claims: { title: "Nightfall", duration: 7200, episodes: [], absolute_episodes: [] },
+                claims: { title: "Nightfall", duration: 7200, episodes: [], absoluteEpisodes: [] },
                 subtitles: [],
               },
             ],
@@ -247,7 +247,7 @@ for (const width of [1440, 390]) {
       .click();
     await expect(page.getByRole("combobox")).toHaveCount(0);
     await page.getByRole("button", { name: "Import download", exact: true }).click();
-    await expect.poll(() => importActions).toEqual([{ action: "import", download_id: "ready" }]);
+    await expect.poll(() => importActions).toEqual([{ action: "import", downloadId: "ready" }]);
     await page.getByRole("button", { name: "Review import", exact: true }).click();
     dialog = page.getByRole("dialog");
     await expect(dialog.getByText("Nightfall.mkv", { exact: true })).toBeVisible();
@@ -306,7 +306,7 @@ test("request search selects an available provider without requiring metadata se
   page,
 }) => {
   const { unhandled } = await uiFlowFixture(page);
-  await page.route("**/api/v1/metadata/search/providers", (route) =>
+  await page.route("**/api/v1/title-providers", (route) =>
     route.fulfill({
       json: [{ id: "musicbrainz", name: "MusicBrainz", provider: "musicbrainz", kinds: ["music"] }],
     }),
@@ -338,9 +338,9 @@ test("request search selects an available provider without requiring metadata se
 test("request options can recover from a failed load inside the dialog", async ({ page }) => {
   const { unhandled } = await uiFlowFixture(page);
   let attempts = 0;
-  await page.route("**/api/v1/metadata/search/providers", async (route) => {
+  await page.route("**/api/v1/title-providers", async (route) => {
     if (++attempts === 1)
-      await route.fulfill({ status: 503, json: { error: "service_unavailable" } });
+      await route.fulfill({ status: 503, json: { code: "service_unavailable" } });
     else await route.fulfill({ json: [] });
   });
   await page.goto("/");

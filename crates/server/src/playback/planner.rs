@@ -6,9 +6,13 @@ use serde_json::Value;
 use uuid::Uuid;
 
 #[derive(Clone, Serialize, Deserialize, Default, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct Capabilities {
+    #[schema(schema_with = crate::api::labels)]
     pub containers: Vec<String>,
+    #[schema(schema_with = crate::api::labels)]
     pub video_codecs: Vec<String>,
+    #[schema(schema_with = crate::api::labels)]
     pub audio_codecs: Vec<String>,
     #[serde(default)]
     pub hdr: bool,
@@ -19,10 +23,12 @@ pub struct Capabilities {
     #[serde(default)]
     pub max_height: u64,
     #[serde(default)]
+    #[schema(max_items = 16)]
     pub dolby_vision: Vec<u8>,
     #[serde(default)]
     pub track_selection: bool,
     #[serde(default)]
+    #[schema(schema_with = crate::api::labels)]
     pub subtitle_codecs: Vec<String>,
 }
 #[derive(Clone, Copy, Default, Deserialize, PartialEq, PartialOrd, utoipa::ToSchema)]
@@ -41,12 +47,14 @@ pub struct Selection {
     pub conversion: Conversion,
 }
 #[derive(Deserialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct PlanInput {
     #[serde(default)]
     pub music_only: bool,
     pub item_id: Uuid,
     pub capabilities: Capabilities,
     pub file_id: Option<Uuid>,
+    #[schema(max_length = 128)]
     pub expected_fingerprint: Option<String>,
     pub video_track: Option<u32>,
     pub audio_track: Option<u32>,
@@ -61,6 +69,7 @@ pub struct PlanInput {
     pub preferred_tracks: bool,
 }
 #[derive(Clone, Serialize, Deserialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct Decision {
     pub mode: String,
     pub delivery: String,
@@ -96,6 +105,7 @@ impl Decision {
     }
 }
 #[derive(Clone, Serialize, Deserialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct OutputLimits {
     pub width: u64,
     pub height: u64,

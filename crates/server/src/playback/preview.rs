@@ -23,7 +23,6 @@ pub struct PreviewQuery {
     at: f64,
 }
 
-#[utoipa::path(get, path = "/api/v1/playback/sessions/{id}/preview.jpg", operation_id = "playback_preview", tag = "playback", params(("id" = Uuid, Path), ("ticket" = String, Query), ("at" = f64, Query)), responses((status = 200, body = String, content_type = "image/jpeg"), (status = 503), (status = "default", body = crate::api::models::Error)), security(("ticket" = [])))]
 pub async fn serve(
     State(state): State<AppState>,
     AxumPath(id): AxumPath<Uuid>,

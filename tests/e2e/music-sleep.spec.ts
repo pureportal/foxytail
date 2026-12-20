@@ -73,7 +73,7 @@ test("sleep timer follows real music queues, pauses once and retires cancelled a
     const gate = new Promise<void>((resolve) => {
       release = resolve;
     });
-    await page.route("**/api/v1/music/queue/navigate", async (route) => {
+    await page.route("**/api/v1/music-queues/navigate", async (route) => {
       entered();
       await gate;
       await route.continue();
@@ -92,7 +92,7 @@ test("sleep timer follows real music queues, pauses once and retires cancelled a
     await expect(second.getByRole("combobox", { name: "Sleep timer", exact: true })).toHaveValue(
       "0",
     );
-    await page.unroute("**/api/v1/music/queue/navigate");
+    await page.unroute("**/api/v1/music-queues/navigate");
     await second.getByRole("combobox", { name: "Sleep timer", exact: true }).selectOption("1");
     await second.getByRole("button", { name: "Close player", exact: true }).click();
     await expect(second).toHaveCount(0);

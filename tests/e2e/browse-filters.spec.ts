@@ -42,7 +42,7 @@ test.describe.serial("Title filters and navigation", () => {
     const page = await browser.newPage();
     await signIn(page);
     await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
-    const identity: Identity = await (await page.request.get("/api/v1/auth/me")).json();
+    const identity: Identity = await (await page.request.get("/api/v1/me")).json();
     const data = path.resolve("data", process.env.MEDIA_DB_SCHEMA!);
     const source = path.join(data, "movies", "Synthetic Movie.mp4");
     const movieRoot = path.join(data, `filter-films-${token}`);
@@ -81,7 +81,7 @@ test.describe.serial("Title filters and navigation", () => {
             await page.request.get(`/api/v1/movies?query=${token}&limit=10`)
           ).json();
           const series: TelevisionSeriesPage = await (
-            await page.request.get(`/api/v1/television/series?query=${token}`)
+            await page.request.get(`/api/v1/series?query=${token}`)
           ).json();
           return [movies.items.length, series.items[0]?.genres ?? []];
         },

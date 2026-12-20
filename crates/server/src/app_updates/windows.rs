@@ -13,6 +13,7 @@ use serde::Serialize;
 use utoipa::ToSchema;
 
 #[derive(Serialize, ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct WindowsUpdate {
     version: String,
     url: String,
@@ -20,7 +21,6 @@ pub struct WindowsUpdate {
     size: u64,
 }
 
-#[utoipa::path(get, path = "/api/v1/app-updates/windows/{installer}", operation_id = "windowsAppUpdate", params(("installer" = String, Path)), responses((status = 200, body = WindowsUpdate), (status = 204), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [])))]
 pub async fn latest(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -84,7 +84,6 @@ pub async fn latest(
         .into_response())
 }
 
-#[utoipa::path(get, path = "/api/v1/app-updates/windows/{installer}/{version}/installer", operation_id = "downloadWindowsAppUpdate", params(("installer" = String, Path), ("version" = String, Path)), responses((status = 200, content_type = "application/octet-stream", body = Vec<u8>), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [])))]
 pub async fn download(
     State(state): State<AppState>,
     headers: HeaderMap,

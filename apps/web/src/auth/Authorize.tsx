@@ -1,15 +1,15 @@
 import { useEffect, useMemo, useState } from "react";
-import { Api, ApiError } from "@foxytail/sdk";
+import { Api, ApiError, decide_app_authorization, review_app_authorization } from "@foxytail/sdk";
 import type { Identity } from "@foxytail/contracts";
 import { message } from "@foxytail/features";
 import { SectionSpinner, Spinner } from "../Spinner";
 import { AccountSignIn } from "./AccountSignIn";
 
 interface Request {
-  client_id: string;
-  redirect_uri: string;
-  code_challenge: string;
-  code_challenge_method: string;
+  clientId: string;
+  redirectUri: string;
+  codeChallenge: string;
+  codeChallengeMethod: "S256";
   state: string;
 }
 
@@ -17,11 +17,11 @@ function authorizationRequest(search: string): Request | null {
   const parameters = new URLSearchParams(search);
   const value = (name: string) => parameters.get(name) ?? "";
   if (value("response_type") !== "code" || value("code_challenge_method") !== "S256") return null;
-  const request = {
-    client_id: value("client_id"),
-    redirect_uri: value("redirect_uri"),
-    code_challenge: value("code_challenge"),
-    code_challenge_method: "S256",
+  const request: Request = {
+    clientId: value("client_id"),
+    redirectUri: value("redirect_uri"),
+    codeChallenge: value("code_challenge"),
+    codeChallengeMethod: "S256",
     state: value("state"),
   };
   return Object.values(request).every(Boolean) ? request : null;
@@ -48,12 +48,11 @@ export function Authorize() {
 
   useEffect(() => {
     if (!request || !identity) return;
-    const query = new URLSearchParams({
-      client_id: request.client_id,
-      redirect_uri: request.redirect_uri,
-    });
-    void api.request<{ client_name: string }>(`/api/v1/auth/authorization?${query}`).then(
-      (review) => setClientName(review.client_name),
+    void review_app_authorization(api, {
+      clientId: request.clientId,
+      redirectUri: request.redirectUri,
+    }).then(
+      (review) => setClientName(review.clientName),
       (failure: unknown) =>
         setError(
           failure instanceof ApiError && failure.code === "invalid_authorization_request"
@@ -68,12 +67,8 @@ export function Authorize() {
     setBusy(true);
     setError("");
     try {
-      const decision = await api.request<{ redirect_uri: string }>(
-        "/api/v1/auth/authorization",
-        "POST",
-        { ...request, deny },
-      );
-      window.location.assign(decision.redirect_uri);
+      const decision = await decide_app_authorization(api, { ...request, deny });
+      window.location.assign(decision.redirectUri);
     } catch (failure) {
       setError(message(failure));
       setBusy(false);
@@ -103,7 +98,7 @@ export function Authorize() {
         ) : (
           <>
             <h1>Sign in to {clientName}</h1>
-            <p className="server-address">{identity.profile_name}</p>
+            <p className="server-address">{identity.profileName}</p>
             <div className="row">
               <button className="primary" disabled={busy} onClick={() => void decide(false)}>
                 {busy && <Spinner />}

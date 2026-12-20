@@ -13,6 +13,7 @@ use serde_json::{Value, json};
 use uuid::Uuid;
 
 #[derive(Deserialize, Serialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct Download {
     acquisition_id: Uuid,
     download_id: String,
@@ -29,6 +30,7 @@ pub struct Download {
 }
 
 #[derive(Deserialize, Serialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct DownloadSpace {
     total: u64,
     available: u64,
@@ -39,6 +41,7 @@ pub struct DownloadSpace {
 }
 
 #[derive(Serialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct Downloads {
     queue: Vec<Download>,
     history: Vec<Download>,
@@ -46,7 +49,16 @@ pub struct Downloads {
     space: Option<DownloadSpace>,
 }
 
-#[utoipa::path(get, path = "/api/v1/downloads", operation_id = "downloads_list", tag = "downloads", responses((status = 200, body = Downloads), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [])))]
+#[utoipa::path(
+    get,
+    path = "/downloads",
+    operation_id = "get_download_queue",
+    tag = "downloads",
+    summary = "Get the download queue",
+    description = "Shows what the download client is doing: queued and active downloads with progress and speed, recent history, pending release submissions and free disk space.",
+    responses((status = 200, description = "OK", body = Downloads)),
+    extensions(("x-pureportal" = json!({"mcp": "tool", "area": "downloads", "synonyms": ["downloads", "queue", "progress", "speed", "what is downloading"]})))
+)]
 pub async fn queue(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -87,16 +99,29 @@ pub async fn queue(
 }
 
 #[derive(Deserialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 #[serde(deny_unknown_fields)]
 pub struct Action {
+    #[schema(max_length = 40)]
     action: String,
     download_id: Option<Uuid>,
     request_id: Option<Uuid>,
+    #[schema(max_length = 1048576)]
     nzb: Option<String>,
     confirmation: Option<crate::acquisition_import::ImportConfirmation>,
 }
 
-#[utoipa::path(post, path = "/api/v1/downloads/action", operation_id = "downloads_action", tag = "downloads", request_body = Action, responses((status = 200, body = Value), (status = 202, body = super::submissions::SubmissionStarted), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [], "csrf" = [])))]
+#[utoipa::path(
+    post,
+    path = "/downloads/control",
+    operation_id = "control_download",
+    tag = "downloads",
+    summary = "Pause, resume, remove or import a download",
+    description = "Controls one download of the download client: `pause`, `resume`, `delete`, or confirm an import review. Identify it with `downloadId` from `get_download_queue`.",
+    request_body = Action,
+    responses((status = 200, description = "OK", body = Value)),
+    extensions(("x-pureportal" = json!({"mcp": "tool", "area": "downloads", "synonyms": ["pause", "resume", "cancel download", "remove download", "stop"]})))
+)]
 pub async fn action(
     State(state): State<AppState>,
     headers: HeaderMap,

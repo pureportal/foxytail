@@ -22,15 +22,15 @@ async fn verify_cover_art(fixture: &Fixture) {
     let library = fixture.library(&root, "music").await;
     jobs::scan_library(&fixture.state, library).await.unwrap();
     let release = fixture
-        .api(Method::GET, "/api/v1/music/releases", Value::Null)
+        .api(Method::GET, "/api/v1/albums", Value::Null)
         .await["items"][0]
         .clone();
     let id = release["id"].as_str().unwrap();
     let asset = format!("/api/v1/artwork/release/{id}");
     let route = format!("{asset}/selection");
-    let provider=fixture.api(Method::POST,"/api/v1/integrations",json!({"kind":"musicbrainz","name":"Cover art qualification","base_url":"https://musicbrainz.org","secret":"","options":{"contact":"https://example.invalid/foxytail-integration-tests"}})).await["id"].as_str().unwrap().to_owned();
-    let started=fixture.api(Method::PUT,&route,json!({"mode":"provider","integration_id":provider,"reference":{"entity":"release","id":"76df3287-6cda-33eb-8e9a-044b5e15ffdd","locale":"en"}})).await;
-    let operation = started["operation_id"]
+    let provider=fixture.api(Method::POST,"/api/v1/integrations",json!({"kind":"musicbrainz","name":"Cover art qualification","baseUrl":"https://musicbrainz.org","secret":"","options":{"contact":"https://example.invalid/foxytail-integration-tests"}})).await["id"].as_str().unwrap().to_owned();
+    let started=fixture.api(Method::PUT,&route,json!({"mode":"provider","integrationId":provider,"reference":{"entity":"release","id":"76df3287-6cda-33eb-8e9a-044b5e15ffdd","locale":"en"}})).await;
+    let operation = started["operationId"]
         .as_str()
         .unwrap()
         .parse::<Uuid>()
@@ -40,13 +40,13 @@ async fn verify_cover_art(fixture: &Fixture) {
             let result = fixture
                 .api(
                     Method::GET,
-                    &format!("/api/v1/provider-operations/{operation}"),
+                    &format!("/api/v1/jobs/{operation}"),
                     Value::Null,
                 )
                 .await;
             if matches!(
-                result["state"].as_str(),
-                Some("ready" | "failed" | "cancelled")
+                result["status"].as_str(),
+                Some("completed" | "failed" | "cancelled")
             ) {
                 break result;
             }
@@ -57,7 +57,7 @@ async fn verify_cover_art(fixture: &Fixture) {
     })
     .await
     .unwrap();
-    assert_eq!(result["state"], "ready", "{result}");
+    assert_eq!(result["status"], "completed", "{result}");
     let image = fixture.api(Method::GET, &route, Value::Null).await["artwork"].clone();
     let asset = format!(
         "{asset}?fingerprint={}",
@@ -97,8 +97,8 @@ async fn verify_cover_art(fixture: &Fixture) {
         fixture
             .request(
                 &fixture.owner,
-                Method::PATCH,
-                &format!("/api/v1/integrations/{provider}"),
+                Method::PUT,
+                &format!("/api/v1/integrations/{provider}/enabled"),
                 json!({"enabled":false})
             )
             .await
@@ -106,7 +106,11 @@ async fn verify_cover_art(fixture: &Fixture) {
         204
     );
     let credits = fixture
-        .api(Method::GET, "/api/v1/metadata/credits", Value::Null)
+        .api(
+            Method::GET,
+            "/api/v1/metadata-providers/credits",
+            Value::Null,
+        )
         .await;
     assert!(
         credits
@@ -123,8 +127,8 @@ async fn verify_cover_art(fixture: &Fixture) {
         fixture
             .request(
                 &fixture.owner,
-                Method::PATCH,
-                &format!("/api/v1/integrations/{provider}"),
+                Method::PUT,
+                &format!("/api/v1/integrations/{provider}/enabled"),
                 json!({"enabled":true})
             )
             .await

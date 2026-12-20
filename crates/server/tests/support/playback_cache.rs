@@ -44,15 +44,15 @@ impl Fixture {
             .unwrap()
     }
     pub(crate) async fn create(&self, mut body: Value, token: &str) -> Value {
-        body["item_id"] = json!(self.item);
+        body["itemId"] = json!(self.item);
         let response = self
-            .call(Method::POST, "/api/v1/playback/sessions", body, token)
+            .call(Method::POST, "/api/v1/playback-sessions", body, token)
             .await;
         assert_eq!(response.status(), 200, "{}", response.text().await.unwrap());
         response.json().await.unwrap()
     }
     pub(crate) async fn artifact(&self, session: &Value) -> (Uuid, Uuid, i64, i64) {
-        sqlx::query_as("SELECT a.id,a.generation,a.budget_bytes,a.bytes FROM playback_artifacts a JOIN playback_sessions p ON p.artifact_id=a.id WHERE p.id=$1").bind(session["session_id"].as_str().unwrap().parse::<Uuid>().unwrap()).fetch_one(&self.state.db).await.unwrap()
+        sqlx::query_as("SELECT a.id,a.generation,a.budget_bytes,a.bytes FROM playback_artifacts a JOIN playback_sessions p ON p.artifact_id=a.id WHERE p.id=$1").bind(session["sessionId"].as_str().unwrap().parse::<Uuid>().unwrap()).fetch_one(&self.state.db).await.unwrap()
     }
     pub(crate) fn directory(&self, artifact: (Uuid, Uuid, i64, i64)) -> PathBuf {
         self.root
@@ -65,10 +65,10 @@ impl Fixture {
 }
 
 pub(crate) fn remux() -> Value {
-    json!({"capabilities":{"containers":["mp4"],"video_codecs":["h264"],"audio_codecs":["aac"]}})
+    json!({"capabilities":{"containers":["mp4"],"videoCodecs":["h264"],"audioCodecs":["aac"]}})
 }
 pub(crate) fn encoded(width: u64, height: u64) -> Value {
-    json!({"capabilities":{"containers":["mp4"],"video_codecs":["h264"],"audio_codecs":["aac"],"max_width":width,"max_height":height}})
+    json!({"capabilities":{"containers":["mp4"],"videoCodecs":["h264"],"audioCodecs":["aac"],"maxWidth":width,"maxHeight":height}})
 }
 
 pub(crate) async fn run_case<F, Fut>(case: F)

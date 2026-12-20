@@ -18,7 +18,16 @@ struct Planned {
     resume_at: Option<chrono::DateTime<chrono::Utc>>,
 }
 
-#[utoipa::path(get,path="/api/v1/television/queue",operation_id="video_queue",tag="television",responses((status=200,body=VideoQueue),(status="default",body=crate::api::models::Error)),security(("bearer"=[]),("cookie"=[])))]
+#[utoipa::path(
+    get,
+    path = "/video-queues/current",
+    operation_id = "get_video_queue",
+    tag = "queues",
+    summary = "Get the video queue",
+    description = "Returns the caller's queue of episodes and videos.",
+    responses((status = 200, description = "OK", body = VideoQueue)),
+    extensions(("x-pureportal" = json!({"mcp": "excluded", "area": "playback", "reason": "Streams and sessions are for the caller's own player"})))
+)]
 pub async fn get(State(state): State<AppState>, headers: HeaderMap) -> ApiResult<Json<VideoQueue>> {
     let identity = auth::authenticate(&state, &headers).await?;
     let mut tx = state.db.begin().await?;
@@ -27,7 +36,17 @@ pub async fn get(State(state): State<AppState>, headers: HeaderMap) -> ApiResult
     crate::api::response(value)
 }
 
-#[utoipa::path(put,path="/api/v1/television/queue",operation_id="video_set_queue",tag="television",request_body=VideoQueueInput,responses((status=200,body=VideoQueue),(status="default",body=crate::api::models::Error)),security(("bearer"=[]),("cookie"=[],"csrf"=[])))]
+#[utoipa::path(
+    put,
+    path = "/video-queues/current",
+    operation_id = "set_video_queue",
+    tag = "queues",
+    summary = "Replace the video queue",
+    description = "Replaces the caller's queue of episodes and videos.",
+    request_body=VideoQueueInput,
+    responses((status = 200, description = "OK", body = VideoQueue)),
+    extensions(("x-pureportal" = json!({"mcp": "excluded", "area": "playback", "reason": "Streams and sessions are for the caller's own player"})))
+)]
 pub async fn set(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -118,7 +137,17 @@ pub async fn set(
     crate::api::response(value)
 }
 
-#[utoipa::path(post,path="/api/v1/television/queue/claim",operation_id="video_claim_queue",tag="television",request_body=VideoQueueClaim,responses((status=200,body=VideoQueuePlayback),(status="default",body=crate::api::models::Error)),security(("bearer"=[]),("cookie"=[],"csrf"=[])))]
+#[utoipa::path(
+    post,
+    path = "/video-queues/claim",
+    operation_id = "claim_video_queue",
+    tag = "queues",
+    summary = "Continue the video queue on this device",
+    description = "Moves playback of the caller's video queue to this device.",
+    request_body=VideoQueueClaim,
+    responses((status = 200, description = "OK", body = VideoQueuePlayback)),
+    extensions(("x-pureportal" = json!({"mcp": "excluded", "area": "playback", "reason": "Streams and sessions are for the caller's own player"})))
+)]
 pub async fn claim(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -158,7 +187,17 @@ pub async fn claim(
     crate::api::response(json!({"queue":value,"lease_id":lease,"item_id":item}))
 }
 
-#[utoipa::path(post,path="/api/v1/television/queue/attach",operation_id="video_attach_queue",tag="television",request_body=VideoQueueAttachment,responses((status=200,body=VideoQueue),(status="default",body=crate::api::models::Error)),security(("bearer"=[]),("cookie"=[],"csrf"=[])))]
+#[utoipa::path(
+    post,
+    path = "/video-queues/attach",
+    operation_id = "attach_video_queue",
+    tag = "queues",
+    summary = "Attach a playback session to the video queue",
+    description = "Links a running playback session to the caller's video queue.",
+    request_body=VideoQueueAttachment,
+    responses((status = 200, description = "OK", body = VideoQueue)),
+    extensions(("x-pureportal" = json!({"mcp": "excluded", "area": "playback", "reason": "Streams and sessions are for the caller's own player"})))
+)]
 pub async fn attach(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -183,7 +222,17 @@ pub async fn attach(
     crate::api::response(value)
 }
 
-#[utoipa::path(post,path="/api/v1/television/queue/navigate",operation_id="video_navigate_queue",tag="television",request_body=VideoQueueAdvance,responses((status=200,body=VideoQueuePlayback),(status="default",body=crate::api::models::Error)),security(("bearer"=[]),("cookie"=[],"csrf"=[])))]
+#[utoipa::path(
+    post,
+    path = "/video-queues/navigate",
+    operation_id = "navigate_video_queue",
+    tag = "queues",
+    summary = "Move in the video queue",
+    description = "Moves to the next, previous or a given entry of the caller's video queue.",
+    request_body=VideoQueueAdvance,
+    responses((status = 200, description = "OK", body = VideoQueuePlayback)),
+    extensions(("x-pureportal" = json!({"mcp": "excluded", "area": "playback", "reason": "Streams and sessions are for the caller's own player"})))
+)]
 pub async fn navigate(
     State(state): State<AppState>,
     headers: HeaderMap,

@@ -139,6 +139,7 @@ impl ReleaseAudio {
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Deserialize, Serialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 #[serde(default)]
 pub struct ReleaseTraits {
     pub title: String,

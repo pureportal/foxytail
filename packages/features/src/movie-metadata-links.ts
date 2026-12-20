@@ -8,19 +8,19 @@ export const imdbIdPattern = "tt[0-9]{7,10}";
 
 export function movieMetadataLinkUrls(links: Links) {
   return [
-    ...(links.tmdb_id
+    ...(links.tmdbId
       ? [
           {
             label: "TMDB",
-            url: `https://www.themoviedb.org/movie/${encodeURIComponent(links.tmdb_id)}`,
+            url: `https://www.themoviedb.org/movie/${encodeURIComponent(links.tmdbId)}`,
           },
         ]
       : []),
-    ...(links.imdb_id
+    ...(links.imdbId
       ? [
           {
             label: "IMDb",
-            url: `https://www.imdb.com/title/${encodeURIComponent(links.imdb_id)}/`,
+            url: `https://www.imdb.com/title/${encodeURIComponent(links.imdbId)}/`,
           },
         ]
       : []),
@@ -28,10 +28,10 @@ export function movieMetadataLinkUrls(links: Links) {
 }
 
 export function movieMetadataLinksInput(tmdb: string, imdb: string) {
-  const tmdb_id = tmdb.trim() || null;
-  const imdb_id = imdb.trim() || null;
-  if (!tmdb_id && !imdb_id) throw new Error("Enter a TMDB or IMDb ID.");
-  if (tmdb_id && !patternMatches(tmdbIdPattern, tmdb_id)) throw new Error("Check the TMDB ID.");
-  if (imdb_id && !patternMatches(imdbIdPattern, imdb_id)) throw new Error("Check the IMDb ID.");
-  return { tmdb_id, imdb_id };
+  const tmdbId = tmdb.trim() || null;
+  const imdbId = imdb.trim() || null;
+  if (!tmdbId && !imdbId) throw new Error("Enter a TMDB or IMDb ID.");
+  if (tmdbId && !patternMatches(tmdbIdPattern, tmdbId)) throw new Error("Check the TMDB ID.");
+  if (imdbId && !patternMatches(imdbIdPattern, imdbId)) throw new Error("Check the IMDb ID.");
+  return { tmdbId, imdbId };
 }

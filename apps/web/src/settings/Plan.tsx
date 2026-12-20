@@ -77,7 +77,7 @@ export function PlanSettings({
     act(async () => {
       const opened = window.open("about:blank", "_blank");
       try {
-        const checkout = await startCheckout(api, offer.offer_id, storeChannel);
+        const checkout = await startCheckout(api, offer.offerId, storeChannel);
         if (opened) opened.location.href = checkout.url;
         else window.open(checkout.url, "_blank", "noopener");
         show((await awaitCheckout(api, checkout, storeChannel, wait)).plan);
@@ -112,7 +112,7 @@ export function PlanSettings({
       {admin && free && (
         <ul className="rows">
           {plan.offers.map((offer) => (
-            <li key={offer.offer_id}>
+            <li key={offer.offerId}>
               <span>{offerLabel(offer)}</span>
               <button disabled={busy} onClick={() => void upgrade(offer)}>
                 Upgrade

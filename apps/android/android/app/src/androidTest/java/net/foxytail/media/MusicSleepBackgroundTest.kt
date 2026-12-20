@@ -47,8 +47,8 @@ class MusicSleepBackgroundTest {
             if (controller == null) SystemClock.sleep(100)
         }
         val music = requireNotNull(controller)
-        val queue = request("/api/v1/music/queue", token)
-        request("/api/v1/music/queue/navigate", token, JSONObject()
+        val queue = request("/api/v1/music-queues/current", token)
+        request("/api/v1/music-queues/navigate", token, JSONObject()
             .put("revision", queue.getLong("revision"))
             .put("action", JSONObject().put("type", "repeat").put("mode", "one")))
         val device = UiDevice.getInstance(instrumentation)
@@ -107,8 +107,8 @@ class MusicSleepBackgroundTest {
             device.wakeUp()
             device.executeShellCommand("wm dismiss-keyguard")
             instrumentation.runOnMainSync { PlayerStore.stop() }
-            request("/api/v1/music/queue/navigate", token, JSONObject()
-                .put("revision", request("/api/v1/music/queue", token).getLong("revision"))
+            request("/api/v1/music-queues/navigate", token, JSONObject()
+                .put("revision", request("/api/v1/music-queues/current", token).getLong("revision"))
                 .put("action", JSONObject().put("type", "repeat").put("mode", "off")))
         }
     }

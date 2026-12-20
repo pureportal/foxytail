@@ -18,12 +18,11 @@ test("track browsing follows catalog continuations and excludes protected music"
     new Api("https://media.example", "test-token", async (url) => {
       const address = new URL(url);
       requests.push(address);
-      if (address.pathname.endsWith("/playlists"))
-        return response({ items: [], next_cursor: null });
+      if (address.pathname.endsWith("/playlists")) return response({ items: [], nextCursor: null });
       return response(
         address.searchParams.has("cursor")
-          ? { items: [first[0], { id: "last", protected: false }], next_cursor: null }
-          : { items: first, next_cursor: "next-page" },
+          ? { items: [first[0], { id: "last", protected: false }], nextCursor: null }
+          : { items: first, nextCursor: "next-page" },
       );
     }),
   );
@@ -58,12 +57,12 @@ test("clearing a playlist scope discards held catalog and playlist refreshes", a
   const refresh = model.refresh();
   model.clear();
   pending.get("/api/v1/items")!(
-    response({ items: [{ id: "old", protected: false }], next_cursor: null }),
+    response({ items: [{ id: "old", protected: false }], nextCursor: null }),
   );
-  pending.get("/api/v1/music/playlists")!(
+  pending.get("/api/v1/playlists")!(
     response({
       items: [{ id: "old-list", name: "Old", kind: "manual", revision: 1 }],
-      next_cursor: null,
+      nextCursor: null,
     }),
   );
   await refresh;
@@ -78,7 +77,7 @@ test("a retired playlist write cannot reread or restore its selection", async ()
   let reads = 0;
   const model = new Playlists(
     new Api("https://media.example", "test-token", async (_, options) => {
-      if (options.method === "PUT")
+      if (options.method === "PATCH")
         return new Promise((resolve) => {
           finish = resolve;
         });
@@ -88,7 +87,7 @@ test("a retired playlist write cannot reread or restore its selection", async ()
         name: "List",
         kind: "manual",
         revision: 1,
-        has_more: false,
+        hasMore: false,
         items: [{ id: "a" }],
       });
     }),
@@ -118,24 +117,24 @@ test("a delayed selection cannot replace a newer playlist or a cleared selection
   const first = model.select("first");
   const second = model.select("second");
   assert.equal(model.getSnapshot().selected, null);
-  pending.get("https://media.example/api/v1/music/playlists/second")!(
+  pending.get("https://media.example/api/v1/playlists/second")!(
     response({
       id: "second",
       name: "Second",
       kind: "manual",
       revision: 1,
-      has_more: false,
+      hasMore: false,
       items: [],
     }),
   );
   await second;
-  pending.get("https://media.example/api/v1/music/playlists/first")!(
+  pending.get("https://media.example/api/v1/playlists/first")!(
     response({
       id: "first",
       name: "First",
       kind: "manual",
       revision: 1,
-      has_more: false,
+      hasMore: false,
       items: [],
     }),
   );
@@ -143,8 +142,8 @@ test("a delayed selection cannot replace a newer playlist or a cleared selection
   assert.equal(model.getSnapshot().selected?.id, "second");
   const late = model.select("late");
   await model.select("");
-  pending.get("https://media.example/api/v1/music/playlists/late")!(
-    response({ id: "late", name: "Late", kind: "manual", revision: 1, has_more: false, items: [] }),
+  pending.get("https://media.example/api/v1/playlists/late")!(
+    response({ id: "late", name: "Late", kind: "manual", revision: 1, hasMore: false, items: [] }),
   );
   await late;
   assert.equal(model.getSnapshot().selected, null);
@@ -157,7 +156,7 @@ test("playlist writes serialize edits and prevent switching the target during a 
   let finish!: (result: ReturnType<typeof response>) => void;
   let saved = false;
   const api = new Api("https://media.example", "test-token", async (_, options) => {
-    if (options.method === "PUT") {
+    if (options.method === "PATCH") {
       writes.push(options);
       return new Promise((resolve) => {
         finish = resolve;
@@ -168,7 +167,7 @@ test("playlist writes serialize edits and prevent switching the target during a 
       name: "List",
       kind: "manual",
       revision: saved ? 2 : 1,
-      has_more: false,
+      hasMore: false,
       items: saved ? [{ id: "a" }, { id: "b" }] : [{ id: "a" }],
     });
   });
@@ -199,14 +198,14 @@ test("playlist writes serialize edits and prevent switching the target during a 
 
 test("a rejected edit retains the playlist and releases its controls for recovery", async () => {
   const api = new Api("https://media.example", "test-token", async (_, options) =>
-    options.method === "PUT"
-      ? { ok: false, status: 403, json: async () => ({ error: "forbidden" }) }
+    options.method === "PATCH"
+      ? { ok: false, status: 403, json: async () => ({ code: "forbidden" }) }
       : response({
           id: "list",
           name: "List",
           kind: "manual",
           revision: 1,
-          has_more: false,
+          hasMore: false,
           items: [{ id: "a" }],
         }),
   );
@@ -244,7 +243,7 @@ test("smart creation snapshots its rules and selects evaluated tracks without en
     revision: 1,
     rules: { mode: "all", conditions: [{ field: "title", contains: "Night" }] },
     items: [{ id: "a" }],
-    has_more: false,
+    hasMore: false,
   };
   const model = new Playlists(
     new Api("https://media.example", "test-token", async (url, options) => {
@@ -255,11 +254,11 @@ test("smart creation snapshots its rules and selects evaluated tracks without en
         await blocked;
         return response({ id: "smart" });
       }
-      if (route.endsWith("/items")) return response({ items: [], next_cursor: null });
+      if (route.endsWith("/items")) return response({ items: [], nextCursor: null });
       if (route.endsWith("/playlists"))
         return response({
           items: [{ id: "smart", name: "Night", kind: "smart", revision: 1 }],
-          next_cursor: null,
+          nextCursor: null,
         });
       return response(selected);
     }),
@@ -292,7 +291,7 @@ test("conflicting smart edits retain the draft target and deletion uses the relo
     revision: 4,
     rules,
     items: [],
-    has_more: false,
+    hasMore: false,
   };
   let deleted = false;
   let deletion: URL | undefined;
@@ -300,18 +299,18 @@ test("conflicting smart edits retain the draft target and deletion uses the relo
   const model = new Playlists(
     new Api("https://media.example", "test-token", async (url, options) => {
       const address = new URL(url);
-      if (options.method === "PUT") {
+      if (options.method === "PATCH") {
         update = JSON.parse(options.body as string);
-        return { ok: false, status: 409, json: async () => ({ error: "playlist_changed" }) };
+        return { ok: false, status: 409, json: async () => ({ code: "playlist_changed" }) };
       }
       if (options.method === "DELETE") {
         deletion = address;
         deleted = true;
         return { ok: true, status: 204, json: async () => null };
       }
-      if (address.pathname.endsWith("/items")) return response({ items: [], next_cursor: null });
+      if (address.pathname.endsWith("/items")) return response({ items: [], nextCursor: null });
       if (address.pathname.endsWith("/playlists"))
-        return response({ items: deleted ? [] : [remote], next_cursor: null });
+        return response({ items: deleted ? [] : [remote], nextCursor: null });
       return response(remote);
     }),
   );
@@ -337,7 +336,7 @@ test("retiring a smart save prevents follow-up reads and stale selection restora
   const rules: SmartPlaylistRules = { mode: "any", conditions: [{ field: "favorite" }] };
   const model = new Playlists(
     new Api("https://media.example", "test-token", async (_, options) => {
-      if (options.method === "PUT")
+      if (options.method === "PATCH")
         return new Promise((resolve) => {
           finish = resolve;
         });
@@ -349,7 +348,7 @@ test("retiring a smart save prevents follow-up reads and stale selection restora
         revision: 1,
         rules,
         items: [],
-        has_more: false,
+        hasMore: false,
       });
     }),
   );
@@ -373,12 +372,15 @@ test("rule library choices exclude protected and unavailable roots and ignore re
         return new Promise((resolve) => {
           finish = resolve;
         });
-      return response([
-        { id: "music", name: "Music", kinds: ["music"], protected: false, available: true },
-        { id: "locked", name: "Private", kinds: ["music"], protected: true, available: true },
-        { id: "offline", name: "Offline", kinds: ["music"], protected: false, available: false },
-        { id: "video", name: "Movies", kinds: ["movie"], protected: false, available: true },
-      ]);
+      return response({
+        items: [
+          { id: "music", name: "Music", kinds: ["music"], protected: false, available: true },
+          { id: "locked", name: "Private", kinds: ["music"], protected: true, available: true },
+          { id: "offline", name: "Offline", kinds: ["music"], protected: false, available: false },
+          { id: "video", name: "Movies", kinds: ["movie"], protected: false, available: true },
+        ],
+        nextCursor: null,
+      });
     }),
   );
   await model.loadLibraries();
@@ -390,7 +392,12 @@ test("rule library choices exclude protected and unavailable roots and ignore re
   await model.loadLibraries();
   assert.equal(requests, 2);
   model.clear();
-  finish(response([{ id: "late", kinds: ["music"], protected: false, available: true }]));
+  finish(
+    response({
+      items: [{ id: "late", kinds: ["music"], protected: false, available: true }],
+      nextCursor: null,
+    }),
+  );
   await pending;
   assert.deepEqual(model.getSnapshot().libraries, []);
   assert.equal(model.getSnapshot().librariesLoaded, false);

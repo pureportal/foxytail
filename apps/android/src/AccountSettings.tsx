@@ -20,17 +20,17 @@ export function AccountSettings({
   update: (changes: { name?: string; unlock_minutes?: number }) => Promise<void>;
 }) {
   const styles = useStyles();
-  const [name, setName] = useState(identity.profile_name);
+  const [name, setName] = useState(identity.profileName);
   const trimmed = name.trim();
   return (
     <View style={styles.form}>
-      {!identity.shared && <ProfilePhoto api={api} name={identity.profile_name} run={run} />}
+      {!identity.shared && <ProfilePhoto api={api} name={identity.profileName} run={run} />}
       <Field label="Name" value={name} maxLength={64} onChangeText={setName} />
       <View style={styles.row}>
         <Button
           primary
           title="Save name"
-          disabled={!trimmed || trimmed === identity.profile_name}
+          disabled={!trimmed || trimmed === identity.profileName}
           action={() => void run(() => update({ name: trimmed }))}
         />
       </View>
@@ -42,7 +42,7 @@ export function AccountSettings({
               <Button
                 key={minutes}
                 title={`${minutes} min`}
-                selected={identity.unlock_minutes === minutes}
+                selected={identity.unlockMinutes === minutes}
                 action={() => void run(() => update({ unlock_minutes: minutes }))}
               />
             ))}

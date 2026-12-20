@@ -8,7 +8,7 @@ use crate::{
 };
 use axum::{
     Json,
-    extract::{Path, State},
+    extract::{Path, Query, State},
     http::{HeaderMap, StatusCode},
 };
 use models::*;
@@ -167,11 +167,22 @@ async fn save(
     Ok(next.metadata(kind, id))
 }
 
-#[utoipa::path(get,path="/api/v1/music/metadata/{kind}/{id}",operation_id="music_metadata",tag="music",params(("kind"=MusicEntityKind,Path),("id"=Uuid,Path)),responses((status=200,body=MusicEntityMetadata),(status="default",body=crate::api::models::Error)),security(("bearer"=[]),("cookie"=[])))]
+#[utoipa::path(
+    get,
+    path = "/music-entities/{id}/metadata",
+    operation_id = "get_music_metadata",
+    tag = "music",
+    summary = "Get music metadata",
+    description = "Returns the editable metadata of an artist, album or track and where each value came from.",
+    params(("id" = Uuid, Path, description = "Artist, album or track ID"), crate::music::entities::EntityKindQuery),
+    responses((status = 200, description = "OK", body = MusicEntityMetadata)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "library"})))
+)]
 pub async fn inspect(
     State(state): State<AppState>,
     headers: HeaderMap,
-    Path((kind, id)): Path<(MusicEntityKind, Uuid)>,
+    Path(id): Path<Uuid>,
+    Query(EntityKindQuery { kind }): Query<EntityKindQuery>,
 ) -> ApiResult<Json<MusicEntityMetadata>> {
     let identity = auth::authenticate(&state, &headers).await?;
     identity.require_admin()?;
@@ -181,11 +192,23 @@ pub async fn inspect(
     Ok(Json(row.metadata(kind, id)))
 }
 
-#[utoipa::path(put,path="/api/v1/music/metadata/{kind}/{id}",operation_id="music_metadata_edit",tag="music",params(("kind"=MusicEntityKind,Path),("id"=Uuid,Path)),request_body=MusicEntityEdit,responses((status=200,body=MusicEntityMetadata),(status="default",body=crate::api::models::Error)),security(("bearer"=[]),("cookie"=[],"csrf"=[])))]
+#[utoipa::path(
+    patch,
+    path = "/music-entities/{id}/metadata",
+    operation_id = "update_music_metadata",
+    tag = "music",
+    summary = "Edit music metadata",
+    description = "Changes metadata of an artist, album or track, such as names, sort names or genres.",
+    params(("id" = Uuid, Path, description = "Artist, album or track ID"), crate::music::entities::EntityKindQuery),
+    request_body=MusicEntityEdit,
+    responses((status = 200, description = "OK", body = MusicEntityMetadata)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "library"})))
+)]
 pub async fn edit(
     State(state): State<AppState>,
     headers: HeaderMap,
-    Path((kind, id)): Path<(MusicEntityKind, Uuid)>,
+    Path(id): Path<Uuid>,
+    Query(EntityKindQuery { kind }): Query<EntityKindQuery>,
     Json(input): Json<MusicEntityEdit>,
 ) -> ApiResult<Json<MusicEntityMetadata>> {
     let identity = auth::authenticate(&state, &headers).await?;

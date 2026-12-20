@@ -8,10 +8,10 @@ await withCacheContainers(async ({ image, schema, output, api, request, until, r
     name: "Container smart music",
     roots: [{ folder: "/data/music" }],
   });
-  const tracks = async () => (await api(`/api/v1/items?library_id=${library.id}`)).items;
+  const tracks = async () => (await api(`/api/v1/items?libraryId=${library.id}`)).items;
   await until(async () => (await tracks()).length === 1);
   const track = (await tracks())[0];
-  const created = await api("/api/v1/music/playlists", "POST", {
+  const created = await api("/api/v1/playlists", "POST", {
     name: "Container smart playlist",
     definition: {
       kind: "smart",
@@ -24,7 +24,7 @@ await withCacheContainers(async ({ image, schema, output, api, request, until, r
       },
     },
   });
-  const url = `/api/v1/music/playlists/${created.id}`;
+  const url = `/api/v1/playlists/${created.id}`;
   const playlist = await api(url);
   assert.equal(playlist.kind, "smart");
   assert.equal(playlist.revision, 1);
@@ -48,7 +48,7 @@ await withCacheContainers(async ({ image, schema, output, api, request, until, r
     favorite.items.map((item) => item.id),
     [track.id],
   );
-  const session = await api("/api/v1/playback/sessions", "POST", {
+  const session = await api("/api/v1/playback-sessions", "POST", {
     item_id: favorite.items[0].id,
     music_only: true,
     capabilities: { containers: ["mp4"], audio_codecs: ["aac"], video_codecs: [] },
@@ -59,7 +59,7 @@ await withCacheContainers(async ({ image, schema, output, api, request, until, r
   assert.equal(media.status, 200);
   assert(media.body.length > 32);
   assert.equal(
-    (await request(`/api/v1/playback/sessions/${session.session_id}`, "DELETE")).status,
+    (await request(`/api/v1/playback-sessions/${session.session_id}`, "DELETE")).status,
     204,
   );
   assert.equal((await request(`${url}?revision=1`, "DELETE")).status, 409);
@@ -69,7 +69,7 @@ await withCacheContainers(async ({ image, schema, output, api, request, until, r
   for (let offset = 0; offset < 55; offset += 10) {
     const created = await Promise.all(
       Array.from({ length: Math.min(10, 55 - offset) }, (_, index) =>
-        api("/api/v1/music/playlists", "POST", {
+        api("/api/v1/playlists", "POST", {
           name: `Container browse ${String(offset + index).padStart(3, "0")}`,
           definition: { kind: "manual", items: [] },
         }),
@@ -77,7 +77,7 @@ await withCacheContainers(async ({ image, schema, output, api, request, until, r
     );
     ids.push(...created.map((value) => value.id));
   }
-  const listRoute = "/api/v1/music/playlists?query=Container%20browse&limit=10";
+  const listRoute = "/api/v1/playlists?query=Container%20browse&limit=10";
   const first = await api(listRoute);
   assert.deepEqual(
     first.items.map((value) => value.id),
@@ -87,15 +87,12 @@ await withCacheContainers(async ({ image, schema, output, api, request, until, r
   assert.equal(
     (
       await request(
-        `/api/v1/music/playlists?query=changed&cursor=${encodeURIComponent(first.next_cursor)}`,
+        `/api/v1/playlists?query=changed&cursor=${encodeURIComponent(first.next_cursor)}`,
       )
     ).status,
     400,
   );
-  assert.equal(
-    (await request(`/api/v1/music/playlists/${ids[9]}?revision=1`, "DELETE")).status,
-    204,
-  );
+  assert.equal((await request(`/api/v1/playlists/${ids[9]}?revision=1`, "DELETE")).status, 204);
   const afterDelete = await api(`${listRoute}&cursor=${encodeURIComponent(first.next_cursor)}`);
   assert.deepEqual(
     afterDelete.items.map((value) => value.id),
@@ -113,11 +110,11 @@ await withCacheContainers(async ({ image, schema, output, api, request, until, r
     listed,
     ids.filter((_, index) => index !== 9),
   );
-  const literal = await api("/api/v1/music/playlists", "POST", {
+  const literal = await api("/api/v1/playlists", "POST", {
     name: "Container literal %_\\ α",
     definition: { kind: "manual", items: [] },
   });
-  const literalPage = await api("/api/v1/music/playlists?query=" + encodeURIComponent("%_\\"));
+  const literalPage = await api("/api/v1/playlists?query=" + encodeURIComponent("%_\\"));
   assert.deepEqual(
     literalPage.items.map((value) => value.id),
     [literal.id],

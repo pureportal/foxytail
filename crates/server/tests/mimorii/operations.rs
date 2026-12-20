@@ -119,9 +119,9 @@ pub(super) async fn exercise(
             fixture
                 .request(
                     Method::PATCH,
-                    "/api/v1/server/mimorii",
+                    "/api/v1/settings/mimorii",
                     Some(&owner.token),
-                    json!({"enabled":true,"report_problems":true,"metrics":selected})
+                    json!({"enabled":true,"reportProblems":true,"metrics":selected})
                 )
                 .await
                 .status(),
@@ -143,9 +143,9 @@ pub(super) async fn exercise(
         fixture
             .request(
                 Method::PATCH,
-                "/api/v1/server/mimorii",
+                "/api/v1/settings/mimorii",
                 Some(&owner.token),
-                json!({"enabled":false,"report_problems":false,"metrics":["movies"]})
+                json!({"enabled":false,"reportProblems":false,"metrics":["movies"]})
             )
             .await
             .status(),
@@ -161,9 +161,9 @@ pub(super) async fn exercise(
         fixture
             .request(
                 Method::PATCH,
-                "/api/v1/server/mimorii",
+                "/api/v1/settings/mimorii",
                 Some(&owner.token),
-                json!({"enabled":true,"report_problems":true,"metrics":["unknown"]})
+                json!({"enabled":true,"reportProblems":true,"metrics":["unknown"]})
             )
             .await
             .status(),
@@ -213,7 +213,7 @@ async fn send(
         fixture
             .request(
                 Method::PUT,
-                "/api/v1/server/mimorii",
+                "/api/v1/settings/mimorii",
                 Some(&owner.token),
                 enrollment.clone()
             )

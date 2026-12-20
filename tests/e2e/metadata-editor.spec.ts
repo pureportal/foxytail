@@ -7,7 +7,7 @@ async function editorFixture(page: Page) {
   const unhandled = await designFixture(page);
   const saved: unknown[] = [];
   const chosen: string[] = [];
-  let artwork: { kind: string; id: string; fingerprint: string; backdrop_fingerprint?: string } = {
+  let artwork: { kind: string; id: string; fingerprint: string; backdropFingerprint?: string } = {
     kind: "item",
     id: "one",
     fingerprint: "a".repeat(64),
@@ -17,15 +17,15 @@ async function editorFixture(page: Page) {
     saved.push(route.request().postDataJSON());
     await route.fulfill({ status: 204 });
   });
-  await page.route("**/api/v1/artwork/item/one/selection", (route) =>
+  await page.route("**/api/v1/artworks/one/selection?kind=item", (route) =>
     route.fulfill({
       json: {
         mode: chosen.length ? "custom" : "local",
-        integration_id: null,
+        integrationId: null,
         reference: null,
         providers: [
           {
-            integration_id: "tmdb",
+            integrationId: "tmdb",
             name: "TMDB",
             provider: "tmdb",
             entities: ["movie"],
@@ -39,7 +39,7 @@ async function editorFixture(page: Page) {
     }),
   );
   await page.route(
-    (url) => url.pathname === "/api/v1/artwork/item/one/images",
+    (url) => url.pathname === "/api/v1/artworks/one/candidates",
     (route) =>
       route.fulfill({
         json: {
@@ -53,15 +53,19 @@ async function editorFixture(page: Page) {
         },
       }),
   );
-  await page.route("**/api/v1/artwork/item/one/images/*", async (route) => {
-    const variant = new URL(route.request().url()).pathname.split("/").at(-1)!;
-    const body = route.request().postDataJSON() as { file: string; reference: unknown };
+  await page.route("**/api/v1/artworks/one/choose?kind=item", async (route) => {
+    const body = route.request().postDataJSON() as {
+      file: string;
+      reference: unknown;
+      variant: string;
+    };
+    const variant = body.variant;
     expect(body.reference).toEqual(reference);
     chosen.push(`${variant}:${body.file}`);
     artwork =
       variant === "poster"
         ? { ...artwork, fingerprint: "c".repeat(64) }
-        : { ...artwork, backdrop_fingerprint: "d".repeat(64) };
+        : { ...artwork, backdropFingerprint: "d".repeat(64) };
     await route.fulfill({ json: artwork });
   });
   await page.route("**/api/v1/discover/images/**", (route) =>
@@ -115,7 +119,7 @@ test("metadata fields edit genres, locks and save with the keyboard", async ({ p
     {
       title: "The Long Journey Home",
       metadata: { year: 2026, genres: ["Adventure"], edition: "Director's Cut" },
-      locked_fields: ["year"],
+      lockedFields: ["year"],
     },
   ]);
   expect(unhandled).toEqual([]);

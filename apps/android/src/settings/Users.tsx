@@ -2,9 +2,10 @@ import { showDialog } from "../ConfirmDialog";
 import { useCallback, useEffect, useState } from "react";
 import { FlatList, Platform, Pressable, View } from "react-native";
 import {
-  auth_accounts,
-  auth_clear_account_pin,
-  auth_delete_account,
+  allPages,
+  list_accounts,
+  delete_account_pin,
+  delete_account,
   type Api,
 } from "@foxytail/sdk";
 import type { Identity, components } from "@foxytail/contracts";
@@ -58,7 +59,7 @@ export function UserSettings({ api, identity, run }: { api: Api; identity: Ident
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const close = useCallback(() => setDialog(null), []);
   const refresh = useCallback(async () => {
-    setAccounts(await auth_accounts(api));
+    setAccounts(await allPages((query) => list_accounts(api, query)));
   }, [api]);
   useEffect(() => {
     void run(refresh);
@@ -75,7 +76,7 @@ export function UserSettings({ api, identity, run }: { api: Api; identity: Ident
         style: "destructive",
         onPress: () =>
           void run(async () => {
-            await auth_delete_account(api, { id: account.id });
+            await delete_account(api, { id: account.id });
             close();
             await refresh();
           }),
@@ -108,7 +109,7 @@ export function UserSettings({ api, identity, run }: { api: Api; identity: Ident
         renderItem={({ item: account }) => (
           <UserRow
             account={account}
-            own={account.id === identity.account_id}
+            own={account.id === identity.accountId}
             open={() => setDialog({ kind: "edit", id: account.id })}
           />
         )}
@@ -122,12 +123,12 @@ export function UserSettings({ api, identity, run }: { api: Api; identity: Ident
           api={api}
           run={run}
           account={selected}
-          own={selected.id === identity.account_id}
+          own={selected.id === identity.accountId}
           refresh={refresh}
           close={close}
           clearPin={() =>
             void run(async () => {
-              await auth_clear_account_pin(api, { id: selected.id });
+              await delete_account_pin(api, { id: selected.id });
               await refresh();
             })
           }

@@ -1,15 +1,10 @@
 import type {
   ProviderRequestInput,
   ProviderSearchInput,
-  RequestCreated,
+  RequestState,
   SearchPage,
 } from "@foxytail/contracts";
-import {
-  Api,
-  metadata_search_start,
-  provider_operation_cancel,
-  request_from_provider,
-} from "@foxytail/sdk";
+import { Api, find_titles, cancel_job, request_title } from "@foxytail/sdk";
 import { waitForProviderOperation } from "./provider-operations.ts";
 
 export class ProviderRequests {
@@ -53,7 +48,7 @@ export class ProviderRequests {
     this.operation = null;
     this.publish({ page: null, searching: true, requesting: false, cancelling: false });
     try {
-      const started = await metadata_search_start(this.api, input);
+      const started = await find_titles(this.api, input);
       if (generation !== this.generation) return;
       this.operation = started.id;
       const result = await waitForProviderOperation(
@@ -74,12 +69,12 @@ export class ProviderRequests {
       }
     }
   }
-  async request(input: ProviderRequestInput): Promise<RequestCreated | null> {
+  async request(input: ProviderRequestInput): Promise<RequestState | null> {
     const generation = ++this.generation;
     this.operation = null;
     this.publish({ ...this.snapshot, searching: false, requesting: true, cancelling: false });
     try {
-      const started = await request_from_provider(this.api, input);
+      const started = await request_title(this.api, input);
       if (generation !== this.generation) return null;
       this.operation = started.id;
       const result = await waitForProviderOperation(
@@ -108,7 +103,7 @@ export class ProviderRequests {
     this.operation = null;
     this.publish({ ...this.snapshot, searching: false, requesting: false, cancelling: true });
     try {
-      await provider_operation_cancel(this.api, { id: operation });
+      await cancel_job(this.api, { id: operation });
     } finally {
       this.publish({ ...this.snapshot, cancelling: false });
     }

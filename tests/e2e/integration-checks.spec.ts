@@ -27,7 +27,7 @@ test("integration checks queue, cancel, recover and keep each row's result separ
     await enterCredentials(page);
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
-    const identity = await (await page.request.get("/api/v1/auth/me")).json();
+    const identity = await (await page.request.get("/api/v1/me")).json();
     const headers = { "X-CSRF-Token": identity.csrf };
     for (const suffix of ["first", "second"]) {
       const created = await page.request.post("/api/v1/integrations", {
@@ -35,7 +35,7 @@ test("integration checks queue, cancel, recover and keep each row's result separ
         data: {
           kind: "newznab",
           name: `${name}-${suffix}`,
-          base_url: fixture.url,
+          baseUrl: fixture.url,
           secret: fixture.secret,
         },
       });
@@ -68,29 +68,28 @@ test("integration checks queue, cancel, recover and keep each row's result separ
     await expect(
       second.getByRole("button", { name: "Test connection", exact: true }),
     ).toBeEnabled();
-    expect((await (await page.request.get(`/api/v1/provider-operations/${id}`)).json()).state).toBe(
-      "queued",
-    );
+    expect((await (await page.request.get(`/api/v1/jobs/${id}`)).json()).state).toBe("queued");
     await first.getByRole("button", { name: "Cancel test", exact: true }).click();
     await expect(first.getByRole("button", { name: "Test connection", exact: true })).toBeEnabled();
-    expect((await (await page.request.get(`/api/v1/provider-operations/${id}`)).json()).state).toBe(
-      "cancelled",
-    );
+    expect((await (await page.request.get(`/api/v1/jobs/${id}`)).json()).state).toBe("cancelled");
     await database.query("SELECT pg_advisory_unlock(hashtextextended($1,0))", [scope]);
     locked = false;
     await first.getByRole("button", { name: "Test connection", exact: true }).click();
     await expect(first.getByRole("status")).toHaveText("Connected", { timeout: 30000 });
     await expect(second.getByRole("status")).toHaveCount(0);
     expect(fixture.capabilityChecks()).toBe(1);
-    const caps = await page.request.post(`/api/v1/integrations/${integrations[0]}/capabilities`, {
-      headers,
-    });
+    const caps = await page.request.post(
+      `/api/v1/integrations/${integrations[0]}/check-capabilities`,
+      {
+        headers,
+      },
+    );
     expect(caps.status()).toBe(202);
     const { id: capabilities } = await caps.json();
     const result = async () =>
-      await (await page.request.get(`/api/v1/provider-operations/${capabilities}`)).json();
+      await (await page.request.get(`/api/v1/jobs/${capabilities}`)).json();
     await expect.poll(async () => (await result()).state, { timeout: 30000 }).toBe("ready");
-    expect((await result()).result.capabilities.max_limit).toBe(100);
+    expect((await result()).result.capabilities.maxLimit).toBe(100);
     await first.getByRole("switch", { name: "Enabled", exact: true }).uncheck();
     await expect(first.getByRole("button", { name: "Test connection", exact: true })).toHaveCount(
       0,

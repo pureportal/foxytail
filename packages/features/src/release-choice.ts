@@ -7,15 +7,15 @@ const automaticDeadEnds = new Set([
 ]);
 
 export function offersReleaseChoice(request: MediaRequest, now = new Date()) {
-  if (request.status !== "monitoring" || request.submission_pending) return false;
+  if (request.status !== "monitoring" || request.submissionPending) return false;
   const activity = request.activity;
-  if (!request.automatic_acquisition || !activity) return true;
+  if (!request.automaticAcquisition || !activity) return true;
   if (requestRelease(request, now)?.upcoming) return false;
   if (activity.searching) return false;
-  if (automaticDeadEnds.has(activity.monitor_error ?? "")) return true;
-  return activity.last_search?.usable === 0;
+  if (automaticDeadEnds.has(activity.monitorError ?? "")) return true;
+  return activity.lastSearch?.usable === 0;
 }
 
 export function releaseSearchFresh(search: ReleasePage["search"], now = Date.now()) {
-  return !!search && Date.parse(search.expires_at) > now;
+  return !!search && Date.parse(search.expiresAt) > now;
 }

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { requests_detail, type Api } from "@foxytail/sdk";
+import { get_request, type Api } from "@foxytail/sdk";
 import type { components } from "@foxytail/contracts";
 
 type Episode = components["schemas"]["EpisodeProgress"];
@@ -7,13 +7,13 @@ type Episode = components["schemas"]["EpisodeProgress"];
 const PAGE_SIZE = 50;
 
 function released(episode: Episode) {
-  return !episode.air_date || new Date(episode.air_date).getTime() <= Date.now();
+  return !episode.airDate || new Date(episode.airDate).getTime() <= Date.now();
 }
 
 function state(episode: Episode) {
   if (episode.available) return "Available";
   if (released(episode)) return "Missing";
-  return `Airs ${new Date(episode.air_date!).toLocaleDateString()}`;
+  return `Airs ${new Date(episode.airDate!).toLocaleDateString()}`;
 }
 
 function SeasonEpisodes({
@@ -82,7 +82,7 @@ export function RequestEpisodes({
     setLoading(true);
     void run(async () => {
       try {
-        const detail = await requests_detail(api, { id });
+        const detail = await get_request(api, { id });
         if (active) setEpisodes(detail.episodes);
       } finally {
         if (active) setLoading(false);

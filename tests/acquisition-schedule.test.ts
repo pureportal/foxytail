@@ -12,20 +12,20 @@ const reply = (value: unknown, status = 200) => ({
 });
 function saved(): SearchMonitor {
   return {
-    request_id: "request",
+    requestId: "request",
     generation: "first",
     enabled: true,
-    interval_seconds: 3600,
-    next_search_at: new Date(Date.now() + 3600000).toISOString(),
-    last_search_at: null,
-    last_error: null,
+    intervalSeconds: 3600,
+    nextSearchAt: new Date(Date.now() + 3600000).toISOString(),
+    lastSearchAt: null,
+    lastError: null,
     automatic: true,
     language: "de",
     policy: {
       format: "flac",
       resolution: 2160,
-      fallback_resolution: 1080,
-      fallback_after_hours: 24,
+      fallbackResolution: 1080,
+      fallbackAfterHours: 24,
       language: "de",
       preferences: { features: [] },
       upgrade: null,
@@ -70,12 +70,12 @@ test("conflicting edits require an explicit choice and retain unsaved preference
       if (options.method === "PUT") {
         const body = JSON.parse(options.body as string);
         bodies.push(body);
-        if (reject) return reply({ error: "search_monitor_changed" }, 409);
+        if (reject) return reply({ code: "search_monitor_changed" }, 409);
         current = {
           ...current,
           ...body,
           generation: "third",
-          next_search_at: current.next_search_at,
+          nextSearchAt: current.nextSearchAt,
         };
         return reply(current);
       }
@@ -90,13 +90,13 @@ test("conflicting edits require an explicit choice and retain unsaved preference
   assert.equal(model.getSnapshot().draft.interval, "15");
   await assert.rejects(model.save(), /Resolve/);
   assert.equal(bodies.length, 1);
-  current = { ...current, generation: "second", interval_seconds: 1800 };
+  current = { ...current, generation: "second", intervalSeconds: 1800 };
   await model.reload(true);
   assert.equal(model.getSnapshot().draft.interval, "15");
   reject = false;
   assert.equal(await model.save(), true);
   assert.equal((bodies[1] as { generation: string }).generation, "second");
-  current = { ...current, generation: "fourth", interval_seconds: 600 };
+  current = { ...current, generation: "fourth", intervalSeconds: 600 };
   await model.reload(false);
   assert.equal(model.getSnapshot().draft.interval, "10");
 });
@@ -143,7 +143,7 @@ test("late responses cannot restore a closed schedule and saves use the committe
     new Api("", null, async (_url, options) => {
       if (options.method === "PUT") return reply({ ...current, generation: "committed" });
       reads++;
-      return reply({ ...current, generation: "other", interval_seconds: 600 });
+      return reply({ ...current, generation: "other", intervalSeconds: 600 });
     }),
     "request",
   );
@@ -159,11 +159,11 @@ test("schedule status updates preserve drafts and detect another editor without 
   const model = new AcquisitionSchedule(new Api("", null, async () => reply(current)), "request");
   model.accept(current, "indexer");
   model.edit({ interval: "15" });
-  current = { ...current, last_error: "automatic_selection_ambiguous" };
+  current = { ...current, lastError: "automatic_selection_ambiguous" };
   await model.refreshStatus();
-  assert.equal(model.getSnapshot().monitor?.last_error, "automatic_selection_ambiguous");
+  assert.equal(model.getSnapshot().monitor?.lastError, "automatic_selection_ambiguous");
   assert.equal(model.getSnapshot().draft.interval, "15");
-  current = { ...current, generation: "other", interval_seconds: 600 };
+  current = { ...current, generation: "other", intervalSeconds: 600 };
   await model.refreshStatus();
   assert.equal(model.getSnapshot().conflict, true);
   assert.equal(model.getSnapshot().monitor?.generation, "first");

@@ -12,27 +12,27 @@ const reply = (value: unknown, status = 200) => ({
 });
 function review(numbering: "season" | "absolute" | null = "season"): ImportReview {
   return {
-    acquisition_id: "acquisition",
-    library_id: "library",
-    request_id: "request",
+    acquisitionId: "acquisition",
+    libraryId: "library",
+    requestId: "request",
     title: "Reviewed media",
     scope: { type: "season", season: 1 },
-    manifest_hash: "a".repeat(64),
-    episode_numbering: numbering,
+    manifestHash: "a".repeat(64),
+    episodeNumbering: numbering,
     episodes: [],
-    can_reinspect: true,
-    files: [7, 12].map((file_index, index) => ({
-      file_index,
+    canReinspect: true,
+    files: [7, 12].map((fileIndex, index) => ({
+      fileIndex,
       path: `Episode ${index + 1}.mkv`,
       fingerprint: "f".repeat(64),
       subtitles: [],
       claims: {
         title: `Episode ${index + 1}`,
         duration: 120,
-        external_ids: {},
+        externalIds: {},
         season: 1,
         episodes: [index + 1],
-        absolute_episodes: [index + 21],
+        absoluteEpisodes: [index + 21],
       },
     })),
   };
@@ -43,7 +43,7 @@ test("manifest-bound import uses reviewed indices, selected coverage and explici
     const writes: unknown[] = [];
     const api = new Api("", null, async (url, options) => {
       if (options.method === "GET") return reply(review(numbering));
-      assert.equal(url, "/api/v1/downloads/action");
+      assert.equal(url, "/api/v1/downloads/control");
       writes.push(JSON.parse(options.body as string));
       return reply({});
     });
@@ -59,13 +59,13 @@ test("manifest-bound import uses reviewed indices, selected coverage and explici
     assert.deepEqual(writes, [
       {
         action: "import",
-        download_id: "download",
+        downloadId: "download",
         confirmation: {
-          manifest_hash: "a".repeat(64),
-          identity_confirmed: true,
+          manifestHash: "a".repeat(64),
+          identityConfirmed: true,
           files: [
             {
-              file_index: 7,
+              fileIndex: 7,
               season: numbering === "season" ? 1 : null,
               episodes: numbering === "absolute" ? [21] : numbering === "season" ? [1] : [],
             },
@@ -84,11 +84,11 @@ test("filename hints prefill review without changing claims or bypassing confirm
     value.files = [value.files[0]!];
     value.files[0]!.claims.season = null;
     value.files[0]!.claims.episodes = [];
-    value.files[0]!.claims.absolute_episodes = [];
-    value.files[0]!.numbering_hint = {
+    value.files[0]!.claims.absoluteEpisodes = [];
+    value.files[0]!.numberingHint = {
       season: numbering === "season" ? 2 : null,
       episodes: numbering === "season" ? [3, 4] : [],
-      absolute_episodes: numbering === "absolute" ? [12, 13] : [],
+      absoluteEpisodes: numbering === "absolute" ? [12, 13] : [],
     };
     const writes: unknown[] = [];
     const api = new Api("", null, async (_url, options) => {
@@ -106,7 +106,7 @@ test("filename hints prefill review without changing claims or bypassing confirm
     model.confirm(true);
     assert.equal(await model.submit(), true);
     assert.deepEqual(value.files[0]!.claims.episodes, []);
-    assert.deepEqual(value.files[0]!.claims.absolute_episodes, []);
+    assert.deepEqual(value.files[0]!.claims.absoluteEpisodes, []);
   }
 });
 
@@ -135,9 +135,9 @@ test("invalid or overlapping coverage cannot start an import", async () => {
 test("mixed season files retain selected coordinates and invalidate confirmation after selection changes", async () => {
   const value = review();
   value.files = [value.files[0]!];
-  value.files[0]!.episode_members = [
-    { season: 1, number: 12, absolute_number: 12 },
-    { season: 2, number: 1, absolute_number: 13 },
+  value.files[0]!.episodeMembers = [
+    { season: 1, number: 12, absoluteNumber: 12 },
+    { season: 2, number: 1, absoluteNumber: 13 },
   ];
   const writes: unknown[] = [];
   const api = new Api("", null, async (_url, options) => {
@@ -157,10 +157,10 @@ test("mixed season files retain selected coordinates and invalidate confirmation
   await model.submit();
   assert.deepEqual((writes[0] as { confirmation: { files: unknown[] } }).confirmation.files, [
     {
-      file_index: 7,
+      fileIndex: 7,
       season: null,
       episodes: [],
-      members: [{ season: 2, number: 1, absolute_number: 13 }],
+      members: [{ season: 2, number: 1, absoluteNumber: 13 }],
     },
   ]);
 });
@@ -180,7 +180,7 @@ test("reinspection discards approvals after the action succeeds and respects run
   model.confirm(true);
   const first = model.reinspect();
   assert.equal(await model.reinspect(), false);
-  finish(reply({ error: "import_reinspection_locked" }, 409));
+  finish(reply({ code: "import_reinspection_locked" }, 409));
   await assert.rejects(first, { code: "import_reinspection_locked" });
   assert.equal(model.getSnapshot().confirmed, true);
   const next = model.reinspect();
@@ -189,8 +189,8 @@ test("reinspection discards approvals after the action succeeds and respects run
   assert.equal(model.getSnapshot().review, null);
   assert.equal(model.getSnapshot().confirmed, false);
   assert.deepEqual(writes, [
-    { action: "reinspect", download_id: "download" },
-    { action: "reinspect", download_id: "download" },
+    { action: "reinspect", downloadId: "download" },
+    { action: "reinspect", downloadId: "download" },
   ]);
 });
 
@@ -226,7 +226,7 @@ test("an import rejection retains edits for recovery and serializes duplicate co
   const api = new Api("", null, async (_url, options) => {
     if (options.method === "GET") return reply(review());
     posts++;
-    if (posts === 1) return reply({ error: "import_manifest_changed" }, 409);
+    if (posts === 1) return reply({ code: "import_manifest_changed" }, 409);
     return new Promise((resolve) => {
       finish = resolve;
     });
@@ -246,7 +246,7 @@ test("an import rejection retains edits for recovery and serializes duplicate co
 test("manual release searches send the chosen resolution, format and search term", () => {
   assert.deepEqual(
     releaseSearchInput("indexer", { resolution: "2160", format: "any", query: "" }),
-    { indexer_id: "indexer", resolution: 2160, format: "any", query: null },
+    { indexerId: "indexer", resolution: 2160, format: "any", query: null },
   );
   assert.deepEqual(
     releaseSearchInput("indexer", {
@@ -254,6 +254,6 @@ test("manual release searches send the chosen resolution, format and search term
       format: "flac",
       query: "  Paranormal Activity XXX ",
     }),
-    { indexer_id: "indexer", resolution: null, format: "flac", query: "Paranormal Activity XXX" },
+    { indexerId: "indexer", resolution: null, format: "flac", query: "Paranormal Activity XXX" },
   );
 });

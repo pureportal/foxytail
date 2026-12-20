@@ -16,9 +16,10 @@ use uuid::Uuid;
 
 #[derive(Default, Deserialize, utoipa::IntoParams)]
 #[serde(deny_unknown_fields)]
-#[into_params(parameter_in = Query)]
+#[into_params(rename_all = "camelCase", parameter_in = Query)]
 pub struct ReleaseQuery {
     search_id: Option<Uuid>,
+    #[param(max_length = 500)]
     cursor: Option<String>,
     limit: Option<u32>,
 }
@@ -52,7 +53,17 @@ struct Row {
     value: Value,
 }
 
-#[utoipa::path(get, path = "/api/v1/requests/{id}/releases", operation_id = "request_releases", tag = "acquisition", params(("id" = Uuid, Path), ReleaseQuery), responses((status = 200, body = ReleasePage), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [])))]
+#[utoipa::path(
+    get,
+    path = "/requests/{id}/releases",
+    operation_id = "list_releases",
+    tag = "releases",
+    summary = "List releases found for a request",
+    description = "Lists the releases found for a request, best first, with size, quality, language and why a release would not be chosen.",
+    params(("id" = Uuid, Path), ReleaseQuery),
+    responses((status = 200, description = "OK", body = ReleasePage)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "downloads", "synonyms": ["search results", "candidates", "torrents", "nzbs"]})))
+)]
 pub async fn list(
     State(state): State<AppState>,
     headers: HeaderMap,

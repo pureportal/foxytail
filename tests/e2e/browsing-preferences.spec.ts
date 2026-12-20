@@ -61,27 +61,27 @@ test("browsing choices stay with their profile and view tabs survive reopening",
   await layoutFixture(page);
   await installMultiFilterFixtures(page, "Movies");
   let profile = "first-profile";
-  await page.route("**/api/v1/auth/me", (route) =>
+  await page.route("**/api/v1/me", (route) =>
     route.fulfill({
       json: {
-        account_id: "layout-account",
-        profile_id: profile,
-        profile_name: profile,
-        session_id: "layout-session",
-        permissions_version: "1",
+        accountId: "layout-account",
+        profileId: profile,
+        profileName: profile,
+        sessionId: "layout-session",
+        permissionsVersion: "1",
         admin: true,
         adult: false,
         child: false,
         pin: false,
-        settings_approved: true,
-        settings_until: new Date(Date.now() + 3_600_000).toISOString(),
-        device_settings: "open",
+        settingsApproved: true,
+        settingsUntil: new Date(Date.now() + 3_600_000).toISOString(),
+        deviceSettings: "open",
         temporary: false,
-        unlock_minutes: 15,
+        unlockMinutes: 15,
         unlocked: false,
-        unlocked_until: null,
+        unlockedUntil: null,
         csrf: "layout-csrf",
-        server_time: new Date().toISOString(),
+        serverTime: new Date().toISOString(),
       },
     }),
   );

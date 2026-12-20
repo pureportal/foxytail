@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
 import { Keyboard } from "react-native";
 import {
-  catalog_edit_item,
-  metadata_history,
-  metadata_inspect,
-  metadata_reset_override,
-  metadata_restore,
+  allPages,
+  update_item,
+  list_metadata_history,
+  get_item_metadata,
+  delete_metadata_override,
+  restore_metadata,
   type Api,
 } from "@foxytail/sdk";
 import type { Item, components } from "@foxytail/contracts";
@@ -43,17 +44,17 @@ export function useMetadataRecord(
     record &&
     draft &&
     baseline &&
-    (metadataChanged(draft, baseline) || metadataLocksChanged(locks, record.locked_fields)),
+    (metadataChanged(draft, baseline) || metadataLocksChanged(locks, record.lockedFields)),
   );
   const load = async () => {
     const [next, entries] = await Promise.all([
-      metadata_inspect(api, { id: item.id }),
-      metadata_history(api, { id: item.id }),
+      get_item_metadata(api, { id: item.id }),
+      allPages((query) => list_metadata_history(api, { id: item.id }, query)),
     ]);
     setRecord(next);
     setHistory(entries);
     setDraft(metadataDraft(next, metadataFields(item.kind, next.metadata)));
-    setLocks(next.locked_fields);
+    setLocks(next.lockedFields);
   };
   useEffect(() => {
     void run(load);
@@ -89,18 +90,18 @@ export function useMetadataRecord(
     revert() {
       if (!record || !baseline) return;
       setDraft(baseline);
-      setLocks(record.locked_fields);
+      setLocks(record.lockedFields);
     },
     save() {
       if (busy || !record || !draft || !draft.title.trim()) return;
       void work(async () => {
-        await catalog_edit_item(
+        await update_item(
           api,
           { id: item.id },
           {
             title: draft.title.trim(),
             metadata: metadataPatch(record.metadata, fields, draft),
-            locked_fields: locks,
+            lockedFields: locks,
           },
         );
         await load();
@@ -110,14 +111,14 @@ export function useMetadataRecord(
     },
     reset(field: string) {
       void work(async () => {
-        await metadata_reset_override(api, { id: item.id, field });
+        await delete_metadata_override(api, { id: item.id, field });
         await load();
         await onSaved?.();
       });
     },
     restore(entry: number, restored: () => void) {
       void work(async () => {
-        await metadata_restore(api, { id: item.id, history_id: entry });
+        await restore_metadata(api, { id: item.id }, { historyId: entry });
         await load();
         await onSaved?.();
         restored();

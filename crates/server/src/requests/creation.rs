@@ -14,7 +14,7 @@ pub(crate) struct ResolvedRequest {
 }
 use crate::{
     AppState,
-    api::models::RequestCreated,
+    api::models::RequestState,
     auth::Identity,
     error::{ApiError, ApiResult},
 };
@@ -58,7 +58,7 @@ pub(crate) async fn create(
     state: &AppState,
     identity: &Identity,
     input: &ResolvedRequest,
-) -> ApiResult<RequestCreated> {
+) -> ApiResult<RequestState> {
     let mut tx = state.db.begin().await?;
     let result = create_in(&mut tx, identity, input).await?;
     tx.commit().await?;
@@ -69,7 +69,7 @@ pub(crate) async fn create_in(
     connection: &mut sqlx::PgConnection,
     identity: &Identity,
     input: &ResolvedRequest,
-) -> ApiResult<RequestCreated> {
+) -> ApiResult<RequestState> {
     let current =
         crate::auth::session_identity(connection, identity.session_id, identity.profile_id).await?;
     if current.permissions_version != identity.permissions_version
@@ -109,7 +109,7 @@ pub(crate) async fn create_automatic(
     connection: &mut sqlx::PgConnection,
     profile: Uuid,
     input: &ResolvedRequest,
-) -> ApiResult<RequestCreated> {
+) -> ApiResult<RequestState> {
     let policy = super::policy::storage::lock_policy(connection, profile, input.protected).await?;
     store(connection, &policy, profile, true, None, input).await
 }
@@ -121,7 +121,7 @@ async fn store(
     approved: bool,
     session: Option<Uuid>,
     input: &ResolvedRequest,
-) -> ApiResult<RequestCreated> {
+) -> ApiResult<RequestState> {
     let upgrade = !input.upgrade_files.is_empty();
     let provider = input
         .source
@@ -286,5 +286,5 @@ async fn store(
     if super::coverage::refresh_in(connection, id).await? {
         status = "available".into();
     }
-    Ok(RequestCreated { id, status })
+    Ok(RequestState { id, status })
 }

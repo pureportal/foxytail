@@ -1,17 +1,23 @@
 import type {
   Item,
   MusicArtist,
-  MusicArtistPage,
   MusicCredit,
   MusicFacets,
   MusicRelease,
-  MusicReleasePage,
   MusicReleaseDetail,
   MusicTrack,
   MusicTrackPage,
   ArtworkRef,
 } from "@foxytail/contracts";
-import type { Api } from "@foxytail/sdk";
+import {
+  get_album,
+  get_artist,
+  get_music_facets,
+  list_album_tracks,
+  list_albums,
+  list_artists,
+  type Api,
+} from "@foxytail/sdk";
 import { withArtwork } from "./artwork.ts";
 
 export type MusicBrowse = {
@@ -75,18 +81,15 @@ export function albumDuration(tracks: readonly MusicTrack[]) {
   return minutes >= 60 ? `${Math.floor(minutes / 60)} h ${minutes % 60} min` : `${minutes} min`;
 }
 
-function musicBrowsePath(
+function browseQuery(
   browse: Omit<MusicBrowse, "artist"> & { artist: Pick<MusicArtist, "id"> | null },
-  extra: Record<string, string> = {},
 ) {
-  const params = new URLSearchParams();
-  if (browse.artist) params.set("artist_id", browse.artist.id);
-  if (browse.genre) params.set("genre", browse.genre);
-  if (browse.label) params.set("label", browse.label);
-  if (browse.year !== null) params.set("year", String(browse.year));
-  for (const [key, value] of Object.entries(extra)) params.set(key, value);
-  const query = params.toString();
-  return `/api/v1/music/releases${query ? `?${query}` : ""}`;
+  return {
+    artistId: browse.artist?.id,
+    genre: browse.genre || undefined,
+    label: browse.label || undefined,
+    year: browse.year ?? undefined,
+  };
 }
 
 const RELATED_LIMIT = 13;
@@ -129,16 +132,10 @@ export class MusicLibrary {
     const browse = this.browsing();
     await this.load(async () => {
       const [artists, releases, artist, selected] = await Promise.all([
-        this.api.request<MusicArtistPage>("/api/v1/music/artists"),
-        this.api.request<MusicReleasePage>(musicBrowsePath(browse)),
-        artistId
-          ? this.api.request<MusicArtist>(`/api/v1/music/artists/${encodeURIComponent(artistId)}`)
-          : null,
-        releaseId
-          ? this.api.request<MusicReleaseDetail>(
-              `/api/v1/music/releases/${encodeURIComponent(releaseId)}`,
-            )
-          : null,
+        list_artists(this.api),
+        list_albums(this.api, browseQuery(browse)),
+        artistId ? get_artist(this.api, { id: artistId }) : null,
+        releaseId ? get_album(this.api, { id: releaseId }) : null,
       ]);
       if (generation !== this.generation) return;
       this.artistCursors.clear();
@@ -148,8 +145,8 @@ export class MusicLibrary {
         releases: releases.items,
         artist,
         selected,
-        artistCursor: this.cursor(artists.next_cursor, this.artistCursors),
-        releaseCursor: this.cursor(releases.next_cursor, this.releaseCursors),
+        artistCursor: this.cursor(artists.nextCursor, this.artistCursors),
+        releaseCursor: this.cursor(releases.nextCursor, this.releaseCursors),
       });
     });
   }
@@ -221,17 +218,17 @@ export class MusicLibrary {
     this.publish({ ...emptyState(), loading: this.state.loading });
     return this.load(async () => {
       const [artists, releases, facets] = await Promise.all([
-        this.api.request<MusicArtistPage>("/api/v1/music/artists"),
-        this.api.request<MusicReleasePage>("/api/v1/music/releases"),
-        this.api.request<MusicFacets>("/api/v1/music/facets"),
+        list_artists(this.api),
+        list_albums(this.api),
+        get_music_facets(this.api),
       ]);
       if (generation === this.generation)
         this.publish({
           artists: artists.items,
           releases: releases.items,
           genres: facets.genres,
-          artistCursor: this.cursor(artists.next_cursor, this.artistCursors),
-          releaseCursor: this.cursor(releases.next_cursor, this.releaseCursors),
+          artistCursor: this.cursor(artists.nextCursor, this.artistCursors),
+          releaseCursor: this.cursor(releases.nextCursor, this.releaseCursors),
         });
     });
   }
@@ -251,19 +248,17 @@ export class MusicLibrary {
       trackCursor: null,
     });
     return this.load(async () => {
-      const releases = await this.api.request<MusicReleasePage>(musicBrowsePath(browse));
+      const releases = await list_albums(this.api, browseQuery(browse));
       if (generation === this.generation)
         this.publish({
           releases: releases.items,
-          releaseCursor: this.cursor(releases.next_cursor, this.releaseCursors),
+          releaseCursor: this.cursor(releases.nextCursor, this.releaseCursors),
         });
     });
   }
   async openArtist(id: string) {
     const known = this.state.artists.find((artist) => artist.id === id);
-    const artist =
-      known ??
-      (await this.api.request<MusicArtist>(`/api/v1/music/artists/${encodeURIComponent(id)}`));
+    const artist = known ?? (await get_artist(this.api, { id }));
     await this.browse({ ...allMusic, artist });
   }
   selectRelease(id: string) {
@@ -273,23 +268,21 @@ export class MusicLibrary {
     this.publish({ selected: null, related: [], tracks: [], trackCursor: null });
     return this.load(async () => {
       const [selected, tracks] = await Promise.all([
-        this.api.request<MusicReleaseDetail>(`/api/v1/music/releases/${encodeURIComponent(id)}`),
-        this.api.request<MusicTrackPage>(`/api/v1/music/releases/${encodeURIComponent(id)}/tracks`),
+        get_album(this.api, { id }),
+        list_album_tracks(this.api, { id }),
       ]);
       if (generation !== this.generation) return;
       this.publish({
         selected,
         tracks: tracks.items,
-        trackCursor: this.cursor(tracks.next_cursor, this.trackCursors),
+        trackCursor: this.cursor(tracks.nextCursor, this.trackCursors),
       });
       const artist = releaseCredits(selected.release.artists)[0];
       if (!artist) return;
-      const related = await this.api.request<MusicReleasePage>(
-        musicBrowsePath(
-          { ...allMusic, artist: { id: artist.artist_id } },
-          { limit: String(RELATED_LIMIT) },
-        ),
-      );
+      const related = await list_albums(this.api, {
+        ...browseQuery({ ...allMusic, artist: { id: artist.artistId } }),
+        limit: RELATED_LIMIT,
+      });
       if (generation === this.generation)
         this.publish({
           related: related.items.filter((release) => release.id !== id).slice(0, RELATED_LIMIT - 1),
@@ -307,13 +300,11 @@ export class MusicLibrary {
     const cursor = this.state.artistCursor;
     const generation = this.generation;
     return this.load(async () => {
-      const result = await this.api.request<MusicArtistPage>(
-        `/api/v1/music/artists?cursor=${encodeURIComponent(cursor)}`,
-      );
+      const result = await list_artists(this.api, { cursor });
       if (generation === this.generation)
         this.publish({
           artists: [...this.state.artists, ...result.items],
-          artistCursor: this.cursor(result.next_cursor, this.artistCursors),
+          artistCursor: this.cursor(result.nextCursor, this.artistCursors),
         });
     });
   }
@@ -323,11 +314,11 @@ export class MusicLibrary {
     const browse = this.browsing();
     const generation = this.generation;
     return this.load(async () => {
-      const result = await this.api.request<MusicReleasePage>(musicBrowsePath(browse, { cursor }));
+      const result = await list_albums(this.api, { ...browseQuery(browse), cursor });
       if (generation === this.generation)
         this.publish({
           releases: [...this.state.releases, ...result.items],
-          releaseCursor: this.cursor(result.next_cursor, this.releaseCursors),
+          releaseCursor: this.cursor(result.nextCursor, this.releaseCursors),
         });
     });
   }
@@ -338,13 +329,11 @@ export class MusicLibrary {
     const selected = this.state.selected;
     const generation = this.generation;
     return this.load(async () => {
-      const result: MusicTrackPage = await this.api.request<MusicTrackPage>(
-        `/api/v1/music/releases/${encodeURIComponent(selected.release.id)}/tracks?cursor=${encodeURIComponent(cursor)}`,
-      );
+      const result = await list_album_tracks(this.api, { id: selected.release.id }, { cursor });
       if (generation === this.generation)
         this.publish({
           tracks: [...this.state.tracks, ...result.items],
-          trackCursor: this.cursor(result.next_cursor, this.trackCursors),
+          trackCursor: this.cursor(result.nextCursor, this.trackCursors),
         });
     });
   }
@@ -359,13 +348,15 @@ export class MusicLibrary {
     const cursors = new Set<string>();
     let cursor: string | null = null;
     do {
-      const result: MusicTrackPage = await this.api.request<MusicTrackPage>(
-        `/api/v1/music/releases/${encodeURIComponent(release)}/tracks?limit=200${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`,
+      const result: MusicTrackPage = await list_album_tracks(
+        this.api,
+        { id: release },
+        { limit: 100, cursor: cursor ?? undefined },
       );
       if (generation !== this.generation) throw new Error("The selected album changed.");
       items.push(...result.items);
       if (items.length > 10000) throw new Error("This album exceeds the queue limit.");
-      cursor = result.next_cursor ?? null;
+      cursor = result.nextCursor ?? null;
       if (cursor && cursors.has(cursor))
         throw new Error("The album could not be loaded. Refresh music and try again.");
       if (cursor) cursors.add(cursor);

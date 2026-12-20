@@ -11,7 +11,7 @@ const reference = (id: string, kind: ArtworkKind = "item"): ArtworkRef => ({
   kind,
   id,
   fingerprint,
-  backdrop_fingerprint: backdrop,
+  backdropFingerprint: backdrop,
 });
 
 function serve(respond: (url: string, init: RequestInit) => Promise<Response> | Response) {
@@ -86,7 +86,7 @@ test("late responses after clear or a newer load cannot restore an old image", a
   assert.deepEqual(artwork.getSnapshot(), { image: null, status: "idle" });
   const old = artwork.load(reference("old"));
   const current = artwork.load(reference("current"));
-  pending[2]!(new Response(JSON.stringify({ error: "artwork_unavailable" }), { status: 404 }));
+  pending[2]!(new Response(JSON.stringify({ code: "artwork_unavailable" }), { status: 404 }));
   await current;
   pending[1]!(new Response(jpeg()));
   await old;

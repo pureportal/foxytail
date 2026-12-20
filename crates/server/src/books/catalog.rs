@@ -22,23 +22,31 @@ const FINISHED: &str = "coalesce(r.finished,false)";
 
 #[derive(Deserialize, utoipa::IntoParams)]
 #[serde(deny_unknown_fields)]
-#[into_params(parameter_in = Query)]
+#[into_params(rename_all = "camelCase", parameter_in = Query)]
 pub struct BookQuery {
     #[serde(default)]
+    #[param(max_length = 200)]
     pub query: String,
     pub library_id: Option<Uuid>,
     pub category: Option<BookCategory>,
+    #[param(max_length = 200)]
     pub author: Option<String>,
+    #[param(max_length = 200)]
     pub series: Option<String>,
     #[serde(default, deserialize_with = "filters::selection")]
     #[param(value_type = String)]
+    #[param(max_length = 500)]
     pub genres: Vec<String>,
+    #[param(max_length = 35)]
     pub language: Option<String>,
     pub year: Option<i32>,
+    #[param(max_length = 200)]
     pub publisher: Option<String>,
+    #[param(inline)]
     pub status: Option<filters::WatchStatus>,
     #[serde(default)]
     pub available: bool,
+    #[param(inline)]
     pub sort: Option<BookSort>,
     pub cursor: Option<Uuid>,
     pub limit: Option<u32>,
@@ -46,19 +54,21 @@ pub struct BookQuery {
 
 #[derive(Deserialize, utoipa::IntoParams)]
 #[serde(deny_unknown_fields)]
-#[into_params(parameter_in = Query)]
+#[into_params(rename_all = "camelCase", parameter_in = Query)]
 pub struct SeriesQuery {
     #[serde(default)]
+    #[param(max_length = 200)]
     pub query: String,
     pub library_id: Option<Uuid>,
     pub category: Option<BookCategory>,
+    #[param(max_length = 500)]
     pub cursor: Option<String>,
     pub limit: Option<u32>,
 }
 
 #[derive(Deserialize, utoipa::IntoParams)]
 #[serde(deny_unknown_fields)]
-#[into_params(parameter_in = Query)]
+#[into_params(rename_all = "camelCase", parameter_in = Query)]
 pub struct BookFacetQuery {
     pub library_id: Option<Uuid>,
     pub category: Option<BookCategory>,
@@ -123,7 +133,17 @@ pub(crate) fn scope() -> String {
     )
 }
 
-#[utoipa::path(get, path = "/api/v1/books", operation_id = "books_list", tag = "books", params(BookQuery), responses((status = 200, body = BookPage), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [])))]
+#[utoipa::path(
+    get,
+    path = "/books",
+    operation_id = "list_books",
+    tag = "books",
+    summary = "List books",
+    description = "Lists the library's books, comics and manga with filters for author, series, language and reading state.",
+    params(BookQuery),
+    responses((status = 200, description = "OK", body = BookPage)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "library", "synonyms": ["reading", "comics", "manga", "ebooks"]})))
+)]
 pub async fn list(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -207,7 +227,17 @@ pub async fn list(
     )
 }
 
-#[utoipa::path(get, path = "/api/v1/books/series", operation_id = "books_series", tag = "books", params(SeriesQuery), responses((status = 200, body = BookSeriesPage), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [])))]
+#[utoipa::path(
+    get,
+    path = "/book-series",
+    operation_id = "list_book_series",
+    tag = "books",
+    summary = "List book series",
+    description = "Lists the series of the library's books, comics and manga.",
+    params(SeriesQuery),
+    responses((status = 200, description = "OK", body = BookSeriesPage)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "library"})))
+)]
 pub async fn series(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -245,7 +275,17 @@ pub async fn series(
     }))
 }
 
-#[utoipa::path(get, path = "/api/v1/books/facets", operation_id = "books_facets", tag = "books", params(BookFacetQuery), responses((status = 200, body = BookFacets), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [])))]
+#[utoipa::path(
+    get,
+    path = "/books/facets",
+    operation_id = "get_book_facets",
+    tag = "books",
+    summary = "Get book filter values",
+    description = "Returns the authors, languages and other values the filters of `list_books` can take, with counts.",
+    params(BookFacetQuery),
+    responses((status = 200, description = "OK", body = BookFacets)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "library"})))
+)]
 pub async fn facets(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -321,7 +361,17 @@ pub(super) async fn authorize(state: &AppState, identity: &Identity, id: Uuid) -
     .ok_or(ApiError(StatusCode::NOT_FOUND, "unavailable"))
 }
 
-#[utoipa::path(get, path = "/api/v1/books/{id}", operation_id = "books_detail", tag = "books", params(("id" = Uuid, Path)), responses((status = 200, body = BookDetail), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [])))]
+#[utoipa::path(
+    get,
+    path = "/books/{id}",
+    operation_id = "get_book",
+    tag = "books",
+    summary = "Get a book",
+    description = "Returns a book with its metadata, files and the caller's reading progress.",
+    params(("id" = Uuid, Path)),
+    responses((status = 200, description = "OK", body = BookDetail)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "library"})))
+)]
 pub async fn detail(
     State(state): State<AppState>,
     headers: HeaderMap,

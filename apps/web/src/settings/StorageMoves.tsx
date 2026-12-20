@@ -41,7 +41,7 @@ export function StorageMoves({ plan, moves }: { plan: BalancePlan | null; moves:
                 <span className="storage-move-size">{formatBytes(move.bytes)}</span>
                 <span className="storage-move-state">
                   {moveStatus(move)}
-                  <time dateTime={move.updated_at}>{balanceMoveTime(move.updated_at)}</time>
+                  <time dateTime={move.updatedAt}>{balanceMoveTime(move.updatedAt)}</time>
                 </span>
               </li>
             ))}

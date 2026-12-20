@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { AppState, Platform, Pressable, View } from "react-native";
 import { themeMetrics } from "@foxytail/design";
 import type { Item } from "@foxytail/contracts";
-import { catalog_item, type Api } from "@foxytail/sdk";
+import { get_item, type Api } from "@foxytail/sdk";
 import { trackDuration } from "@foxytail/features";
 import { IconButton } from "./controls";
 import { musicPlaybackSnapshot, type MusicSnapshot, type VideoSnapshot } from "./playbackSnapshot";
@@ -53,7 +53,7 @@ function useTrack(api: Api, id: string | null) {
     setTrack(null);
     if (!id) return;
     let active = true;
-    catalog_item(api, { id })
+    get_item(api, { id })
       .then((item) => {
         if (active) setTrack(item);
       })

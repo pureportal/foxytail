@@ -253,14 +253,12 @@ export function TelevisionEditor({
                 <li key={index}>
                   <span>
                     {entry.number == null
-                      ? `Episode ${"absolute_number" in entry ? entry.absolute_number : ""}`
+                      ? `Episode ${"absoluteNumber" in entry ? entry.absoluteNumber : ""}`
                       : `S${entry.season} E${entry.number}`}
                     {entry.title ? ` · ${entry.title}` : ""}
                   </span>
-                  {"episode_ids" in entry && (
-                    <span>{entry.episode_ids.length} library episodes</span>
-                  )}
-                  {"air_date" in entry && entry.air_date && <span>{entry.air_date}</span>}
+                  {"episodeIds" in entry && <span>{entry.episodeIds.length} library episodes</span>}
+                  {"airDate" in entry && entry.airDate && <span>{entry.airDate}</span>}
                   <button
                     type="button"
                     onClick={() => {
@@ -268,12 +266,12 @@ export function TelevisionEditor({
                       setSeason(entry.season?.toString() ?? "");
                       setNumber(entry.number?.toString() ?? "");
                       setTitle(entry.title ?? "");
-                      if ("episode_ids" in entry) {
-                        setMembers(entry.episode_ids);
+                      if ("episodeIds" in entry) {
+                        setMembers(entry.episodeIds);
                         setSpecial(entry.special);
                       } else {
-                        setAbsolute(entry.absolute_number?.toString() ?? "");
-                        setDate(entry.air_date ?? "");
+                        setAbsolute(entry.absoluteNumber?.toString() ?? "");
+                        setDate(entry.airDate ?? "");
                       }
                     }}
                   >
@@ -389,10 +387,10 @@ export function TelevisionEditor({
                     })
                   }
                 >
-                  Restore {new Date(entry.changed_at).toLocaleString()}
+                  Restore {new Date(entry.changedAt).toLocaleString()}
                 </button>
               ))}
-              {history?.next_cursor && (
+              {history?.nextCursor && (
                 <button
                   type="button"
                   disabled={state.loading}
@@ -401,7 +399,7 @@ export function TelevisionEditor({
                       const generation = epoch.current;
                       const page = await model.history(
                         draft.kind === "order" ? draft.id : null,
-                        history.next_cursor!,
+                        history.nextCursor!,
                       );
                       if (generation === epoch.current)
                         setHistory({ ...page, items: [...history.items, ...page.items] });

@@ -54,7 +54,7 @@ async fn music_entity_upgrade_preserves_ids_and_sources_and_does_not_repeat_on_r
         sqlx::query("INSERT INTO music_releases(id,library_id,group_id,identity_key,title,sort_title,edition,catalog_number,label,year,external_id) VALUES($1,$2,$3,'existing-release','Existing album','existing album','First edition','CAT-1','Existing label',2001,$4)").bind(release).bind(library).bind(group).bind(external).execute(&prior).await.unwrap();
         let state = media_server::connect(config.clone(), true).await.unwrap();
         let source: Value = sqlx::query_scalar("SELECT source_fields FROM music_releases WHERE id=$1").bind(release).fetch_one(&state.db).await.unwrap();
-        assert_eq!(source, json!({"title":"Existing album","edition":"First edition","catalog_number":"CAT-1","label":"Existing label","year":2001}));
+        assert_eq!(source, json!({"title":"Existing album","edition":"First edition","catalogNumber":"CAT-1","label":"Existing label","year":2001}));
         sqlx::query("UPDATE music_artists SET overrides='{\"name\":\"Edited artist\"}' WHERE id=$1").bind(artist).execute(&state.db).await.unwrap();
         sqlx::query("UPDATE music_releases SET overrides='{\"title\":\"Edited album\",\"edition\":null}' WHERE id=$1").bind(release).execute(&state.db).await.unwrap();
         state.db.close().await;

@@ -12,10 +12,11 @@ use crate::{
 };
 use axum::{
     Json,
-    extract::{Path, State},
+    extract::{Query, State},
     http::{HeaderMap, StatusCode},
 };
 use chrono::{DateTime, Utc};
+use pureportal_api::cursor::Page;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::time::Duration;
@@ -68,6 +69,7 @@ impl AutoRequestList {
 }
 
 #[derive(Deserialize, Serialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct AutoRequestRule {
     pub kind: AutoRequestKind,
     pub list: AutoRequestList,
@@ -80,8 +82,11 @@ pub struct AutoRequestRule {
 }
 
 #[derive(Deserialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 #[serde(deny_unknown_fields)]
-pub struct AutoRequestInput {
+pub struct AutoRequestRuleInput {
+    pub kind: AutoRequestKind,
+    pub list: AutoRequestList,
     pub enabled: bool,
     pub top: u8,
     pub minimum_rating: Option<f32>,
@@ -110,24 +115,47 @@ async fn rules(connection: &mut sqlx::PgConnection) -> ApiResult<Vec<AutoRequest
         .collect()
 }
 
-#[utoipa::path(get, path = "/api/v1/auto-requests", operation_id = "auto_requests", tag = "requests", responses((status = 200, body = Vec<AutoRequestRule>), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [])))]
+#[utoipa::path(
+    get,
+    path = "/auto-request-rules",
+    operation_id = "list_auto_request_rules",
+    tag = "auto-requests",
+    summary = "List automatic request rules",
+    description = "Lists the rules that request titles from trending, popular, new, upcoming and top-rated lists automatically.",
+    params(crate::api::Pagination),
+    responses((status = 200, description = "OK", body = Page<AutoRequestRule>)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "requests", "synonyms": ["auto requests", "automatic downloads"]})))
+)]
 pub async fn inspect(
     State(state): State<AppState>,
     headers: HeaderMap,
-) -> ApiResult<Json<Vec<AutoRequestRule>>> {
+    Query(page): Query<crate::api::Pagination>,
+) -> ApiResult<Json<Page<AutoRequestRule>>> {
     auth::authenticate(&state, &headers)
         .await?
         .require_admin()?;
-    Ok(Json(rules(&mut *state.db.acquire().await?).await?))
+    Ok(Json(page.apply(
+        rules(&mut *state.db.acquire().await?).await?,
+        |rule| (rule.kind, rule.list),
+    )?))
 }
 
-#[utoipa::path(put, path = "/api/v1/auto-requests/{kind}/{list}", operation_id = "auto_requests_update", tag = "requests", params(("kind" = AutoRequestKind, Path), ("list" = AutoRequestList, Path)), request_body = AutoRequestInput, responses((status = 200, body = Vec<AutoRequestRule>), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [], "csrf" = [])))]
+#[utoipa::path(
+    post,
+    path = "/auto-request-rules",
+    operation_id = "save_auto_request_rule",
+    tag = "auto-requests",
+    summary = "Change an automatic request rule",
+    description = "Turns automatic requests from one list on or off and sets how many top titles and which minimum rating it takes. Administrators with approved settings access only.",
+    request_body = AutoRequestRuleInput,
+    responses((status = 200, description = "OK", body = AutoRequestRule)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "requests"})))
+)]
 pub async fn update(
     State(state): State<AppState>,
     headers: HeaderMap,
-    Path((kind, list)): Path<(AutoRequestKind, AutoRequestList)>,
-    Json(input): Json<AutoRequestInput>,
-) -> ApiResult<Json<Vec<AutoRequestRule>>> {
+    Json(input): Json<AutoRequestRuleInput>,
+) -> ApiResult<Json<AutoRequestRule>> {
     let identity = auth::authenticate(&state, &headers).await?;
     identity.require_admin()?;
     if input.enabled && !identity.adult {
@@ -145,8 +173,8 @@ pub async fn update(
     }
     let mut tx = state.db.begin().await?;
     sqlx::query("INSERT INTO auto_request_rules(kind,list,enabled,top,minimum_rating,profile_id) VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT(kind,list) DO UPDATE SET enabled=excluded.enabled,top=excluded.top,minimum_rating=excluded.minimum_rating,profile_id=excluded.profile_id,last_error=NULL,updated_at=now()")
-        .bind(kind.value())
-        .bind(list.value())
+        .bind(input.kind.value())
+        .bind(input.list.value())
         .bind(input.enabled)
         .bind(i32::from(input.top))
         .bind(input.minimum_rating)
@@ -156,7 +184,14 @@ pub async fn update(
     if input.enabled {
         jobs::enqueue_in(&mut tx, "auto_requests", json!({}), JOB_KEY.into()).await?;
     }
-    let saved = rules(&mut tx).await?;
+    let saved = rules(&mut tx)
+        .await?
+        .into_iter()
+        .find(|rule| rule.kind == input.kind && rule.list == input.list)
+        .ok_or(ApiError(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "response_contract_failure",
+        ))?;
     tx.commit().await?;
     Ok(Json(saved))
 }

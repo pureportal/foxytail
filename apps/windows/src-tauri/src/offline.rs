@@ -58,6 +58,7 @@ pub struct RemoteSubtitle {
 }
 
 #[derive(Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Download {
     id: String,
     item_id: String,

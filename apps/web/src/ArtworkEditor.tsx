@@ -44,9 +44,7 @@ export function ArtworkEditor({
     state.saving &&
     !state.running &&
     ["queued", "running"].includes(state.selection?.scan?.state ?? "");
-  const provider = state.selection?.providers.find(
-    (choice) => choice.integration_id === providerId,
-  );
+  const provider = state.selection?.providers.find((choice) => choice.integrationId === providerId);
   useEffect(() => {
     void run(async () => {
       await model.load();
@@ -59,10 +57,10 @@ export function ArtworkEditor({
     if (!state.selection) return;
     const source = state.selection;
     const choice =
-      source.providers.find((provider) => provider.integration_id === source.integration_id) ??
+      source.providers.find((provider) => provider.integrationId === source.integrationId) ??
       source.providers[0];
     setMode(source.mode);
-    setProviderId(choice?.integration_id ?? "");
+    setProviderId(choice?.integrationId ?? "");
     const reference = source.reference ?? choice?.references[0];
     setEntity(reference?.entity ?? choice?.entities[0] ?? "");
     setProviderReference(reference?.id ?? "");
@@ -75,7 +73,7 @@ export function ArtworkEditor({
         mode === "provider"
           ? {
               mode,
-              integration_id: providerId,
+              integrationId: providerId,
               reference: reference ?? { entity, id: providerReference, locale },
             }
           : { mode },
@@ -93,7 +91,7 @@ export function ArtworkEditor({
           state.selection &&
           (mode !== state.selection.mode ||
             (mode === "provider" &&
-              (providerId !== state.selection.integration_id ||
+              (providerId !== state.selection.integrationId ||
                 entity !== state.selection.reference?.entity ||
                 providerReference !== state.selection.reference?.id ||
                 locale !== state.selection.reference?.locale))),
@@ -118,9 +116,9 @@ export function ArtworkEditor({
       )}
       {state.selection && (
         <div className="artwork-source">
-          {state.selection.artwork && state.selection.refreshed_at && (
+          {state.selection.artwork && state.selection.refreshedAt && (
             <div className="artwork-refreshed">
-              <span className="muted">{artworkRefreshedLabel(state.selection.refreshed_at)}</span>
+              <span className="muted">{artworkRefreshedLabel(state.selection.refreshedAt)}</span>
               {state.selection.refreshes && (
                 <button
                   type="button"
@@ -172,7 +170,7 @@ export function ArtworkEditor({
                         model.resetSearch();
                         setProviderId(event.target.value);
                         const choice = state.selection!.providers.find(
-                          (provider) => provider.integration_id === event.target.value,
+                          (provider) => provider.integrationId === event.target.value,
                         );
                         const reference = choice?.references[0];
                         setEntity(reference?.entity ?? choice?.entities[0] ?? "");
@@ -181,7 +179,7 @@ export function ArtworkEditor({
                       }}
                     >
                       {state.selection.providers.map((provider) => (
-                        <option key={provider.integration_id} value={provider.integration_id}>
+                        <option key={provider.integrationId} value={provider.integrationId}>
                           {provider.name}
                         </option>
                       ))}
@@ -218,7 +216,7 @@ export function ArtworkEditor({
                           event.preventDefault();
                           void run(() =>
                             model.search({
-                              integration_id: providerId,
+                              integrationId: providerId,
                               kind: artworkSearchKind(entity),
                               query,
                               locale,
@@ -286,18 +284,18 @@ export function ArtworkEditor({
                           ))}
                         </ul>
                       )}
-                      {state.page?.next_page && (
+                      {state.page?.nextPage && (
                         <button
                           disabled={disabled}
                           onClick={() =>
                             void run(() =>
                               model.search({
-                                integration_id: providerId,
+                                integrationId: providerId,
                                 kind: artworkSearchKind(entity),
                                 query,
                                 locale,
                                 entity,
-                                page: state.page!.next_page!,
+                                page: state.page!.nextPage!,
                               }),
                             )
                           }

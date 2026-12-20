@@ -12,32 +12,48 @@ use serde_json::{Value, json};
 use utoipa::ToSchema;
 use uuid::Uuid;
 
-#[derive(Deserialize, ToSchema)]
+#[derive(Clone, Deserialize, ToSchema, serde::Serialize)]
+#[schema(rename_all = "camelCase")]
 pub struct TelevisionMatch {
     pub series_id: Option<Uuid>,
+    #[schema(max_length = 300)]
     pub series_title: Option<String>,
     pub season: Option<u32>,
+    #[schema(max_items = 100)]
     pub episode_numbers: Vec<u32>,
+    #[schema(max_items = 100)]
     pub absolute_episode_numbers: Vec<u32>,
 }
 #[derive(Serialize, Deserialize, ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct TelevisionReview {
     pub item: crate::api::models::Item,
     pub reason: String,
 }
 #[derive(Serialize, Deserialize, ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct TelevisionReviewPage {
     pub items: Vec<TelevisionReview>,
     pub next_cursor: Option<Uuid>,
 }
 #[derive(Deserialize, utoipa::IntoParams)]
-#[into_params(parameter_in=Query)]
+#[into_params(rename_all = "camelCase", parameter_in=Query)]
 pub struct ReviewQuery {
     pub cursor: Option<Uuid>,
     pub limit: Option<u32>,
 }
 
-#[utoipa::path(get,path="/api/v1/television/reviews",operation_id="television_reviews",tag="television",params(ReviewQuery),responses((status=200,body=TelevisionReviewPage),(status="default",body=crate::api::models::Error)),security(("bearer"=[]),("cookie"=[])))]
+#[utoipa::path(
+    get,
+    path = "/series/reviews",
+    operation_id = "list_series_reviews",
+    tag = "series",
+    summary = "List episodes to identify",
+    description = "Lists episode files the server could not identify with certainty and that wait for someone to pick the right series and episode.",
+    params(ReviewQuery),
+    responses((status = 200, description = "OK", body = TelevisionReviewPage)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "library", "synonyms": ["unmatched", "unknown episodes", "fix match"]})))
+)]
 pub async fn reviews(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -89,13 +105,25 @@ pub async fn reviews(
     crate::api::response(json!({"items":items,"next_cursor":cursor}))
 }
 
-#[utoipa::path(put,path="/api/v1/television/items/{id}/match",operation_id="television_match",tag="television",params(("id"=Uuid,Path)),request_body=TelevisionMatch,responses((status=204),(status="default",body=crate::api::models::Error)),security(("bearer"=[]),("cookie"=[],"csrf"=[])))]
+#[utoipa::path(
+    post,
+    path = "/items/{id}/match-series",
+    operation_id = "match_series",
+    tag = "series",
+    summary = "Identify an episode file",
+    description = "Sets which series and episode a library item is.",
+    params(("id"=Uuid,Path)),
+    request_body=TelevisionMatch,
+    responses((status = 200, description = "OK", body = TelevisionMatch)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "library"})))
+)]
 pub async fn assign(
     State(state): State<AppState>,
     headers: HeaderMap,
     Path(id): Path<Uuid>,
     Json(input): Json<TelevisionMatch>,
-) -> ApiResult<StatusCode> {
+) -> ApiResult<Json<TelevisionMatch>> {
+    let saved = input.clone();
     let identity = auth::authenticate(&state, &headers).await?;
     identity.require_admin()?;
     let item = catalog::authorize_item(&state, &identity, id).await?;
@@ -211,5 +239,5 @@ pub async fn assign(
         ));
     }
     tx.commit().await?;
-    Ok(StatusCode::NO_CONTENT)
+    Ok(Json(saved))
 }

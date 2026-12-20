@@ -62,7 +62,7 @@ export function AskTurn({
             />
           ) : (
             <ul className="ask-picks" aria-label="Recommendations">
-              {answer.picks.map((pick) => renderPick(pick, answer.integration_id ?? null))}
+              {answer.picks.map((pick) => renderPick(pick, answer.integrationId ?? null))}
             </ul>
           )}
           {answer.sources.length > 0 && (

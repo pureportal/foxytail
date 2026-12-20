@@ -71,7 +71,7 @@ async fn download(State(service): State<Downloader>, headers: HeaderMap, body: S
             return StatusCode::BAD_GATEWAY.into_response();
         }
         let nzo = Uuid::new_v4().to_string();
-        service.slots.lock().await.push(json!({"download_id":nzo,"name":format!("foxytail-{acquisition}"),"filename":format!("foxytail-{acquisition}"),"status":"Queued","percentage":"0"}));
+        service.slots.lock().await.push(json!({"downloadId":nzo,"name":format!("foxytail-{acquisition}"),"filename":format!("foxytail-{acquisition}"),"status":"Queued","percentage":"0"}));
         if matches!(mode, Mode::Hold) {
             service.started.notify_one();
             service.resume.acquire().await.unwrap().forget();
@@ -99,7 +99,7 @@ async fn download(State(service): State<Downloader>, headers: HeaderMap, body: S
                     slot["name"].as_str() == Some(search.as_str())
                 } else if let Some(ids) = form.get("download_ids") {
                     ids.split(',')
-                        .any(|id| slot["download_id"].as_str() == Some(id))
+                        .any(|id| slot["downloadId"].as_str() == Some(id))
                 } else {
                     true
                 }
@@ -150,11 +150,11 @@ impl Fixture {
         value["id"].as_str().unwrap().parse().unwrap()
     }
     pub async fn start(&self, request: Uuid) -> Uuid {
-        let response=self.call(Method::POST,&format!("/api/v1/integrations/{}/action",self.integration),json!({"action":"submit","request_id":request,"nzb":include_str!("../fixtures/valid.nzb"),"category":"fixture"}),&self.token).await;
+        let response=self.call(Method::POST,&format!("/api/v1/integrations/{}/action",self.integration),json!({"action":"submit","requestId":request,"nzb":include_str!("../fixtures/valid.nzb"),"category":"fixture"}),&self.token).await;
         assert_eq!(response.status(), 202, "{}", response.text().await.unwrap());
         let value: Value = response.json().await.unwrap();
-        assert!(value["download_id"].is_null());
-        value["acquisition_id"].as_str().unwrap().parse().unwrap()
+        assert!(value["downloadId"].is_null());
+        value["acquisitionId"].as_str().unwrap().parse().unwrap()
     }
     pub async fn inspect(&self, id: Uuid) -> Value {
         let response = self

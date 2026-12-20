@@ -1,5 +1,11 @@
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
-import { ApiError, item_languages_remember, type Api } from "@foxytail/sdk";
+import {
+  ApiError,
+  choose_item_languages,
+  renew_playback_session,
+  stop_playback_session,
+  type Api,
+} from "@foxytail/sdk";
 import type { Item, PlaybackSession, FileTracks, Track } from "@foxytail/contracts";
 import type shaka from "shaka-player";
 import { isWindows, invoke } from "./native";
@@ -179,17 +185,17 @@ export function Player({
       if (disposed) return;
       filesRef.current = available;
       setFiles(available);
-      await onSession?.(opened.session_id);
+      await onSession?.(opened.sessionId);
       if (disposed) return;
-      activeSession.current = opened.session_id;
+      activeSession.current = opened.sessionId;
       setSession(opened);
       if (isWindows() && item.kind === "music") {
         const startup = await startWindowsPlayback(
           invoke,
           {
             origin: api.origin,
-            mediaUrl: opened.media_url,
-            sessionId: opened.session_id,
+            mediaUrl: opened.mediaUrl,
+            sessionId: opened.sessionId,
             position: resumePosition.current,
           },
           () => disposed,
@@ -203,7 +209,7 @@ export function Player({
         setEngine("html");
         setEngineReason(startup.reason);
       } else setEngine("html");
-      const startAt = Math.max(0, resumePosition.current - (opened.plan.start_position ?? 0));
+      const startAt = Math.max(0, resumePosition.current - (opened.plan.startPosition ?? 0));
       if (opened.plan.delivery === "hls-fmp4") {
         const { default: shaka } = await import("shaka-player");
         if (disposed) return;
@@ -226,7 +232,7 @@ export function Player({
           return;
         }
         try {
-          await adaptive.load(opened.media_url, startAt);
+          await adaptive.load(opened.mediaUrl, startAt);
         } catch (error) {
           if (disposed) return;
           const code = error instanceof shaka.util.Error ? error.code : "unknown";
@@ -244,17 +250,17 @@ export function Player({
           return;
         }
       } else {
-        video.src = opened.media_url;
+        video.src = opened.mediaUrl;
         video.currentTime = startAt;
       }
-      collector = new PlaybackTelemetry(video, adaptive, opened.session_id);
+      collector = new PlaybackTelemetry(video, adaptive, opened.sessionId);
       telemetry.current = collector;
-      if (opened.subtitle_url) {
-        const file = available.find((file) => file.file_id === opened.file_id);
-        const selected = opened.plan.subtitle_file_id
-          ? file?.sidecars.find((track) => track.id === opened.plan.subtitle_file_id)
-          : file?.tracks.find((track) => track.index === opened.plan.subtitle_track);
-        const subtitleUrl = opened.subtitle_url;
+      if (opened.subtitleUrl) {
+        const file = available.find((file) => file.fileId === opened.fileId);
+        const selected = opened.plan.subtitleFileId
+          ? file?.sidecars.find((track) => track.id === opened.plan.subtitleFileId)
+          : file?.tracks.find((track) => track.index === opened.plan.subtitleTrack);
+        const subtitleUrl = opened.subtitleUrl;
         setSubtitleStatus("preparing");
         void waitForPlaybackAsset(subtitleUrl, controller.signal)
           .then(() => {
@@ -316,33 +322,31 @@ export function Player({
     });
     return () => {
       disposed = true;
-      if (activeSession.current === active?.session_id) activeSession.current = null;
+      if (activeSession.current === active?.sessionId) activeSession.current = null;
       controller.abort();
       text?.remove();
       video.pause();
       video.removeAttribute("src");
       video.load();
       if (isWindows() && item.kind === "music" && active)
-        void invoke("control_player", { action: "stop", sessionId: active.session_id }).catch(
+        void invoke("control_player", { action: "stop", sessionId: active.sessionId }).catch(
           onError,
         );
       if (telemetry.current === collector) telemetry.current = null;
       collector?.dispose();
       if (adaptivePlayer.current === adaptive) adaptivePlayer.current = null;
       if (adaptive) void adaptive.destroy();
-      if (active) discardSession(playbackApi, active.session_id);
+      if (active) discardSession(playbackApi, active.sessionId);
       if ("mediaSession" in navigator) navigator.mediaSession.metadata = null;
     };
   }, [api, item, fail, onSession, selection, file]);
   function currentPosition() {
-    return (element.current?.currentTime ?? 0) + (session?.plan.start_position ?? 0);
+    return (element.current?.currentTime ?? 0) + (session?.plan.startPosition ?? 0);
   }
   function discardSession(client: Api, id: string) {
-    void client
-      .request(`/api/v1/playback/sessions/${id}`, "DELETE", undefined, { keepalive: true })
-      .catch((error) => {
-        if (!(error instanceof ApiError) || ![401, 404].includes(error.status)) fail(error);
-      });
+    void stop_playback_session(client, { id }, { keepalive: true }).catch((error) => {
+      if (!(error instanceof ApiError) || ![401, 404].includes(error.status)) fail(error);
+    });
   }
   async function switchSession(change: Selection, position?: number, resume?: boolean) {
     const media = element.current;
@@ -358,19 +362,19 @@ export function Player({
     if (seeking) media.pause();
     const next: Selection = {
       ...selection,
-      file_id: session.file_id,
-      expected_fingerprint: session.source_fingerprint,
+      file_id: session.fileId,
+      expected_fingerprint: session.sourceFingerprint,
       tracks_chosen: true,
-      video_track: session.plan.video_track ?? undefined,
-      audio_track: session.plan.audio_track ?? undefined,
-      subtitle_track: session.plan.subtitle_track ?? undefined,
-      subtitle_file_id: session.plan.subtitle_file_id ?? undefined,
+      video_track: session.plan.videoTrack ?? undefined,
+      audio_track: session.plan.audioTrack ?? undefined,
+      subtitle_track: session.plan.subtitleTrack ?? undefined,
+      subtitle_file_id: session.plan.subtitleFileId ?? undefined,
       ...change,
     };
     try {
       const snapshot =
         engine === "native"
-          ? await invoke<NativeSnapshot>("player_snapshot", { sessionId: session.session_id })
+          ? await invoke<NativeSnapshot>("player_snapshot", { sessionId: session.sessionId })
           : null;
       const from =
         position ?? snapshot?.position ?? (ready ? currentPosition() : resumePosition.current);
@@ -389,7 +393,7 @@ export function Player({
       });
       await save().catch(progressFailed);
       if (controller.signal.aborted) {
-        discardSession(client, prepared.active.session_id);
+        discardSession(client, prepared.active.sessionId);
         return;
       }
       if (engine === "html" && ready)
@@ -448,9 +452,9 @@ export function Player({
     else if (mode === "audio-transcode") void switchSession({ conversion: "video" });
     else fail(failure);
   }
-  function rememberTracks(choice: Omit<Parameters<typeof item_languages_remember>[2], "file_id">) {
+  function rememberTracks(choice: Omit<Parameters<typeof choose_item_languages>[2], "fileId">) {
     if (item.protected || !session) return;
-    item_languages_remember(api, { id: item.id }, { file_id: session.file_id, ...choice }).then(
+    choose_item_languages(api, { id: item.id }, { fileId: session.fileId, ...choice }).then(
       () => window.dispatchEvent(new Event(languageChoiceEvent)),
       progressFailed,
     );
@@ -488,21 +492,21 @@ export function Player({
       name: file.name,
       url: URL.createObjectURL(new Blob([vtt], { type: "text/vtt" })),
     });
-    if (session?.plan.subtitle_track != null || session?.plan.subtitle_file_id)
+    if (session?.plan.subtitleTrack != null || session?.plan.subtitleFileId)
       await switchSession({ subtitle_track: undefined, subtitle_file_id: undefined });
   }
   function chooseAudio(track: Track) {
-    rememberTracks({ audio_track: track.index });
+    rememberTracks({ audioTrack: track.index });
     void switchSession({ audio_track: track.index });
   }
   function chooseSubtitle(choice: SubtitleChoice) {
     const serverSubtitle =
-      session?.plan.subtitle_track != null || Boolean(session?.plan.subtitle_file_id);
+      session?.plan.subtitleTrack != null || Boolean(session?.plan.subtitleFileId);
     const localOnly = Boolean(localSubtitle) && !serverSubtitle;
     setLocalSubtitle(null);
     if (!choice && localOnly) return;
     rememberTracks({
-      subtitles: { track: choice?.track?.index, subtitle_file_id: choice?.sidecar?.id },
+      subtitles: { track: choice?.track?.index, subtitleFileId: choice?.sidecar?.id },
     });
     setSubtitleDelay(0);
     rememberSubtitleDelay(0);
@@ -512,7 +516,7 @@ export function Player({
     });
   }
   function chooseVersion(id: string) {
-    const version = files.find((candidate) => candidate.file_id === id);
+    const version = files.find((candidate) => candidate.fileId === id);
     if (!version) return;
     setSubtitleDelay(0);
     rememberSubtitleDelay(0);
@@ -545,15 +549,15 @@ export function Player({
     item,
     snapshot: async () => {
       const video = element.current;
-      if (!ready || !session || !video || activeSession.current !== session.session_id) return null;
+      if (!ready || !session || !video || activeSession.current !== session.sessionId) return null;
       if (engine === "native") {
         const state = await invoke<NativeSnapshot>("player_snapshot", {
-          sessionId: session.session_id,
+          sessionId: session.sessionId,
         });
-        return { session: session.session_id, position: state.position, duration: state.duration };
+        return { session: session.sessionId, position: state.position, duration: state.duration };
       }
       return {
-        session: session.session_id,
+        session: session.sessionId,
         position: currentPosition(),
         duration: session.plan.duration,
         telemetry: telemetry.current?.report(),
@@ -570,7 +574,7 @@ export function Player({
     const detach = sleepTimer.bind(() => {
       const pause =
         engine === "native"
-          ? invoke("control_player", { action: "pause", sessionId: session.session_id })
+          ? invoke("control_player", { action: "pause", sessionId: session.sessionId })
           : Promise.resolve(element.current?.pause());
       void pause
         .then(() => {
@@ -602,7 +606,7 @@ export function Player({
       await invoke("control_player", {
         action: "seek",
         position: Math.max(0, Math.min(duration, position)),
-        sessionId: session.session_id,
+        sessionId: session.sessionId,
       });
       return;
     }
@@ -618,7 +622,7 @@ export function Player({
     }
     const media = element.current;
     if (!media) return;
-    const relative = target - (session.plan.start_position ?? 0);
+    const relative = target - (session.plan.startPosition ?? 0);
     const range = adaptivePlayer.current?.seekRange();
     if (range && (relative < range.start - 1 || relative > range.end)) {
       await switchSession({}, target);
@@ -665,7 +669,7 @@ export function Player({
     const control = async (action: "play" | "pause") => {
       if (action === "play") sleepTimer?.resume();
       if (engine === "native")
-        await invoke("control_player", { action, sessionId: session.session_id });
+        await invoke("control_player", { action, sessionId: session.sessionId });
       else if (action === "play") await media.play();
       else media.pause();
     };
@@ -709,13 +713,12 @@ export function Player({
     if (!session) return;
     let disposed = false;
     let renewing = false;
-    const id = session.session_id;
+    const id = session.sessionId;
     const timer = setInterval(
       () => {
         if (renewing || activeSession.current !== id) return;
         renewing = true;
-        void api
-          .request(`/api/v1/playback/sessions/${id}/renew`, "POST")
+        void renew_playback_session(api, { id })
           .catch((error) => {
             if (!disposed) failRenewal(id, error);
           })
@@ -737,7 +740,7 @@ export function Player({
     const timer = setInterval(() => {
       if (querying) return;
       querying = true;
-      void invoke<NativeSnapshot>("player_snapshot", { sessionId: session.session_id })
+      void invoke<NativeSnapshot>("player_snapshot", { sessionId: session.sessionId })
         .then((state) => {
           if (!disposed) {
             setNativeState(state);
@@ -759,7 +762,7 @@ export function Player({
       clearInterval(timer);
     };
   }, [engine, ready, session, fail]);
-  const source = files.find((candidate) => candidate.file_id === session?.file_id);
+  const source = files.find((candidate) => candidate.fileId === session?.fileId);
   const close = () => void save().catch(onError).finally(onClose);
   const mediaFailed = (media: HTMLMediaElement) => {
     const code = media.error?.code;
@@ -832,7 +835,7 @@ export function Player({
         <SubtitleOverlay
           element={element}
           preferences={preferences}
-          shift={subtitleDelay / 1000 - (session?.plan.start_position ?? 0)}
+          shift={subtitleDelay / 1000 - (session?.plan.startPosition ?? 0)}
         />
       </div>
       {isWindows() && (follow.video || follow.subtitles) && (

@@ -52,14 +52,14 @@ async fn rules_follow_catalog_scope_favorites_availability_and_revisions() {
         }
         sqlx::query("INSERT INTO favorites(profile_id,item_id) VALUES($1,$2),($3,$4)").bind(profile).bind(items[0]).bind(viewer_profile).bind(items[1]).execute(&state.db).await.unwrap();
         let rules = json!({"mode":"all","conditions":[{"field":"library","id":library},{"field":"title","contains":"  Aurora  "}]});
-        let response=call(&token,Method::POST,"/api/v1/music/playlists".into(),json!({"name":"  Night  ","definition":{"kind":"smart","rules":rules}})).await.unwrap();
+        let response=call(&token,Method::POST,"/api/v1/playlists".into(),json!({"name":"  Night  ","definition":{"kind":"smart","rules":rules}})).await.unwrap();
         assert_eq!(response.status(),200);
         let id=response.json::<Value>().await.unwrap()["id"].as_str().unwrap().to_owned();
-        let path=format!("/api/v1/music/playlists/{id}");
+        let path=format!("/api/v1/playlists/{id}");
         let first=call(&token,Method::GET,path.clone(),Value::Null).await.unwrap().json::<Value>().await.unwrap();
         assert_eq!(first["name"],"Night");assert_eq!(first["kind"],"smart");assert_eq!(first["revision"],1);
         assert_eq!(first["rules"]["conditions"][1]["contains"],"Aurora");
-        assert_eq!(first["items"].as_array().unwrap().len(),1);assert_eq!(first["items"][0]["id"],items[0].to_string());assert_eq!(first["has_more"],false);
+        assert_eq!(first["items"].as_array().unwrap().len(),1);assert_eq!(first["items"][0]["id"],items[0].to_string());assert_eq!(first["hasMore"],false);
         let definitions = [
             (json!({"mode":"any","conditions":[{"field":"favorite"},{"field":"title","contains":"Beacon"}]}),vec![items[0],items[1]]),
             (json!({"mode":"all","conditions":[{"field":"favorite"}]}),vec![items[0]]),
@@ -87,10 +87,10 @@ async fn rules_follow_catalog_scope_favorites_availability_and_revisions() {
             assert_eq!(call(&viewer_token,method,format!("{path}?revision={revision}"),json!({"revision":revision,"name":"Not owned","definition":{"kind":"smart","rules":favorite}})).await.unwrap().status(),404);
         }
         let viewer_rules=json!({"mode":"any","conditions":[{"field":"title","contains":"Aurora"},{"field":"favorite"}]});
-        let response=call(&viewer_token,Method::POST,"/api/v1/music/playlists".into(),json!({"name":"Listener","definition":{"kind":"smart","rules":viewer_rules}})).await.unwrap();
+        let response=call(&viewer_token,Method::POST,"/api/v1/playlists".into(),json!({"name":"Listener","definition":{"kind":"smart","rules":viewer_rules}})).await.unwrap();
         assert_eq!(response.status(),200);
         let viewer_id=response.json::<Value>().await.unwrap()["id"].as_str().unwrap().to_owned();
-        let viewer_path=format!("/api/v1/music/playlists/{viewer_id}");
+        let viewer_path=format!("/api/v1/playlists/{viewer_id}");
         let scoped=call(&viewer_token,Method::GET,viewer_path.clone(),Value::Null).await.unwrap().json::<Value>().await.unwrap();
         assert_eq!(scoped["items"].as_array().unwrap().len(),2);
         assert_eq!(scoped["items"][0]["id"],items[0].to_string());assert_eq!(scoped["items"][1]["id"],items[1].to_string());
@@ -102,14 +102,14 @@ async fn rules_follow_catalog_scope_favorites_availability_and_revisions() {
         let revoked=call(&viewer_token,Method::GET,viewer_path,Value::Null).await.unwrap().json::<Value>().await.unwrap();
         assert!(revoked["items"].as_array().unwrap().is_empty());
         for invalid in [json!({"mode":"all","conditions":[]}),json!({"mode":"all","conditions":[{"field":"year","from":2026,"to":2020}]}),json!({"mode":"all","conditions":[{"field":"title","contains":"\n"}]}),json!({"mode":"any","conditions":vec![json!({"field":"favorite"});17]})] {
-            assert_eq!(call(&token,Method::POST,"/api/v1/music/playlists".into(),json!({"name":"Invalid","definition":{"kind":"smart","rules":invalid}})).await.unwrap().status(),400);
+            assert_eq!(call(&token,Method::POST,"/api/v1/playlists".into(),json!({"name":"Invalid","definition":{"kind":"smart","rules":invalid}})).await.unwrap().status(),400);
         }
-        let response=call(&token,Method::POST,"/api/v1/music/playlists".into(),json!({"name":"Manual","definition":{"kind":"manual","items":[items[1],items[0]]}})).await.unwrap();
+        let response=call(&token,Method::POST,"/api/v1/playlists".into(),json!({"name":"Manual","definition":{"kind":"manual","items":[items[1],items[0]]}})).await.unwrap();
         assert_eq!(response.status(),200);
         let manual=response.json::<Value>().await.unwrap()["id"].as_str().unwrap().to_owned();
-        let manual=call(&token,Method::GET,format!("/api/v1/music/playlists/{manual}"),Value::Null).await.unwrap().json::<Value>().await.unwrap();
+        let manual=call(&token,Method::GET,format!("/api/v1/playlists/{manual}"),Value::Null).await.unwrap().json::<Value>().await.unwrap();
         assert_eq!(manual["kind"],"manual");assert!(manual.get("rules").is_none());assert_eq!(manual["items"][0]["id"],items[1].to_string());
-        let list=call(&token,Method::GET,"/api/v1/music/playlists".into(),Value::Null).await.unwrap().json::<Value>().await.unwrap();
+        let list=call(&token,Method::GET,"/api/v1/playlists".into(),Value::Null).await.unwrap().json::<Value>().await.unwrap();
         assert!(list["items"].as_array().unwrap().iter().all(|value|value.get("items").is_none()&&value.get("rules").is_none()&&value["revision"].is_i64()));
         let update=|name|call(&token,Method::PUT,path.clone(),json!({"revision":revision,"name":name,"definition":{"kind":"smart","rules":favorite}}));
         let (left,right)=tokio::join!(update("First editor"),update("Second editor"));
@@ -161,10 +161,10 @@ async fn credit_roles_albums_and_years_follow_real_scanned_music() {
         sqlx::query("WITH library AS (INSERT INTO libraries(id,name) VALUES($1,'Scanned music') RETURNING id) INSERT INTO library_folders(id,library_id,kind,path,section,root) SELECT gen_random_uuid(),id,'music',$2,'music',$2 FROM library").bind(library).bind(music.to_str().unwrap()).execute(&state.db).await.unwrap();
         jobs::scan_library(&state,library).await.unwrap();
         let initial=json!({"mode":"all","conditions":[{"field":"album","contains":"first light"}]});
-        let response=call(Method::POST,"/api/v1/music/playlists".into(),json!({"name":"Scanned rules","definition":{"kind":"smart","rules":initial}})).await.unwrap();
+        let response=call(Method::POST,"/api/v1/playlists".into(),json!({"name":"Scanned rules","definition":{"kind":"smart","rules":initial}})).await.unwrap();
         assert_eq!(response.status(),200);
         let id=response.json::<Value>().await.unwrap()["id"].as_str().unwrap().to_owned();
-        let path=format!("/api/v1/music/playlists/{id}");
+        let path=format!("/api/v1/playlists/{id}");
         let initial=call(Method::GET,path.clone(),Value::Null).await.unwrap().json::<Value>().await.unwrap();
         assert_eq!(initial["items"].as_array().unwrap().len(),1);assert_eq!(initial["items"][0]["title"],"Alpha Song");
         let cases=[
@@ -229,20 +229,20 @@ async fn large_smart_playlists_report_the_limit_and_recover_after_narrowing() {
         let client=Client::new();
         let call=|method:Method,path:String,body:Value|client.request(method,format!("{origin}{path}")).bearer_auth(&token).json(&body).send();
         let rules=json!({"mode":"all","conditions":[{"field":"title","contains":"Bulk"}]});
-        let response=call(Method::POST,"/api/v1/music/playlists".into(),json!({"name":"Bounded","definition":{"kind":"smart","rules":rules}})).await.unwrap();
+        let response=call(Method::POST,"/api/v1/playlists".into(),json!({"name":"Bounded","definition":{"kind":"smart","rules":rules}})).await.unwrap();
         assert_eq!(response.status(),200);
         let id=response.json::<Value>().await.unwrap()["id"].as_str().unwrap().to_owned();
-        let path=format!("/api/v1/music/playlists/{id}");
+        let path=format!("/api/v1/playlists/{id}");
         let full=call(Method::GET,path.clone(),Value::Null).await.unwrap().json::<Value>().await.unwrap();
-        assert_eq!(full["has_more"],true);assert_eq!(full["items"].as_array().unwrap().len(),10000);
+        assert_eq!(full["hasMore"],true);assert_eq!(full["items"].as_array().unwrap().len(),10000);
         assert_eq!(full["items"][0]["title"],"Bulk 00000");assert_eq!(full["items"][9999]["title"],"Bulk 09999");
         sqlx::query("UPDATE media_files SET available=false WHERE item_id IN (SELECT id FROM items WHERE library_id=$1 AND title='Bulk 10000')").bind(library).execute(&state.db).await.unwrap();
         let exact=call(Method::GET,path.clone(),Value::Null).await.unwrap().json::<Value>().await.unwrap();
-        assert_eq!(exact["has_more"],false);assert_eq!(exact["items"].as_array().unwrap().len(),10000);assert_eq!(exact["revision"],1);
+        assert_eq!(exact["hasMore"],false);assert_eq!(exact["items"].as_array().unwrap().len(),10000);assert_eq!(exact["revision"],1);
         let narrowed=json!({"mode":"all","conditions":[{"field":"title","contains":"Bulk 00007"}]});
         assert_eq!(call(Method::PUT,path.clone(),json!({"revision":1,"name":"Narrowed","definition":{"kind":"smart","rules":narrowed}})).await.unwrap().status(),204);
         let current=call(Method::GET,path.clone(),Value::Null).await.unwrap().json::<Value>().await.unwrap();
-        assert_eq!(current["items"].as_array().unwrap().len(),1);assert_eq!(current["items"][0]["title"],"Bulk 00007");assert_eq!(current["has_more"],false);
+        assert_eq!(current["items"].as_array().unwrap().len(),1);assert_eq!(current["items"][0]["title"],"Bulk 00007");assert_eq!(current["hasMore"],false);
         assert_eq!(call(Method::DELETE,format!("{path}?revision=2"),Value::Null).await.unwrap().status(),204);
     }).catch_unwind().await;
     drop(task);
@@ -302,7 +302,7 @@ async fn smart_playlists_show_upgrade_without_plus_and_keep_their_rules() {
         let rules = json!({"mode":"all","conditions":[{"field":"favorite"}]});
         let response = call(
             Method::POST,
-            "/api/v1/music/playlists".into(),
+            "/api/v1/playlists".into(),
             json!({"name":"Favorites","definition":{"kind":"smart","rules":rules}}),
         )
         .await
@@ -312,9 +312,9 @@ async fn smart_playlists_show_upgrade_without_plus_and_keep_their_rules() {
             .as_str()
             .unwrap()
             .to_owned();
-        let path = format!("/api/v1/music/playlists/{id}");
+        let path = format!("/api/v1/playlists/{id}");
         assert_eq!(
-            call(Method::GET, "/api/v1/plan".into(), Value::Null)
+            call(Method::GET, "/api/v1/plans/current".into(), Value::Null)
                 .await
                 .unwrap()
                 .json::<Value>()
@@ -331,7 +331,7 @@ async fn smart_playlists_show_upgrade_without_plus_and_keep_their_rules() {
         )
         .unwrap();
         assert_eq!(
-            call(Method::GET, "/api/v1/plan".into(), Value::Null)
+            call(Method::GET, "/api/v1/plans/current".into(), Value::Null)
                 .await
                 .unwrap()
                 .json::<Value>()
@@ -342,12 +342,12 @@ async fn smart_playlists_show_upgrade_without_plus_and_keep_their_rules() {
         let locked = call(Method::GET, path.clone(), Value::Null).await.unwrap();
         assert_eq!(locked.status(), 403);
         assert_eq!(
-            locked.json::<Value>().await.unwrap()["error"],
+            locked.json::<Value>().await.unwrap()["reason"],
             "entitlement_required"
         );
         let created = call(
             Method::POST,
-            "/api/v1/music/playlists".into(),
+            "/api/v1/playlists".into(),
             json!({"name":"Another","definition":{"kind":"smart","rules":rules}}),
         )
         .await
@@ -355,13 +355,13 @@ async fn smart_playlists_show_upgrade_without_plus_and_keep_their_rules() {
         assert_eq!(created.status(), 403);
         let manual = call(
             Method::POST,
-            "/api/v1/music/playlists".into(),
+            "/api/v1/playlists".into(),
             json!({"name":"Manual","definition":{"kind":"manual","items":[]}}),
         )
         .await
         .unwrap();
         assert_eq!(manual.status(), 200);
-        let listed = call(Method::GET, "/api/v1/music/playlists".into(), Value::Null)
+        let listed = call(Method::GET, "/api/v1/playlists".into(), Value::Null)
             .await
             .unwrap()
             .json::<Value>()

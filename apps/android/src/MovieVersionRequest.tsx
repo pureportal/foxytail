@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import type { Api } from "@foxytail/sdk";
-import type { DiscoverVersion, Integration, Movie } from "@foxytail/contracts";
+import { allPages, get_movie_metadata_links, list_integrations, type Api } from "@foxytail/sdk";
+import type { DiscoverVersion, Movie } from "@foxytail/contracts";
 import { heldVersions, message, requestFromProvider } from "@foxytail/features";
 import { useStyles } from "./controls";
 import { RequestVersions } from "./RequestVersions";
@@ -30,11 +30,11 @@ export function MovieVersionRequest({
     setRequested([]);
     void run(async () => {
       const [links, integrations] = await Promise.all([
-        api.request<{ tmdb_id?: string | null }>(`/api/v1/movies/${movie.id}/metadata-links`),
-        api.request<Integration[]>("/api/v1/integrations"),
+        get_movie_metadata_links(api, { id: movie.id }),
+        allPages((query) => list_integrations(api, query)),
       ]);
       const tmdb = integrations.find((entry) => entry.kind === "tmdb" && entry.enabled);
-      if (active && links.tmdb_id && tmdb) setSource({ integration: tmdb.id, tmdb: links.tmdb_id });
+      if (active && links.tmdbId && tmdb) setSource({ integration: tmdb.id, tmdb: links.tmdbId });
     });
     return () => {
       active = false;

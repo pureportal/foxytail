@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { View } from "react-native";
-import { auth_accounts, pairing_configure_device, type Api } from "@foxytail/sdk";
+import { allPages, list_accounts, update_device, type Api } from "@foxytail/sdk";
 import type { Device, components } from "@foxytail/contracts";
 import { message } from "@foxytail/features";
 import { Button, useStyles } from "./controls";
@@ -27,7 +27,7 @@ export function DeviceViewers({
   const [error, setError] = useState("");
   useEffect(() => {
     let active = true;
-    auth_accounts(api).then(
+    allPages((query) => list_accounts(api, query)).then(
       (found) => active && setAccounts(found),
       (failure: unknown) => active && setError(message(failure)),
     );
@@ -39,7 +39,7 @@ export function DeviceViewers({
     setSaving(true);
     setError("");
     try {
-      await pairing_configure_device(
+      await update_device(
         api,
         { id: device.id },
         { name: device.name, access: { mode: "shared", viewers } },

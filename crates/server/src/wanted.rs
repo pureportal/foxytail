@@ -18,12 +18,14 @@ use serde_json::{Value, json};
 use uuid::Uuid;
 
 #[derive(Serialize, Deserialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct Wanted {
     pub settings: WantedSettings,
     pub revision: i64,
 }
 
 #[derive(Deserialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 #[serde(deny_unknown_fields)]
 pub struct WantedInput {
     pub settings: WantedSettings,
@@ -173,7 +175,16 @@ async fn refresh_monitors(
     Ok(())
 }
 
-#[utoipa::path(get, path = "/api/v1/wanted", operation_id = "wanted", tag = "acquisition", responses((status = 200, body = Wanted), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [])))]
+#[utoipa::path(
+    get,
+    path = "/settings/wanted",
+    operation_id = "get_wanted_settings",
+    tag = "settings",
+    summary = "Get the wanted list settings",
+    description = "Returns which kinds of media the server looks for on its own, such as upgrades and missing episodes, and in which quality.",
+    responses((status = 200, description = "OK", body = Wanted)),
+    extensions(("x-pureportal" = json!({"mcp": "tool", "area": "requests", "synonyms": ["wanted list", "monitor", "upgrades", "missing episodes"]})))
+)]
 pub async fn inspect(State(state): State<AppState>, headers: HeaderMap) -> ApiResult<Json<Wanted>> {
     auth::authenticate(&state, &headers)
         .await?
@@ -182,7 +193,17 @@ pub async fn inspect(State(state): State<AppState>, headers: HeaderMap) -> ApiRe
     Ok(Json(Wanted { settings, revision }))
 }
 
-#[utoipa::path(put, path = "/api/v1/wanted", operation_id = "wanted_update", tag = "acquisition", request_body = WantedInput, responses((status = 200, body = Wanted), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [], "csrf" = [])))]
+#[utoipa::path(
+    put,
+    path = "/settings/wanted",
+    operation_id = "update_wanted_settings",
+    tag = "settings",
+    summary = "Change the wanted list settings",
+    description = "Sets which kinds of media the server looks for on its own and in which quality. Send the `revision` from `get_wanted_settings`; a changed setting answers with a conflict. Administrators with approved settings access only.",
+    request_body = WantedInput,
+    responses((status = 200, description = "OK", body = Wanted)),
+    extensions(("x-pureportal" = json!({"mcp": "tool", "area": "requests", "synonyms": ["wanted list", "monitor", "upgrades"]})))
+)]
 pub async fn update(
     State(state): State<AppState>,
     headers: HeaderMap,

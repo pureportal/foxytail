@@ -23,14 +23,15 @@ await withCacheContainers(async ({ image, schema, output, db, api, request, rout
   assert.equal((await publicCall("cancel", pending.device_code)).status, 204);
   assert.equal((await publicCall("cancel", pending.device_code)).status, 204);
   assert.equal(
-    (await request("/api/v1/auth/device/approve", "POST", { user_code: pending.user_code })).status,
+    (await request("/api/v1/device-pairings/approve", "POST", { user_code: pending.user_code }))
+      .status,
     404,
   );
   assert.deepEqual(JSON.parse((await publicCall("poll", pending.device_code)).body), {
     status: "cancelled",
   });
 
-  const owner = await api("/api/v1/auth/me");
+  const owner = await api("/api/v1/me");
   const library = await api("/api/v1/libraries", "POST", {
     name: "Pairing stream",
     roots: [{ folder: "/data/music" }],
@@ -42,11 +43,11 @@ await withCacheContainers(async ({ image, schema, output, db, api, request, rout
   assert.equal(granted.status, 204);
   let item;
   await until(async () => {
-    item = (await api(`/api/v1/items?library_id=${library.id}`)).items[0];
+    item = (await api(`/api/v1/items?libraryId=${library.id}`)).items[0];
     return Boolean(item);
   });
   const challenge = await start();
-  await api("/api/v1/auth/device/approve", "POST", {
+  await api("/api/v1/device-pairings/approve", "POST", {
     user_code: challenge.user_code,
     administration: false,
   });
@@ -55,16 +56,14 @@ await withCacheContainers(async ({ image, schema, output, db, api, request, rout
   const approval = JSON.parse(polled.body);
   assert.equal(approval.status, "approved");
   const headers = { Authorization: `Bearer ${approval.access_token}` };
-  const identity = JSON.parse(
-    (await request("/api/v1/auth/me", "GET", undefined, headers, false)).body,
-  );
+  const identity = JSON.parse((await request("/api/v1/me", "GET", undefined, headers, false)).body);
   assert.equal(identity.admin, false);
   assert.equal(identity.unlocked, false);
   await db.query(
     `UPDATE "${schema}".sessions SET access_expires_at=clock_timestamp()-interval '1 second' WHERE id=$1`,
     [identity.session_id],
   );
-  assert.equal((await request("/api/v1/auth/me", "GET", undefined, headers, false)).status, 401);
+  assert.equal((await request("/api/v1/me", "GET", undefined, headers, false)).status, 401);
   const refreshBody = {
     server_id: approval.server_id,
     refresh_token: approval.refresh_token,
@@ -82,11 +81,11 @@ await withCacheContainers(async ({ image, schema, output, db, api, request, rout
   const retryCredential = JSON.parse(retried.body);
   assert(retryCredential.access_token === renewed.access_token);
   assert(retryCredential.refresh_token === renewed.refresh_token);
-  assert.equal((await request("/api/v1/auth/me", "GET", undefined, headers, false)).status, 401);
+  assert.equal((await request("/api/v1/me", "GET", undefined, headers, false)).status, 401);
   headers.Authorization = `Bearer ${renewed.access_token}`;
-  assert.equal((await request("/api/v1/auth/me", "GET", undefined, headers, false)).status, 200);
+  assert.equal((await request("/api/v1/me", "GET", undefined, headers, false)).status, 200);
   const playback = await request(
-    "/api/v1/playback/sessions",
+    "/api/v1/playback-sessions",
     "POST",
     {
       item_id: item.id,
@@ -103,12 +102,12 @@ await withCacheContainers(async ({ image, schema, output, db, api, request, rout
   const child = manifest.replace("index.m3u8", "init.mp4");
   await until(async () => (await request(manifest, "HEAD", undefined, {}, false)).status === 200);
   assert.equal((await request(child, "HEAD", undefined, {}, false)).status, 200);
-  for (const endpoint of ["pairing-policy", "pairing-history"])
+  for (const endpoint of ["settings/pairing", "pairing-events"])
     assert.equal(
-      (await request(`/api/v1/server/${endpoint}`, "GET", undefined, headers, false)).status,
+      (await request(`/api/v1/${endpoint}`, "GET", undefined, headers, false)).status,
       403,
     );
-  const policyPath = "/api/v1/server/pairing-policy";
+  const policyPath = "/api/v1/settings/pairing";
   const initialPolicy = await api(policyPath);
   const awaitingPolicy = await start("Container policy waiting");
   const restricted = await api(policyPath, "PUT", {
@@ -127,14 +126,14 @@ await withCacheContainers(async ({ image, schema, output, db, api, request, rout
   );
   assert.equal(rejected.status, 403);
   assert.deepEqual(JSON.parse(rejected.body), { error: "pairing_disabled" });
-  assert.equal((await request("/api/v1/auth/me", "GET", undefined, headers, false)).status, 200);
+  assert.equal((await request("/api/v1/me", "GET", undefined, headers, false)).status, 200);
   assert.equal((await request(manifest, "HEAD", undefined, {}, false)).status, 200);
   await api(policyPath, "PUT", { ...disabled, enabled: true, approvers: { mode: "all" } });
   assert.deepEqual(JSON.parse((await publicCall("poll", awaitingPolicy.device_code)).body), {
     status: "cancelled",
   });
   assert.equal((await request(policyPath, "PUT", initialPolicy)).status, 409);
-  const history = await api("/api/v1/server/pairing-history");
+  const history = await api("/api/v1/pairing-events");
   assert.deepEqual(
     history.items
       .filter((entry) => entry.device_name === "Container policy waiting")
@@ -155,7 +154,7 @@ await withCacheContainers(async ({ image, schema, output, db, api, request, rout
     );
   assert.equal((await publicCall("cancel", challenge.device_code)).status, 204);
   assert.equal((await publicCall("cancel", challenge.device_code)).status, 204);
-  assert.equal((await request("/api/v1/auth/me", "GET", undefined, headers, false)).status, 401);
+  assert.equal((await request("/api/v1/me", "GET", undefined, headers, false)).status, 401);
   assert.equal((await request(manifest, "GET", undefined, {}, false)).status, 404);
   assert.equal((await request(child, "HEAD", undefined, {}, false)).status, 404);
   assert.equal(
@@ -168,7 +167,7 @@ await withCacheContainers(async ({ image, schema, output, db, api, request, rout
     ).status,
     401,
   );
-  assert.equal((await api("/api/v1/auth/me")).session_id, owner.session_id);
+  assert.equal((await api("/api/v1/me")).session_id, owner.session_id);
   const sessions = (
     await db.query(
       `SELECT p.status,p.session_id,s.revoked,s.unlocked_until FROM "${schema}".pairing p JOIN "${schema}".sessions s ON s.id=p.session_id`,
@@ -191,13 +190,13 @@ await withCacheContainers(async ({ image, schema, output, db, api, request, rout
       .map((name) => Number(name.split("_")[0])),
   );
   assert.equal(migration, expectedMigration);
-  const invitation = await api("/api/v1/auth/device/invitations", "POST");
+  const invitation = await api("/api/v1/device-invitations", "POST");
   const invitationUri = new URL(invitation.invitation_uri);
   assert.equal(invitationUri.pathname, "/pair");
   assert.equal(invitationUri.search, "");
   const invitationFields = new URLSearchParams(invitationUri.hash.slice(1));
   const claimed = await request(
-    "/api/v1/auth/device/invitations/claim",
+    "/api/v1/device-invitations/claim",
     "POST",
     {
       server_id: invitationFields.get("server_id"),
@@ -209,24 +208,21 @@ await withCacheContainers(async ({ image, schema, output, db, api, request, rout
   );
   assert.equal(claimed.status, 200);
   const invitedDevice = JSON.parse(claimed.body);
-  const invitationPath = `/api/v1/auth/device/invitations/${invitation.id}`;
+  const invitationPath = `/api/v1/device-invitations/${invitation.id}`;
   assert.equal((await api(invitationPath)).user_code, invitedDevice.user_code);
-  await api("/api/v1/auth/device/approve", "POST", { user_code: invitedDevice.user_code });
+  await api("/api/v1/device-pairings/approve", "POST", { user_code: invitedDevice.user_code });
   const invitedApproval = JSON.parse((await publicCall("poll", invitedDevice.device_code)).body);
   assert.equal(invitedApproval.status, "approved");
   const invitedHeaders = { Authorization: `Bearer ${invitedApproval.access_token}` };
   const invitedIdentity = JSON.parse(
-    (await request("/api/v1/auth/me", "GET", undefined, invitedHeaders, false)).body,
+    (await request("/api/v1/me", "GET", undefined, invitedHeaders, false)).body,
   );
   assert.equal(invitedIdentity.profile_id, owner.profile_id);
   assert.equal(invitedIdentity.admin, false);
   assert.equal(invitedIdentity.unlocked, false);
   assert.equal((await request(invitationPath, "DELETE")).status, 204);
-  assert.equal(
-    (await request("/api/v1/auth/me", "GET", undefined, invitedHeaders, false)).status,
-    401,
-  );
-  const invitationHistory = JSON.stringify(await api("/api/v1/server/pairing-history"));
+  assert.equal((await request("/api/v1/me", "GET", undefined, invitedHeaders, false)).status, 401);
+  const invitationHistory = JSON.stringify(await api("/api/v1/pairing-events"));
   for (const secret of [
     invitationFields.get("invitation"),
     invitedDevice.device_code,
@@ -236,7 +232,7 @@ await withCacheContainers(async ({ image, schema, output, db, api, request, rout
   ])
     assert(!invitationHistory.includes(secret));
   const replayChallenge = await start("Container refresh replay");
-  await api("/api/v1/auth/device/approve", "POST", { user_code: replayChallenge.user_code });
+  await api("/api/v1/device-pairings/approve", "POST", { user_code: replayChallenge.user_code });
   const replayGrant = JSON.parse((await publicCall("poll", replayChallenge.device_code)).body);
   const replayBody = {
     server_id: replayGrant.server_id,
@@ -250,7 +246,7 @@ await withCacheContainers(async ({ image, schema, output, db, api, request, rout
   assert.equal(
     (
       await request(
-        "/api/v1/auth/me",
+        "/api/v1/me",
         "GET",
         undefined,
         { Authorization: `Bearer ${replacement.access_token}` },

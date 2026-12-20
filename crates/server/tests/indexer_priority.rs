@@ -195,7 +195,7 @@ async fn scheduled_searches_follow_indexer_priority_and_fall_back_when_nothing_m
             let created: Value = call(
                 Method::POST,
                 "/integrations".into(),
-                json!({"kind":"newznab","name":name,"base_url":format!("{provider_origin}/{name}"),"secret":format!("{name}-key")}),
+                json!({"kind":"newznab","name":name,"baseUrl":format!("{provider_origin}/{name}"),"secret":format!("{name}-key")}),
             )
             .await
             .unwrap()
@@ -209,9 +209,12 @@ async fn scheduled_searches_follow_indexer_priority_and_fall_back_when_nothing_m
             let listed: Vec<Value> = call(Method::GET, "/integrations".into(), Value::Null)
                 .await
                 .unwrap()
-                .json()
+                .json::<Value>()
                 .await
-                .unwrap();
+                .unwrap()["items"]
+        .as_array()
+        .unwrap()
+        .clone();
             listed
                 .iter()
                 .filter(|entry| entry["kind"] == "newznab")
@@ -219,7 +222,7 @@ async fn scheduled_searches_follow_indexer_priority_and_fall_back_when_nothing_m
                 .collect::<Vec<_>>()
         };
         assert_eq!(listed().await, [first, second]);
-        let reorder = |order: Vec<Uuid>| call(Method::PUT, "/indexer-priority".into(), json!({"indexer_ids":order}));
+        let reorder = |order: Vec<Uuid>| call(Method::PUT, "/indexer-priority".into(), json!({"indexerIds":order}));
         assert_eq!(reorder(vec![second, first]).await.unwrap().status(), 204);
         assert_eq!(listed().await, [second, first]);
         for invalid in [vec![second], vec![second, second], vec![first, second, Uuid::new_v4()]] {
@@ -256,7 +259,7 @@ async fn scheduled_searches_follow_indexer_priority_and_fall_back_when_nothing_m
             let saved = call(
                 Method::PUT,
                 format!("/requests/{request}/search-monitor"),
-                json!({"generation":null,"enabled":true,"interval_seconds":300,"automatic":true}),
+                json!({"generation":null,"enabled":true,"intervalSeconds":300,"automatic":true}),
             )
             .await
             .unwrap();
@@ -364,14 +367,14 @@ async fn scheduled_searches_follow_indexer_priority_and_fall_back_when_nothing_m
         let refused: Value = call(
             Method::PUT,
             format!("/requests/{request}/search-monitor"),
-            json!({"generation":null,"enabled":true,"interval_seconds":300}),
+            json!({"generation":null,"enabled":true,"intervalSeconds":300}),
         )
         .await
         .unwrap()
         .json()
         .await
         .unwrap();
-        assert_eq!(refused["error"], "indexer_required");
+        assert_eq!(refused["reason"], "indexer_required");
         download_host.abort();
     })
     .catch_unwind()

@@ -21,10 +21,10 @@ export function ActivityStream({ stream, server }: { stream: ActiveStream; serve
   const hints = streamHints(stream, server);
   const progress = record.duration ? Math.min(1, record.position / record.duration) : 0;
   const lead =
-    encoding?.state === "building" && encoding.encoded_until != null
-      ? encoding.encoded_until - record.position
+    encoding?.state === "building" && encoding.encodedUntil != null
+      ? encoding.encodedUntil - record.position
       : null;
-  const totalDropped = record.frames ? record.dropped_frames / record.frames : null;
+  const totalDropped = record.frames ? record.droppedFrames / record.frames : null;
   const facts = [
     fact("Player", deviceClientLabel(telemetry?.player)),
     fact("Picture", resolution(telemetry?.width, telemetry?.height)),
@@ -32,7 +32,7 @@ export function ActivityStream({ stream, server }: { stream: ActiveStream; serve
       "Output",
       record.mode === "direct"
         ? null
-        : [resolution(output.width, output.height), formatBitrate(output.video_bitrate)]
+        : [resolution(output.width, output.height), formatBitrate(output.videoBitrate)]
             .filter(Boolean)
             .join(" · "),
     ),
@@ -54,15 +54,15 @@ export function ActivityStream({ stream, server }: { stream: ActiveStream; serve
     fact("Stream", telemetry?.bitrate != null ? formatBitrate(telemetry.bitrate) : null),
     fact(
       "Buffer",
-      telemetry?.buffer_seconds != null ? `${telemetry.buffer_seconds.toFixed(1)} s` : null,
+      telemetry?.bufferMs != null ? `${(telemetry.bufferMs / 1000).toFixed(1)} s` : null,
     ),
     fact(
       "Request latency",
-      telemetry?.latency_ms != null ? `${Math.round(telemetry.latency_ms)} ms` : null,
+      telemetry?.latencyMs != null ? `${Math.round(telemetry.latencyMs)} ms` : null,
     ),
     fact(
       "Startup",
-      telemetry?.startup_ms != null ? `${(telemetry.startup_ms / 1000).toFixed(1)} s` : null,
+      telemetry?.startupMs != null ? `${(telemetry.startupMs / 1000).toFixed(1)} s` : null,
     ),
     fact(
       "Decoder",
@@ -75,12 +75,12 @@ export function ActivityStream({ stream, server }: { stream: ActiveStream; serve
     fact("Device CPU", telemetry?.cpu != null ? `${Math.round(telemetry.cpu * 100)}%` : null),
     fact(
       "Waiting",
-      record.stalls ? `${record.stalls}× · ${record.stall_seconds.toFixed(1)} s` : null,
+      record.stalls ? `${record.stalls}× · ${(record.stallMs / 1000).toFixed(1)} s` : null,
     ),
     fact(
       "Dropped frames",
-      totalDropped != null && record.dropped_frames
-        ? `${record.dropped_frames} (${(totalDropped * 100).toFixed(1)}%)`
+      totalDropped != null && record.droppedFrames
+        ? `${record.droppedFrames} (${(totalDropped * 100).toFixed(1)}%)`
         : null,
     ),
   ].filter((entry) => entry !== null);
@@ -101,7 +101,7 @@ export function ActivityStream({ stream, server }: { stream: ActiveStream; serve
         {record.viewers.join(", ")}
         <span>·</span>
         <Icon name="devices" />
-        {record.device_name}
+        {record.deviceName}
       </p>
       <div className="activity-progress">
         <progress max={1} value={progress} aria-label="Position" />

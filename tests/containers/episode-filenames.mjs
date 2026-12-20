@@ -66,9 +66,9 @@ printf '%s' '<episodedetails><title>First sunrise</title><absolute_episode>13</a
         const libraries = await api("/api/v1/libraries");
         return libraries.find((value) => value.id === library.id)?.scanned_at != null;
       });
-      const series = (await api(`/api/v1/television/series?library_id=${library.id}`)).items[0];
+      const series = (await api(`/api/v1/series?libraryId=${library.id}`)).items[0];
       assert.equal(series.available_count, kind === "anime" ? 2 : 4);
-      const episodes = (await api(`/api/v1/television/series/${series.id}/episodes`)).items;
+      const episodes = (await api(`/api/v1/series/${series.id}/episodes`)).items;
       const inferred = episodes.filter((episode) => kind === "anime" || episode.season === 1);
       assert.deepEqual(
         inferred.map((episode) => (kind === "anime" ? episode.absolute_number : episode.number)),
@@ -97,7 +97,7 @@ printf '%s' '<episodedetails><title>First sunrise</title><absolute_episode>13</a
           ])
         ).rows[0];
         assert.equal(special.metadata_provenance.episode_numbers.source, "nfo");
-        const reviews = (await api("/api/v1/television/reviews")).items.filter(
+        const reviews = (await api("/api/v1/series/reviews")).items.filter(
           (review) => review.item.library_id === library.id,
         );
         assert.deepEqual(reviews.map((review) => review.item.title).sort(), [
@@ -105,7 +105,7 @@ printf '%s' '<episodedetails><title>First sunrise</title><absolute_episode>13</a
           "Show.1920x1080",
         ]);
       }
-      const session = await api("/api/v1/playback/sessions", "POST", {
+      const session = await api("/api/v1/playback-sessions", "POST", {
         item_id: item,
         capabilities: { containers: ["mkv"], video_codecs: ["h264"], audio_codecs: ["aac"] },
       });
@@ -129,8 +129,8 @@ printf '%s' '<episodedetails><title>First sunrise</title><absolute_episode>13</a
         (await api("/api/v1/libraries")).find((library) => library.id === nfoLibrary.id)
           ?.scanned_at != null,
     );
-    const nfoSeries = (await api(`/api/v1/television/series?library_id=${nfoLibrary.id}`)).items[0];
-    const nfoEpisodes = (await api(`/api/v1/television/series/${nfoSeries.id}/episodes`)).items;
+    const nfoSeries = (await api(`/api/v1/series?libraryId=${nfoLibrary.id}`)).items[0];
+    const nfoEpisodes = (await api(`/api/v1/series/${nfoSeries.id}/episodes`)).items;
     assert.deepEqual(
       nfoEpisodes.map((episode) => [
         episode.season,
@@ -147,7 +147,7 @@ printf '%s' '<episodedetails><title>First sunrise</title><absolute_episode>13</a
     assert.equal(nfoEpisodes[0].metadata_provenance.title.source, "nfo");
     assert.equal(nfoEpisodes[0].air_date, "2026-10-01");
     assert.equal(
-      (await api(`/api/v1/items?library_id=${nfoLibrary.id}&query=Morning%20alias`)).items.length,
+      (await api(`/api/v1/items?libraryId=${nfoLibrary.id}&query=Morning%20alias`)).items.length,
       1,
     );
     assert.equal((await docker("exec", workerName, "id", "-u")).trim(), "1000");

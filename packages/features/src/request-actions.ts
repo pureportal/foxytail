@@ -15,13 +15,13 @@ export type RequestActions = {
 export function requestActions(request: MediaRequest): RequestActions {
   const reason = request.reason ?? "";
   const attention = request.status === "needs_attention";
-  const download = Boolean(request.download?.download_id);
+  const download = Boolean(request.download?.downloadId);
   const retryImport = attention && importReasons.includes(reason);
   const activity = request.activity;
   const idle =
     request.status === "monitoring" &&
-    !request.submission_pending &&
-    Boolean(activity?.last_search_at) &&
+    !request.submissionPending &&
+    Boolean(activity?.lastSearchAt) &&
     !activity?.searching;
   return {
     reviewFiles: attention && download && reviewReasons.includes(reason),

@@ -130,7 +130,7 @@ export function MusicTracks({
               })
             }
             onAdd={() => void run(() => model.add(track.id))}
-            onAlbum={track.release_id ? () => openAlbum(track.release_id!) : null}
+            onAlbum={track.releaseId ? () => openAlbum(track.releaseId!) : null}
           />
         ))}
       </ul>

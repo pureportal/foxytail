@@ -1,4 +1,4 @@
-import { ai_autopilot, speech_update, type Api } from "@foxytail/sdk";
+import { ai_autopilot, update_speech_settings, type Api } from "@foxytail/sdk";
 import {
   speechDownloadNotice,
   speechEnabled,
@@ -68,7 +68,7 @@ export function AssistantFeatures({
       : await confirm(speechRemovalNotice, "Turn off");
     if (!confirmed) return;
     await run(async () => {
-      await speech_update(api, { enabled });
+      await update_speech_settings(api, { enabled });
       await refresh();
     });
   };

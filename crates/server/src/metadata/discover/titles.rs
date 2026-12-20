@@ -388,12 +388,12 @@ fn decode_page(
             versions: Vec::new(),
         });
     }
-    Ok(DiscoverPage {
-        integration_id: integration,
+    Ok(DiscoverPage::new(
+        integration,
         items,
-        page: value["page"].as_u64().unwrap_or(1).clamp(1, 500) as u32,
-        total_pages: value["total_pages"].as_u64().unwrap_or(1).clamp(1, 500) as u32,
-    })
+        value["page"].as_u64().unwrap_or(1).clamp(1, 500) as u32,
+        value["total_pages"].as_u64().unwrap_or(1).clamp(1, 500) as u32,
+    ))
 }
 
 async fn fetch_cached(
@@ -866,7 +866,7 @@ mod tests {
             {"id":4,"title":"Odd art","poster_path":"/../../secret.jpg"}
         ]});
         let page = decode_page(Uuid::nil(), "movie", &value, AdultTitles::Exclude).unwrap();
-        assert_eq!(page.total_pages, 3);
+        assert!(page.next_cursor.is_some());
         assert_eq!(page.items.len(), 2);
         assert_eq!(page.items[0].year, Some(2026));
         assert_eq!(page.items[0].original_title.as_deref(), Some("Bon"));

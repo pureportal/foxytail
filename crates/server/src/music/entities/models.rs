@@ -11,6 +11,7 @@ pub enum MusicEntityKind {
 }
 
 #[derive(Serialize, ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct MusicEntityMetadata {
     pub id: Uuid,
     pub kind: MusicEntityKind,
@@ -24,6 +25,7 @@ pub struct MusicEntityMetadata {
 }
 
 #[derive(Deserialize, ToSchema)]
+#[schema(rename_all = "camelCase")]
 #[serde(deny_unknown_fields)]
 pub struct MusicEntityEdit {
     pub revision: i64,
@@ -32,12 +34,15 @@ pub struct MusicEntityEdit {
 }
 
 #[derive(Deserialize, ToSchema)]
+#[schema(rename_all = "camelCase")]
 #[serde(deny_unknown_fields)]
 pub struct MusicEntityRestore {
+    pub history_id: i64,
     pub revision: i64,
 }
 
 #[derive(Serialize, ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct MusicEntityHistory {
     pub id: i64,
     pub revision: i64,
@@ -46,8 +51,8 @@ pub struct MusicEntityHistory {
     pub changed_at: chrono::DateTime<chrono::Utc>,
 }
 
-#[derive(Serialize, ToSchema)]
-pub struct MusicEntityHistoryPage {
-    pub items: Vec<MusicEntityHistory>,
-    pub next_cursor: Option<i64>,
+#[derive(serde::Deserialize, utoipa::IntoParams)]
+#[into_params(rename_all = "camelCase", parameter_in = Query)]
+pub struct EntityKindQuery {
+    pub kind: MusicEntityKind,
 }

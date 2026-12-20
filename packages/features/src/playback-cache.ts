@@ -12,17 +12,17 @@ export function gibibytes(bytes: number, digits: number) {
 
 export function playbackCacheDraft(policy: CachePolicy): PlaybackCacheDraft {
   return {
-    limit: String(policy.max_bytes / gibibyte),
-    reserve: String(policy.min_free_bytes / gibibyte),
-    retention: String(policy.retention_seconds / 3600),
+    limit: String(policy.maxBytes / gibibyte),
+    reserve: String(policy.minFreeBytes / gibibyte),
+    retention: String(policy.retentionSeconds / 3600),
   };
 }
 
 export function playbackCacheInput(draft: PlaybackCacheDraft, policy: CachePolicy): CachePolicy {
   return {
-    max_bytes: Math.round(Number(draft.limit) * gibibyte),
-    min_free_bytes: Math.round(Number(draft.reserve) * gibibyte),
-    retention_seconds: Math.round(Number(draft.retention) * 3600),
+    maxBytes: Math.round(Number(draft.limit) * gibibyte),
+    minFreeBytes: Math.round(Number(draft.reserve) * gibibyte),
+    retentionSeconds: Math.round(Number(draft.retention) * 3600),
     revision: policy.revision,
   };
 }
@@ -30,8 +30,8 @@ export function playbackCacheInput(draft: PlaybackCacheDraft, policy: CachePolic
 export function playbackCacheChanged(draft: PlaybackCacheDraft, policy: CachePolicy) {
   const input = playbackCacheInput(draft, policy);
   return (
-    input.max_bytes !== policy.max_bytes ||
-    input.min_free_bytes !== policy.min_free_bytes ||
-    input.retention_seconds !== policy.retention_seconds
+    input.maxBytes !== policy.maxBytes ||
+    input.minFreeBytes !== policy.minFreeBytes ||
+    input.retentionSeconds !== policy.retentionSeconds
   );
 }

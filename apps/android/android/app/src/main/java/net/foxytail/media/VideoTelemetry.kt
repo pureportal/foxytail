@@ -135,13 +135,13 @@ internal class VideoTelemetry(
             JSONObject()
                 .put("paused", !player.playWhenReady)
                 .put("stalls", stalls)
-                .put("stall_seconds", stallMs / 1000.0)
-                .put("buffer_limited_stalls", bufferLimitedStalls)
+                .put("stallMs", stallMs.toDouble())
+                .put("bufferLimitedStalls", bufferLimitedStalls)
                 .put("frames", frames)
-                .put("dropped_frames", dropped)
+                .put("droppedFrames", dropped)
                 .put(
-                    "buffer_seconds",
-                    ((player.bufferedPosition - player.currentPosition).coerceAtLeast(0)) / 1000.0,
+                    "bufferMs",
+                    (player.bufferedPosition - player.currentPosition).coerceAtLeast(0).toDouble(),
                 )
                 .put("player", "exoplayer")
         bandwidth?.let { report.put("bandwidth", it.toDouble()) }
@@ -151,7 +151,7 @@ internal class VideoTelemetry(
         decoder?.let { report.put("decoder", decoderKind(it)) }
         if (!startupReported)
             startupMs?.let {
-                report.put("startup_ms", it.toDouble())
+                report.put("startupMs", it.toDouble())
                 startupReported = true
             }
         if (wall > 0)

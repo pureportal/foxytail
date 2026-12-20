@@ -1,4 +1,4 @@
-import type { Api } from "@foxytail/sdk";
+import { sign_out_device, type Api } from "@foxytail/sdk";
 import type { Device, Identity } from "@foxytail/contracts";
 import { useCallback, useEffect, useState } from "react";
 import { DeviceApproval } from "../DeviceApproval";
@@ -44,9 +44,9 @@ export function DeviceSettings({
     if (value) setPairingMethod("code");
   }, []);
   const activeDevices = devices.filter((device) => !device.revoked);
-  const own = (device: Device) => !device.shared && device.account_id === identity.account_id;
-  const apiTokens = activeDevices.filter((device) => device.api_token);
-  const signedInDevices = activeDevices.filter((device) => !device.api_token);
+  const own = (device: Device) => !device.shared && device.accountId === identity.accountId;
+  const apiTokens = activeDevices.filter((device) => device.apiToken);
+  const signedInDevices = activeDevices.filter((device) => !device.apiToken);
   const ownDevices = signedInDevices.filter(own);
   const householdDevices = signedInDevices.filter((device) => !own(device));
   const otherDevices = ownDevices.filter((device) => !device.current);
@@ -54,20 +54,20 @@ export function DeviceSettings({
     const message =
       targets.length > 1
         ? `${targets.length} other devices will be signed out and will need to reconnect. This device will stay signed in.`
-        : targets[0]!.api_token
+        : targets[0]!.apiToken
           ? `Apps using ${targets[0]!.name} lose access immediately.`
           : `${targets[0]!.name} will be signed out and will need to reconnect.`;
     const title =
       targets.length > 1
         ? "Revoke other devices"
-        : targets[0]!.api_token
+        : targets[0]!.apiToken
           ? "Revoke token"
           : "Revoke device";
     if (!(await confirm(message, title))) return;
     setRevoking(true);
     await run(async () => {
       try {
-        for (const device of targets) await api.request(`/api/v1/devices/${device.id}`, "DELETE");
+        for (const device of targets) await sign_out_device(api, { id: device.id });
       } finally {
         try {
           await refresh();

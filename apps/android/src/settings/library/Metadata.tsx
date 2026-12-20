@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { ScrollView } from "react-native";
-import { integrations_list, type Api } from "@foxytail/sdk";
+import { allPages, list_integrations, type Api } from "@foxytail/sdk";
 import type { Integration } from "@foxytail/contracts";
 import { metadataIntegrations, metadataProviders } from "@foxytail/features";
 import { listEndPadding, useStyles } from "../../controls";
@@ -13,7 +13,7 @@ export function MetadataSettings({ api, run }: { api: Api; run: Run }) {
   const styles = useStyles();
   const [integrations, setIntegrations] = useState<Integration[] | null>(null);
   const refresh = useCallback(async () => {
-    setIntegrations(metadataIntegrations(await integrations_list(api)));
+    setIntegrations(metadataIntegrations(await allPages((query) => list_integrations(api, query))));
   }, [api]);
   useEffect(() => {
     void run(refresh);

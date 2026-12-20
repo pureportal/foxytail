@@ -38,11 +38,11 @@ export function DeviceSettings({
     setCode(value);
     if (value) setMethod("code");
   }, []);
-  const account = devices.find((device) => device.current)?.account_id;
-  const apiTokens = devices.filter((device) => device.api_token);
-  const signedIn = devices.filter((device) => !device.api_token);
+  const account = devices.find((device) => device.current)?.accountId;
+  const apiTokens = devices.filter((device) => device.apiToken);
+  const signedIn = devices.filter((device) => !device.apiToken);
   const others = signedIn.filter(
-    (device) => !device.current && !device.shared && device.account_id === account,
+    (device) => !device.current && !device.shared && device.accountId === account,
   );
   const refresh = useCallback(async () => {
     const current = generation.current;
@@ -61,7 +61,7 @@ export function DeviceSettings({
     if (inFlight.current) return;
     const current = generation.current;
     const single = targets.length === 1;
-    const token = single && targets[0]!.api_token;
+    const token = single && targets[0]!.apiToken;
     inFlight.current = true;
     setBusy(true);
     showDialog(

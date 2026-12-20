@@ -13,17 +13,17 @@ for (const width of [1280, 390]) {
       device: false,
       revoked: false,
       administration: true,
-      account_id: "layout-account",
-      profile_name: "Family",
+      accountId: "layout-account",
+      profileName: "Family",
       shared: false,
-      api_token: true,
+      apiToken: true,
       viewers: [],
       settings: null,
-      buffer_limited: false,
-      user_agent: null,
-      created_at: "2026-11-05T10:00:00Z",
-      last_seen: "2026-11-05T10:00:00Z",
-      expires_at: "9999-12-31T00:00:00Z",
+      bufferLimited: false,
+      userAgent: null,
+      createdAt: "2026-11-05T10:00:00Z",
+      lastSeen: "2026-11-05T10:00:00Z",
+      expiresAt: "9999-12-31T00:00:00Z",
     };
     let devices: Device[] = ["current", "other", "tv"].map((id) => ({
       id,
@@ -32,20 +32,20 @@ for (const width of [1280, 390]) {
       device: id === "tv",
       revoked: false,
       administration: id !== "tv",
-      account_id: "layout-account",
-      profile_name: "Family",
+      accountId: "layout-account",
+      profileName: "Family",
       shared: false,
-      api_token: false,
+      apiToken: false,
       viewers: [],
       settings: null,
-      buffer_limited: false,
-      user_agent:
+      bufferLimited: false,
+      userAgent:
         id === "tv"
           ? null
           : "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/142.0.0.0 Safari/537.36",
-      created_at: "2026-11-05T10:00:00Z",
-      last_seen: "2026-11-05T11:00:00Z",
-      expires_at: "2026-11-12T10:00:00Z",
+      createdAt: "2026-11-05T10:00:00Z",
+      lastSeen: "2026-11-05T11:00:00Z",
+      expiresAt: "2026-11-12T10:00:00Z",
     }));
     devices.push(token);
     const revoked: string[] = [];
@@ -108,7 +108,7 @@ test("administrators reassign a paired device of another account to shared use",
     adult: true,
     child: false,
     pin: false,
-    rating_offset: 0,
+    ratingOffset: 0,
   }));
   const tv: Device = {
     id: "tv",
@@ -117,17 +117,17 @@ test("administrators reassign a paired device of another account to shared use",
     device: true,
     revoked: false,
     administration: false,
-    account_id: "sam",
-    profile_name: "Sam",
+    accountId: "sam",
+    profileName: "Sam",
     shared: false,
-    api_token: false,
+    apiToken: false,
     viewers: [],
     settings: null,
-    buffer_limited: false,
-    user_agent: null,
-    created_at: "2026-11-05T10:00:00Z",
-    last_seen: "2026-11-05T11:00:00Z",
-    expires_at: "2026-11-12T10:00:00Z",
+    bufferLimited: false,
+    userAgent: null,
+    createdAt: "2026-11-05T10:00:00Z",
+    lastSeen: "2026-11-05T11:00:00Z",
+    expiresAt: "2026-11-12T10:00:00Z",
   };
   const saved: unknown[] = [];
   await page.route("**/api/v1/accounts", (route) => route.fulfill({ json: accounts }));
@@ -169,35 +169,35 @@ test("administrators fix buffering on a paired TV from its remote settings", asy
     device: true,
     revoked: false,
     administration: false,
-    account_id: "sam",
-    profile_name: "Sam",
+    accountId: "sam",
+    profileName: "Sam",
     shared: true,
-    api_token: false,
+    apiToken: false,
     viewers: ["sam"],
     settings: "android_tv",
-    buffer_limited: true,
-    user_agent: null,
-    created_at: "2026-11-05T10:00:00Z",
-    last_seen: "2026-11-05T11:00:00Z",
-    expires_at: "2026-11-12T10:00:00Z",
+    bufferLimited: true,
+    userAgent: null,
+    createdAt: "2026-11-05T10:00:00Z",
+    lastSeen: "2026-11-05T11:00:00Z",
+    expiresAt: "2026-11-12T10:00:00Z",
   };
   const playback = {
-    autoplay_next: true,
-    skip_intros: false,
-    max_quality: 0,
-    subtitle_size: 100,
-    subtitle_position: "bottom",
-    subtitle_style: "system",
-    subtitle_color: "white",
-    subtitle_font: "sans-serif",
-    buffer_ahead: 30,
-    buffer_behind: 30,
+    autoplayNext: true,
+    skipIntros: false,
+    maxQuality: 0,
+    subtitleSize: 100,
+    subtitlePosition: "bottom",
+    subtitleStyle: "system",
+    subtitleColor: "white",
+    subtitleFont: "sans-serif",
+    bufferAhead: 30,
+    bufferBehind: 30,
   };
   let settings = {
     platform: "android_tv",
     revision: 3,
     settings: { playback, updates: { automatic: true } },
-    buffer_limited: true,
+    bufferLimited: true,
   };
   const saved: unknown[] = [];
   await page.route("**/api/v1/devices**", async (route) => {
@@ -210,7 +210,7 @@ test("administrators fix buffering on a paired TV from its remote settings", asy
         ...settings,
         revision: settings.revision + 1,
         settings: { ...settings.settings, ...changes },
-        buffer_limited: false,
+        bufferLimited: false,
       };
     }
     await route.fulfill({ json: settings });
@@ -232,5 +232,5 @@ test("administrators fix buffering on a paired TV from its remote settings", asy
   await dialog.getByRole("button", { name: "Set Keep behind to 0 seconds", exact: true }).click();
   await expect(dialog.getByRole("combobox", { name: "Keep behind", exact: true })).toHaveValue("0");
   await expect(dialog.getByRole("status")).toHaveCount(0);
-  expect(saved).toEqual([{ playback: { ...playback, buffer_behind: 0 } }]);
+  expect(saved).toEqual([{ playback: { ...playback, bufferBehind: 0 } }]);
 });

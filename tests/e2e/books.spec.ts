@@ -37,7 +37,7 @@ test("books, comics and manga are browsed, read and resumed across formats", asy
   await enterCredentials(page);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
-  const identity = await (await page.request.get("/api/v1/auth/me")).json();
+  const identity = await (await page.request.get("/api/v1/me")).json();
   const data = path.resolve("data", process.env.MEDIA_DB_SCHEMA!);
   const root = path.join(data, "reading");
   const folders = await createBookLibrary(

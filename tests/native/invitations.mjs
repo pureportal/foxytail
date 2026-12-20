@@ -63,13 +63,13 @@ try {
   }
   assert.equal((await command(["shell", "pm", "clear", application])).trim(), "Success");
   const descriptor = await api("/.well-known/media-platform");
-  const issuer = await api("/api/v1/auth/me");
-  const invitation = await api("/api/v1/auth/device/invitations", "POST");
+  const issuer = await api("/api/v1/me");
+  const invitation = await api("/api/v1/device-invitations", "POST");
   const uri = new URL(invitation.invitation_uri);
   assert.equal(uri.origin, origin.origin);
   invitationCode = new URLSearchParams(uri.hash.slice(1)).get("invitation");
   assert.match(invitationCode, /^[a-f0-9]{64}$/);
-  removeObserver = observeApiRequests("/api/v1/auth/device/invitations/claim", (request) => {
+  removeObserver = observeApiRequests("/api/v1/device-invitations/claim", (request) => {
     const body = JSON.parse(request.body ?? "{}");
     claims.push({
       status: request.status,
@@ -160,7 +160,7 @@ try {
           { timeout: 45000 },
         )
         .toBe(true);
-      const stored = await api(`/api/v1/auth/device/invitations/${invitation.id}`);
+      const stored = await api(`/api/v1/device-invitations/${invitation.id}`);
       assert.equal(stored.status, "claimed");
       assert.equal(stored.user_code, review.userCode);
       const before = (
@@ -170,7 +170,7 @@ try {
       ).rows;
       assert.equal(before.length, 1);
       assert.equal(before[0].session_id, null);
-      await api("/api/v1/auth/device/approve", "POST", { user_code: stored.user_code });
+      await api("/api/v1/device-pairings/approve", "POST", { user_code: stored.user_code });
       await command(["shell", "run-as", application, "touch", "files/invitation-approved"]);
     }
     const result = await pending;

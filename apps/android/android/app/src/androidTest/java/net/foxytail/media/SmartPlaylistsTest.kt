@@ -56,10 +56,10 @@ class SmartPlaylistsTest {
     }
 
     private fun playlist(name: String): JSONObject {
-        val summaries = JSONObject(request("/api/v1/music/playlists?query=" + URLEncoder.encode(name, "UTF-8"))).getJSONArray("items")
+        val summaries = JSONObject(request("/api/v1/playlists?query=" + URLEncoder.encode(name, "UTF-8"))).getJSONArray("items")
         val id = (0 until summaries.length()).map { summaries.getJSONObject(it) }
             .single { it.getString("name") == name }.getString("id")
-        return JSONObject(request("/api/v1/music/playlists/$id"))
+        return JSONObject(request("/api/v1/playlists/$id"))
     }
 
     private fun seedTitlePlaylist(name: String): JSONObject {
@@ -68,7 +68,7 @@ class SmartPlaylistsTest {
                 JSONObject().put("field", "title").put("contains", "Track")
             ))
         )
-        return JSONObject(request("/api/v1/music/playlists", "POST",
+        return JSONObject(request("/api/v1/playlists", "POST",
             JSONObject().put("name", name).put("definition", definition)
         ))
     }
@@ -180,7 +180,7 @@ class SmartPlaylistsTest {
             acquisitionControl("Delete playlist")
             confirm(true)
             onElement(15000) { contentDescription == "Playlist name" }
-            request("/api/v1/music/playlists/${initial.getString("id")}", expectedStatus = 404)
+            request("/api/v1/playlists/${initial.getString("id")}", expectedStatus = 404)
             acquisitionDiagnostics("smart-playlist-deleted")
         } catch (error: Throwable) {
             progress("Failed ${error.javaClass.simpleName}", error)
@@ -207,7 +207,7 @@ class SmartPlaylistsTest {
             acquisitionControl("Delete playlist", true)
             confirm(true)
             onElement(15000) { contentDescription == "Playlist name" }
-            request("/api/v1/music/playlists/${source.getString("id")}", expectedStatus = 404)
+            request("/api/v1/playlists/${source.getString("id")}", expectedStatus = 404)
             progress("Create destination playlist")
             enter("Playlist name", "Editing scope destination")
             acquisitionControl("Type: Manual")
@@ -252,7 +252,7 @@ class SmartPlaylistsTest {
             acquisitionControl("Next playlists", true)
             acquisitionControl("Native browse 0050")
             waitForSelectedPlaylist("Native browse 0050")
-            val summaries = JSONObject(request("/api/v1/music/playlists?query=Native%20browse&limit=50"))
+            val summaries = JSONObject(request("/api/v1/playlists?query=Native%20browse&limit=50"))
             assertEquals(50, summaries.getJSONArray("items").length())
             assertEquals("Native browse 0000", summaries.getJSONArray("items").getJSONObject(0).getString("name"))
             acquisitionControl("Back to playlists", true)
@@ -292,7 +292,7 @@ class SmartPlaylistsTest {
             if (phone) hideAcquisitionKeyboard()
             onElement(10000) { contentDescription == "Playlist search" && textAsString() == "%_\\" }
             revealNativeControl("Native literal %_\\ α")
-            val summaries = JSONObject(request("/api/v1/music/playlists?query=" + URLEncoder.encode("%_\\", "UTF-8"))).getJSONArray("items")
+            val summaries = JSONObject(request("/api/v1/playlists?query=" + URLEncoder.encode("%_\\", "UTF-8"))).getJSONArray("items")
             assertEquals(1, summaries.length())
             assertEquals("Native literal %_\\ α", summaries.getJSONObject(0).getString("name"))
             enter("Playlist search", "No native playlist matches", true)

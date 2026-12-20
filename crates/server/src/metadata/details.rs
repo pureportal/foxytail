@@ -17,6 +17,7 @@ const REFRESH_DAYS: i32 = 30;
 const REQUEST_REFRESH_DAYS: i32 = 3;
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct Person {
     pub name: String,
     pub role: Option<String>,
@@ -24,6 +25,7 @@ pub struct Person {
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 #[serde(default)]
 pub struct TitleDetails {
     pub overview: Option<String>,

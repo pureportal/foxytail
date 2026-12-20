@@ -19,15 +19,15 @@ class PlaybackApiErrorTest {
                 "video_queue_session_changed",
                 "video_completion_unverified",
             )) {
-            assertEquals(code, PlaybackApiError.response(409, "{\"error\":\"$code\"}", true).code)
+            assertEquals(code, PlaybackApiError.response(409, "{\"code\":\"$code\"}", true).code)
         }
         assertEquals(
             "playback_conflict",
-            PlaybackApiError.response(409, "{\"error\":\"private_provider_token\"}", true).code,
+            PlaybackApiError.response(409, "{\"code\":\"private_provider_token\"}", true).code,
         )
         assertEquals(
             "playback_conflict",
-            PlaybackApiError.response(409, "{\"error\":\"video_queue_changed\"}", false).code,
+            PlaybackApiError.response(409, "{\"code\":\"video_queue_changed\"}", false).code,
         )
     }
 

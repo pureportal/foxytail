@@ -79,9 +79,9 @@ class MusicRenewalTest {
                 PlayerStore.player?.mediaItemCount == 2 &&
                     PlayerStore.music?.snapshot()?.getJSONObject("queue")?.getInt("position") == 0
             }
-            val queue = request("/api/v1/music/queue", token)
+            val queue = request("/api/v1/music-queues/current", token)
             request(
-                "/api/v1/music/queue/navigate",
+                "/api/v1/music-queues/navigate",
                 token,
                 "POST",
                 JSONObject()
@@ -105,7 +105,7 @@ class MusicRenewalTest {
                 upcoming = player.getMediaItemAt(1).mediaId
                 requireNotNull(PlayerStore.music).controls.play()
             }
-            request("/api/v1/playback/sessions/$upcoming", token, "DELETE")
+            request("/api/v1/playback-sessions/$upcoming", token, "DELETE")
             UiDevice.getInstance(instrumentation).pressHome()
             instrumentation.sendStatus(
                 0,

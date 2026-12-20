@@ -1,5 +1,11 @@
 import { useEffect, useState } from "react";
-import { watchlist_save, type Api } from "@foxytail/sdk";
+import {
+  add_favorite,
+  mark_watched,
+  remove_favorite,
+  save_watchlist_entry,
+  type Api,
+} from "@foxytail/sdk";
 import type { Identity, Item, WatchlistTarget } from "@foxytail/contracts";
 import {
   cachedHome,
@@ -121,7 +127,7 @@ export function Home({
     const watchlist = (target: WatchlistTarget) => ({
       watchlisted: item.watchlisted === true,
       setWatchlisted: async (saved: boolean) => {
-        await watchlist_save(api, { target, saved });
+        await save_watchlist_entry(api, { target, saved });
         notify(saved ? "Added to watchlist" : "Removed from watchlist");
         await changed();
       },
@@ -178,11 +184,12 @@ export function Home({
             watched: item.watched === true,
             started: Boolean(item.position),
             setFavorite: async (favorite) => {
-              await api.request(`/api/v1/items/${item.id}/favorite`, favorite ? "PUT" : "DELETE");
+              if (favorite) await add_favorite(api, { id: item.id });
+              else await remove_favorite(api, { id: item.id });
               await changed();
             },
             setWatched: async (watched) => {
-              await api.request(`/api/v1/items/${item.id}/watched`, "PUT", { watched });
+              await mark_watched(api, { id: item.id }, { watched });
               await changed();
             },
           }),
@@ -238,7 +245,7 @@ export function Home({
       <ContinueWatching
         api={api}
         version={version}
-        onPlay={(item) => (item.series_id ? playSeries(item.series_id) : playItem(item))}
+        onPlay={(item) => (item.seriesId ? playSeries(item.seriesId) : playItem(item))}
         onError={onError}
       />
       {content && content.reading.length > 0 && (
@@ -290,7 +297,7 @@ export function Home({
           <ul className="media-grid home-shelf-items" aria-labelledby={`shelf-${shelf.section}`}>
             {shelf.items.map((item) => {
               const target = itemTitle(item);
-              const title = item.parent_title ?? item.title;
+              const title = item.parentTitle ?? item.title;
               const meta = shelfMeta(item);
               const unavailable = target?.type !== "release" && item.available === false;
               return (

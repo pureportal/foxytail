@@ -13,9 +13,9 @@ import {
 import { downloadSpaceForecast } from "../packages/features/src/download-space.ts";
 
 const download = (values: Partial<Download>): Download => ({
-  acquisition_id: "acquisition",
-  download_id: "download",
-  request_id: "request",
+  acquisitionId: "acquisition",
+  downloadId: "download",
+  requestId: "request",
   title: "Title",
   status: "Downloading",
   stale: false,
@@ -56,13 +56,13 @@ test("download tones separate progress, waiting, finished and broken states", ()
   assert.equal(downloadTone(download({ status: "Extracting" })), "processing");
   assert.equal(downloadTone(download({ status: "Failed" })), "failed");
   assert.equal(downloadTone(download({ stale: true })), "stale");
-  assert.equal(downloadTone(download({ status: "Completed", import_state: "imported" })), "done");
+  assert.equal(downloadTone(download({ status: "Completed", importState: "imported" })), "done");
   assert.equal(
-    downloadTone(download({ status: "Completed", import_state: "importing" })),
+    downloadTone(download({ status: "Completed", importState: "importing" })),
     "processing",
   );
   assert.equal(
-    downloadTone(download({ status: "Completed", import_state: "needs_attention" })),
+    downloadTone(download({ status: "Completed", importState: "needs_attention" })),
     "failed",
   );
 });

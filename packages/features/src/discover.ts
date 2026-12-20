@@ -6,10 +6,17 @@ import type {
   DiscoverPage,
   Integration,
   Library,
-  RequestCreated,
   RequestScope,
+  RequestState,
 } from "@foxytail/contracts";
-import type { Api } from "@foxytail/sdk";
+import {
+  allPages,
+  get_search_monitor,
+  list_genres,
+  request_title,
+  update_search_monitor,
+  type Api,
+} from "@foxytail/sdk";
 import { bookCategoryLabels } from "./books.ts";
 import { mediaLanguages } from "./wanted.ts";
 import { destinationLibraries } from "./library-folders.ts";
@@ -164,9 +171,13 @@ function scoped(kind: DiscoverKind, category: BookCategory) {
   return values;
 }
 
-export function discoverPagePath(search: DiscoverSearch, page: number, list: DiscoverList | null) {
+export function discoverPagePath(
+  search: DiscoverSearch,
+  cursor: string | null,
+  list: DiscoverList | null,
+) {
   const values = scoped(search.kind, search.category);
-  values.set("page", String(page));
+  if (cursor) values.set("cursor", cursor);
   if (search.query.trim()) {
     values.set("query", search.query.trim());
     if (search.locales.length && !isProviderDiscoverKind(search.kind))
@@ -175,7 +186,7 @@ export function discoverPagePath(search: DiscoverSearch, page: number, list: Dis
   const supported = discoverFiltersFor(search.kind, search.category);
   for (const name of ["genre", "year", "sort", "language"] as const)
     if (search[name] && supported[name]) values.set(name, search[name]);
-  return `/api/v1/discover?${values}`;
+  return `/api/v1/featured-titles?${values}`;
 }
 
 export type UnownedMovies = { integration: string; movies: DiscoverItem[] };
@@ -197,24 +208,26 @@ export async function searchUnownedMovies(
         language: "",
         locales,
       },
-      1,
+      null,
       null,
     ),
   );
   return {
-    integration: page.integration_id,
-    movies: page.items.filter((item) => !item.in_library),
+    integration: page.integrationId,
+    movies: page.items.filter((item) => !item.inLibrary),
   };
 }
 
-export function discoverGenresPath(kind: DiscoverKind, category: BookCategory = "book") {
-  return `/api/v1/discover/genres?${scoped(kind, category)}`;
+export function discoverGenres(api: Api, kind: DiscoverKind, category: BookCategory = "book") {
+  return allPages((query) =>
+    list_genres(api, { ...query, kind, category: kind === "books" ? category : undefined }),
+  );
 }
 
 export function discoverDetailsPath(kind: DiscoverKind, item: DiscoverItem) {
   const values = scoped(kind, item.kind as BookCategory);
   values.set("id", item.id);
-  return `/api/v1/discover/details?${values}`;
+  return `/api/v1/title-details?${values}`;
 }
 
 export function discoverProviderSetup(code: string | null, category: BookCategory) {
@@ -255,7 +268,7 @@ export function discoverRequestKind(kind: DiscoverKind, item: DiscoverItem) {
 }
 
 export function discoverItemState(item: DiscoverItem) {
-  if (item.in_library) return "owned";
+  if (item.inLibrary) return "owned";
   if (!item.request) return null;
   if (item.request.status === "needs_attention") return "attention";
   return item.request.status === "available" ? "owned" : "requested";
@@ -315,7 +328,7 @@ export function bookRequestLanguages(
   details: DiscoverDetails | null,
   preferred: readonly string[],
 ): RequestLanguage[] {
-  const held = new Set([...(item?.library_languages ?? []), ...(item?.request?.languages ?? [])]);
+  const held = new Set([...(item?.libraryLanguages ?? []), ...(item?.request?.languages ?? [])]);
   const editions = details?.languages.length
     ? details.languages
     : mediaLanguages.slice(0, 6).map(([code]) => code);
@@ -343,13 +356,13 @@ export async function requestFromProvider(
   request: ProviderRequest,
   automatic: DiscoverAutomatic | null,
 ) {
-  const started = await api.request<{ id: string }>("/api/v1/requests/from-provider", "POST", {
-    integration_id: request.integration,
+  const started = await request_title(api, {
+    integrationId: request.integration,
     reference: request.reference,
     kind: request.kind,
     scope: request.scope,
     protected: request.protected,
-    languages: request.languages,
+    languages: [...request.languages],
     resolution: request.resolution ?? null,
   });
   const finished = await waitForProviderOperation(
@@ -358,20 +371,22 @@ export async function requestFromProvider(
     () => true,
     () => new Promise((resolve) => setTimeout(resolve, 400)),
   );
-  if (!finished) throw new Error("provider_operation_failed");
-  const created = (finished.result as { request: RequestCreated }).request;
+  if (finished?.result?.type !== "request") throw new Error("provider_operation_failed");
+  const created = finished.result.request;
   if (automatic && created.status === "monitoring") {
-    const existing = await api.request<{ generation: string } | null>(
-      `/api/v1/requests/${created.id}/search-monitor`,
+    const existing = await get_search_monitor(api, { id: created.id });
+    await update_search_monitor(
+      api,
+      { id: created.id },
+      {
+        generation: existing?.generation ?? null,
+        language: automatic.language || null,
+        enabled: true,
+        intervalSeconds: 3600,
+        nextSearchAt: null,
+        automatic: true,
+      },
     );
-    await api.request(`/api/v1/requests/${created.id}/search-monitor`, "PUT", {
-      generation: existing?.generation ?? null,
-      language: automatic.language || null,
-      enabled: true,
-      interval_seconds: 3600,
-      next_search_at: null,
-      automatic: true,
-    });
   }
   return created;
 }
@@ -396,7 +411,7 @@ export async function requestDiscoverTitle(
     resolution?: number | null;
   },
 ) {
-  const created: RequestCreated[] = [];
+  const created: RequestState[] = [];
   for (const scope of scopes)
     created.push(
       await requestFromProvider(

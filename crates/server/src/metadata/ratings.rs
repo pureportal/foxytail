@@ -8,6 +8,7 @@ use serde_json::Value;
 pub(crate) use refresh::{enqueue_libraries, provider_ratings, refresh_library};
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct TitleRating {
     pub source: String,
     pub value: f64,

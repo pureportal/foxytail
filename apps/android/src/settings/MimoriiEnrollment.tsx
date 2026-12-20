@@ -76,7 +76,7 @@ export function MimoriiEnrollment({
       />
       <MimoriiMetrics
         policy={policy}
-        available={status.available_metrics}
+        available={status.availableMetrics}
         disabled={busy}
         change={setPolicy}
       />

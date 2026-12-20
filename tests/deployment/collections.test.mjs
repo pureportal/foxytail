@@ -19,14 +19,14 @@ test("deployed collections and watchlist retain order and reject stale edits", a
   const libraries = await json("/api/v1/libraries");
   const library = libraries.find((entry) => entry.name === "Compose verification series");
   assert.ok(library);
-  const choices = await json(`/api/v1/collections/choices?library_id=${library.id}&kind=series`);
-  const items = (await json(`/api/v1/items?library_id=${library.id}`)).items.map((item) => ({
+  const choices = await json(`/api/v1/collections/choices?libraryId=${library.id}&kind=series`);
+  const items = (await json(`/api/v1/items?libraryId=${library.id}`)).items.map((item) => ({
     target: { type: "item", id: item.id },
   }));
   const series = choices.items[0];
   assert.ok(items.length >= 2);
   assert.ok(series);
-  const originalWatchlist = await json(`/api/v1/watchlist?library_id=${library.id}`);
+  const originalWatchlist = await json(`/api/v1/watchlist-items?libraryId=${library.id}`);
   const alreadySaved = originalWatchlist.items.some(
     (entry) => entry.choice.target.id === series.target.id,
   );
@@ -72,14 +72,14 @@ test("deployed collections and watchlist retain order and reject stale edits", a
     for (let attempt = 0; attempt < 2; attempt++)
       assert.equal(
         (
-          await request("/api/v1/watchlist", {
+          await request("/api/v1/watchlist-items", {
             method: "PUT",
             data: { target: series.target, saved: true },
           })
         ).status,
         204,
       );
-    const watchlist = await json(`/api/v1/watchlist?library_id=${library.id}`);
+    const watchlist = await json(`/api/v1/watchlist-items?libraryId=${library.id}`);
     assert.equal(
       watchlist.items.filter((entry) => entry.choice.target.id === series.target.id).length,
       1,
@@ -90,7 +90,7 @@ test("deployed collections and watchlist retain order and reject stale edits", a
     if (!alreadySaved)
       assert.equal(
         (
-          await request("/api/v1/watchlist", {
+          await request("/api/v1/watchlist-items", {
             method: "PUT",
             data: { target: series.target, saved: false },
           })

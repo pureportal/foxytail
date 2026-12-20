@@ -21,14 +21,14 @@ test("playlist pages replace rows and retain a selection outside the current pag
     new Api("https://media.example", "token", async (url) => {
       const address = new URL(url);
       requests.push(address);
-      if (address.pathname.endsWith("/items")) return response({ items: [], next_cursor: null });
+      if (address.pathname.endsWith("/items")) return response({ items: [], nextCursor: null });
       if (address.pathname.endsWith("/playlists"))
         return response(
           address.searchParams.has("cursor")
-            ? { items: last, next_cursor: null }
-            : { items: first, next_cursor: "after-first" },
+            ? { items: last, nextCursor: null }
+            : { items: first, nextCursor: "after-first" },
         );
-      return response({ ...last[0], items: [], has_more: false });
+      return response({ ...last[0], items: [], hasMore: false });
     }),
   );
   await model.refresh();
@@ -58,15 +58,15 @@ test("new searches and retired scopes discard held playlist pages", async () => 
   const model = new Playlists(
     new Api("https://media.example", "token", async (url) => {
       const address = new URL(url);
-      if (address.pathname.endsWith("/items")) return response({ items: [], next_cursor: null });
+      if (address.pathname.endsWith("/items")) return response({ items: [], nextCursor: null });
       if (address.searchParams.get("cursor") || address.searchParams.get("query") === "held")
         return new Promise((resolve) => {
           finish = resolve;
         });
       return response(
         address.searchParams.get("query")
-          ? { items: last, next_cursor: null }
-          : { items: first, next_cursor: "after-first" },
+          ? { items: last, nextCursor: null }
+          : { items: first, nextCursor: "after-first" },
       );
     }),
   );
@@ -76,14 +76,14 @@ test("new searches and retired scopes discard held playlist pages", async () => 
   await model.searchPlaylists();
   assert.equal(model.getSnapshot().playlistQuery, "Last");
   assert.equal(model.getSnapshot().playlistHasPrevious, false);
-  finish(response({ items: first, next_cursor: "obsolete" }));
+  finish(response({ items: first, nextCursor: "obsolete" }));
   await oldPage;
   assert.deepEqual(model.getSnapshot().playlists, last);
   assert.equal(model.getSnapshot().playlistNextCursor, null);
   model.setPlaylistSearch("held");
   const oldScope = model.searchPlaylists();
   model.clear();
-  finish(response({ items: first, next_cursor: "obsolete" }));
+  finish(response({ items: first, nextCursor: "obsolete" }));
   await oldScope;
   assert.deepEqual(model.getSnapshot().playlists, []);
   assert.equal(model.getSnapshot().playlistSearch, "");
@@ -99,15 +99,15 @@ test("failed and duplicate page advances preserve the current page for retry", a
   const model = new Playlists(
     new Api("https://media.example", "token", async (url) => {
       const address = new URL(url);
-      if (address.pathname.endsWith("/items")) return response({ items: [], next_cursor: null });
+      if (address.pathname.endsWith("/items")) return response({ items: [], nextCursor: null });
       if (!address.searchParams.has("cursor"))
-        return response({ items: first, next_cursor: "next" });
+        return response({ items: first, nextCursor: "next" });
       pageRequests++;
       if (pageRequests === 1)
         return new Promise((_, fail) => {
           reject = fail;
         });
-      return response({ items: last, next_cursor: null });
+      return response({ items: last, nextCursor: null });
     }),
   );
   await model.refresh();

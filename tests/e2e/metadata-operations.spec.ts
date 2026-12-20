@@ -17,7 +17,7 @@ test("metadata refresh queues, cancels and finishes after its editor closes with
   await enterCredentials(page);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
-  const identity = await (await page.request.get("/api/v1/auth/me")).json();
+  const identity = await (await page.request.get("/api/v1/me")).json();
   const headers = { "X-CSRF-Token": identity.csrf };
   const database = new pg.Client({
     host: process.env.DB_HOST,
@@ -58,7 +58,7 @@ test("metadata refresh queues, cancels and finishes after its editor closes with
         kind: "tmdb",
         base_url: "https://api.themoviedb.org",
         secret: randomUUID(),
-        options: { cache_ttl_seconds: 3600 },
+        options: { cacheTtlSeconds: 3600 },
       },
     });
     expect(configured.status()).toBe(200);
@@ -68,8 +68,8 @@ test("metadata refresh queues, cancels and finishes after its editor closes with
       provider: "tmdb",
       reference: { entity: "movie", id: "42", locale: "en" },
       fields: { title: "Provider title", overview: "First fetched overview" },
-      external_ids: { "tmdb:movie": { entity: "movie", id: "42" } },
-      fetched_at: new Date().toISOString(),
+      externalIds: { "tmdb:movie": { entity: "movie", id: "42" } },
+      fetchedAt: new Date().toISOString(),
       attribution: "This product uses the TMDB API but is not endorsed or certified by TMDB.",
     };
     await database.query(
@@ -77,7 +77,7 @@ test("metadata refresh queues, cancels and finishes after its editor closes with
       [integration, patch, signature],
     );
     const items = async () =>
-      (await (await page.request.get(`/api/v1/items?library_id=${library.id}`)).json()).items;
+      (await (await page.request.get(`/api/v1/items?libraryId=${library.id}`)).json()).items;
     await expect.poll(async () => (await items()).length, { timeout: 30000 }).toBe(2);
     const item = (await items()).find(
       (entry: { title: string }) => entry.title === `${name}-first`,
@@ -102,7 +102,7 @@ test("metadata refresh queues, cancels and finishes after its editor closes with
     const start = async () => {
       const response = page.waitForResponse(
         (response) =>
-          response.url().endsWith(`/api/v1/items/${item.id}/metadata/refresh`) &&
+          response.url().endsWith(`/api/v1/items/${item.id}/refresh-metadata`) &&
           response.request().method() === "POST",
       );
       await editor.getByRole("button", { name: "Refresh metadata", exact: true }).click();
@@ -116,17 +116,16 @@ test("metadata refresh queues, cancels and finishes after its editor closes with
     await expect(editor.getByRole("button", { name: "Cancel refresh", exact: true })).toBeEnabled();
     const cancelResponse = page.waitForResponse(
       (response) =>
-        response.url().endsWith(`/provider-operations/${cancelled}`) &&
-        response.request().method() === "DELETE",
+        response.url().endsWith(`/jobs/${cancelled}`) && response.request().method() === "DELETE",
     );
     await editor.getByRole("button", { name: "Cancel refresh", exact: true }).click();
     expect((await cancelResponse).status()).toBe(204);
     await expect(
       editor.getByRole("button", { name: "Refresh metadata", exact: true }),
     ).toBeEnabled();
-    expect(
-      (await (await page.request.get(`/api/v1/provider-operations/${cancelled}`)).json()).state,
-    ).toBe("cancelled");
+    expect((await (await page.request.get(`/api/v1/jobs/${cancelled}`)).json()).state).toBe(
+      "cancelled",
+    );
     const completed = await start();
     expect(completed).not.toBe(cancelled);
     await database.query("SELECT pg_advisory_unlock(hashtextextended($1,0))", [scope]);
@@ -146,7 +145,7 @@ test("metadata refresh queues, cancels and finishes after its editor closes with
     await database.query("SELECT pg_advisory_lock(hashtextextended($1,0))", [scope]);
     locked = true;
     patch.fields.overview = "Refresh finished after closing";
-    patch.fetched_at = new Date().toISOString();
+    patch.fetchedAt = new Date().toISOString();
     await database.query(`UPDATE "${schema}".provider_cache SET patch=$2 WHERE integration_id=$1`, [
       integration,
       patch,
@@ -159,9 +158,7 @@ test("metadata refresh queues, cancels and finishes after its editor closes with
     locked = false;
     await expect
       .poll(
-        async () =>
-          (await (await page.request.get(`/api/v1/provider-operations/${background}`)).json())
-            .state,
+        async () => (await (await page.request.get(`/api/v1/jobs/${background}`)).json()).state,
         { timeout: 20000 },
       )
       .toBe("ready");
@@ -187,9 +184,9 @@ test("metadata refresh queues, cancels and finishes after its editor closes with
     await editor.getByLabel("Movie ID", { exact: true }).fill("42");
     const invalidated = await start();
     const operation = async () =>
-      await (await page.request.get(`/api/v1/provider-operations/${invalidated}`)).json();
+      await (await page.request.get(`/api/v1/jobs/${invalidated}`)).json();
     await expect
-      .poll(async () => (await operation()).error_code, { timeout: 30000 })
+      .poll(async () => (await operation()).errorCode, { timeout: 30000 })
       .toBe("provider_unavailable");
     expect((await operation()).state).toBe("queued");
     await editor.getByRole("button", { name: "Cancel refresh", exact: true }).click();
@@ -197,7 +194,7 @@ test("metadata refresh queues, cancels and finishes after its editor closes with
       editor.getByRole("button", { name: "Refresh metadata", exact: true }),
     ).toBeEnabled();
     patch.fields.overview = "Current configuration response";
-    patch.fetched_at = new Date().toISOString();
+    patch.fetchedAt = new Date().toISOString();
     const currentSignature = await providerCacheSignature(database, schema, integration!);
     await database.query(
       `UPDATE "${schema}".provider_cache SET patch=$2,configuration_signature=$3 WHERE integration_id=$1`,

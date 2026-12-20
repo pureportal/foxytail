@@ -101,7 +101,7 @@ async fn owners_search_their_own_words_and_pick_releases_below_the_minimum() {
     .unwrap();
     let server_state = state.clone();
     let server = tokio::spawn(async move {
-        axum::serve(listener, media_server::router(server_state))
+        axum::serve(listener, media_server::router(server_state).unwrap())
             .await
             .unwrap();
     });
@@ -130,7 +130,7 @@ async fn owners_search_their_own_words_and_pick_releases_below_the_minimum() {
             client
                 .request(method, format!("{origin}/api/v1{path}"))
                 .header("Cookie", &cookie)
-                .header("X-CSRF-Token", &csrf)
+                .header("X-CSRF-Token", &csrf).header("Origin", origin.to_string())
                 .json(&body)
                 .send()
         };
@@ -147,7 +147,7 @@ async fn owners_search_their_own_words_and_pick_releases_below_the_minimum() {
             assert!(job_dispatch::run_next(&state).await.unwrap());
             let operation: Value = call(
                 Method::GET,
-                format!("/provider-operations/{}", started["id"].as_str().unwrap()),
+                format!("/jobs/{}", started["id"].as_str().unwrap()),
                 Value::Null,
             )
             .await
@@ -155,13 +155,13 @@ async fn owners_search_their_own_words_and_pick_releases_below_the_minimum() {
             .json()
             .await
             .unwrap();
-            assert_eq!(operation["state"], "ready", "{operation}");
+            assert_eq!(operation["status"], "completed", "{operation}");
             operation
         };
         let indexer: Value = call(
             Method::POST,
             "/integrations".into(),
-            json!({"kind":"newznab","name":"Indexer","base_url":indexer_origin,"secret":"indexer-secret"}),
+            json!({"kind":"newznab","name":"Indexer","baseUrl":indexer_origin,"secret":"indexer-secret"}),
         )
         .await
         .unwrap()
@@ -172,7 +172,7 @@ async fn owners_search_their_own_words_and_pick_releases_below_the_minimum() {
         operate(
             call(
                 Method::POST,
-                format!("/integrations/{indexer}/capabilities"),
+                format!("/integrations/{indexer}/check-capabilities"),
                 Value::Null,
             )
             .await
@@ -215,13 +215,13 @@ async fn owners_search_their_own_words_and_pick_releases_below_the_minimum() {
             .execute(&state.db)
             .await
             .unwrap();
-        let search_path = format!("/requests/{request}/release-search");
+        let search_path = format!("/requests/{request}/find-releases");
 
         let standard = operate(
             call(
                 Method::POST,
                 search_path.clone(),
-                json!({"indexer_id":indexer,"resolution":1080}),
+                json!({"indexerId":indexer,"resolution":1080}),
             )
             .await
             .unwrap(),
@@ -262,24 +262,18 @@ async fn owners_search_their_own_words_and_pick_releases_below_the_minimum() {
 
         let password = call(
             Method::POST,
-            format!(
-                "/requests/{request}/releases/{}/submit",
-                locked["id"].as_str().unwrap()
-            ),
-            Value::Null,
+            format!("/requests/{request}/download-release"),
+            json!({"releaseId": locked["id"].as_str().unwrap()}),
         )
         .await
         .unwrap();
         assert_eq!(password.status(), 409);
         let error: Value = password.json().await.unwrap();
-        assert_eq!(error["error"], "release_rejected", "{error}");
+        assert_eq!(error["reason"], "release_rejected", "{error}");
         let chosen = call(
             Method::POST,
-            format!(
-                "/requests/{request}/releases/{}/submit",
-                dvdrip["id"].as_str().unwrap()
-            ),
-            Value::Null,
+            format!("/requests/{request}/download-release"),
+            json!({"releaseId": dvdrip["id"].as_str().unwrap()}),
         )
         .await
         .unwrap();
@@ -297,7 +291,7 @@ async fn owners_search_their_own_words_and_pick_releases_below_the_minimum() {
         let invalid = call(
             Method::POST,
             search_path.clone(),
-            json!({"indexer_id":indexer,"query":"x"}),
+            json!({"indexerId":indexer,"query":"x"}),
         )
         .await
         .unwrap();
@@ -306,14 +300,14 @@ async fn owners_search_their_own_words_and_pick_releases_below_the_minimum() {
             call(
                 Method::POST,
                 search_path.clone(),
-                json!({"indexer_id":indexer,"query":"  Parody custom "}),
+                json!({"indexerId":indexer,"query":"  Parody custom "}),
             )
             .await
             .unwrap(),
         )
         .await;
         let search = &custom["result"]["search"];
-        assert_eq!(search["next_offset"], 1, "{search}");
+        assert_eq!(search["nextOffset"], 1, "{search}");
         let search_id: Uuid = search["id"].as_str().unwrap().parse().unwrap();
         let (stored, queries): (Option<String>, Vec<String>) =
             sqlx::query_as("SELECT custom_query,queries FROM release_searches WHERE id=$1")
@@ -342,7 +336,7 @@ async fn owners_search_their_own_words_and_pick_releases_below_the_minimum() {
         );
         let listed: Value = call(
             Method::GET,
-            format!("/requests/{request}/releases?search_id={search_id}"),
+            format!("/requests/{request}/releases?searchId={search_id}"),
             Value::Null,
         )
         .await

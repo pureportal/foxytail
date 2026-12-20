@@ -3,6 +3,7 @@ use axum::http::StatusCode;
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Serialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct MetricDefinition {
     pub key: &'static str,
     pub label: &'static str,
@@ -292,10 +293,12 @@ pub fn definitions() -> Vec<MetricDefinition> {
 }
 
 #[derive(Clone, Default, Deserialize, Serialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 #[serde(deny_unknown_fields)]
 pub struct ReportingPolicy {
     pub enabled: bool,
     pub report_problems: bool,
+    #[schema(schema_with = crate::api::labels)]
     pub metrics: Vec<String>,
 }
 

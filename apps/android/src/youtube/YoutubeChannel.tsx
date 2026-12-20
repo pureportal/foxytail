@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { FlatList, Image, Linking, Platform, View } from "react-native";
 import {
-  youtube_channel,
-  youtube_channel_playlists,
-  youtube_channel_videos,
-  youtube_playlist,
-  youtube_subscribe,
+  get_youtube_channel,
+  get_youtube_channel_playlists,
+  get_youtube_channel_videos,
+  get_youtube_playlist,
+  update_youtube_subscription,
   type Api,
 } from "@foxytail/sdk";
 import type { YoutubeChannelPage, YoutubePlaylist, YoutubeVideo } from "@foxytail/contracts";
@@ -46,8 +46,8 @@ function ChannelHeader({
   const { channel } = page;
   const meta = [
     channel.handle,
-    channel.subscriber_count ? youtubeSubscribers(channel.subscriber_count) : null,
-    channel.video_count ? youtubeVideoCount(channel.video_count) : null,
+    channel.subscriberCount ? youtubeSubscribers(channel.subscriberCount) : null,
+    channel.videoCount ? youtubeVideoCount(channel.videoCount) : null,
   ].filter(Boolean);
   return (
     <View style={{ gap: 12, marginBottom: 12 }}>
@@ -137,38 +137,38 @@ export function YoutubeChannel({
   const [busy, setBusy] = useState(false);
   useEffect(() => {
     setPage(null);
-    void run(async () => setPage(await youtube_channel(api, { id: channel })));
+    void run(async () => setPage(await get_youtube_channel(api, { id: channel })));
   }, [api, run, channel]);
   const load = useCallback(
     (current: YoutubeChannelPage, cursor: string | null) =>
       run(async () => {
         const id = current.channel.id;
-        const query = cursor ? { page: cursor } : {};
+        const query = cursor ? { cursor } : {};
         setLoading(true);
         try {
           if (tab === "playlists") {
-            const found = await youtube_channel_playlists(api, { id }, query);
+            const found = await get_youtube_channel_playlists(api, { id }, query);
             setListing((previous) => ({
               kind: "playlists",
               items: [
                 ...(cursor && previous?.kind === "playlists" ? previous.items : []),
                 ...found.items,
               ],
-              next: found.next ?? null,
+              next: found.nextCursor ?? null,
             }));
             return;
           }
           const found =
             tab === "videos" && !cursor
               ? current.videos
-              : await youtube_channel_videos(api, { id }, { kind: tab, ...query });
+              : await get_youtube_channel_videos(api, { id }, { kind: tab, ...query });
           setListing((previous) => ({
             kind: "videos",
             items: [
               ...(cursor && previous?.kind === "videos" ? previous.items : []),
               ...found.items,
             ],
-            next: found.next ?? null,
+            next: found.nextCursor ?? null,
           }));
         } finally {
           setLoading(false);
@@ -185,7 +185,7 @@ export function YoutubeChannel({
     void run(async () => {
       setBusy(true);
       try {
-        const result = await youtube_subscribe(
+        const result = await update_youtube_subscription(
           api,
           { id: page.channel.id },
           { subscribed: !page.subscribed },
@@ -250,10 +250,10 @@ export function YoutubePlaylistView({
       run(async () => {
         setLoading(true);
         try {
-          const found = await youtube_playlist(api, { id: list }, cursor ? { page: cursor } : {});
+          const found = await get_youtube_playlist(api, { id: list }, cursor ? { cursor } : {});
           setPlaylist(found.playlist ?? null);
           setItems((current) => [...(cursor && current ? current : []), ...found.items]);
-          setNext(found.next ?? null);
+          setNext(found.nextCursor ?? null);
         } finally {
           setLoading(false);
         }
@@ -284,7 +284,7 @@ export function YoutubePlaylistView({
           <Text accessibilityRole="header" numberOfLines={2} style={textStyles.title}>
             {title}
           </Text>
-          {playlist?.channel_title && <Text style={styles.muted}>{playlist.channel_title}</Text>}
+          {playlist?.channelTitle && <Text style={styles.muted}>{playlist.channelTitle}</Text>}
           {first && (
             <View style={styles.row}>
               <Button

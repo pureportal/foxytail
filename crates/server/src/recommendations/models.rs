@@ -45,20 +45,27 @@ impl RecommendationKind {
 }
 
 #[derive(Debug, Deserialize, Serialize, ToSchema)]
+#[schema(rename_all = "camelCase")]
 #[serde(deny_unknown_fields)]
 pub struct RecommendationTurn {
+    #[schema(max_length = 500)]
     pub question: String,
     #[serde(default)]
+    #[schema(schema_with = crate::api::labels)]
     pub titles: Vec<String>,
 }
 
 #[derive(Debug, Deserialize, ToSchema)]
+#[schema(rename_all = "camelCase")]
 #[serde(deny_unknown_fields)]
 pub struct RecommendationRequest {
+    #[schema(max_length = 500)]
     pub question: String,
+    #[schema(max_length = 35)]
     pub language: String,
     pub kind: RecommendationKind,
     #[serde(default)]
+    #[schema(max_items = 4)]
     pub previous: Vec<RecommendationTurn>,
     #[serde(default)]
     pub spoken: bool,
@@ -73,6 +80,7 @@ pub enum RecommendationState {
 }
 
 #[derive(Serialize, Deserialize, ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct RecommendedTrack {
     pub id: Uuid,
     pub release_id: Option<Uuid>,
@@ -81,6 +89,7 @@ pub struct RecommendedTrack {
 }
 
 #[derive(Serialize, Deserialize, ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct RecommendedTitle {
     pub title: String,
     pub year: Option<i32>,
@@ -101,6 +110,7 @@ impl RecommendedTitle {
 }
 
 #[derive(Serialize, Deserialize, ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct RecommendationAnswer {
     pub understood: Option<String>,
     pub intro: String,
@@ -110,6 +120,7 @@ pub struct RecommendationAnswer {
 }
 
 #[derive(Serialize, Deserialize, ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct Recommendation {
     pub id: Uuid,
     pub state: RecommendationState,

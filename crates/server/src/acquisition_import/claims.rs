@@ -4,6 +4,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 #[derive(Clone, Debug, Deserialize, Serialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct FileClaims {
     pub title: Option<String>,
     pub external_ids: Value,

@@ -10,13 +10,6 @@ export const distribution: Distribution = {
     reactNativePlayBilling({
       app: "foxytail",
       hubUrl,
-      purchaseIds: async (offerId) => {
-        const ids = await playPurchaseIds(api, offerId);
-        return {
-          obfuscatedAccountId: ids.obfuscated_account_id,
-          obfuscatedProfileId: ids.obfuscated_profile_id,
-          binding: ids.binding,
-        };
-      },
+      purchaseIds: (offerId) => playPurchaseIds(api, offerId),
     }),
 };

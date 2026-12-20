@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { ScrollView } from "react-native";
-import { device_settings_inspect, device_settings_update, type Api } from "@foxytail/sdk";
+import { get_device_settings, update_device_settings, type Api } from "@foxytail/sdk";
 import type { Device } from "@foxytail/contracts";
 import {
   deviceAmbient,
+  deviceOffline,
   devicePlayback,
   localAmbient,
+  localOffline,
   localPlayback,
   message,
   type DeviceSettings,
@@ -36,7 +38,7 @@ export function RemoteDeviceSettings({
   const saving = useRef<Promise<unknown>>(Promise.resolve());
   useEffect(() => {
     let active = true;
-    device_settings_inspect(api, { id: device.id }).then(
+    get_device_settings(api, { id: device.id }).then(
       (found) => active && setSaved(found),
       (failure: unknown) => active && setError(message(failure)),
     );
@@ -54,7 +56,7 @@ export function RemoteDeviceSettings({
     );
     setError("");
     const request = saving.current.then(() =>
-      device_settings_update(api, { id: device.id }, changes),
+      update_device_settings(api, { id: device.id }, changes),
     );
     saving.current = request.then(setSaved, (failure: unknown) => setError(message(failure)));
   };
@@ -73,7 +75,7 @@ export function RemoteDeviceSettings({
             preferences={localPlayback(settings.playback) as PlaybackPreferences}
             change={(next) => save({ playback: devicePlayback(next) })}
             run={run}
-            bufferLimited={saved!.buffer_limited}
+            bufferLimited={saved!.bufferLimited}
             local={false}
             systemSubtitles={saved!.platform !== "windows"}
           />
@@ -82,8 +84,8 @@ export function RemoteDeviceSettings({
           <>
             {section("Downloads")}
             <OfflineSettingsFields
-              settings={settings.offline}
-              change={(next) => save({ offline: next })}
+              settings={localOffline(settings.offline)}
+              change={(next) => save({ offline: deviceOffline(next) })}
               wifiSetting={saved!.platform !== "windows"}
             />
           </>

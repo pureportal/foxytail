@@ -81,9 +81,8 @@ export function PlayerTrackMenu({
   const audio = source.tracks.filter((track) => track.kind === "audio");
   const subtitles = source.tracks.filter((track) => track.kind === "subtitle");
   const plan = session.plan;
-  const captionsOn =
-    !localSubtitle && (plan.subtitle_track != null || Boolean(plan.subtitle_file_id));
-  const canShift = (captionsOn || Boolean(localSubtitle)) && !plan.subtitle_burn_in;
+  const captionsOn = !localSubtitle && (plan.subtitleTrack != null || Boolean(plan.subtitleFileId));
+  const canShift = (captionsOn || Boolean(localSubtitle)) && !plan.subtitleBurnIn;
   return (
     <div className="player-track-menu">
       {audio.length > 1 && (
@@ -94,7 +93,7 @@ export function PlayerTrackMenu({
               key={track.index}
               group={`${group}-audio`}
               label={audioTrackLabel(track, position)}
-              checked={plan.audio_track === track.index}
+              checked={plan.audioTrack === track.index}
               disabled={!ready}
               onSelect={() => onAudio(track)}
             />
@@ -115,7 +114,7 @@ export function PlayerTrackMenu({
             key={track.index}
             group={`${group}-subtitles`}
             label={subtitleTrackLabel(track, position)}
-            checked={captionsOn && plan.subtitle_track === track.index}
+            checked={captionsOn && plan.subtitleTrack === track.index}
             disabled={!ready}
             unavailable={!track.selectable}
             onSelect={() => onSubtitle({ track })}
@@ -126,7 +125,7 @@ export function PlayerTrackMenu({
             key={track.id}
             group={`${group}-subtitles`}
             label={sidecarLabel(track)}
-            checked={captionsOn && plan.subtitle_file_id === track.id}
+            checked={captionsOn && plan.subtitleFileId === track.id}
             disabled={!ready}
             unavailable={!track.selectable}
             onSelect={() => onSubtitle({ sidecar: track })}

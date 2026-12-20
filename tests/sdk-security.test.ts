@@ -54,7 +54,7 @@ test("a late error body cannot return the previous session's error", async () =>
     const pending = api.request("/api/v1/items");
     await decoding.promise;
     api.forgetSession();
-    body.resolve({ error: "previous_session_error" });
+    body.resolve({ code: "previous_session_error" });
     await assert.rejects(pending, { code: "session_changed", status: 409 });
   }
 });
@@ -108,7 +108,7 @@ test("current error responses retain their status and server error code", async 
   const api = new Api("https://media.example", "synthetic-token", async () => ({
     ok: false,
     status: 403,
-    json: async () => ({ error: "permission_denied" }),
+    json: async () => ({ code: "permission_denied" }),
   }));
   await assert.rejects(api.request("/api/v1/items"), { code: "permission_denied", status: 403 });
 });
@@ -123,9 +123,9 @@ test("protected expiry uses server time and does not restart after a clock chang
       status: 200,
       json: async () => ({
         unlocked: true,
-        permissions_version: "00000000-0000-4000-8000-000000000004",
-        server_time: "2060-01-01T00:00:00Z",
-        unlocked_until: "2060-01-01T00:00:05Z",
+        permissionsVersion: "00000000-0000-4000-8000-000000000004",
+        serverTime: "2060-01-01T00:00:00Z",
+        unlockedUntil: "2060-01-01T00:00:05Z",
       }),
     };
   });
@@ -140,7 +140,7 @@ test("protected expiry uses server time and does not restart after a clock chang
   assert.equal(api.unlockRemainingMillis(), 0);
 });
 
-const deviceIdentity = async () => ({ session_id: "device", unlocked: false });
+const deviceIdentity = async () => ({ sessionId: "device", unlocked: false });
 
 test("device sign-out revokes its token for the client with unload delivery", async () => {
   const requests: Array<{ url: string; options: FetchOptions }> = [];
@@ -192,14 +192,14 @@ test("a delayed sign-out cannot clear a replacement device session", async () =>
   const api = new Api("https://media.example", null, async (url, options) => {
     requests.push(options);
     if (url.endsWith("/oauth/revoke")) return revoke.promise;
-    return { ok: true, status: 200, json: async () => ({ session_id: "replacement" }) };
+    return { ok: true, status: 200, json: async () => ({ sessionId: "replacement" }) };
   });
   await api.useDeviceSession("original-token", "foxytail-tv");
   const pending = api.signOut();
   await api.useDeviceSession("replacement-token", "foxytail-tv");
   revoke.resolve({ ok: true, status: 200, json: async () => null });
   await pending;
-  assert.equal(api.identity?.session_id, "replacement");
+  assert.equal(api.identity?.sessionId, "replacement");
   await api.request("/api/v1/items");
   assert.equal(requests.at(-1)!.headers!.Authorization, "Bearer replacement-token");
 });
@@ -212,8 +212,8 @@ test("playback cleanup stays bound to the original server session", async () => 
   });
   const playback = api.sessionClient();
   api.forgetSession();
-  await playback.request("/api/v1/playback/sessions/one", "DELETE");
-  assert.equal(requests[0]!.url, "https://one.example/api/v1/playback/sessions/one");
+  await playback.request("/api/v1/playback-sessions/one", "DELETE");
+  assert.equal(requests[0]!.url, "https://one.example/api/v1/playback-sessions/one");
   assert.equal(requests[0]!.options.headers!.Authorization, "Bearer synthetic-token");
   await api.request("/api/v1/items");
   assert.equal(requests[1]!.options.headers!.Authorization, undefined);

@@ -31,7 +31,7 @@ internal data class MusicQueueState(
         JSONObject()
             .put("items", JSONArray(items))
             .put("position", position)
-            .put("repeat_mode", repeat)
+            .put("repeatMode", repeat)
             .put("shuffle", shuffle)
             .put("revision", revision)
 
@@ -42,7 +42,7 @@ internal data class MusicQueueState(
             return MusicQueueState(
                 (0 until items.length()).map(items::getString),
                 value.getInt("position"),
-                value.getString("repeat_mode"),
+                value.getString("repeatMode"),
                 value.getBoolean("shuffle"),
                 value.getLong("revision"),
             )

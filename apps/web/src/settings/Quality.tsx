@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type KeyboardEvent } from "react";
 import { Reorder, useDragControls } from "motion/react";
-import { wanted, wanted_update, type Api } from "@foxytail/sdk";
+import { get_wanted_settings, update_wanted_settings, type Api } from "@foxytail/sdk";
 import type {
   FeatureChoice,
   ReleasePreferences,
@@ -77,10 +77,10 @@ function VersionRow({
           </select>
           <select
             aria-label={`${label} wait before fallback`}
-            value={choice.fallback_after_hours}
+            value={choice.fallbackAfterHours}
             disabled={choice.fallback === choice.wanted}
             onChange={(event) =>
-              change({ ...choice, fallback_after_hours: Number(event.target.value) })
+              change({ ...choice, fallbackAfterHours: Number(event.target.value) })
             }
           >
             {fallbackWaits.map(([hours, name]) => (
@@ -213,7 +213,7 @@ export function QualitySettings({
     );
   }, []);
   useEffect(() => {
-    void run(async () => accept(await wanted(api)));
+    void run(async () => accept(await get_wanted_settings(api)));
   }, [api, run, accept]);
   if (!draft || !lists || !stored) return <PageSpinner label="Loading quality settings" />;
   const preferences: ReleasePreferences = {
@@ -236,7 +236,9 @@ export function QualitySettings({
         setBusy(true);
         void run(async () => {
           try {
-            accept(await wanted_update(api, { settings: next, revision: stored.revision }));
+            accept(
+              await update_wanted_settings(api, { settings: next, revision: stored.revision }),
+            );
             setSaved(true);
           } finally {
             setBusy(false);

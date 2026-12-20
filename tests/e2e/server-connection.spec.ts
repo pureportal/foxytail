@@ -156,7 +156,7 @@ test("desktop pairing keeps failures visible and permits a retry", async ({ page
         user_code: "ABCDEF12",
         verification_uri: "https://media.example/activate",
         interval: 5,
-        expires_at: new Date(Date.now() + 300_000).toISOString(),
+        expiresAt: new Date(Date.now() + 300_000).toISOString(),
       },
       headers,
     }),
@@ -203,7 +203,7 @@ for (const outcome of ["denied", "expired"] as const) {
           user_code: starts === 1 ? "ABCDEF12" : "ABCDEF34",
           verification_uri: "https://pair.example/activate",
           interval: 1,
-          expires_at: new Date(Date.now() + 300000).toISOString(),
+          expiresAt: new Date(Date.now() + 300000).toISOString(),
         },
       });
     });
@@ -278,7 +278,7 @@ test("desktop activation uses the native browser action and recovers after an op
         user_code: "ABCDEF12",
         verification_uri: "https://public.example:8443/activate",
         interval: 5,
-        expires_at: new Date(Date.now() + 300000).toISOString(),
+        expiresAt: new Date(Date.now() + 300000).toISOString(),
       },
     }),
   );

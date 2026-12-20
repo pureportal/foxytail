@@ -31,7 +31,7 @@ class VideoControlsTest {
                     .put("status", "playing")
                     .put(
                         "current",
-                        JSONObject().put("item_id", "bf10c167-284e-49c3-9fda-b02f1c8fb36a"),
+                        JSONObject().put("itemId", "bf10c167-284e-49c3-9fda-b02f1c8fb36a"),
                     )
             )
         var enabled = true

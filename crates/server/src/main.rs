@@ -26,7 +26,9 @@ enum Command {
     Worker,
     Migrate,
     Healthcheck,
-    Openapi,
+    Openapi {
+        output: std::path::PathBuf,
+    },
     #[command(subcommand)]
     Admin(Admin),
 }
@@ -57,11 +59,9 @@ async fn main() -> anyhow::Result<()> {
         tracing::info!(created = ?created, "Secrets ready");
         return Ok(());
     }
-    if matches!(cli.command, Command::Openapi) {
-        println!(
-            "{}",
-            serde_json::to_string_pretty(&media_server::api::document())?
-        );
+    if let Command::Openapi { output } = &cli.command {
+        let document = media_server::api::document().map_err(anyhow::Error::msg)?;
+        std::fs::write(output, serde_json::to_string_pretty(&document)? + "\n")?;
         return Ok(());
     }
     let config = Config::load()?;
@@ -101,7 +101,7 @@ async fn main() -> anyhow::Result<()> {
             ));
             axum::serve(
                 listener,
-                media_server::router(state)
+                media_server::router(state)?
                     .into_make_service_with_connect_info::<std::net::SocketAddr>(),
             )
             .with_graceful_shutdown(async {
@@ -128,7 +128,7 @@ async fn main() -> anyhow::Result<()> {
             println!("{link}");
         }
         Command::Healthcheck
-        | Command::Openapi
+        | Command::Openapi { .. }
         | Command::Announce { .. }
         | Command::Init { .. } => unreachable!(),
     }

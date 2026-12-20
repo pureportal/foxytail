@@ -20,7 +20,7 @@ async function signIn(page: Page) {
     await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
     cookies = await page.context().cookies();
   }
-  return (await (await page.request.get("/api/v1/auth/me")).json()) as Identity;
+  return (await (await page.request.get("/api/v1/me")).json()) as Identity;
 }
 
 async function libraryId(page: Page, name: string) {
@@ -62,7 +62,7 @@ test("smart rules persist, follow favorites, play real audio and require deletio
     }
     const creation = page.waitForResponse(
       (response) =>
-        new URL(response.url()).pathname === "/api/v1/music/playlists" &&
+        new URL(response.url()).pathname === "/api/v1/playlists" &&
         response.request().method() === "POST",
     );
     await form.getByRole("button", { name: "Create playlist", exact: true }).click();
@@ -73,7 +73,7 @@ test("smart rules persist, follow favorites, play real audio and require deletio
     await expect(
       panel.getByRole("button", { name: "Remove from playlist", exact: true }),
     ).toHaveCount(0);
-    const saved: Playlist = await (await page.request.get(`/api/v1/music/playlists/${id}`)).json();
+    const saved: Playlist = await (await page.request.get(`/api/v1/playlists/${id}`)).json();
     expect(saved.kind).toBe("smart");
     expect(saved.rules?.conditions).toHaveLength(4);
     await panel.getByRole("button", { name: "Play playlist", exact: true }).click();
@@ -150,7 +150,7 @@ test("mobile rule editing preserves conflicting input and reloads the accepted r
         { field: "title", contains: "Track" },
       ],
     };
-    const created = await page.request.post("/api/v1/music/playlists", {
+    const created = await page.request.post("/api/v1/playlists", {
       headers: { "X-CSRF-Token": identity.csrf },
       data: { name: "Mobile rules", definition: { kind: "smart", rules } },
     });
@@ -182,7 +182,7 @@ test("mobile rule editing preserves conflicting input and reloads the accepted r
       };
       expect(
         (
-          await page.request.put(`/api/v1/music/playlists/${id}`, {
+          await page.request.put(`/api/v1/playlists/${id}`, {
             headers: { "X-CSRF-Token": identity.csrf },
             data: {
               revision: 1,
@@ -216,18 +216,14 @@ test("mobile rule editing preserves conflicting input and reloads the accepted r
       await expect(
         panel.getByRole("heading", { name: "Accepted edit", exact: true }),
       ).toBeVisible();
-      const saved: Playlist = await (
-        await page.request.get(`/api/v1/music/playlists/${id}`)
-      ).json();
+      const saved: Playlist = await (await page.request.get(`/api/v1/playlists/${id}`)).json();
       expect(saved.revision).toBe(3);
       expect(saved.items.map((item) => item.title)).toEqual(["Second Track"]);
     } finally {
-      const current: Playlist = await (
-        await page.request.get(`/api/v1/music/playlists/${id}`)
-      ).json();
+      const current: Playlist = await (await page.request.get(`/api/v1/playlists/${id}`)).json();
       expect(
         (
-          await page.request.delete(`/api/v1/music/playlists/${id}?revision=${current.revision}`, {
+          await page.request.delete(`/api/v1/playlists/${id}?revision=${current.revision}`, {
             headers: { "X-CSRF-Token": identity.csrf },
           })
         ).status(),
@@ -240,7 +236,7 @@ test("a late smart playlist response cannot restore another account's tracks", a
   const identity = await signIn(page);
   await withMusicLibrary(page, "Profile smart music", async () => {
     const library = await libraryId(page, "Profile smart music");
-    const created = await page.request.post("/api/v1/music/playlists", {
+    const created = await page.request.post("/api/v1/playlists", {
       headers: { "X-CSRF-Token": identity.csrf },
       data: {
         name: "Parent smart selection",
@@ -269,7 +265,7 @@ test("a late smart playlist response cannot restore another account's tracks", a
       .getByRole("button", { name: "Playlists", exact: true })
       .click();
     const panel = page.getByRole("region", { name: "Playlists", exact: true });
-    await page.route(`**/api/v1/music/playlists/${id}`, async (route) => {
+    await page.route(`**/api/v1/playlists/${id}`, async (route) => {
       const response = await route.fetch();
       expect(response.status()).toBe(200);
       const playlist: Playlist = await response.json();
@@ -283,8 +279,8 @@ test("a late smart playlist response cannot restore another account's tracks", a
       await panel.getByRole("button", { name: "Parent smart selection", exact: true }).click();
       await pending;
       await switchAccount(page, child);
-      const current: Identity = await (await page.request.get("/api/v1/auth/me")).json();
-      expect(current.account_id).toBe(child.id);
+      const current: Identity = await (await page.request.get("/api/v1/me")).json();
+      expect(current.accountId).toBe(child.id);
       expect(current.admin).toBe(false);
     } finally {
       release();

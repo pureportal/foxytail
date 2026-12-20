@@ -47,7 +47,7 @@ class ServerConnectionsTest {
     }
 
     private fun status(origin: String, token: String) = http.newCall(Request.Builder()
-        .url("$origin/api/v1/auth/me").header("Authorization", "Bearer $token").build()).execute().use { it.code }
+        .url("$origin/api/v1/me").header("Authorization", "Bearer $token").build()).execute().use { it.code }
 
     private fun UiAutomatorTestScope.confirm(label: String) {
         val button = UiDevice.getInstance(instrumentation).wait(

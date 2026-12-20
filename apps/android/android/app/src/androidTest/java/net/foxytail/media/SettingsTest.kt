@@ -62,28 +62,28 @@ class SettingsTest {
             openAcquisitionClient()
             openApprovedSettings(input.getString("password"))
             acquisitionControl("Device pairing")
-            assertTrue(get("/api/v1/server/pairing-policy").getBoolean("enabled"))
+            assertTrue(get("/api/v1/settings/pairing").getBoolean("enabled"))
             acquisitionControl("Selected accounts")
             onElement(10000) { contentDescription == "Save pairing settings" && !isEnabled }
             acquisitionControl("e2e-admin")
             acquisitionControl("Save pairing settings")
             confirm(false)
-            assertEquals("all", get("/api/v1/server/pairing-policy").getJSONObject("approvers").getString("mode"))
+            assertEquals("all", get("/api/v1/settings/pairing").getJSONObject("approvers").getString("mode"))
             acquisitionControl("Save pairing settings")
             confirm(true)
             awaitSaved()
-            assertEquals("selected", get("/api/v1/server/pairing-policy").getJSONObject("approvers").getString("mode"))
+            assertEquals("selected", get("/api/v1/settings/pairing").getJSONObject("approvers").getString("mode"))
             acquisitionControl("Back to settings")
             acquisitionControl("Device pairing")
             onElement(10000) { contentDescription == "Selected accounts" && isSelected }
             acquisitionControl("Allow new devices")
             acquisitionControl("Save pairing settings")
             confirm(false)
-            assertTrue(get("/api/v1/server/pairing-policy").getBoolean("enabled"))
+            assertTrue(get("/api/v1/settings/pairing").getBoolean("enabled"))
             acquisitionControl("Save pairing settings")
             confirm(true)
             awaitSaved()
-            assertFalse(get("/api/v1/server/pairing-policy").getBoolean("enabled"))
+            assertFalse(get("/api/v1/settings/pairing").getBoolean("enabled"))
             acquisitionControl("Pairing history")
             acquisitionText(argument("pendingName"))
             acquisitionText("Cancelled")
@@ -92,7 +92,7 @@ class SettingsTest {
             acquisitionControl("All accounts")
             acquisitionControl("Save pairing settings")
             awaitSaved()
-            val restored = get("/api/v1/server/pairing-policy")
+            val restored = get("/api/v1/settings/pairing")
             assertTrue(restored.getBoolean("enabled"))
             assertEquals("all", restored.getJSONObject("approvers").getString("mode"))
             acquisitionControl("Back to settings", true)
@@ -121,13 +121,13 @@ class SettingsTest {
             onElement(10000) { isVisibleToUser && textAsString() == "Device approved" }
             acquisitionControl("Revoke Native revocation target")
             confirm(false)
-            var inventory = JSONArray(response("/api/v1/devices"))
+            var inventory = JSONObject(response("/api/v1/devices?limit=100")).getJSONArray("items")
             assertTrue((0 until inventory.length()).map { inventory.getJSONObject(it) }
                 .any { it.getString("name") == "Native revocation target" && !it.getBoolean("revoked") })
             acquisitionControl("Revoke Native revocation target")
             confirm(true)
             assertTrue(device.wait(Until.gone(By.desc("Revoke Native revocation target")), 10000))
-            inventory = JSONArray(response("/api/v1/devices"))
+            inventory = JSONObject(response("/api/v1/devices?limit=100")).getJSONArray("items")
             assertTrue((0 until inventory.length()).map { inventory.getJSONObject(it) }
                 .any { it.getString("name") == "Native revocation target" && it.getBoolean("revoked") })
             acquisitionDiagnostics("settings-devices")
@@ -149,17 +149,17 @@ class SettingsTest {
             hideAcquisitionKeyboard()
             acquisitionControl("Set PIN")
             onElement(15000) { contentDescription == "Home" && isSelected }
-            assertFalse(get("/api/v1/auth/me").getBoolean("unlocked"))
+            assertFalse(get("/api/v1/me").getBoolean("unlocked"))
             acquisitionControl("Unlock protected libraries", true)
             onElement(10000) { contentDescription == "PIN" }.setText(input.getString("pin"))
             hideAcquisitionKeyboard()
             acquisitionControl("Unlock")
             onElement(15000) { contentDescription == "Hide protected libraries" }
-            assertTrue(get("/api/v1/auth/me").getBoolean("unlocked"))
+            assertTrue(get("/api/v1/me").getBoolean("unlocked"))
             acquisitionText("Private Fixture")
             acquisitionControl("Hide protected libraries", true)
             onElement(15000) { contentDescription == "Unlock protected libraries" }
-            assertFalse(get("/api/v1/auth/me").getBoolean("unlocked"))
+            assertFalse(get("/api/v1/me").getBoolean("unlocked"))
             acquisitionDiagnostics("settings-pin-locked")
         } catch (error: Throwable) {
             acquisitionDiagnostics("settings-pin-failure")
@@ -184,21 +184,21 @@ class SettingsTest {
             device.pressBack()
             onElement(10000) { contentDescription == "Settings" }
             val credential = storedDeviceCredential(context, argument("serverId"), argument("serverUrl"))
-            val current = get("/api/v1/auth/me")
+            val current = get("/api/v1/me")
             acquisitionControl("Switch account", true)
             onElement(15000) { contentDescription == "Add account" }
             instrumentation.runOnMainSync { assertTrue("Music survived the account switch", PlayerStore.sessionId == null) }
-            http.newCall(Request.Builder().url(argument("serverUrl") + "/api/v1/auth/me")
+            http.newCall(Request.Builder().url(argument("serverUrl") + "/api/v1/me")
                 .header("Authorization", "Bearer ${credential.accessToken}").build()).execute().use {
                 assertEquals(403, it.code)
             }
             assertEquals(credential.sessionId, storedDeviceCredential(context, argument("serverId"), argument("serverUrl")).sessionId)
             acquisitionDiagnostics("settings-account-picker")
-            acquisitionControl(current.getString("profile_name"))
+            acquisitionControl(current.getString("profileName"))
             onElement(15000) { contentDescription == "Home" && isSelected }
-            val resumed = get("/api/v1/auth/me")
-            assertEquals(current.getString("session_id"), resumed.getString("session_id"))
-            assertFalse(resumed.getBoolean("settings_approved"))
+            val resumed = get("/api/v1/me")
+            assertEquals(current.getString("sessionId"), resumed.getString("sessionId"))
+            assertFalse(resumed.getBoolean("settingsApproved"))
             assertFalse(resumed.getBoolean("unlocked"))
             acquisitionDiagnostics("settings-account-resumed")
         } catch (error: Throwable) {

@@ -21,7 +21,18 @@ import {
   type TitleTarget,
   offersReleaseChoice,
 } from "@foxytail/features";
-import { downloads_action, requests_detail, requests_quota, type Api } from "@foxytail/sdk";
+import {
+  allPages,
+  approve_request,
+  cancel_request,
+  control_download,
+  get_request,
+  get_request_quota,
+  list_requests,
+  reject_request,
+  retry_request,
+  type Api,
+} from "@foxytail/sdk";
 import type { Identity, MediaRequest, Item, RequestQuotaUsage } from "@foxytail/contracts";
 import {
   Button,
@@ -102,8 +113,8 @@ export function Requests({
   const refresh = useCallback(async () => {
     const scope = generation.current;
     const [result, quota] = await Promise.all([
-      api.request<MediaRequest[]>("/api/v1/requests"),
-      requests_quota(api),
+      allPages((query) => list_requests(api, query)),
+      get_request_quota(api),
     ]);
     if (scope === generation.current) {
       setRequests(result);
@@ -124,11 +135,11 @@ export function Requests({
   );
   useEffect(() => {
     for (const request of requests) {
-      if (!request.submission_operation_id) continue;
+      if (!request.submissionOperationId) continue;
       const model = submission(request.id);
       if (model.getSnapshot().running) continue;
       void run(async () => {
-        if (await model.follow(request.submission_operation_id!)) await refresh();
+        if (await model.follow(request.submissionOperationId!)) await refresh();
       });
     }
   }, [requests, submission, run, refresh]);
@@ -149,27 +160,30 @@ export function Requests({
     }, 3000);
     return () => clearInterval(timer);
   }, [watching, refresh, run]);
-  async function transition(id: string, status: string) {
-    await api.request(`/api/v1/requests/${id}`, "PATCH", { status });
+  async function transition(
+    id: string,
+    change: (api: Api, parameters: { id: string }) => Promise<unknown>,
+  ) {
+    await change(api, { id });
     await refresh();
   }
   async function openRequestTitle(id: string) {
     const scope = generation.current;
-    const titles = itemTitles((await requests_detail(api, { id })).items);
+    const titles = itemTitles((await get_request(api, { id })).items);
     if (scope !== generation.current) return;
     if (titles.length === 1) openTitle(titles[0]!.target);
     else setAvailable(id);
   }
   async function checkAgain(request: MediaRequest) {
-    await downloads_action(api, {
+    await control_download(api, {
       action: "reinspect",
-      download_id: request.download!.download_id!,
+      downloadId: request.download!.downloadId!,
     });
     await refresh();
   }
   function searchAgain(request: MediaRequest) {
     if (!requestActions(request).discardsDownload) {
-      void run(() => transition(request.id, "monitoring"));
+      void run(() => transition(request.id, retry_request));
       return;
     }
     showDialog("Delete the downloaded files and look for another release?", undefined, [
@@ -177,7 +191,7 @@ export function Requests({
       {
         text: "Search again",
         style: "destructive",
-        onPress: () => void run(() => transition(request.id, "monitoring")),
+        onPress: () => void run(() => transition(request.id, retry_request)),
       },
     ]);
   }
@@ -187,7 +201,7 @@ export function Requests({
       {
         text: "Cancel request",
         style: "destructive",
-        onPress: () => void run(() => transition(request.id, "cancelled")),
+        onPress: () => void run(() => transition(request.id, cancel_request)),
       },
     ]);
   }
@@ -216,13 +230,13 @@ export function Requests({
   const episodeRequest = requests.find((request) => request.id === episodes);
   const filesRequest = requests.find((request) => request.id === files);
   const pullRefresh = usePullToRefresh(run, refresh);
-  if (filesRequest?.download?.download_id)
+  if (filesRequest?.download?.downloadId)
     return (
       <RequestImport
         key={filesRequest.id}
         api={api}
         request={filesRequest}
-        download={filesRequest.download.download_id}
+        download={filesRequest.download.downloadId}
         run={run}
         close={() => setFiles(null)}
         changed={async () => {
@@ -417,7 +431,7 @@ export function Requests({
               <Button
                 title="Approve"
                 primary
-                action={() => void run(() => transition(item.id, "monitoring"))}
+                action={() => void run(() => transition(item.id, approve_request))}
               />
             )}
             {identity.admin && offersReleaseChoice(item) && (
@@ -447,7 +461,7 @@ export function Requests({
               <Button
                 title="Retry import"
                 primary
-                action={() => void run(() => transition(item.id, "monitoring"))}
+                action={() => void run(() => transition(item.id, retry_request))}
               />
             )}
             {identity.admin && actions.searchAgain && (
@@ -481,7 +495,7 @@ export function Requests({
                   {...returning("media")}
                 />
               ))}
-            {(item.scope.type === "season" || item.episode_summary) && (
+            {(item.scope.type === "season" || item.episodeSummary) && (
               <Button
                 title="View episodes"
                 label={`View episodes for ${item.title}`}
@@ -489,7 +503,7 @@ export function Requests({
                 {...returning("episodes")}
               />
             )}
-            {identity.admin && item.activity?.last_search_at && (
+            {identity.admin && item.activity?.lastSearchAt && (
               <Button
                 title="Search history"
                 action={opened("searches")}
@@ -500,7 +514,11 @@ export function Requests({
               <Button
                 title="Reject"
                 destructive
-                action={() => void run(() => transition(item.id, "rejected"))}
+                action={() =>
+                  void run(() =>
+                    transition(item.id, (api, parameters) => reject_request(api, parameters, {})),
+                  )
+                }
               />
             )}
             {["awaiting_approval", "monitoring", "needs_attention"].includes(item.status) && (

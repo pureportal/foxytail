@@ -34,6 +34,7 @@ impl ExtraType {
     }
 }
 #[derive(Serialize, Deserialize, ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct Movie {
     pub id: Uuid,
     pub library_id: Uuid,
@@ -54,11 +55,13 @@ pub struct Movie {
     pub ratings: Vec<crate::metadata::ratings::TitleRating>,
 }
 #[derive(Serialize, Deserialize, ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct MoviePage {
     pub items: Vec<Movie>,
     pub next_cursor: Option<Uuid>,
 }
 #[derive(Serialize, Deserialize, ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct MovieFacets {
     pub tags: Vec<String>,
     pub genres: Vec<String>,
@@ -68,6 +71,7 @@ pub struct MovieFacets {
     pub resolutions: Vec<i16>,
 }
 #[derive(Serialize, Deserialize, ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct MovieResume {
     pub item_id: Uuid,
     pub position: f64,
@@ -75,6 +79,7 @@ pub struct MovieResume {
     pub updated_at: DateTime<Utc>,
 }
 #[derive(Serialize, Deserialize, ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct MovieEdition {
     pub id: Uuid,
     pub name: Option<String>,
@@ -85,6 +90,7 @@ pub struct MovieEdition {
     pub resume: Option<MovieResume>,
 }
 #[derive(Serialize, Deserialize, ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct MovieDetail {
     #[serde(default)]
     pub metadata: std::collections::BTreeMap<String, serde_json::Value>,
@@ -95,6 +101,7 @@ pub struct MovieDetail {
     pub extra_count: i64,
 }
 #[derive(Serialize, Deserialize, ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct MovieVersion {
     pub file_id: Uuid,
     pub fingerprint: String,
@@ -116,16 +123,19 @@ pub struct MovieVersion {
     pub chapter_error: Option<String>,
 }
 #[derive(Serialize, Deserialize, ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct MovieVersionPage {
     pub items: Vec<MovieVersion>,
     pub next_cursor: Option<Uuid>,
 }
 #[derive(Serialize, Deserialize, ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct MovieReview {
     pub item: Item,
     pub reason: String,
 }
 #[derive(Serialize, Deserialize, ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct MovieReviewPage {
     pub items: Vec<MovieReview>,
     pub next_cursor: Option<Uuid>,

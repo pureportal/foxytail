@@ -9,8 +9,8 @@ const reply = (body: unknown, status = 200) => ({
   json: async () => body,
 });
 const ready = {
-  state: "ready",
-  result: { type: "download_queued", request_id: "request", acquisition_id: "acquisition" },
+  status: "completed",
+  result: { type: "download_queued", requestId: "request", acquisitionId: "acquisition" },
 };
 
 test("returning to a release review follows accepted work without repeating submission", async () => {
@@ -22,21 +22,21 @@ test("returning to a release review follows accepted work without repeating subm
   });
   const submission = new ReleaseSubmission(api, "request");
   assert.equal(await submission.follow("existing-operation"), "acquisition");
-  assert.deepEqual(paths, ["/api/v1/provider-operations/existing-operation"]);
+  assert.deepEqual(paths, ["/api/v1/jobs/existing-operation"]);
 });
 
 test("reviewed release submission follows its queued operation and validates the request", async () => {
   for (const request of ["request", "other"]) {
     let polls = 0;
     const api = new Api("", null, async (url, options) => {
-      if (url.endsWith("/submit")) {
-        assert.equal(url, `/api/v1/requests/${request}/releases/release/submit`);
+      if (url.endsWith("/download-release")) {
+        assert.equal(url, `/api/v1/requests/${request}/download-release`);
         assert.equal(options.method, "POST");
-        assert.equal(options.body, undefined);
+        assert.deepEqual(JSON.parse(options.body as string), { releaseId: "release" });
         return reply({ id: "operation" }, 202);
       }
-      assert.equal(url, "/api/v1/provider-operations/operation");
-      return reply(++polls === 1 ? { state: "queued" } : ready);
+      assert.equal(url, "/api/v1/jobs/operation");
+      return reply(++polls === 1 ? { status: "working" } : ready);
     });
     const submission = new ReleaseSubmission(api, request, async () => {});
     if (request === "request") assert.equal(await submission.submit("release"), "acquisition");
@@ -53,7 +53,7 @@ test("closing or cancelling pending release retrieval cannot publish a delayed a
     let finish!: (value: ReturnType<typeof reply>) => void;
     let deletions = 0;
     const api = new Api("", null, async (url, options) => {
-      if (url.endsWith("/submit")) return reply({ id: "operation" }, 202);
+      if (url.endsWith("/download-release")) return reply({ id: "operation" }, 202);
       if (options.method === "DELETE") {
         deletions++;
         return reply(null, 204);
@@ -78,11 +78,11 @@ test("a cancellation racing a committed submission reports the queued acquisitio
   let polls = 0;
   let submissions = 0;
   const api = new Api("", null, async (url, options) => {
-    if (url.endsWith("/submit")) {
+    if (url.endsWith("/download-release")) {
       submissions++;
       return reply({ id: "operation" }, 202);
     }
-    if (options.method === "DELETE") return reply({ error: "operation_finished" }, 409);
+    if (options.method === "DELETE") return reply({ code: "operation_finished" }, 409);
     if (++polls === 1)
       return new Promise<ReturnType<typeof reply>>((resolve) => {
         finish = resolve;
@@ -103,10 +103,10 @@ test("rejected retrieval releases the review for a fresh submission", async () =
   let failed = true;
   const api = new Api("", null, async (url) =>
     reply(
-      url.endsWith("/submit")
+      url.endsWith("/download-release")
         ? { id: "operation" }
         : failed
-          ? { state: "failed", error_code: "release_search_stale" }
+          ? { status: "failed", error: { code: "unavailable", reason: "release_search_stale" } }
           : ready,
     ),
   );

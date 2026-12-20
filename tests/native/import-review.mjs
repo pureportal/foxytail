@@ -65,7 +65,7 @@ async function requestAtStatus(id, status) {
 }
 try {
   await mkdir(directory, { recursive: true });
-  const identity = await api("/api/v1/auth/me");
+  const identity = await api("/api/v1/me");
   for (const flavor of flavors) {
     const application = `net.foxytail.media${flavor === "tv" ? ".tv" : ""}`;
     for (const file of [

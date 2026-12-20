@@ -12,6 +12,7 @@ use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 #[derive(Deserialize, Serialize, sqlx::FromRow, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct SubmissionStatus {
     pub acquisition_id: Uuid,
     pub request_id: Uuid,
@@ -29,7 +30,17 @@ pub(crate) async fn pending(
         .bind(identity.unlocked).bind(identity.profile_id).fetch_all(&state.db).await?)
 }
 
-#[utoipa::path(get,path="/api/v1/acquisitions/{id}/submission",operation_id="download_submission",tag="acquisition",params(("id"=Uuid,Path)),responses((status=200,body=SubmissionStatus),(status="default",body=crate::api::models::Error)),security(("bearer"=[]),("cookie"=[])))]
+#[utoipa::path(
+    get,
+    path = "/acquisitions/{id}/submission",
+    operation_id = "get_release_submission",
+    tag = "acquisitions",
+    summary = "Get a release submission",
+    description = "Shows whether a release sent to the download client was accepted, is pending or failed.",
+    params(("id"=Uuid,Path)),
+    responses((status = 200, description = "OK", body = SubmissionStatus)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "downloads"})))
+)]
 pub async fn inspect(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -42,7 +53,17 @@ pub async fn inspect(
     Ok(Json(value))
 }
 
-#[utoipa::path(delete,path="/api/v1/acquisitions/{id}/submission",operation_id="download_submission_cancel",tag="acquisition",params(("id"=Uuid,Path)),responses((status=204),(status="default",body=crate::api::models::Error)),security(("bearer"=[]),("cookie"=[],"csrf"=[])))]
+#[utoipa::path(
+    delete,
+    path = "/acquisitions/{id}/submission",
+    operation_id = "cancel_release_submission",
+    tag = "acquisitions",
+    summary = "Cancel a release submission",
+    description = "Stops handing a chosen release to the download client while the submission is pending.",
+    params(("id"=Uuid,Path)),
+    responses((status = 204, description = "No Content")),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "downloads", "synonyms": ["abort", "stop sending"]})))
+)]
 pub async fn cancel(
     State(state): State<AppState>,
     headers: HeaderMap,

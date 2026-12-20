@@ -52,31 +52,36 @@ export async function qualifyComposeMusic({ compose, request, database }) {
   let release;
   const deadline = performance.now() + 30000;
   for (;;) {
-    release = (await api(`/api/v1/music/releases?library_id=${library.id}`)).items[0];
-    if (release?.track_count === 1) break;
+    release = (await api(`/api/v1/albums?libraryId=${library.id}`)).items[0];
+    if (release?.trackCount === 1) break;
     assert(performance.now() < deadline, "Restricted worker did not index actual music");
     await new Promise((resolve) => setTimeout(resolve, 100));
   }
-  const artist = (await api(`/api/v1/music/artists?library_id=${library.id}`)).items[0];
-  const artistRoute = `/api/v1/music/metadata/artist/${artist.id}`;
+  const artist = (await api(`/api/v1/artists?libraryId=${library.id}`)).items[0];
+  const artistRoute = `/api/v1/music-entities/${artist.id}/metadata?kind=artist`;
   const artistMetadata = await api(artistRoute);
-  const artistEdit = await api(artistRoute, "PUT", {
+  const artistEdit = await api(artistRoute, "PATCH", {
     revision: artistMetadata.revision,
     overrides: { name: "Role canonical artist" },
   });
   assert.equal(artistEdit.fields.name, "Role canonical artist");
-  const route = `/api/v1/music/metadata/release/${release.id}`;
+  const route = `/api/v1/music-entities/${release.id}/metadata?kind=release`;
   const metadata = await api(route);
-  const edited = await api(route, "PUT", {
+  const edited = await api(route, "PATCH", {
     revision: metadata.revision,
     overrides: { title: "Role edited album", label: "Role label" },
   });
   assert.equal(edited.fields.title, "Role edited album");
-  const history = await api(`${route}/history`);
+  const history = await api(`/api/v1/music-entities/${release.id}/metadata-history?kind=release`);
   assert.equal(history.items.length, 1);
-  const restored = await api(`${route}/history/${history.items[0].id}/restore`, "POST", {
-    revision: edited.revision,
-  });
+  const restored = await api(
+    `/api/v1/music-entities/${release.id}/restore-metadata?kind=release`,
+    "POST",
+    {
+      historyId: history.items[0].id,
+      revision: edited.revision,
+    },
+  );
   assert.equal(restored.fields.title, "Role album");
   assert.deepEqual(restored.overrides, {});
   assert.equal(await fingerprint(), original);

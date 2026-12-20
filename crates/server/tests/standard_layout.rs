@@ -122,12 +122,13 @@ async fn standard_libraries_create_disk_layout_and_place_uploads_automatically()
                 .send()
         };
         let call = &call;
-        let disks: Vec<Value> = call(Method::GET, "/storage/disks".into(), Value::Null)
+        let disks: Value = call(Method::GET, "/disks".into(), Value::Null)
             .await
             .unwrap()
             .json()
             .await
             .unwrap();
+        let disks = disks["items"].as_array().unwrap();
         assert_eq!(disks.len(), 1, "{disks:?}");
         let disk = disks[0]["path"].as_str().unwrap().to_owned();
         let unknown = call(
@@ -176,7 +177,7 @@ async fn standard_libraries_create_disk_layout_and_place_uploads_automatically()
         }
         let browse = |path: &str| {
             client
-                .get(format!("{origin}/api/v1/storage/disks/folders"))
+                .get(format!("{origin}/api/v1/disks/folders"))
                 .bearer_auth(&token)
                 .query(&[("disk", disk.as_str()), ("path", path)])
                 .send()
@@ -191,11 +192,14 @@ async fn standard_libraries_create_disk_layout_and_place_uploads_automatically()
             call(Method::GET, "/libraries".into(), Value::Null)
                 .await
                 .unwrap()
-                .json::<Vec<Value>>()
+                .json::<Value>()
                 .await
+                .unwrap()["items"]
+                .as_array()
                 .unwrap()
+                .clone()
         };
-        assert!(listed().await.iter().all(|entry| entry["parent_id"].is_null()));
+        assert!(listed().await.iter().all(|entry| entry["parentId"].is_null()));
         sqlx::query("UPDATE sessions SET unlocked_until=now()+interval '1 hour'")
             .execute(&state.db)
             .await
@@ -207,7 +211,7 @@ async fn standard_libraries_create_disk_layout_and_place_uploads_automatically()
         assert_eq!(media["protected"], false);
         let private = libraries
             .iter()
-            .find(|entry| entry["parent_id"] == library.as_str())
+            .find(|entry| entry["parentId"] == library.as_str())
             .expect("private library");
         assert_eq!(private["name"], "Media (Private)");
         assert_eq!(private["protected"], true);
@@ -236,7 +240,7 @@ async fn standard_libraries_create_disk_layout_and_place_uploads_automatically()
         let patch = decode(
             "tmdb",
             &reference,
-            json!({"id":603,"adult":false,"title":"The Matrix","original_title":"The Matrix","release_date":"1999-03-31","original_language":"en","genres":[{"name":"Action"}],"external_ids":{"imdb_id":"tt0133093"}}),
+            json!({"id":603,"adult":false,"title":"The Matrix","originalTitle":"The Matrix","releaseDate":"1999-03-31","originalLanguage":"en","genres":[{"name":"Action"}],"externalIds":{"imdbId":"tt0133093"}}),
             ContentScope::General,
         )
         .unwrap();
@@ -275,7 +279,7 @@ async fn standard_libraries_create_disk_layout_and_place_uploads_automatically()
             let stale = chunk(0, half).await.unwrap();
             assert_eq!(stale.status(), 409);
             let stale: Value = stale.json().await.unwrap();
-            assert_eq!(stale["error"], "upload_offset_mismatch");
+            assert_eq!(stale["reason"], "upload_offset_mismatch");
             let done: Value = chunk(half, bytes.len()).await.unwrap().json().await.unwrap();
             assert_eq!(done["state"], "queued");
             run_kind(state, "upload_import").await;
@@ -293,17 +297,17 @@ async fn standard_libraries_create_disk_layout_and_place_uploads_automatically()
         let finished = upload(
             "The.Matrix.1999.1080p.BluRay.x264-GRP.mkv",
             incoming.join("matrix.mkv"),
-            json!({"type":"title","kind":"movie","tmdb_id":"603","protected":false}),
+            json!({"type":"title","kind":"movie","tmdbId":"603","protected":false}),
         )
         .await;
         assert_eq!(finished["state"], "imported", "{finished}");
-        assert!(finished["item_id"].is_string());
+        assert!(finished["itemId"].is_string());
         assert_eq!(
             files(&root.join("Movies").join("TV")).await,
             ["The Matrix (1999) [tmdbid=603] [imdbid=tt0133093]/The Matrix (1999) [tmdbid=603] [imdbid=tt0133093] - Bluray-1080p - x264-GRP.mkv"]
         );
         let movie: Uuid = sqlx::query_scalar("SELECT m.movie_id FROM movie_items m WHERE m.item_id=$1::uuid")
-            .bind(finished["item_id"].as_str().unwrap())
+            .bind(finished["itemId"].as_str().unwrap())
             .fetch_one(&state.db)
             .await
             .unwrap();
@@ -311,7 +315,7 @@ async fn standard_libraries_create_disk_layout_and_place_uploads_automatically()
         let version = upload(
             "Open Matte.mkv",
             incoming.join("open-matte.mkv"),
-            json!({"type":"movie","movie_id":movie}),
+            json!({"type":"movie","movieId":movie}),
         )
         .await;
         assert_eq!(version["state"], "imported", "{version}");
@@ -342,7 +346,7 @@ async fn standard_libraries_create_disk_layout_and_place_uploads_automatically()
             call(
                 Method::POST,
                 "/integrations".into(),
-                json!({"kind":"newznab","name":"Indexer","base_url":"http://127.0.0.1:9","secret":"key"}),
+                json!({"kind":"newznab","name":"Indexer","baseUrl":"http://127.0.0.1:9","secret":"key"}),
             )
             .await
             .unwrap()
@@ -352,7 +356,7 @@ async fn standard_libraries_create_disk_layout_and_place_uploads_automatically()
         let saved = call(
             Method::PUT,
             format!("/requests/{request}/search-monitor"),
-            json!({"generation":null,"enabled":true,"interval_seconds":3600,"next_search_at":chrono::Utc::now()+chrono::Duration::hours(1),"automatic":true}),
+            json!({"generation":null,"enabled":true,"intervalSeconds":3600,"nextSearchAt":chrono::Utc::now()+chrono::Duration::hours(1),"automatic":true}),
         )
         .await
         .unwrap();
@@ -363,8 +367,8 @@ async fn standard_libraries_create_disk_layout_and_place_uploads_automatically()
             .json()
             .await
             .unwrap();
-        assert_eq!(detail["request"]["automatic_acquisition"], true);
-        assert_eq!(detail["request"]["activity"]["target_library"], "Media");
+        assert_eq!(detail["request"]["automaticAcquisition"], true);
+        assert_eq!(detail["request"]["activity"]["targetLibrary"], "Media");
     })
     .catch_unwind()
     .await;

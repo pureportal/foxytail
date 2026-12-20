@@ -29,6 +29,7 @@ impl Browser {
             .request(method, format!("{}{path}", self.origin))
             .header("Cookie", &self.cookie)
             .header("X-CSRF-Token", &self.csrf)
+            .header("Origin", &self.origin)
             .json(&body)
             .send()
             .await
@@ -124,17 +125,17 @@ async fn complete_live_workflows() {
     .unwrap();
     let server_state = state.clone();
     let server = tokio::spawn(async move {
-        axum::serve(listener, media_server::router(server_state))
+        axum::serve(listener, media_server::router(server_state).unwrap())
             .await
             .unwrap()
     });
     let outcome = std::panic::AssertUnwindSafe(async {
     let admin = Browser::login(&state, &origin, "admin").await;
     let locked_identity = admin
-        .json(Method::GET, "/api/v1/auth/me", Value::Null)
+        .json(Method::GET, "/api/v1/me", Value::Null)
         .await;
     assert_eq!(locked_identity["unlocked"], false);
-    assert!(locked_identity["unlocked_until"].is_null());
+    assert!(locked_identity["unlockedUntil"].is_null());
     assert_eq!(
         Client::new()
             .get(format!("{origin}/health/ready"))
@@ -214,7 +215,7 @@ async fn complete_live_workflows() {
     let private_job: Uuid = sqlx::query_scalar("SELECT j.id FROM jobs j JOIN libraries l ON l.id::text=j.payload->>'library_id' WHERE l.protected").fetch_one(&state.db).await.unwrap();
     assert!(
         !admin
-            .json(Method::GET, "/api/v1/jobs", Value::Null)
+            .json(Method::GET, "/api/v1/worker-jobs", Value::Null)
             .await
             .to_string()
             .contains(&private_job.to_string())
@@ -226,12 +227,12 @@ async fn complete_live_workflows() {
         .find(|v| v["kind"] == "movie")
         .unwrap();
     let movie_id = movie["id"].as_str().unwrap();
-    let caps = json!({"containers":["mp4","flac"],"video_codecs":["h264"],"audio_codecs":["aac","flac"],"hdr":false,"max_bitrate":0,"max_width":1920,"max_height":1080});
+    let caps = json!({"containers":["mp4","flac"],"videoCodecs":["h264"],"audioCodecs":["aac","flac"],"hdr":false,"maxBitrate":0,"maxWidth":1920,"maxHeight":1080});
     let playback = admin
         .json(
             Method::POST,
-            "/api/v1/playback/sessions",
-            json!({"item_id":movie_id,"capabilities":caps}),
+            "/api/v1/playback-sessions",
+            json!({"itemId":movie_id,"capabilities":caps}),
         )
         .await;
     assert_eq!(playback["plan"]["mode"], "direct");
@@ -239,14 +240,14 @@ async fn complete_live_workflows() {
         .json(
             Method::POST,
             &format!(
-                "/api/v1/playback/sessions/{}/renew",
-                playback["session_id"].as_str().unwrap()
+                "/api/v1/playback-sessions/{}/renew",
+                playback["sessionId"].as_str().unwrap()
             ),
             Value::Null,
         )
         .await;
-    assert!(renewed["expires_at"].as_str().unwrap() > playback["expires_at"].as_str().unwrap());
-    let url = playback["media_url"].as_str().unwrap();
+    assert!(renewed["expiresAt"].as_str().unwrap() > playback["expiresAt"].as_str().unwrap());
+    let url = playback["mediaUrl"].as_str().unwrap();
     let original = Client::new().get(url).send().await.unwrap();
     assert_eq!(original.status(), 200);
     let etag = original.headers()["etag"].clone();
@@ -262,13 +263,13 @@ async fn complete_live_workflows() {
     let remux = admin
         .json(
             Method::POST,
-            "/api/v1/playback/sessions",
-            json!({"item_id":movie_id,"capabilities":remux_caps}),
+            "/api/v1/playback-sessions",
+            json!({"itemId":movie_id,"capabilities":remux_caps}),
         )
         .await;
     assert_eq!(remux["plan"]["mode"], "remux");
     assert!(jobs::run_one(&state, jobs::Workload::Playback).await.unwrap());
-    let remux_url = reqwest::Url::parse(remux["media_url"].as_str().unwrap()).unwrap();
+    let remux_url = reqwest::Url::parse(remux["mediaUrl"].as_str().unwrap()).unwrap();
     let manifest_response = Client::new().get(remux_url.clone()).send().await.unwrap();
     assert_eq!(manifest_response.status(), 200);
     let manifest = manifest_response.text().await.unwrap();
@@ -305,8 +306,8 @@ async fn complete_live_workflows() {
         .call(
             Method::DELETE,
             &format!(
-                "/api/v1/playback/sessions/{}",
-                remux["session_id"].as_str().unwrap()
+                "/api/v1/playback-sessions/{}",
+                remux["sessionId"].as_str().unwrap()
             ),
             Value::Null,
         )
@@ -321,19 +322,19 @@ async fn complete_live_workflows() {
         404
     );
     let mut limited_caps = caps.clone();
-    limited_caps["max_width"] = json!(160);
-    limited_caps["max_height"] = json!(90);
-    limited_caps["max_bitrate"] = json!(500_000);
+    limited_caps["maxWidth"] = json!(160);
+    limited_caps["maxHeight"] = json!(90);
+    limited_caps["maxBitrate"] = json!(500_000);
     let converted = admin
         .json(
             Method::POST,
-            "/api/v1/playback/sessions",
-            json!({"item_id":movie_id,"capabilities":limited_caps}),
+            "/api/v1/playback-sessions",
+            json!({"itemId":movie_id,"capabilities":limited_caps}),
         )
         .await;
     assert_eq!(converted["plan"]["mode"], "video-transcode");
     assert!(jobs::run_one(&state, jobs::Workload::Playback).await.unwrap());
-    let (artifact,generation):(Uuid,Uuid)=sqlx::query_as("SELECT a.id,a.generation FROM playback_artifacts a JOIN playback_sessions p ON p.artifact_id=a.id WHERE p.id=$1").bind(converted["session_id"].as_str().unwrap().parse::<Uuid>().unwrap()).fetch_one(&state.db).await.unwrap();
+    let (artifact,generation):(Uuid,Uuid)=sqlx::query_as("SELECT a.id,a.generation FROM playback_artifacts a JOIN playback_sessions p ON p.artifact_id=a.id WHERE p.id=$1").bind(converted["sessionId"].as_str().unwrap().parse::<Uuid>().unwrap()).fetch_one(&state.db).await.unwrap();
     let converted_path = directory
         .path()
         .join("cache")
@@ -400,8 +401,8 @@ async fn complete_live_workflows() {
         200
     );
     let progress_path = format!(
-        "/api/v1/playback/sessions/{}/progress",
-        playback["session_id"].as_str().unwrap()
+        "/api/v1/playback-sessions/{}/progress",
+        playback["sessionId"].as_str().unwrap()
     );
     let progress = admin
         .json(
@@ -446,7 +447,7 @@ async fn complete_live_workflows() {
         admin
             .call(
                 Method::PUT,
-                "/api/v1/protected/pin",
+                "/api/v1/settings/protected-pin",
                 json!({"pin":"12345678"})
             )
             .await
@@ -457,7 +458,7 @@ async fn complete_live_workflows() {
         admin
             .call(
                 Method::POST,
-                "/api/v1/protected/unlock",
+                "/api/v1/protected-libraries/unlock",
                 json!({"pin":"wrong"})
             )
             .await
@@ -467,24 +468,24 @@ async fn complete_live_workflows() {
     admin
         .json(
             Method::POST,
-            "/api/v1/protected/unlock",
+            "/api/v1/protected-libraries/unlock",
             json!({"pin":"12345678"}),
         )
         .await;
     let all = admin.json(Method::GET, "/api/v1/items", Value::Null).await;
     let unlocked_identity = admin
-        .json(Method::GET, "/api/v1/auth/me", Value::Null)
+        .json(Method::GET, "/api/v1/me", Value::Null)
         .await;
     let expires_at =
-        chrono::DateTime::parse_from_rfc3339(unlocked_identity["unlocked_until"].as_str().unwrap())
+        chrono::DateTime::parse_from_rfc3339(unlocked_identity["unlockedUntil"].as_str().unwrap())
             .unwrap();
-    let server_time = chrono::DateTime::parse_from_rfc3339(unlocked_identity["server_time"].as_str().unwrap()).unwrap();
+    let server_time = chrono::DateTime::parse_from_rfc3339(unlocked_identity["serverTime"].as_str().unwrap()).unwrap();
     assert!(expires_at > server_time);
     assert!(expires_at <= server_time + chrono::Duration::minutes(15));
     assert_eq!(all["items"].as_array().unwrap().len(), 3);
     assert!(
         admin
-            .json(Method::GET, "/api/v1/jobs", Value::Null)
+            .json(Method::GET, "/api/v1/worker-jobs", Value::Null)
             .await
             .to_string()
             .contains(&private_job.to_string())
@@ -500,11 +501,11 @@ async fn complete_live_workflows() {
     let private_play = admin
         .json(
             Method::POST,
-            "/api/v1/playback/sessions",
-            json!({"item_id":private_id,"capabilities":caps}),
+            "/api/v1/playback-sessions",
+            json!({"itemId":private_id,"capabilities":caps}),
         )
         .await;
-    let private_url = private_play["media_url"].as_str().unwrap();
+    let private_url = private_play["mediaUrl"].as_str().unwrap();
     assert_eq!(
         Client::new()
             .head(private_url)
@@ -515,15 +516,15 @@ async fn complete_live_workflows() {
         200
     );
     sqlx::query("UPDATE sessions SET unlocked_until=now()-interval '1 second' WHERE id=$1")
-        .bind(Uuid::parse_str(unlocked_identity["session_id"].as_str().unwrap()).unwrap())
+        .bind(Uuid::parse_str(unlocked_identity["sessionId"].as_str().unwrap()).unwrap())
         .execute(&state.db)
         .await
         .unwrap();
     let expired_identity = admin
-        .json(Method::GET, "/api/v1/auth/me", Value::Null)
+        .json(Method::GET, "/api/v1/me", Value::Null)
         .await;
     assert_eq!(expired_identity["unlocked"], false);
-    assert!(expired_identity["unlocked_until"].is_null());
+    assert!(expired_identity["unlockedUntil"].is_null());
     assert_eq!(
         Client::new()
             .head(private_url)
@@ -535,7 +536,7 @@ async fn complete_live_workflows() {
     );
     assert_eq!(
         admin
-            .call(Method::POST, "/api/v1/protected/lock", Value::Null)
+            .call(Method::POST, "/api/v1/protected-libraries/lock", Value::Null)
             .await
             .status(),
         204
@@ -555,8 +556,8 @@ async fn complete_live_workflows() {
             .call(
                 Method::POST,
                 &format!(
-                    "/api/v1/playback/sessions/{}/renew",
-                    private_play["session_id"].as_str().unwrap()
+                    "/api/v1/playback-sessions/{}/renew",
+                    private_play["sessionId"].as_str().unwrap()
                 ),
                 Value::Null
             )
@@ -603,7 +604,7 @@ async fn complete_live_workflows() {
         viewer
             .call(
                 Method::POST,
-                "/api/v1/protected/unlock",
+                "/api/v1/protected-libraries/unlock",
                 json!({"pin":"12345678"})
             )
             .await
@@ -633,8 +634,8 @@ async fn complete_live_workflows() {
     admin
         .json(
             Method::POST,
-            "/api/v1/auth/device/approve",
-            json!({"user_code":challenge["user_code"]}),
+            "/api/v1/device-pairings/approve",
+            json!({"userCode":challenge["user_code"]}),
         )
         .await;
     let approved: Value = poll(&challenge["device_code"])
@@ -651,7 +652,7 @@ async fn complete_live_workflows() {
     );
     let token = approved["access_token"].as_str().unwrap();
     let device: Value = Client::new()
-        .get(format!("{origin}/api/v1/auth/me"))
+        .get(format!("{origin}/api/v1/me"))
         .bearer_auth(token)
         .send()
         .await
@@ -662,7 +663,7 @@ async fn complete_live_workflows() {
     assert_eq!(device["admin"], false);
     assert_eq!(
         Client::new()
-            .put(format!("{origin}/api/v1/protected/pin"))
+            .put(format!("{origin}/api/v1/settings/protected-pin"))
             .bearer_auth(token)
             .json(&json!({"pin":"87654321"}))
             .send()
@@ -692,9 +693,9 @@ async fn complete_live_workflows() {
         .unwrap();
     assert_eq!(
         Client::new()
-            .post(format!("{origin}/api/v1/auth/device/approve"))
+            .post(format!("{origin}/api/v1/device-pairings/approve"))
             .bearer_auth(token)
-            .json(&json!({"user_code":pending["user_code"]}))
+            .json(&json!({"userCode":pending["user_code"]}))
             .send()
             .await
             .unwrap()
@@ -713,7 +714,7 @@ async fn complete_live_workflows() {
         admin
             .call(
                 Method::DELETE,
-                &format!("/api/v1/devices/{}", device["session_id"].as_str().unwrap()),
+                &format!("/api/v1/devices/{}", device["sessionId"].as_str().unwrap()),
                 Value::Null
             )
             .await
@@ -741,7 +742,7 @@ async fn complete_live_workflows() {
     let playlist = admin
         .json(
             Method::POST,
-            "/api/v1/music/playlists",
+            "/api/v1/playlists",
             json!({"name":"Test playlist","definition":{"kind":"manual","items":[track_id]}}),
         )
         .await;
@@ -750,7 +751,7 @@ async fn complete_live_workflows() {
             admin
                 .call(
                     Method::POST,
-                    "/api/v1/music/playlists",
+                    "/api/v1/playlists",
                     json!({"name":"Invalid playlist", "definition":{"kind":"manual","items":ids}})
                 )
                 .await
@@ -762,15 +763,15 @@ async fn complete_live_workflows() {
         admin
             .call(
                 Method::PUT,
-                "/api/v1/music/queue",
-                json!({"items":[movie_id],"position":0,"repeat_mode":"off","shuffle":false,"revision":0})
+                "/api/v1/music-queues/current",
+                json!({"items":[movie_id],"position":0,"repeatMode":"off","shuffle":false,"revision":0})
             )
             .await
             .status(),
         400
     );
     let playlist_path = format!(
-        "/api/v1/music/playlists/{}",
+        "/api/v1/playlists/{}",
         playlist["id"].as_str().unwrap()
     );
     assert_eq!(
@@ -788,41 +789,41 @@ async fn complete_live_workflows() {
         1
     );
     let incoming = directory.path().join("incoming");
-    let viewer_identity = viewer.json(Method::GET, "/api/v1/auth/me", Value::Null).await;
-    let music_library = all["items"].as_array().unwrap().iter().find(|item| item["kind"] == "music").unwrap()["library_id"].as_str().unwrap();
+    let viewer_identity = viewer.json(Method::GET, "/api/v1/me", Value::Null).await;
+    let music_library = all["items"].as_array().unwrap().iter().find(|item| item["kind"] == "music").unwrap()["libraryId"].as_str().unwrap();
     let grant_path = format!("/api/v1/libraries/{music_library}/grants");
     for allow in [true, false] {
-        assert_eq!(admin.call(Method::PUT, &grant_path, json!({"profile_id":viewer_identity["profile_id"],"allow":allow})).await.status(), 204);
+        assert_eq!(admin.call(Method::PUT, &grant_path, json!({"profileId":viewer_identity["profileId"],"allow":allow})).await.status(), 204);
         if allow {
-            assert_eq!(viewer.call(Method::PUT, "/api/v1/music/queue", json!({"items":[track_id],"position":0,"repeat_mode":"all","shuffle":true,"revision":0})).await.status(), 200);
-            let queue = viewer.json(Method::GET, "/api/v1/music/queue", Value::Null).await;
+            assert_eq!(viewer.call(Method::PUT, "/api/v1/music-queues/current", json!({"items":[track_id],"position":0,"repeatMode":"all","shuffle":true,"revision":0})).await.status(), 200);
+            let queue = viewer.json(Method::GET, "/api/v1/music-queues/current", Value::Null).await;
             assert_eq!(queue["items"], json!([track_id]));
-            assert_eq!(queue["repeat_mode"], "all");
+            assert_eq!(queue["repeatMode"], "all");
             assert_eq!(queue["shuffle"], true);
-            let rejected=viewer.call(Method::PUT,"/api/v1/music/queue",json!({"items":[],"position":0,"repeat_mode":"off","shuffle":false,"revision":0})).await;assert_eq!(rejected.status(),409);
-            let navigation=viewer.json(Method::POST,"/api/v1/music/queue/navigate",json!({"revision":queue["revision"],"action":{"type":"advance","direction":1,"ended":true}})).await;
-            assert_eq!(navigation["item_id"],track_id);assert_eq!(navigation["queue"]["revision"],2);
-            let scoped=viewer.client.get(format!("{}/api/v1/music/queue",viewer.origin)).header("Cookie",&viewer.cookie).header("X-Foxytail-Profile",Uuid::new_v4().to_string()).send().await.unwrap();assert_eq!(scoped.status(),409);
+            let rejected=viewer.call(Method::PUT,"/api/v1/music-queues/current",json!({"items":[],"position":0,"repeatMode":"off","shuffle":false,"revision":0})).await;assert_eq!(rejected.status(),409);
+            let navigation=viewer.json(Method::POST,"/api/v1/music-queues/navigate",json!({"revision":queue["revision"],"action":{"type":"advance","direction":1,"ended":true}})).await;
+            assert_eq!(navigation["itemId"],track_id);assert_eq!(navigation["queue"]["revision"],2);
+            let scoped=viewer.client.get(format!("{}/api/v1/music-queues/current",viewer.origin)).header("Cookie",&viewer.cookie).header("X-Foxytail-Profile",Uuid::new_v4().to_string()).send().await.unwrap();assert_eq!(scoped.status(),409);
             let revision=navigation["queue"]["revision"].clone();
-            let first=viewer.call(Method::PUT,"/api/v1/music/queue",json!({"items":[track_id],"position":0,"repeat_mode":"off","shuffle":false,"revision":revision}));
-            let second=viewer.call(Method::POST,"/api/v1/music/queue/navigate",json!({"revision":revision,"action":{"type":"repeat","mode":"one"}}));
+            let first=viewer.call(Method::PUT,"/api/v1/music-queues/current",json!({"items":[track_id],"position":0,"repeatMode":"off","shuffle":false,"revision":revision}));
+            let second=viewer.call(Method::POST,"/api/v1/music-queues/navigate",json!({"revision":revision,"action":{"type":"repeat","mode":"one"}}));
             let (first,second)=tokio::join!(first,second);let mut statuses=[first.status().as_u16(),second.status().as_u16()];statuses.sort();assert_eq!(statuses,[200,409]);
-            let music=viewer.json(Method::POST,"/api/v1/playback/sessions",json!({"item_id":track_id,"capabilities":caps,"music_only":true})).await;
-            let music_session=music["session_id"].as_str().unwrap();
-            assert_eq!(viewer.call(Method::POST,"/api/v1/playback/sessions",json!({"item_id":movie_id,"capabilities":caps,"music_only":true})).await.status(),404);
+            let music=viewer.json(Method::POST,"/api/v1/playback-sessions",json!({"itemId":track_id,"capabilities":caps,"musicOnly":true})).await;
+            let music_session=music["sessionId"].as_str().unwrap();
+            assert_eq!(viewer.call(Method::POST,"/api/v1/playback-sessions",json!({"itemId":movie_id,"capabilities":caps,"musicOnly":true})).await.status(),404);
             sqlx::query("UPDATE libraries SET protected=true WHERE id=$1").bind(music_library.parse::<Uuid>().unwrap()).execute(&state.db).await.unwrap();
-            assert_eq!(viewer.client.get(music["media_url"].as_str().unwrap()).send().await.unwrap().status(),404);
-            assert_eq!(viewer.call(Method::POST,&format!("/api/v1/playback/sessions/{music_session}/renew"),Value::Null).await.status(),404);
+            assert_eq!(viewer.client.get(music["mediaUrl"].as_str().unwrap()).send().await.unwrap().status(),404);
+            assert_eq!(viewer.call(Method::POST,&format!("/api/v1/playback-sessions/{music_session}/renew"),Value::Null).await.status(),404);
             sqlx::query("UPDATE libraries SET protected=false WHERE id=$1").bind(music_library.parse::<Uuid>().unwrap()).execute(&state.db).await.unwrap();
-            assert_eq!(viewer.call(Method::DELETE,&format!("/api/v1/playback/sessions/{music_session}"),Value::Null).await.status(),204);
+            assert_eq!(viewer.call(Method::DELETE,&format!("/api/v1/playback-sessions/{music_session}"),Value::Null).await.status(),204);
 
         } else {
-            let queue = viewer.json(Method::GET, "/api/v1/music/queue", Value::Null).await;
+            let queue = viewer.json(Method::GET, "/api/v1/music-queues/current", Value::Null).await;
             assert_eq!(queue["items"], json!([]));
             assert_eq!(queue["position"], 0);
         }
     }
-    assert_eq!(viewer.call(Method::PUT, "/api/v1/music/queue", json!({"items":[],"position":1,"repeat_mode":"off","shuffle":false,"revision":0})).await.status(), 400);
+    assert_eq!(viewer.call(Method::PUT, "/api/v1/music-queues/current", json!({"items":[],"position":1,"repeatMode":"off","shuffle":false,"revision":0})).await.status(), 400);
     let managed = directory.path().join("managed");
     tokio::fs::create_dir(&incoming).await.unwrap();
     tokio::fs::create_dir(&managed).await.unwrap();
@@ -850,7 +851,7 @@ async fn complete_live_workflows() {
         .json(
             Method::POST,
             "/api/v1/imports",
-            json!({"library_id":managed_library["id"],"source":downloaded}),
+            json!({"libraryId":managed_library["id"],"source":downloaded}),
         )
         .await;
     assert!(job_dispatch::run_next(&state).await.unwrap());
@@ -873,12 +874,12 @@ async fn complete_live_workflows() {
     let audio_convert = admin
         .json(
             Method::POST,
-            "/api/v1/playback/sessions",
-            json!({"item_id":imported["items"][0]["id"],"capabilities":caps}),
+            "/api/v1/playback-sessions",
+            json!({"itemId":imported["items"][0]["id"],"capabilities":caps}),
         )
         .await;
     assert_eq!(audio_convert["plan"]["mode"], "audio-transcode");
-    assert_eq!(audio_convert["plan"]["video_codec"], "h264");
+    assert_eq!(audio_convert["plan"]["videoCodec"], "h264");
     assert!(jobs::run_one(&state, jobs::Workload::Playback).await.unwrap());
     let old_count: i64 = sqlx::query_scalar("SELECT count(*) FROM items")
         .fetch_one(&state.db)
@@ -904,7 +905,7 @@ async fn complete_live_workflows() {
     let queued = jobs::enqueue(
         &state,
         "scan",
-        json!({"library_id":managed_library["id"]}),
+        json!({"libraryId":managed_library["id"]}),
         "capacity-regression".into(),
     )
     .await
@@ -952,13 +953,13 @@ async fn complete_live_workflows() {
         )
         .await;
     let child = Browser::login(&state, &origin, "kids").await;
-    let identity = child.json(Method::GET, "/api/v1/auth/me", Value::Null).await;
+    let identity = child.json(Method::GET, "/api/v1/me", Value::Null).await;
     assert_eq!(identity["admin"], false);
     assert_eq!(identity["child"], true);
     assert_eq!(identity["unlocked"], false);
     assert_eq!(
         child
-            .call(Method::GET, "/api/v1/discover?kind=movie", Value::Null)
+            .call(Method::GET, "/api/v1/featured-titles?kind=movie", Value::Null)
             .await
             .status(),
         403

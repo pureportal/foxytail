@@ -1,5 +1,5 @@
 import type { RequestPolicyProfile } from "@foxytail/contracts";
-import { requests_policy_profiles, type Api } from "@foxytail/sdk";
+import { list_profiles, type Api } from "@foxytail/sdk";
 
 interface Snapshot {
   items: RequestPolicyProfile[];
@@ -12,9 +12,9 @@ interface Snapshot {
 }
 
 export function requestPolicyProfileLabel(profile: RequestPolicyProfile): string {
-  return profile.name === profile.account_name
+  return profile.name === profile.accountName
     ? profile.name
-    : `${profile.account_name} / ${profile.name}`;
+    : `${profile.accountName} / ${profile.name}`;
 }
 
 export class RequestPolicyProfiles {
@@ -80,7 +80,7 @@ export class RequestPolicyProfiles {
     const generation = ++this.generation;
     this.publish({ loading: true });
     try {
-      const page = await requests_policy_profiles(this.api, {
+      const page = await list_profiles(this.api, {
         query,
         cursor: pages.at(-1),
         limit: 50,
@@ -90,7 +90,7 @@ export class RequestPolicyProfiles {
       this.publish({
         items: page.items,
         query,
-        nextCursor: page.next_cursor ?? null,
+        nextCursor: page.nextCursor ?? null,
         hasPrevious: pages.length > 1,
       });
     } catch (error) {

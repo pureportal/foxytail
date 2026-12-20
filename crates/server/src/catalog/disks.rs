@@ -10,12 +10,14 @@ use axum::{
     http::HeaderMap,
     http::StatusCode,
 };
+use pureportal_api::cursor::Page;
 use serde::{Deserialize, Serialize};
 use std::path::{Component, Path, PathBuf};
 
 const SEARCH_DEPTH: usize = 2;
 
 #[derive(Serialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct StorageDisk {
     pub path: String,
     pub name: String,
@@ -141,50 +143,79 @@ pub(crate) async fn folder_on(state: &AppState, disk: &str, folder: &str) -> Api
     Ok(path)
 }
 
-#[utoipa::path(get, path = "/api/v1/storage/disks", operation_id = "storage_disks", tag = "catalog", responses((status = 200, body = Vec<StorageDisk>), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [])))]
+#[utoipa::path(
+    get,
+    path = "/disks",
+    operation_id = "list_disks",
+    tag = "disks",
+    summary = "List disks",
+    description = "Lists the server's disks with their size and free space. Administrators only.",
+    params(crate::api::Pagination),
+    responses((status = 200, description = "OK", body = Page<crate::catalog::disks::StorageDisk>)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "server", "synonyms": ["storage", "free space", "drives"]})))
+)]
 pub async fn inspect(
     State(state): State<AppState>,
     headers: HeaderMap,
-) -> ApiResult<Json<Vec<StorageDisk>>> {
+    Query(page): Query<crate::api::Pagination>,
+) -> ApiResult<Json<Page<StorageDisk>>> {
     auth::authenticate(&state, &headers)
         .await?
         .require_settings()?;
-    Ok(Json(list(&state).await?))
+    Ok(Json(
+        page.apply(list(&state).await?, |disk| disk.path.clone())?,
+    ))
 }
 
 #[derive(Deserialize, utoipa::IntoParams)]
-#[into_params(parameter_in = Query)]
+#[into_params(rename_all = "camelCase", parameter_in = Query)]
 pub struct FolderQuery {
+    #[param(max_length = 255)]
     disk: String,
     #[serde(default)]
+    #[param(max_length = 4096)]
     path: String,
 }
 
-#[utoipa::path(get, path = "/api/v1/storage/disks/folders", operation_id = "storage_disk_folders", tag = "catalog", params(FolderQuery), responses((status = 200, body = Vec<String>), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [])))]
+#[utoipa::path(
+    get,
+    path = "/disks/folders",
+    operation_id = "list_disk_folders",
+    tag = "disks",
+    summary = "List folders on a disk",
+    description = "Lists the sub-folders of a folder on the server's disks, to pick library folders. Administrators only.",
+    params(FolderQuery, crate::api::Pagination),
+    responses((status = 200, description = "OK", body = Page<String>)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "server", "synonyms": ["browse", "directories"]})))
+)]
 pub async fn folders(
     State(state): State<AppState>,
     headers: HeaderMap,
     Query(query): Query<FolderQuery>,
-) -> ApiResult<Json<Vec<String>>> {
+    Query(page): Query<crate::api::Pagination>,
+) -> ApiResult<Json<Page<String>>> {
     auth::authenticate(&state, &headers)
         .await?
         .require_settings()?;
     let path = path_on(&state, &query.disk, &query.path).await?;
     let reserved = reserved(&state);
     Ok(Json(
-        children(&path)
-            .await
-            .into_iter()
-            .filter(|child| {
-                !reserved
-                    .iter()
-                    .any(|reserved| roots::overlaps(child, reserved))
-            })
-            .filter_map(|child| {
-                child
-                    .file_name()
-                    .map(|name| name.to_string_lossy().into_owned())
-            })
-            .collect(),
+        page.apply(
+            children(&path)
+                .await
+                .into_iter()
+                .filter(|child| {
+                    !reserved
+                        .iter()
+                        .any(|reserved| roots::overlaps(child, reserved))
+                })
+                .filter_map(|child| {
+                    child
+                        .file_name()
+                        .map(|name| name.to_string_lossy().into_owned())
+                })
+                .collect(),
+            |folder| folder.clone(),
+        )?,
     ))
 }

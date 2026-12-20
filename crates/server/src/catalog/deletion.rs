@@ -17,7 +17,17 @@ struct Member {
     parent_id: Option<Uuid>,
 }
 
-#[utoipa::path(delete, path = "/api/v1/libraries/{id}", operation_id = "catalog_delete_library", tag = "catalog", params(("id" = Uuid, Path)), responses((status = 204), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [], "csrf" = [])))]
+#[utoipa::path(
+    delete,
+    path = "/libraries/{id}",
+    operation_id = "delete_library",
+    tag = "libraries",
+    summary = "Delete a library",
+    description = "Removes a library and its catalogue entries from the server. The media files on disk stay. Administrators with approved settings access only.",
+    params(("id" = Uuid, Path)),
+    responses((status = 204, description = "No Content")),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "server", "synonyms": ["remove library"], "confirm": true})))
+)]
 pub async fn delete(
     State(state): State<AppState>,
     headers: HeaderMap,

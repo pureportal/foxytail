@@ -97,7 +97,15 @@ async fn start(fixture: &Fixture, operation: &str) -> Uuid {
         Duration::from_secs(3),
         fixture.call(
             Method::POST,
-            &format!("/api/v1/integrations/{}/{operation}", fixture.integration),
+            &format!(
+                "/api/v1/integrations/{}/{}",
+                fixture.integration,
+                if operation == "capabilities" {
+                    "check-capabilities"
+                } else {
+                    operation
+                }
+            ),
             Value::Null,
             &fixture.token,
         ),
@@ -120,32 +128,32 @@ async fn diagnostics_are_queued_redacted_cancellable_and_session_scoped() {
         let _server=serve(&fixture,"sabnzbd",boundary.clone()).await;
         boundary.hold.store(true,Ordering::SeqCst);
         let cancelled=start(&fixture,"test").await;
-        assert_eq!(fixture.operation(cancelled).await["state"],"queued");
+        assert_eq!(fixture.operation(cancelled).await["status"],"working");
         assert_eq!(boundary.calls.load(Ordering::SeqCst),0);
         for token in [&fixture.second,&fixture.viewer] {
-            assert_eq!(fixture.call(Method::GET,&format!("/api/v1/provider-operations/{cancelled}"),Value::Null,token).await.status(),404);
+            assert_eq!(fixture.call(Method::GET,&format!("/api/v1/jobs/{cancelled}"),Value::Null,token).await.status(),404);
         }
         assert_eq!(fixture.call(Method::POST,&format!("/api/v1/integrations/{}/test",fixture.integration),Value::Null,&fixture.viewer).await.status(),403);
-        assert_eq!(fixture.call(Method::POST,&format!("/api/v1/integrations/{}/capabilities",fixture.integration),Value::Null,&fixture.token).await.status(),400);
+        assert_eq!(fixture.call(Method::POST,&format!("/api/v1/integrations/{}/check-capabilities",fixture.integration),Value::Null,&fixture.token).await.status(),400);
         let worker=fixture.worker();
         tokio::time::timeout(Duration::from_secs(5),boundary.started.notified()).await.unwrap();
-        assert_eq!(fixture.call(Method::DELETE,&format!("/api/v1/provider-operations/{cancelled}"),Value::Null,&fixture.token).await.status(),204);
+        assert_eq!(fixture.call(Method::DELETE,&format!("/api/v1/jobs/{cancelled}"),Value::Null,&fixture.token).await.status(),204);
         assert!(tokio::time::timeout(Duration::from_secs(5),worker).await.unwrap().unwrap());
-        assert_eq!(fixture.operation(cancelled).await["state"],"cancelled");
+        assert_eq!(fixture.operation(cancelled).await["status"],"cancelled");
         boundary.hold.store(false,Ordering::SeqCst);
         boundary.resume.notify_waiters();
         let completed=start(&fixture,"test").await;
         assert!(fixture.worker().await.unwrap());
         let result=fixture.operation(completed).await;
-        assert_eq!(result["state"],"ready","{result}");
+        assert_eq!(result["status"],"completed","{result}");
         assert_eq!(result["result"],json!({"type":"diagnostic","diagnostic":{"provider":"sabnzbd","version":"5.1.3","categories":["movies","music"]}}));
         assert!(!result.to_string().contains("secret"));
         boundary.invalid.store(true,Ordering::SeqCst);
         let failed=start(&fixture,"test").await;
         assert!(fixture.worker().await.unwrap());
         let failed=fixture.operation(failed).await;
-        assert_eq!(failed["state"],"failed");
-        assert_eq!(failed["error_code"],"invalid_provider_response");
+        assert_eq!(failed["status"],"failed");
+        assert_eq!(failed["error"]["reason"],"invalid_provider_response");
         assert!(failed["result"].is_null());
         for action in ["administrator","revoked","disabled"] {
             boundary.hold.store(true,Ordering::SeqCst);
@@ -179,7 +187,10 @@ async fn queued_capabilities_reject_changed_configuration_and_do_not_poison_cach
             fixture
                 .call(
                     Method::GET,
-                    &format!("/api/v1/integrations/{}/capabilities", fixture.integration),
+                    &format!(
+                        "/api/v1/integrations/{}/check-capabilities",
+                        fixture.integration
+                    ),
                     Value::Null,
                     &fixture.token
                 )
@@ -188,10 +199,10 @@ async fn queued_capabilities_reject_changed_configuration_and_do_not_poison_cach
             405
         );
         let operation = start(&fixture, "capabilities").await;
-        assert_eq!(fixture.operation(operation).await["state"], "queued");
+        assert_eq!(fixture.operation(operation).await["status"], "working");
         assert!(fixture.worker().await.unwrap());
         let result = fixture.operation(operation).await;
-        assert_eq!(result["state"], "ready", "{result}");
+        assert_eq!(result["status"], "completed", "{result}");
         assert_eq!(result["result"]["type"], "capabilities");
         assert_eq!(
             result["result"]["capabilities"]["categories"][0]["name"],
@@ -209,8 +220,8 @@ async fn queued_capabilities_reject_changed_configuration_and_do_not_poison_cach
         let outage = start(&fixture, "test").await;
         assert!(fixture.worker().await.unwrap());
         let outage = fixture.operation(outage).await;
-        assert_eq!(outage["state"], "failed", "{outage}");
-        assert_eq!(outage["error_code"], "invalid_indexer_response");
+        assert_eq!(outage["status"], "failed", "{outage}");
+        assert_eq!(outage["error"]["reason"], "invalid_indexer_response");
         boundary.invalid.store(false, Ordering::SeqCst);
         sqlx::query("DELETE FROM indexer_capabilities")
             .execute(&fixture.state.db)
@@ -233,8 +244,8 @@ async fn queued_capabilities_reject_changed_configuration_and_do_not_poison_cach
         boundary.resume.notify_waiters();
         assert!(worker.await.unwrap());
         let result = fixture.operation(stale).await;
-        assert_eq!(result["state"], "failed");
-        assert_eq!(result["error_code"], "provider_configuration_changed");
+        assert_eq!(result["status"], "failed");
+        assert_eq!(result["error"]["reason"], "provider_configuration_changed");
         assert_eq!(
             sqlx::query_scalar::<_, i64>("SELECT count(*) FROM indexer_capabilities")
                 .fetch_one(&fixture.state.db)
@@ -244,7 +255,7 @@ async fn queued_capabilities_reject_changed_configuration_and_do_not_poison_cach
         );
         let fresh = start(&fixture, "capabilities").await;
         assert!(fixture.worker().await.unwrap());
-        assert_eq!(fixture.operation(fresh).await["state"], "ready");
+        assert_eq!(fixture.operation(fresh).await["status"], "completed");
         assert_eq!(boundary.calls.load(Ordering::SeqCst), 5);
     })
     .await;

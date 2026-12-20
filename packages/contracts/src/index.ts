@@ -1,6 +1,8 @@
-import type { components } from "./generated";
+import type { components, operations } from "./generated";
 
 export type { components, paths, operations } from "./generated";
+export type * from "./assistant";
+export type * from "./protocol";
 export type Identity = components["schemas"]["Identity"];
 export type EpisodeCoordinates = components["schemas"]["EpisodeCoordinates"];
 export type Library = components["schemas"]["Library"];
@@ -12,7 +14,6 @@ export type DiscoverItem = components["schemas"]["DiscoverItem"];
 export type DiscoverPage = components["schemas"]["DiscoverPage"];
 export type DiscoverGenre = components["schemas"]["DiscoverGenre"];
 export type DiscoverDetails = components["schemas"]["DiscoverDetails"];
-export type DiscoverImage = components["schemas"]["DiscoverImage"];
 export type Item = components["schemas"]["Item"];
 export type PlaylistSummary = components["schemas"]["PlaylistSummary"];
 export type PlaylistPage = components["schemas"]["PlaylistPage"];
@@ -31,9 +32,15 @@ export type CollectionEntryPage = components["schemas"]["CollectionEntryPage"];
 export type CollectionAction = components["schemas"]["CollectionAction"];
 export type WatchlistPage = components["schemas"]["WatchlistPage"];
 export type WatchlistTarget = components["schemas"]["WatchlistTarget"];
-export type WatchlistKind = components["schemas"]["WatchlistKind"];
-export type WatchlistSort = components["schemas"]["WatchlistSort"];
-export type ChoiceKind = components["schemas"]["ChoiceKind"];
+export type WatchlistKind = NonNullable<
+  NonNullable<operations["list_watchlist"]["parameters"]["query"]>["kind"]
+>;
+export type WatchlistSort = NonNullable<
+  NonNullable<operations["list_watchlist"]["parameters"]["query"]>["sort"]
+>;
+export type ChoiceKind = NonNullable<
+  operations["search_collection_choices"]["parameters"]["query"]
+>["kind"];
 export type Capabilities = components["schemas"]["Capabilities"];
 export type Decision = components["schemas"]["Decision"];
 export type Movie = components["schemas"]["Movie"];
@@ -43,11 +50,21 @@ export type FranchiseDetail = components["schemas"]["FranchiseDetail"];
 export type FranchisePart = components["schemas"]["FranchisePart"];
 export type MoviePage = components["schemas"]["MoviePage"];
 export type MovieFacets = components["schemas"]["MovieFacets"];
-export type MovieSort = components["schemas"]["MovieSort"];
-export type SortOrder = components["schemas"]["SortOrder"];
-export type CatalogSection = components["schemas"]["CatalogSection"];
-export type CatalogSort = components["schemas"]["CatalogSort"];
-export type WatchStatus = components["schemas"]["WatchStatus"];
+export type MovieSort = NonNullable<
+  NonNullable<operations["list_movies"]["parameters"]["query"]>["sort"]
+>;
+export type SortOrder = NonNullable<
+  NonNullable<operations["list_movies"]["parameters"]["query"]>["order"]
+>;
+export type CatalogSection = NonNullable<
+  NonNullable<operations["search_library"]["parameters"]["query"]>["section"]
+>;
+export type CatalogSort = NonNullable<
+  NonNullable<operations["search_library"]["parameters"]["query"]>["sort"]
+>;
+export type WatchStatus = NonNullable<
+  NonNullable<operations["list_movies"]["parameters"]["query"]>["status"]
+>;
 export type TitleCategory = components["schemas"]["TitleCategory"];
 export type MovieDetail = components["schemas"]["MovieDetail"];
 export type MovieEdition = components["schemas"]["MovieEdition"];
@@ -63,14 +80,13 @@ export type MovieMatch = components["schemas"]["MovieMatch"];
 export type Chapter = components["schemas"]["Chapter"];
 export type ExtraType = components["schemas"]["ExtraType"];
 export type PlaybackSession = components["schemas"]["PlaybackSession"];
-export type Lyrics = components["schemas"]["Lyrics"];
-export type LyricLine = components["schemas"]["LyricLine"];
 export type FileTracks = components["schemas"]["FileTracks"];
 export type Track = components["schemas"]["Track"];
 export type TitleDetails = components["schemas"]["TitleDetails"];
 export type Person = components["schemas"]["Person"];
 export type SidecarSubtitle = components["schemas"]["SidecarSubtitle"];
 export type MediaRequest = components["schemas"]["MediaRequest"];
+export type RequestState = components["schemas"]["RequestState"];
 export type RequestSummary = components["schemas"]["RequestSummary"];
 export type ReleasePage = components["schemas"]["ReleasePage"];
 export type ReleaseSearchSummary = components["schemas"]["ReleaseSearchSummary"];
@@ -85,7 +101,6 @@ export type ActiveStream = components["schemas"]["ActiveStream"];
 export type ActivityOverview = components["schemas"]["ActivityOverview"];
 export type ServerLoad = components["schemas"]["ServerLoad"];
 export type DeviceAuthorization = components["schemas"]["DeviceAuthorization"];
-export type DeviceTokens = components["schemas"]["DeviceTokens"];
 export type Integration = components["schemas"]["Integration"];
 export type Download = components["schemas"]["Download"];
 export type DownloadQueue = components["schemas"]["Downloads"];
@@ -97,7 +112,7 @@ export type MusicArtist = components["schemas"]["MusicArtist"];
 export type MusicEntityKind = components["schemas"]["MusicEntityKind"];
 export type MusicEntityMetadata = components["schemas"]["MusicEntityMetadata"];
 export type MusicEntityHistory = components["schemas"]["MusicEntityHistory"];
-export type MusicEntityHistoryPage = components["schemas"]["MusicEntityHistoryPage"];
+export type MusicEntityHistoryPage = components["schemas"]["Page_MusicEntityHistory"];
 export type MusicCredit = components["schemas"]["MusicCredit"];
 export type MusicRelease = components["schemas"]["MusicRelease"];
 export type MusicFacets = components["schemas"]["MusicFacets"];
@@ -110,7 +125,9 @@ export type TelevisionSeries = components["schemas"]["TelevisionSeries"];
 export type TelevisionSeriesDetail = components["schemas"]["TelevisionSeriesDetail"];
 export type TelevisionSeriesPage = components["schemas"]["TelevisionSeriesPage"];
 export type TelevisionFacets = components["schemas"]["TelevisionFacets"];
-export type SeriesSort = components["schemas"]["SeriesSort"];
+export type SeriesSort = NonNullable<
+  NonNullable<operations["list_series"]["parameters"]["query"]>["sort"]
+>;
 export type TelevisionEpisode = components["schemas"]["TelevisionEpisode"];
 export type TelevisionEpisodePage = components["schemas"]["TelevisionEpisodePage"];
 export type TelevisionNext = components["schemas"]["TelevisionNext"];
@@ -154,12 +171,11 @@ export type PlannedMove = components["schemas"]["PlannedMove"];
 
 export type ProviderSearchInput = components["schemas"]["ProviderSearchInput"];
 export type ProviderRequestInput = components["schemas"]["ProviderRequestInput"];
-export type ProviderOperation = components["schemas"]["ProviderOperation"];
+export type Job = components["schemas"]["Job"];
 export type SearchProvider = components["schemas"]["SearchProvider"];
 export type SearchHit = components["schemas"]["SearchHit"];
 export type SearchPage = components["schemas"]["SearchPage"];
 export type RequestScope = components["schemas"]["RequestScope"];
-export type RequestCreated = components["schemas"]["RequestCreated"];
 export type ImportReview = components["schemas"]["ImportReview"];
 export type OfflineDownload = components["schemas"]["OfflineDownload"];
 export type OfflineMetadata = components["schemas"]["OfflineMetadata"];
@@ -173,7 +189,9 @@ export type BookSeriesPage = components["schemas"]["BookSeriesPage"];
 export type BookFacets = components["schemas"]["BookFacets"];
 export type BookCategoryCount = components["schemas"]["BookCategoryCount"];
 export type BookCategory = components["schemas"]["BookCategory"];
-export type BookSort = components["schemas"]["BookSort"];
+export type BookSort = NonNullable<
+  NonNullable<operations["list_books"]["parameters"]["query"]>["sort"]
+>;
 export type BookReader = components["schemas"]["BookReader"];
 export type BookFile = components["schemas"]["BookFile"];
 export type BookDetail = components["schemas"]["BookDetail"];
@@ -196,7 +214,9 @@ export type YoutubeSearchResults = components["schemas"]["YoutubeSearchResults"]
 export type YoutubeAccount = components["schemas"]["YoutubeAccount"];
 export type YoutubeSetup = components["schemas"]["YoutubeSetup"];
 export type YoutubeRating = components["schemas"]["YoutubeRating"];
-export type YoutubeUploadKind = components["schemas"]["YoutubeUploadKind"];
+export type YoutubeUploadKind = NonNullable<
+  NonNullable<operations["get_youtube_channel_videos"]["parameters"]["query"]>["kind"]
+>;
 export type PlaybackLanguages = components["schemas"]["PlaybackLanguages"];
 export type LanguageDefaults = components["schemas"]["LanguageDefaults"];
 export type SubtitleMode = components["schemas"]["SubtitleMode"];

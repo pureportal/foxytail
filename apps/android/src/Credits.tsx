@@ -2,7 +2,7 @@ import { Text } from "./ThemedText";
 import { useTheme } from "./ThemeProvider";
 import { useEffect, useRef, useState } from "react";
 import { FlatList, Image, Linking, Pressable, View, Platform } from "react-native";
-import type { Api } from "@foxytail/sdk";
+import { allPages, list_metadata_credits, type Api } from "@foxytail/sdk";
 import type { components } from "@foxytail/contracts";
 import { providerCredits, message } from "@foxytail/features";
 import { ActionRow, Button, IconButton, useStyles } from "./controls";
@@ -54,9 +54,8 @@ export function Credits({
     setCredits([]);
     void run(async () => {
       try {
-        const rows = await api
-          .sessionClient()
-          .request<components["schemas"]["Manifest"][]>("/api/v1/metadata/credits");
+        const client = api.sessionClient();
+        const rows = await allPages((query) => list_metadata_credits(client, query));
         if (current === generation.current)
           setCredits(rows.filter((row) => providerCredits[row.provider]));
       } finally {

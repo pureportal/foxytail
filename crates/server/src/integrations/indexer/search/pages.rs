@@ -19,8 +19,10 @@ use serde_json::{Value, json};
 use uuid::Uuid;
 
 #[derive(Deserialize, Serialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 #[serde(deny_unknown_fields)]
 pub struct NextPage {
+    pub search_id: Uuid,
     pub offset: u32,
 }
 
@@ -90,16 +92,25 @@ pub(crate) async fn prepare_next(
     .await
 }
 
-#[utoipa::path(post,path="/api/v1/requests/{id}/release-search/{search_id}/next",operation_id="request_release_search_next",tag="acquisition",params(("id"=Uuid,Path),("search_id"=Uuid,Path)),request_body=NextPage,responses((status=202,body=crate::provider_operations::models::OperationStarted),(status="default",body=crate::api::models::Error)),security(("bearer"=[]),("cookie"=[],"csrf"=[])))]
+#[utoipa::path(
+    post,
+    path = "/requests/{id}/find-more-releases",
+    operation_id = "find_more_releases",
+    tag = "releases",
+    summary = "Search further for releases",
+    description = "Fetches the next page of indexer results for an earlier release search of a request. Returns a job.",
+    params(("id" = Uuid, Path, description = "Request ID")),
+    request_body=NextPage,
+    responses((status = 202, description = "Accepted", body = crate::provider_operations::models::Job)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "downloads", "openWorld": true})))
+)]
 pub async fn next(
     State(state): State<AppState>,
     headers: HeaderMap,
-    Path((request, search)): Path<(Uuid, Uuid)>,
+    Path(request): Path<Uuid>,
     Json(input): Json<NextPage>,
-) -> ApiResult<(
-    StatusCode,
-    Json<crate::provider_operations::models::OperationStarted>,
-)> {
+) -> ApiResult<crate::provider_operations::Accepted> {
+    let search = input.search_id;
     let identity = auth::authenticate(&state, &headers).await?;
     identity.require_admin()?;
     let mut tx = state.db.begin().await?;
@@ -126,8 +137,8 @@ pub async fn next(
     )
     .await?;
     tx.commit().await?;
-    Ok((
-        StatusCode::ACCEPTED,
-        Json(crate::provider_operations::models::OperationStarted { id: operation }),
+    Ok(crate::provider_operations::accepted(
+        operation,
+        "release_search_next",
     ))
 }

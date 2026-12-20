@@ -32,13 +32,13 @@ async function signIn(page: Page) {
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   expect((await signedIn).status()).toBe(200);
   await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
-  return (await (await page.request.get("/api/v1/auth/me")).json()).csrf as string;
+  return (await (await page.request.get("/api/v1/me")).json()).csrf as string;
 }
 
 async function unlockProtected(page: Page, csrf: string) {
   expect(
     (
-      await page.request.put("/api/v1/protected/pin", {
+      await page.request.put("/api/v1/settings/protected-pin", {
         headers: { "X-CSRF-Token": csrf },
         data: { pin: "654321" },
       })
@@ -71,7 +71,7 @@ async function library(page: Page, csrf: string, access: "public" | "protected")
 
 async function privateLibrary(page: Page, parent: string) {
   const libraries: Library[] = await (await page.request.get("/api/v1/libraries")).json();
-  return libraries.find((library) => library.parent_id === parent)!.id;
+  return libraries.find((library) => library.parentId === parent)!.id;
 }
 
 async function protectedPoster(page: Page, title: string) {
@@ -87,7 +87,7 @@ async function artworkItem(page: Page, id: string) {
   await expect
     .poll(
       async () => {
-        const response = await page.request.get(`/api/v1/items?library_id=${id}`);
+        const response = await page.request.get(`/api/v1/items?libraryId=${id}`);
         found = (await response.json()).items?.[0];
         return found?.artwork?.fingerprint;
       },
@@ -127,7 +127,7 @@ test("catalog artwork decodes real local posters and replaces them after a resca
     await expect
       .poll(async () => {
         const items = await (
-          await page.request.get(`/api/v1/items?library_id=${created.id}`)
+          await page.request.get(`/api/v1/items?libraryId=${created.id}`)
         ).json();
         const fingerprint = items.items[0].artwork?.fingerprint;
         return typeof fingerprint === "string" && fingerprint !== item.artwork!.fingerprint;

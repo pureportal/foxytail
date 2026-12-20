@@ -187,11 +187,11 @@ export function TitleAbout({
       <DetailValues values={entries} field={field} role={role} onBrowse={onBrowse} />
     ) : null;
   const facts: [string, ReactNode][] = [
-    ["Released", releaseDateLabel(details.release_date)],
-    ["Original title", details.original_title ?? ""],
+    ["Released", releaseDateLabel(details.releaseDate)],
+    ["Original title", details.originalTitle ?? ""],
     [
       "Original language",
-      values("original_language", details.original_language ? [details.original_language] : []),
+      values("original_language", details.originalLanguage ? [details.originalLanguage] : []),
     ],
     ["Seasons", details.seasons ? String(details.seasons) : ""],
     ["Episodes", details.episodes ? String(details.episodes) : ""],

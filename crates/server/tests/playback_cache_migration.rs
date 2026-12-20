@@ -97,10 +97,10 @@ async fn cache_migration_retires_prepared_sessions_and_cleans_recorded_output_wi
         let favorite:bool=sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM favorites WHERE profile_id=$1 AND item_id=$2)").bind(profile).bind(item).fetch_one(&state.db).await.unwrap();assert!(favorite);
         let (state,origin,_server)=server::serve(state).await;
         let client=reqwest::Client::builder().timeout(std::time::Duration::from_secs(30)).build().unwrap();
-        let request=client.post(format!("{origin}/api/v1/playback/sessions")).bearer_auth(token).json(&json!({"item_id":item,"music_only":true,"capabilities":{"containers":["flac"],"audio_codecs":["flac"],"video_codecs":[]}})).send().await.unwrap();
+        let request=client.post(format!("{origin}/api/v1/playback-sessions")).bearer_auth(token).json(&json!({"itemId":item,"musicOnly":true,"capabilities":{"containers":["flac"],"audioCodecs":["flac"],"videoCodecs":[]}})).send().await.unwrap();
         assert_eq!(request.status(),200);
         let playback:Value=request.json().await.unwrap();
-        let bytes=client.get(playback["media_url"].as_str().unwrap()).send().await.unwrap();assert_eq!(bytes.status(),200);assert_eq!(bytes.bytes().await.unwrap().as_ref(),tokio::fs::read(&audio).await.unwrap());
+        let bytes=client.get(playback["mediaUrl"].as_str().unwrap()).send().await.unwrap();assert_eq!(bytes.status(),200);assert_eq!(bytes.bytes().await.unwrap().as_ref(),tokio::fs::read(&audio).await.unwrap());
         assert_eq!(jobs::fingerprint(&audio).await.unwrap(),original);assert_eq!(jobs::fingerprint(&caption).await.unwrap(),caption_hash);
         state.db.close().await;
     }).catch_unwind().await;

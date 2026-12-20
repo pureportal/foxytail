@@ -3,10 +3,10 @@ import { View } from "react-native";
 import type { TitleLanguages } from "@foxytail/contracts";
 import { rememberedLanguages } from "@foxytail/features";
 import {
-  movie_languages,
-  movie_languages_forget,
-  series_languages,
-  series_languages_forget,
+  get_movie_languages,
+  forget_movie_languages,
+  get_series_languages,
+  forget_series_languages,
   type Api,
 } from "@foxytail/sdk";
 import { IconButton, useStyles } from "./controls";
@@ -30,8 +30,8 @@ export function RememberedLanguages({
     let active = true;
     void run(async () => {
       const loaded = await (title.kind === "movie"
-        ? movie_languages(api, { id: title.id })
-        : series_languages(api, { id: title.id }));
+        ? get_movie_languages(api, { id: title.id })
+        : get_series_languages(api, { id: title.id }));
       if (active) setLanguages(loaded);
     });
     return () => {
@@ -43,8 +43,8 @@ export function RememberedLanguages({
   const forget = () =>
     void run(async () => {
       await (title.kind === "movie"
-        ? movie_languages_forget(api, { id: title.id })
-        : series_languages_forget(api, { id: title.id }));
+        ? forget_movie_languages(api, { id: title.id })
+        : forget_series_languages(api, { id: title.id }));
       setLanguages(null);
     });
   return (

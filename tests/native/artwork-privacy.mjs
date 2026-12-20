@@ -44,7 +44,7 @@ const artifacts = {};
 const results = [];
 try {
   await mkdir(directory, { recursive: true });
-  await api("/api/v1/protected/unlock", "POST", { pin });
+  await api("/api/v1/protected-libraries/unlock", "POST", { pin });
   const library = (await api("/api/v1/libraries")).find(
     (entry) => entry.name === "Private (Private)",
   );
@@ -57,7 +57,7 @@ try {
   let item;
   const scanDeadline = Date.now() + 30000;
   while (!item?.artwork) {
-    item = (await api(`/api/v1/items?library_id=${library.id}`)).items.find(
+    item = (await api(`/api/v1/items?libraryId=${library.id}`)).items.find(
       (entry) => entry.title === "Private Fixture",
     );
     assert(Date.now() < scanDeadline, "Protected artwork fixture did not finish indexing");

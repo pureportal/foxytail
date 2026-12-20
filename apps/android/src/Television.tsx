@@ -193,7 +193,7 @@ export function Television({
     const show = selected.series;
     const details = selected.details;
     const overview = seriesOverview(selected.metadata) || (details?.overview ?? "");
-    const firstAired = Number(details?.release_date?.slice(0, 4)) || null;
+    const firstAired = Number(details?.releaseDate?.slice(0, 4)) || null;
     const absoluteOrder = state.order === "absolute";
     const seasonItems =
       state.season == null
@@ -210,7 +210,7 @@ export function Television({
         removeClippedSubviews={!Platform.isTV}
         {...pageScroll}
         data={state.episodes}
-        keyExtractor={(episode) => episode.occurrence_id}
+        keyExtractor={(episode) => episode.occurrenceId}
         ListHeaderComponent={
           <>
             <View style={styles.row}>
@@ -239,32 +239,30 @@ export function Television({
                 year={firstAired}
                 genres={show.genres}
                 extra={[
-                  show.episode_count > 0 ? `${show.episode_count} episodes` : "",
-                  show.watched_count > 0 ? `${show.watched_count} watched` : "",
-                  show.available_count < show.episode_count
-                    ? `${show.available_count} available`
-                    : "",
+                  show.episodeCount > 0 ? `${show.episodeCount} episodes` : "",
+                  show.watchedCount > 0 ? `${show.watchedCount} watched` : "",
+                  show.availableCount < show.episodeCount ? `${show.availableCount} available` : "",
                 ]}
               />
               <TitleTagline details={details} />
               {overview !== "" && <HeroOverview text={overview} />}
               <KeyCrew details={details} browse={browse} />
               <RememberedLanguages api={api} title={{ kind: "series", id: show.id }} run={run} />
-              {show.available_count === 0 && <Text style={styles.muted}>Not on disk</Text>}
+              {show.availableCount === 0 && <Text style={styles.muted}>Not on disk</Text>}
               <View style={styles.row}>
                 <Button
                   primary
                   preferredFocus
                   icon="play"
                   title="Play next"
-                  disabled={state.loading || playback.busy || show.available_count === 0}
+                  disabled={state.loading || playback.busy || show.availableCount === 0}
                   action={() => void run(() => playNext(show.id))}
                 />
                 <TitleStateButtons
                   type="series"
                   favorite={show.favorite}
-                  watched={show.episode_count > 0 && show.watched_count === show.episode_count}
-                  started={show.watched_count > 0}
+                  watched={show.episodeCount > 0 && show.watchedCount === show.episodeCount}
+                  started={show.watchedCount > 0}
                   disabled={state.loading}
                   onFavorite={(favorite) => void run(() => model.setFavorite(show.id, favorite))}
                   onWatched={(watched) => void run(() => model.setWatched(show.id, watched))}
@@ -292,7 +290,7 @@ export function Television({
                 {playback.queue.reason === "episode_unavailable" && (
                   <Text>
                     Episode{" "}
-                    {playback.queue.current?.number ?? playback.queue.current?.absolute_number} is
+                    {playback.queue.current?.number ?? playback.queue.current?.absoluteNumber} is
                     unavailable.
                   </Text>
                 )}
@@ -379,7 +377,7 @@ export function Television({
             playFrom={(entry) =>
               void run(() =>
                 playNext(show.id, {
-                  start_episode_id: entry.id,
+                  startEpisodeId: entry.id,
                   ...(state.order === "aired" || state.order === "absolute"
                     ? { order: state.order }
                     : { order_id: state.order }),
@@ -402,7 +400,7 @@ export function Television({
             <TitleFranchises
               api={api}
               run={run}
-              filter={{ series_id: state.selected.series.id }}
+              filter={{ seriesId: state.selected.series.id }}
               open={(id) =>
                 openFranchise(id, {
                   type: "series",
@@ -557,9 +555,9 @@ export function Television({
           title={item.title}
           columns={grid.columns}
           meta={seriesCardMeta(item)}
-          watched={item.episode_count > 0 && item.watched_count === item.episode_count}
-          progress={item.episode_count > 0 ? item.watched_count / item.episode_count : 0}
-          unavailable={item.available_count === 0}
+          watched={item.episodeCount > 0 && item.watchedCount === item.episodeCount}
+          progress={item.episodeCount > 0 ? item.watchedCount / item.episodeCount : 0}
+          unavailable={item.availableCount === 0}
           open={() => {
             setReview(null);
             openSeries(item.id);
@@ -572,11 +570,11 @@ export function Television({
             seriesActions({
               admin,
               run,
-              available: item.available_count > 0,
+              available: item.availableCount > 0,
               state: {
                 favorite: item.favorite,
-                watched: item.episode_count > 0 && item.watched_count === item.episode_count,
-                started: item.watched_count > 0,
+                watched: item.episodeCount > 0 && item.watchedCount === item.episodeCount,
+                started: item.watchedCount > 0,
                 setFavorite: (favorite) => model.setFavorite(item.id, favorite),
                 setWatched: (watched) => model.setWatched(item.id, watched),
               },
@@ -634,8 +632,7 @@ export function Television({
                 {state.series
                   .filter(
                     (entry) =>
-                      entry.library_id === review.item.library_id &&
-                      entry.kind === review.item.kind,
+                      entry.libraryId === review.item.libraryId && entry.kind === review.item.kind,
                   )
                   .map((entry) => (
                     <Button
@@ -693,11 +690,11 @@ export function Television({
                       if (season !== "" && !/^\d+$/.test(season))
                         throw new Error("Enter a season number.");
                       await model.assign(review.item.id, {
-                        series_id: series || null,
-                        series_title: series ? null : title,
+                        seriesId: series || null,
+                        seriesTitle: series ? null : title,
                         season: season === "" ? null : Number(season),
-                        episode_numbers: numbers(episodes),
-                        absolute_episode_numbers: numbers(absolute),
+                        episodeNumbers: numbers(episodes),
+                        absoluteEpisodeNumbers: numbers(absolute),
                       });
                       setReview(null);
                     })

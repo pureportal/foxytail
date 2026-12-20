@@ -7,12 +7,13 @@ import type {
 } from "@foxytail/contracts";
 import {
   type Api,
-  catalog_libraries,
-  music_create_playlist,
-  music_delete_playlist,
-  music_playlist,
-  music_playlists,
-  music_update_playlist,
+  allPages,
+  list_libraries,
+  create_playlist,
+  delete_playlist,
+  get_playlist,
+  list_playlists,
+  update_playlist,
 } from "@foxytail/sdk";
 import { Catalog } from "./catalog.ts";
 
@@ -100,13 +101,13 @@ export class Playlists {
     const refresh = ++this.refreshGeneration;
     this.publish({ playlistLoading: true });
     try {
-      const page = await music_playlists(this.api, { query, cursor: pages.at(-1), limit: 50 });
+      const page = await list_playlists(this.api, { query, cursor: pages.at(-1), limit: 50 });
       if (generation === this.generation && refresh === this.refreshGeneration) {
         this.playlistPages = pages;
         this.publish({
           playlists: page.items,
           playlistQuery: query,
-          playlistNextCursor: page.next_cursor ?? null,
+          playlistNextCursor: page.nextCursor ?? null,
           playlistHasPrevious: pages.length > 1,
         });
       }
@@ -148,7 +149,7 @@ export class Playlists {
     const generation = this.generation;
     this.publish({ librariesLoading: true });
     try {
-      const libraries = await catalog_libraries(this.api);
+      const libraries = await allPages((query) => list_libraries(this.api, query));
       if (generation === this.generation)
         this.publish({
           libraries: libraries.filter(
@@ -196,7 +197,7 @@ export class Playlists {
     this.publish({ selectedId: id, selected: null, loading: Boolean(id) });
     if (!id) return;
     try {
-      const selected = await music_playlist(this.api, { id });
+      const selected = await get_playlist(this.api, { id });
       if (generation === this.selection) this.publish({ selected });
     } catch (error) {
       if (generation === this.selection) throw error;
@@ -224,7 +225,7 @@ export class Playlists {
       conditions: rules.conditions.map((condition) => ({ ...condition })),
     };
     return this.mutate(async (generation) => {
-      const created = await music_create_playlist(this.api, {
+      const created = await create_playlist(this.api, {
         name: name.trim(),
         definition: snapshot ? { kind: "smart", rules: snapshot } : { kind: "manual", items: [] },
       });
@@ -240,7 +241,7 @@ export class Playlists {
     if (selected.kind !== "manual")
       return Promise.reject(new Error("Edit the playlist rules to change its tracks."));
     return this.mutate(async (generation) => {
-      await music_update_playlist(
+      await update_playlist(
         this.api,
         { id: selected.id },
         {
@@ -250,7 +251,7 @@ export class Playlists {
         },
       );
       if (generation !== this.generation) return;
-      const saved = await music_playlist(this.api, { id: selected.id });
+      const saved = await get_playlist(this.api, { id: selected.id });
       if (generation === this.generation) this.publish({ selected: saved });
     });
   }
@@ -265,7 +266,7 @@ export class Playlists {
       conditions: rules.conditions.map((condition) => ({ ...condition })),
     };
     return this.mutate(async (generation) => {
-      await music_update_playlist(
+      await update_playlist(
         this.api,
         { id: selected.id },
         {
@@ -296,7 +297,7 @@ export class Playlists {
     const selected = this.state.selected;
     if (!selected || this.state.loading) return Promise.resolve();
     return this.mutate(async (generation) => {
-      await music_delete_playlist(this.api, { id: selected.id }, { revision: selected.revision });
+      await delete_playlist(this.api, { id: selected.id }, { revision: selected.revision });
       if (generation !== this.generation) return;
       ++this.selection;
       this.publish({ selectedId: "", selected: null });

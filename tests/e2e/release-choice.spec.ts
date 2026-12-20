@@ -78,21 +78,21 @@ test("owners pick a release below the minimum and search their own words", async
     await enterCredentials(page);
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
-    const identity = await (await page.request.get("/api/v1/auth/me")).json();
+    const identity = await (await page.request.get("/api/v1/me")).json();
     const headers = { "X-CSRF-Token": identity.csrf };
     const created = await page.request.post("/api/v1/integrations", {
       headers,
       data: {
         kind: "newznab",
         name: "Movie indexer",
-        base_url: indexer.url,
+        baseUrl: indexer.url,
         secret: indexer.secret,
       },
     });
     expect(created.status()).toBe(200);
     const indexerId = (await created.json()).id;
     disableIndexer = async () => {
-      const disabled = await page.request.patch(`/api/v1/integrations/${indexerId}`, {
+      const disabled = await page.request.patch(`/api/v1/integrations/${indexerId}/enabled`, {
         headers,
         data: { enabled: false },
       });

@@ -109,7 +109,7 @@ export function MusicQueueControls({
           <Button
             key={mode}
             title={`Repeat ${mode}`}
-            selected={state.queue.repeat_mode === mode}
+            selected={state.queue.repeatMode === mode}
             disabled={state.busy || !state.loaded}
             action={() => void run(() => changeQueue(() => queue.setRepeat(mode)))}
           />

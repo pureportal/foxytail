@@ -50,8 +50,9 @@ impl Harness {
         let origin = format!("http://{}", listener.local_addr().unwrap());
         config.public_url = Some(origin.parse().unwrap());
         let state = media_server::connect(config, true).await.unwrap();
-        let server =
-            tokio::spawn(axum::serve(listener, media_server::router(state.clone())).into_future());
+        let server = tokio::spawn(
+            axum::serve(listener, media_server::router(state.clone()).unwrap()).into_future(),
+        );
         let account = auth::insert_account(
             &state,
             AccountInput {
@@ -267,7 +268,7 @@ async fn ai_finds_a_series_released_under_its_romanized_title() {
         harness
             .post(
                 "/api/v1/integrations",
-                json!({"kind":"newznab","name":"Fixture indexer","base_url":format!("{boundary}/indexer"),"secret":"indexer-secret"}),
+                json!({"kind":"newznab","name":"Fixture indexer","baseUrl":format!("{boundary}/indexer"),"secret":"indexer-secret"}),
             )
             .await;
         let root = harness.directory.path().join("anime");
@@ -307,7 +308,7 @@ async fn ai_finds_a_series_released_under_its_romanized_title() {
             .call(
                 Method::PUT,
                 &format!("/api/v1/requests/{request}/search-monitor"),
-                json!({"generation":null,"enabled":true,"interval_seconds":3600,"automatic":true}),
+                json!({"generation":null,"enabled":true,"intervalSeconds":3600,"automatic":true}),
             )
             .await;
         assert_eq!(monitor.status(), 200, "{}", monitor.text().await.unwrap());
@@ -354,7 +355,7 @@ async fn ai_finds_a_series_released_under_its_romanized_title() {
         let chosen = chosen.expect("A release was chosen after the AI found the other name");
         assert!(chosen.starts_with("Shingeki.no.Kyojin.S01E0"), "{chosen}");
         let history = harness
-            .get(&format!("/api/v1/requests/{request}/searches"))
+            .get(&format!("/api/v1/requests/{request}/release-searches"))
             .await;
         assert!(
             history
@@ -499,7 +500,7 @@ async fn identity_review(
     jobs::enqueue(
         &harness.state,
         "acquisition_import",
-        json!({"acquisition_id": acquisition, "library_id": library}),
+        json!({"acquisitionId": acquisition, "libraryId": library}),
         format!("acquisition_import:{acquisition}"),
     )
     .await
@@ -515,7 +516,7 @@ async fn identity_review(
     jobs::enqueue(
         &harness.state,
         "ai_import_review",
-        json!({"acquisition_id": acquisition}),
+        json!({"acquisitionId": acquisition}),
         format!("ai_import_review:{acquisition}"),
     )
     .await
@@ -606,7 +607,7 @@ async fn ai_imports_translated_movie_names_and_holds_other_movies() {
         }
         let result = |request: Uuid| {
             runs.iter()
-                .find(|run| run["request_id"] == request.to_string())
+                .find(|run| run["requestId"] == request.to_string())
                 .map(|run| run["result"].clone())
         };
         assert_eq!(result(translated), Some(json!("imported")));
@@ -675,7 +676,7 @@ fn epub(path: &Path) {
 }
 
 async fn ask(harness: &Harness, book: &str, body: Value) -> Value {
-    let route = format!("/api/v1/books/{book}/assistant");
+    let route = format!("/api/v1/books/{book}/questions");
     let mut answer = harness.post(&route, body).await;
     for _ in 0..240 {
         if matches!(answer["state"].as_str(), Some("done" | "failed")) {
@@ -717,7 +718,7 @@ async fn reader_explains_translates_and_summarizes_without_spoilers() {
         let unavailable = harness
             .call(
                 Method::POST,
-                &format!("/api/v1/books/{book}/assistant"),
+                &format!("/api/v1/books/{book}/questions"),
                 json!({"file":file,"task":"explain","language":"en","text":"Michaelmas"}),
             )
             .await;
@@ -757,11 +758,11 @@ async fn reader_explains_translates_and_summarizes_without_spoilers() {
         )
         .await;
         eprintln!("Translate: {translated:#}");
-        assert_eq!(translated["answer"]["source_language"], "en");
+        assert_eq!(translated["answer"]["sourceLanguage"], "en");
         assert!(translated["answer"]["translation"].as_str().unwrap().to_lowercase().contains("wahrheit"));
         let again = harness
             .post(
-                &format!("/api/v1/books/{book}/assistant"),
+                &format!("/api/v1/books/{book}/questions"),
                 json!({"file":file,"task":"translate","language":"de","text":"It is a truth universally acknowledged","context":"It is a truth universally acknowledged, that a single man in possession of a good fortune, must be in want of a wife."}),
             )
             .await;

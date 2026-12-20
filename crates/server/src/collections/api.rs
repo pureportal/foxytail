@@ -11,7 +11,17 @@ use axum::{
 use serde_json::{Value, json};
 use uuid::Uuid;
 
-#[utoipa::path(get,path="/api/v1/collections",operation_id="collections_list",tag="collections",params(CollectionQuery),responses((status=200,body=CollectionPage),(status="default",body=crate::api::models::Error)),security(("bearer"=[]),("cookie"=[])))]
+#[utoipa::path(
+    get,
+    path = "/collections",
+    operation_id = "list_collections",
+    tag = "collections",
+    summary = "List collections",
+    description = "Lists the household's collections, optionally of one library.",
+    params(CollectionQuery),
+    responses((status = 200, description = "OK", body = CollectionPage)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "library", "synonyms": ["lists", "groups", "boxes"]})))
+)]
 pub async fn list(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -61,7 +71,17 @@ pub async fn list(
     )
 }
 
-#[utoipa::path(post,path="/api/v1/collections",operation_id="collections_create",tag="collections",request_body=CollectionInput,responses((status=200,body=Collection),(status="default",body=crate::api::models::Error)),security(("bearer"=[]),("cookie"=[],"csrf"=[])))]
+#[utoipa::path(
+    post,
+    path = "/collections",
+    operation_id = "create_collection",
+    tag = "collections",
+    summary = "Create a collection",
+    description = "Creates an empty collection in a library. Add titles with `change_collection_entries`.",
+    request_body=CollectionInput,
+    responses((status = 200, description = "OK", body = Collection)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "library", "synonyms": ["new list", "group titles"]})))
+)]
 pub async fn create(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -93,7 +113,18 @@ pub async fn create(
     crate::api::response(value)
 }
 
-#[utoipa::path(put,path="/api/v1/collections/{id}",operation_id="collections_rename",tag="collections",params(("id"=Uuid,Path)),request_body=CollectionName,responses((status=200,body=Collection),(status="default",body=crate::api::models::Error)),security(("bearer"=[]),("cookie"=[],"csrf"=[])))]
+#[utoipa::path(
+    patch,
+    path = "/collections/{id}",
+    operation_id = "update_collection",
+    tag = "collections",
+    summary = "Rename a collection",
+    description = "Renames a collection. Send the `revision` from the collection; a changed collection answers with a conflict.",
+    params(("id"=Uuid,Path)),
+    request_body=CollectionName,
+    responses((status = 200, description = "OK", body = Collection)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "library", "synonyms": ["rename list"]})))
+)]
 pub async fn rename(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -115,7 +146,18 @@ pub async fn rename(
     crate::api::response(value)
 }
 
-#[utoipa::path(delete,path="/api/v1/collections/{id}",operation_id="collections_delete",tag="collections",params(("id"=Uuid,Path)),request_body=CollectionRevision,responses((status=204),(status="default",body=crate::api::models::Error)),security(("bearer"=[]),("cookie"=[],"csrf"=[])))]
+#[utoipa::path(
+    delete,
+    path = "/collections/{id}",
+    operation_id = "delete_collection",
+    tag = "collections",
+    summary = "Delete a collection",
+    description = "Deletes a collection. The titles in it stay in the library.",
+    params(("id"=Uuid,Path)),
+    request_body=CollectionRevision,
+    responses((status = 204, description = "No Content")),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "library", "synonyms": ["remove list"], "confirm": true})))
+)]
 pub async fn delete(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -134,7 +176,17 @@ pub async fn delete(
     Ok(StatusCode::NO_CONTENT)
 }
 
-#[utoipa::path(get,path="/api/v1/collections/choices",operation_id="collections_choices",tag="collections",params(ChoiceQuery),responses((status=200,body=CollectionChoicePage),(status="default",body=crate::api::models::Error)),security(("bearer"=[]),("cookie"=[])))]
+#[utoipa::path(
+    get,
+    path = "/collections/choices",
+    operation_id = "search_collection_choices",
+    tag = "collections",
+    summary = "Find titles for a collection",
+    description = "Searches movies, series and other titles of a library that can be added to a collection or the watchlist.",
+    params(ChoiceQuery),
+    responses((status = 200, description = "OK", body = CollectionChoicePage)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "library", "synonyms": ["pick titles", "add to collection"]})))
+)]
 pub async fn choices(
     State(state): State<AppState>,
     headers: HeaderMap,

@@ -1,7 +1,7 @@
 import { showDialog } from "../../ConfirmDialog";
 import { useState, type ReactNode } from "react";
 import { View } from "react-native";
-import { catalog_delete_library, catalog_update_library, type Api } from "@foxytail/sdk";
+import { delete_library, update_library, type Api } from "@foxytail/sdk";
 import type { Library } from "@foxytail/contracts";
 import { libraryItemsLabel } from "@foxytail/features";
 import { ActionRow, Button, Field, useStyles } from "../../controls";
@@ -53,7 +53,7 @@ function RenameLibrary({
         disabled={!name.trim()}
         action={() =>
           void act(async () => {
-            await catalog_update_library(api, { id: library.id }, { name });
+            await update_library(api, { id: library.id }, { name });
             await refresh();
             close();
           })
@@ -90,7 +90,7 @@ export function LibraryHeader({
           style: "destructive",
           onPress: () =>
             void run(async () => {
-              await catalog_delete_library(api, { id: library.id });
+              await delete_library(api, { id: library.id });
               await refresh();
             }),
         },

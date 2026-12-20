@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { View } from "react-native";
-import { catalog_remove_library_folder } from "@foxytail/sdk";
+import { delete_library_folder } from "@foxytail/sdk";
 import { libraryRoots } from "@foxytail/features";
 import { Button, useStyles } from "../../controls";
 import { AddDisk } from "./LibraryForm";
@@ -25,9 +25,9 @@ export function LibraryCard(props: LibraryCardProps) {
               roots.length > 1
                 ? () =>
                     void run(async () => {
-                      await catalog_remove_library_folder(api, {
+                      await delete_library_folder(api, {
                         id: library.id,
-                        folder_id: root.folder.id,
+                        folderId: root.folder.id,
                       });
                       await refresh();
                     })

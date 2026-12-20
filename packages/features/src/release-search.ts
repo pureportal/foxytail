@@ -1,5 +1,5 @@
 import type { components } from "@foxytail/contracts";
-import { Api, ApiError, request_release_search, request_release_search_next } from "@foxytail/sdk";
+import { Api, ApiError, find_releases, find_more_releases } from "@foxytail/sdk";
 import { ProviderTask } from "./provider-task.ts";
 
 type SearchResult = components["schemas"]["ReleaseSearchResult"];
@@ -17,7 +17,7 @@ export class ReleaseSearch {
     this.task = new ProviderTask(
       api,
       (operation) => {
-        if (operation.result?.type !== "release_search" || operation.result.request_id !== request)
+        if (operation.result?.type !== "release_search" || operation.result.requestId !== request)
           throw new ApiError("invalid_provider_response", 502);
         return operation.result.search;
       },
@@ -31,11 +31,11 @@ export class ReleaseSearch {
     this.task.clear();
   }
   search(input: components["schemas"]["ReleaseSearchInput"]) {
-    return this.task.start(() => request_release_search(this.api, { id: this.request }, input));
+    return this.task.start(() => find_releases(this.api, { id: this.request }, input));
   }
   async more(search: string, offset: number) {
     const result = await this.task.start(() =>
-      request_release_search_next(this.api, { id: this.request, search_id: search }, { offset }),
+      find_more_releases(this.api, { id: this.request }, { searchId: search, offset }),
     );
     if (result && result.id !== search) throw new ApiError("invalid_provider_response", 502);
     return result;

@@ -10,18 +10,19 @@ use uuid::Uuid;
 const NAME_LIMIT: usize = 64;
 
 #[derive(Deserialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct ApiTokenInput {
     name: String,
 }
 
 #[derive(Serialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct CreatedApiToken {
     id: Uuid,
     name: String,
     token: String,
 }
 
-#[utoipa::path(post, path = "/api/v1/auth/api-tokens", operation_id = "auth_create_api_token", tag = "auth", request_body = ApiTokenInput, responses((status = 201, body = CreatedApiToken), (status = "default", body = crate::api::models::Error)), security(("cookie" = [], "csrf" = [])))]
 pub async fn create(
     State(state): State<AppState>,
     headers: HeaderMap,

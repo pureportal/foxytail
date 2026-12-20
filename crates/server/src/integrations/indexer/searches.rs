@@ -4,21 +4,24 @@ use crate::{
 };
 use axum::{
     Json,
-    extract::{Path, State},
+    extract::{Path, Query, State},
     http::{HeaderMap, StatusCode},
 };
 use chrono::{DateTime, Utc};
+use pureportal_api::cursor::Page;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use uuid::Uuid;
 
 #[derive(Deserialize, Serialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct ReasonCount {
     pub reason: String,
     pub count: i64,
 }
 
 #[derive(Deserialize, Serialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct FoundRelease {
     pub title: String,
     pub usable: bool,
@@ -28,6 +31,7 @@ pub struct FoundRelease {
 }
 
 #[derive(Serialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct RequestSearch {
     pub id: Uuid,
     pub created_at: DateTime<Utc>,
@@ -52,12 +56,23 @@ type SearchRow = (
     Value,
 );
 
-#[utoipa::path(get, path = "/api/v1/requests/{id}/searches", operation_id = "request_searches", tag = "acquisition", params(("id" = Uuid, Path)), responses((status = 200, body = Vec<RequestSearch>), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [])))]
+#[utoipa::path(
+    get,
+    path = "/requests/{id}/release-searches",
+    operation_id = "list_release_searches",
+    tag = "releases",
+    summary = "List release searches of a request",
+    description = "Lists the indexer searches made for a request, newest first, with how many releases each found.",
+    params(("id" = Uuid, Path, description = "Request ID"), crate::api::Pagination),
+    responses((status = 200, description = "OK", body = Page<RequestSearch>)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "downloads"})))
+)]
 pub async fn list(
     State(state): State<AppState>,
     headers: HeaderMap,
     Path(id): Path<Uuid>,
-) -> ApiResult<Json<Vec<RequestSearch>>> {
+    Query(page): Query<crate::api::Pagination>,
+) -> ApiResult<Json<Page<RequestSearch>>> {
     let identity = auth::authenticate(&state, &headers).await?;
     identity.require_admin()?;
     let (protected, owner): (bool, Uuid) =
@@ -77,7 +92,8 @@ pub async fn list(
             "response_contract_failure",
         )
     };
-    rows.into_iter()
+    let searches = rows
+        .into_iter()
         .map(
             |(id, created_at, indexer, queries, found, usable, chosen, reasons, releases)| {
                 Ok(RequestSearch {
@@ -93,6 +109,6 @@ pub async fn list(
                 })
             },
         )
-        .collect::<ApiResult<Vec<_>>>()
-        .map(Json)
+        .collect::<ApiResult<Vec<_>>>()?;
+    Ok(Json(page.apply(searches, |search| search.id)?))
 }

@@ -16,17 +16,15 @@ test("artist and album edits retain drafts, survive scanning and restore current
     const original = createHash("sha256")
       .update(await readFile(path.join(root, "track.flac")))
       .digest("hex");
-    const identity = await (await page.request.get("/api/v1/auth/me")).json();
+    const identity = await (await page.request.get("/api/v1/me")).json();
     const headers = { "X-CSRF-Token": identity.csrf };
     const libraries = await (await page.request.get("/api/v1/libraries")).json();
     const libraryId = libraries.find(
       (library: { name: string }) => library.name === "Music metadata",
     ).id;
-    const artists = await (
-      await page.request.get(`/api/v1/music/artists?library_id=${libraryId}`)
-    ).json();
+    const artists = await (await page.request.get(`/api/v1/artists?libraryId=${libraryId}`)).json();
     const artist = artists.items[0];
-    const artistRoute = `/api/v1/music/metadata/artist/${artist.id}`;
+    const artistRoute = `/api/v1/music-entities/${artist.id}/metadata?kind=artist`;
     await openScreen(page, "Music");
     const library = page.getByRole("region", { name: "Music library", exact: true });
     const editArtist = library.getByRole("button", {
@@ -38,7 +36,7 @@ test("artist and album edits retain drafts, survive scanning and restore current
     await editor.getByLabel("Name", { exact: true }).fill("Unfinished artist");
     expect(
       (
-        await page.request.put(artistRoute, {
+        await page.request.patch(artistRoute, {
           headers,
           data: { revision: 0, overrides: { name: "Concurrent artist" } },
         })
@@ -63,11 +61,9 @@ test("artist and album edits retain drafts, survive scanning and restore current
       .getByRole("button", { name: /^Open / })
       .first()
       .click();
-    const releases = await (
-      await page.request.get(`/api/v1/music/releases?library_id=${libraryId}`)
-    ).json();
+    const releases = await (await page.request.get(`/api/v1/albums?libraryId=${libraryId}`)).json();
     const release = releases.items[0];
-    const releaseRoute = `/api/v1/music/metadata/release/${release.id}`;
+    const releaseRoute = `/api/v1/music-entities/${release.id}/metadata?kind=release`;
     await library.getByRole("button", { name: "Edit", exact: true }).click();
     editor = page.getByRole("dialog", { name: "Edit album", exact: true });
     await editor.getByLabel("Title", { exact: true }).fill("");
@@ -86,11 +82,11 @@ test("artist and album edits retain drafts, survive scanning and restore current
     ).toBeVisible();
     const rescanned = await page.request.post(`/api/v1/libraries/${libraryId}/scan`, { headers });
     expect(rescanned.status()).toBe(200);
-    const scanJob = (await rescanned.json()).job_id;
+    const scanJob = (await rescanned.json()).jobId;
     await expect
       .poll(
         async () =>
-          (await (await page.request.get(`/api/v1/jobs`)).json()).find(
+          (await (await page.request.get(`/api/v1/worker-jobs`)).json()).find(
             (entry: { id: string }) => entry.id === scanJob,
           )?.state,
       )
@@ -100,11 +96,9 @@ test("artist and album edits retain drafts, survive scanning and restore current
       title: "Corrected album",
       year: 1999,
       label: "Edited label",
-      catalog_number: "CAT-42",
+      catalogNumber: "CAT-42",
     });
-    const tracks = await (
-      await page.request.get(`/api/v1/music/releases/${release.id}/tracks`)
-    ).json();
+    const tracks = await (await page.request.get(`/api/v1/albums/${release.id}/tracks`)).json();
     for (const { item } of tracks.items) {
       expect(
         (
@@ -113,7 +107,7 @@ test("artist and album edits retain drafts, survive scanning and restore current
             data: {
               title: item.title,
               metadata: { ...item.metadata, label: "Current source label" },
-              locked_fields: [],
+              lockedFields: [],
             },
           })
         ).status(),

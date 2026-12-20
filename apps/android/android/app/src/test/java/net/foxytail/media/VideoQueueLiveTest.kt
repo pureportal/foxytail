@@ -29,13 +29,13 @@ class VideoQueueLiveTest {
         val capabilities =
             JSONObject()
                 .put("containers", JSONArray(listOf("mp4")))
-                .put("video_codecs", JSONArray(listOf("h264")))
-                .put("audio_codecs", JSONArray(listOf("aac")))
+                .put("videoCodecs", JSONArray(listOf("h264")))
+                .put("audioCodecs", JSONArray(listOf("aac")))
         val sessions = VideoSessions(api, capabilities, fileDefaultTracks)
         val restored = VideoSessions(api, capabilities, fileDefaultTracks)
         val reset = VideoSessions(api, capabilities, fileDefaultTracks)
         val episodes =
-            api.request("/api/v1/television/series/$series/episodes?order=aired&season=1")
+            api.request("/api/v1/series/$series/episodes?order=aired&season=1")
                 .getJSONArray("items")
         try {
             val combined = sessions.startQueue(series, null)
@@ -67,7 +67,7 @@ class VideoQueueLiveTest {
             assertEquals(2, sessions.queue!!.state.position)
             assertEquals("Third", third.item.mediaMetadata.title.toString())
             val watched =
-                api.request("/api/v1/television/series/$series/episodes?order=aired&season=1")
+                api.request("/api/v1/series/$series/episodes?order=aired&season=1")
                     .getJSONArray("items")
             assertTrue(watched.getJSONObject(0).getBoolean("watched"))
             assertTrue(watched.getJSONObject(1).getBoolean("watched"))
@@ -93,7 +93,7 @@ class VideoQueueLiveTest {
             assertTrue(resumed.revoked)
             assertEquals(3, restored.queue!!.state.position)
             assertEquals(VideoQueueStatus.BLOCKED, restored.queue!!.state.status)
-            val persisted = api.request("/api/v1/television/queue")
+            val persisted = api.request("/api/v1/video-queues/current")
             assertEquals(4, persisted.getJSONObject("current").getInt("number"))
             assertEquals("episode_unavailable", persisted.getString("reason"))
         } finally {
@@ -103,7 +103,7 @@ class VideoQueueLiveTest {
                 for (index in listOf(0, 2)) {
                     val episode = episodes.getJSONObject(index)
                     api.request(
-                        "/api/v1/television/episodes/${episode.getString("id")}/watched",
+                        "/api/v1/episodes/${episode.getString("id")}/watched",
                         "PUT",
                         JSONObject().put("watched", false),
                     )

@@ -10,12 +10,12 @@ import {
 } from "./routes.ts";
 
 type StorageAccess = Pick<Storage, "getItem" | "setItem">;
-type ProfileScope = Pick<Identity, "account_id" | "profile_id">;
+type ProfileScope = Pick<Identity, "accountId" | "profileId">;
 export const rememberedScreens = ["Movies", "Series", "Books"] as const;
 
 export function browsingScope(origin: string, identity: ProfileScope | null) {
   return identity
-    ? `foxytail.browsing.${JSON.stringify([origin, identity.account_id, identity.profile_id])}`
+    ? `foxytail.browsing.${JSON.stringify([origin, identity.accountId, identity.profileId])}`
     : null;
 }
 

@@ -107,11 +107,11 @@ export function ReleaseSchedule({
       />
       {state.monitor?.enabled && (
         <Text style={styles.text}>
-          Next search: {new Date(state.monitor.next_search_at).toLocaleString()}
+          Next search: {new Date(state.monitor.nextSearchAt).toLocaleString()}
         </Text>
       )}
-      {state.monitor?.last_error && (
-        <Text style={styles.text}>{message(new ApiError(state.monitor.last_error, 502))}</Text>
+      {state.monitor?.lastError && (
+        <Text style={styles.text}>{message(new ApiError(state.monitor.lastError, 502))}</Text>
       )}
     </ScrollView>
   );

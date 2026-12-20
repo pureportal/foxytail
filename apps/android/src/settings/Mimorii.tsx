@@ -2,10 +2,10 @@ import { showDialog } from "../ConfirmDialog";
 import { useEffect, useRef, useState } from "react";
 import { ScrollView, View } from "react-native";
 import {
-  mimorii_disconnect,
-  mimorii_enroll,
-  mimorii_preferences,
-  mimorii_status,
+  disconnect_mimorii,
+  connect_mimorii,
+  update_mimorii_reporting,
+  get_mimorii_connection,
   type Api,
 } from "@foxytail/sdk";
 import type { components } from "@foxytail/contracts";
@@ -32,7 +32,7 @@ export function MimoriiSettings({ api, run }: { api: Api; run: Run }) {
   const [baseUrl, setBaseUrl] = useState(mimoriiDefaultUrl);
   const [policy, setPolicy] = useState<MimoriiPolicy>({
     enabled: false,
-    report_problems: false,
+    reportProblems: false,
     metrics: [],
   });
   const initialized = useRef(false);
@@ -45,7 +45,7 @@ export function MimoriiSettings({ api, run }: { api: Api; run: Run }) {
     let active = true;
     const refresh = async () => {
       try {
-        const result = await mimorii_status(api);
+        const result = await get_mimorii_connection(api);
         if (!active) return;
         setStatus(result);
         if (!initialized.current) {
@@ -80,9 +80,9 @@ export function MimoriiSettings({ api, run }: { api: Api; run: Run }) {
   const connect = (code: string) =>
     attempt(async () => {
       setStatus(
-        await mimorii_enroll(api, {
-          base_url: baseUrl.trim(),
-          enrollment_code: code.trim(),
+        await connect_mimorii(api, {
+          baseUrl: baseUrl.trim(),
+          enrollmentCode: code.trim(),
           policy,
         }),
       );
@@ -95,14 +95,14 @@ export function MimoriiSettings({ api, run }: { api: Api; run: Run }) {
         style: "destructive",
         onPress: () =>
           void attempt(async () => {
-            await mimorii_disconnect(api);
-            setBaseUrl(current.base_url);
+            await disconnect_mimorii(api);
+            setBaseUrl(current.baseUrl);
             setStatus({
               ...current,
               connected: false,
-              last_attempt_at: null,
-              last_sent_at: null,
-              last_error: null,
+              lastAttemptAt: null,
+              lastSentAt: null,
+              lastError: null,
             });
           }, "Mimorii could not be disconnected. Try again."),
       },
@@ -121,15 +121,15 @@ export function MimoriiSettings({ api, run }: { api: Api; run: Run }) {
       ) : status.connected ? (
         <>
           <Text style={styles.label}>{mimoriiStatusLabel(status)}</Text>
-          <Text style={styles.text}>{status.base_url}</Text>
-          {status.last_sent_at && (
+          <Text style={styles.text}>{status.baseUrl}</Text>
+          {status.lastSentAt && (
             <Text style={styles.muted}>
-              {`Last report: ${new Date(status.last_sent_at).toLocaleString()}`}
+              {`Last report: ${new Date(status.lastSentAt).toLocaleString()}`}
             </Text>
           )}
-          {status.last_error && (
+          {status.lastError && (
             <Text accessibilityRole="alert" style={styles.error}>
-              {mimoriiError(status.last_error, "Health reports could not be sent. Check Mimorii.")}
+              {mimoriiError(status.lastError, "Health reports could not be sent. Check Mimorii.")}
             </Text>
           )}
           <View style={styles.row}>
@@ -137,7 +137,7 @@ export function MimoriiSettings({ api, run }: { api: Api; run: Run }) {
           </View>
           <MimoriiMetrics
             policy={policy}
-            available={status.available_metrics}
+            available={status.availableMetrics}
             disabled={busy}
             change={setPolicy}
           />
@@ -148,7 +148,7 @@ export function MimoriiSettings({ api, run }: { api: Api; run: Run }) {
               busy={busy}
               action={() =>
                 void attempt(async () => {
-                  setStatus(await mimorii_preferences(api, policy));
+                  setStatus(await update_mimorii_reporting(api, policy));
                 }, "Settings could not be saved. Try again.")
               }
             />

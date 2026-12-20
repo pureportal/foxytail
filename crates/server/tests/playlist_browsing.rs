@@ -36,7 +36,7 @@ async fn playlist_pages_bound_results_preserve_order_and_isolate_continuations()
         sqlx::query("INSERT INTO playlists(id,profile_id,name) VALUES($1,$2,$3),(gen_random_uuid(),$2,'Mix 100 α'),(gen_random_uuid(),$4,'Another profile')")
             .bind(literal).bind(profile).bind("Mix %_\\ α").bind(viewer_profile).execute(&state.db).await.unwrap();
         let client=Client::new();
-        let route=format!("{origin}/api/v1/music/playlists");
+        let route=format!("{origin}/api/v1/playlists");
         let first=client.get(&route).bearer_auth(&token).send().await.unwrap();
         assert_eq!(first.status(),200);
         let bytes=first.bytes().await.unwrap();
@@ -44,7 +44,7 @@ async fn playlist_pages_bound_results_preserve_order_and_isolate_continuations()
         let first:Value=serde_json::from_slice(&bytes).unwrap();
         assert_eq!(first["items"].as_array().unwrap().len(),50);
         assert!(first["items"].as_array().unwrap().iter().all(|item|item.get("items").is_none()&&item.get("rules").is_none()));
-        let cursor=first["next_cursor"].as_str().unwrap();
+        let cursor=first["nextCursor"].as_str().unwrap();
         for credential in [&second_token,&viewer_token] {
             assert_eq!(client.get(&route).bearer_auth(credential).query(&[("cursor",cursor)]).send().await.unwrap().status(),400);
         }
@@ -58,7 +58,7 @@ async fn playlist_pages_bound_results_preserve_order_and_isolate_continuations()
         let found:Value=client.get(&route).bearer_auth(&token).query(&[("query","%_\\")]).send().await.unwrap().json().await.unwrap();
         assert_eq!(found["items"].as_array().unwrap().len(),1);
         assert_eq!(found["items"][0]["id"],literal.to_string());
-        assert!(found["next_cursor"].is_null());
+        assert!(found["nextCursor"].is_null());
         let unicode:Value=client.get(&route).bearer_auth(&token).query(&[("query","α")]).send().await.unwrap().json().await.unwrap();
         assert_eq!(unicode["items"].as_array().unwrap().len(),2);
         let expected:Vec<Uuid>=sqlx::query_scalar("SELECT id FROM playlists WHERE profile_id=$1 ORDER BY lower(name),id").bind(profile).fetch_all(&state.db).await.unwrap();
@@ -78,7 +78,7 @@ async fn playlist_pages_bound_results_preserve_order_and_isolate_continuations()
             let page:Value=response.json().await.unwrap();
             assert!(page["items"].as_array().unwrap().len()<=200);
             actual.extend(page["items"].as_array().unwrap().iter().map(|item|Uuid::parse_str(item["id"].as_str().unwrap()).unwrap()));
-            next=page["next_cursor"].as_str().map(str::to_owned);
+            next=page["nextCursor"].as_str().map(str::to_owned);
             if next.is_none() { break; }
         }
         assert_eq!(actual.len(),10002);
@@ -87,7 +87,7 @@ async fn playlist_pages_bound_results_preserve_order_and_isolate_continuations()
         let viewer:Value=client.get(&route).bearer_auth(&viewer_token).send().await.unwrap().json().await.unwrap();
         assert_eq!(viewer["items"].as_array().unwrap().len(),1);
         assert_eq!(viewer["items"][0]["name"],"Another profile");
-        assert_eq!(viewer["next_cursor"],Value::Null);
+        assert_eq!(viewer["nextCursor"],Value::Null);
         assert_eq!(client.get(&route).send().await.unwrap().status(),401);
     }).catch_unwind().await;
     drop(task);

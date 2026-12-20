@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { holdsKind } from "@foxytail/features";
-import { catalog_libraries, type Api } from "@foxytail/sdk";
+import { allPages, list_libraries, type Api } from "@foxytail/sdk";
 import type { Library, MediaRequest } from "@foxytail/contracts";
 import { ImportReview } from "../ImportReview";
 
@@ -23,7 +23,7 @@ export function RequestImport({
   useEffect(() => {
     let active = true;
     void run(async () => {
-      const found = await catalog_libraries(api);
+      const found = await allPages((query) => list_libraries(api, query));
       if (!active) return;
       setLibraries(
         found.filter(

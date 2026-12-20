@@ -1,10 +1,13 @@
 import { useEffect, useId, useRef, useState } from "react";
+import { MimoriiMetricFields, type ReportingPolicy } from "./MimoriiMetricFields";
 import {
-  MimoriiMetricFields,
-  type ReportingPolicy,
-  type MetricDefinition,
-} from "./MimoriiMetricFields";
-import type { Api } from "@foxytail/sdk";
+  connect_mimorii,
+  disconnect_mimorii,
+  get_mimorii_connection,
+  update_mimorii_reporting,
+  type Api,
+} from "@foxytail/sdk";
+import type { components } from "@foxytail/contracts";
 import {
   mimoriiDefaultUrl,
   mimoriiEnrollmentUrl,
@@ -16,17 +19,7 @@ import {
 import { useConfirm } from "../Confirmation";
 import { ErrorNotice } from "../ErrorNotice";
 
-type ConnectionStatus = {
-  enabled: boolean;
-  report_problems: boolean;
-  metrics: string[];
-  available_metrics: MetricDefinition[];
-  connected: boolean;
-  base_url: string;
-  last_attempt_at: string | null;
-  last_sent_at: string | null;
-  last_error: string | null;
-};
+type ConnectionStatus = components["schemas"]["ConnectionStatus"];
 
 export function MimoriiSettings({ api }: { api: Api }) {
   const [status, setStatus] = useState<ConnectionStatus | null>(null);
@@ -34,7 +27,7 @@ export function MimoriiSettings({ api }: { api: Api }) {
   const [code, setCode] = useState("");
   const [policy, setPolicy] = useState<ReportingPolicy>({
     enabled: false,
-    report_problems: false,
+    reportProblems: false,
     metrics: [],
   });
   const initialized = useRef(false);
@@ -49,7 +42,7 @@ export function MimoriiSettings({ api }: { api: Api }) {
     let active = true;
     const refresh = async () => {
       try {
-        const result = await api.request<ConnectionStatus>("/api/v1/server/mimorii");
+        const result = await get_mimorii_connection(api);
         if (active) {
           setStatus(result);
           if (!initialized.current) {
@@ -77,9 +70,9 @@ export function MimoriiSettings({ api }: { api: Api }) {
     setError("");
     try {
       setStatus(
-        await api.request<ConnectionStatus>("/api/v1/server/mimorii", "PUT", {
-          base_url: baseUrl.trim(),
-          enrollment_code: code.trim(),
+        await connect_mimorii(api, {
+          baseUrl: baseUrl.trim(),
+          enrollmentCode: code.trim(),
           policy,
         }),
       );
@@ -97,15 +90,14 @@ export function MimoriiSettings({ api }: { api: Api }) {
     setBusy(true);
     setError("");
     try {
-      await api.request("/api/v1/server/mimorii", "DELETE");
-      setBaseUrl(status!.base_url);
+      await disconnect_mimorii(api);
+      setBaseUrl(status!.baseUrl);
       setStatus({
         ...status!,
         connected: false,
-        base_url: status!.base_url,
-        last_attempt_at: null,
-        last_sent_at: null,
-        last_error: null,
+        lastAttemptAt: null,
+        lastSentAt: null,
+        lastError: null,
       });
     } catch {
       setError("Mimorii could not be disconnected. Try again.");
@@ -118,7 +110,7 @@ export function MimoriiSettings({ api }: { api: Api }) {
     setBusy(true);
     setError("");
     try {
-      setStatus(await api.request<ConnectionStatus>("/api/v1/server/mimorii", "PATCH", policy));
+      setStatus(await update_mimorii_reporting(api, policy));
     } catch (failure) {
       setError(mimoriiFailure(failure, "Settings could not be saved. Try again."));
     } finally {
@@ -134,13 +126,13 @@ export function MimoriiSettings({ api }: { api: Api }) {
       ) : status.connected ? (
         <>
           <p role="status">{mimoriiStatusLabel(status)}</p>
-          <p className="connection-address">{status.base_url}</p>
-          {status.last_sent_at && (
-            <p className="muted">Last report: {new Date(status.last_sent_at).toLocaleString()}</p>
+          <p className="connection-address">{status.baseUrl}</p>
+          {status.lastSentAt && (
+            <p className="muted">Last report: {new Date(status.lastSentAt).toLocaleString()}</p>
           )}
-          {status.last_error && (
+          {status.lastError && (
             <p role="alert">
-              {mimoriiError(status.last_error, "Health reports could not be sent. Check Mimorii.")}
+              {mimoriiError(status.lastError, "Health reports could not be sent. Check Mimorii.")}
             </p>
           )}
           <button disabled={busy} onClick={() => void disconnect()}>
@@ -154,7 +146,7 @@ export function MimoriiSettings({ api }: { api: Api }) {
           >
             <MimoriiMetricFields
               policy={policy}
-              available={status.available_metrics}
+              available={status.availableMetrics}
               disabled={busy}
               onChange={setPolicy}
             />
@@ -201,7 +193,7 @@ export function MimoriiSettings({ api }: { api: Api }) {
           />
           <MimoriiMetricFields
             policy={policy}
-            available={status.available_metrics}
+            available={status.availableMetrics}
             disabled={busy}
             onChange={setPolicy}
           />

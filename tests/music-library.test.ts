@@ -23,17 +23,17 @@ function detail(id: string) {
   return {
     release: {
       id,
-      library_id: "library",
-      group_id: "group",
+      libraryId: "library",
+      groupId: "group",
       title: id,
       edition: null,
-      catalog_number: null,
+      catalogNumber: null,
       label: null,
       year: null,
-      external_id: null,
+      externalId: null,
       artists: [],
-      track_count: 2,
-      disc_count: 1,
+      trackCount: 2,
+      discCount: 1,
     },
     discs: [],
   };
@@ -44,7 +44,7 @@ test("a slow album response cannot replace a later selection or a cleared profil
   const api = {
     request: async (path: string) =>
       path.endsWith("/tracks")
-        ? { items: [], next_cursor: null }
+        ? { items: [], nextCursor: null }
         : path.endsWith("/first")
           ? first.promise
           : detail("second"),
@@ -59,7 +59,7 @@ test("a slow album response cannot replace a later selection or a cleared profil
   const late = deferred<ReturnType<typeof detail>>();
   const other = new MusicLibrary({
     request: async (path: string) =>
-      path.endsWith("/tracks") ? { items: [], next_cursor: null } : late.promise,
+      path.endsWith("/tracks") ? { items: [], nextCursor: null } : late.promise,
   } as unknown as Api);
   const selecting = other.selectRelease("first");
   other.clear();
@@ -74,8 +74,8 @@ test("music browsing rejects repeated cursors without appending the same page", 
   const library = new MusicLibrary({
     request: async (path: string) =>
       path.includes("/artists")
-        ? { items: [{ id: "artist", name: "Artist" }], next_cursor: "repeated" }
-        : { items: [], next_cursor: null },
+        ? { items: [{ id: "artist", name: "Artist" }], nextCursor: "repeated" }
+        : { items: [], nextCursor: null },
   } as unknown as Api);
   await library.refresh();
   await assert.rejects(library.moreArtists(), /Refresh music/);
@@ -90,20 +90,20 @@ test("album playback reads every ordered page and rejects cycling cursors", asyn
     request: async (path: string) => {
       paths.push(path);
       if (!path.includes("/tracks")) return detail("album");
-      if (!path.includes("limit=200")) return { items: [], next_cursor: null };
+      if (!path.includes("limit=100")) return { items: [], nextCursor: null };
       return {
         items: [
           { item: { id: path.includes("cursor=") ? "third" : "first" } },
           { item: { id: path.includes("cursor=") ? "fourth" : "second" } },
         ],
-        next_cursor: path.includes("cursor=") && !cycling ? null : "next",
+        nextCursor: path.includes("cursor=") && !cycling ? null : "next",
       };
     },
   } as unknown as Api;
   const library = new MusicLibrary(api);
   await library.selectRelease("album");
   assert.deepEqual(await library.albumItems(), ["first", "second", "third", "fourth"]);
-  assert.equal(paths.filter((path) => path.includes("limit=200")).length, 2);
+  assert.equal(paths.filter((path) => path.includes("limit=100")).length, 2);
   cycling = true;
   await assert.rejects(library.albumItems(), /Refresh music/);
 });
@@ -112,17 +112,17 @@ test("changing albums while collecting a queue prevents stale playback", async (
   const page = deferred<MusicTrackPage>();
   const api = {
     request: async (path: string) =>
-      path.includes("limit=200")
+      path.includes("limit=100")
         ? page.promise
         : path.endsWith("/tracks")
-          ? { items: [], next_cursor: null }
+          ? { items: [], nextCursor: null }
           : detail(path.endsWith("/new") ? "new" : "old"),
   } as unknown as Api;
   const library = new MusicLibrary(api);
   await library.selectRelease("old");
   const collecting = library.albumItems();
   await library.selectRelease("new");
-  page.resolve({ items: [], next_cursor: null });
+  page.resolve({ items: [], nextCursor: null });
   await assert.rejects(collecting, /selected album changed/);
 });
 
@@ -131,7 +131,7 @@ test("obsolete album failures are discarded and current failures release control
   const api = {
     request: async (path: string) =>
       path.endsWith("/tracks")
-        ? { items: [], next_cursor: null }
+        ? { items: [], nextCursor: null }
         : path.endsWith("/first")
           ? first.promise
           : path.endsWith("/broken")
@@ -151,7 +151,7 @@ test("obsolete album failures are discarded and current failures release control
 test("album metadata browses by artist, genre, label and year and lists more by the album artist", async () => {
   const paths: string[] = [];
   const credit = {
-    artist_id: "artist",
+    artistId: "artist",
     name: "Ensemble",
     role: "album_artist",
     position: 0,
@@ -160,13 +160,13 @@ test("album metadata browses by artist, genre, label and year and lists more by 
   const api = {
     request: async (path: string) => {
       paths.push(path);
-      if (path === "/api/v1/music/artists/artist") return { id: "artist", name: "Ensemble" };
-      if (path.endsWith("/tracks")) return { items: [], next_cursor: null };
-      if (path.startsWith("/api/v1/music/releases/"))
+      if (path === "/api/v1/artists/artist") return { id: "artist", name: "Ensemble" };
+      if (path.endsWith("/tracks")) return { items: [], nextCursor: null };
+      if (path.startsWith("/api/v1/albums/"))
         return { ...detail("album"), release: { ...detail("album").release, artists: [credit] } };
       return {
         items: [{ id: "album" }, { id: "other" }],
-        next_cursor: null,
+        nextCursor: null,
       };
     },
   } as unknown as Api;
@@ -176,14 +176,14 @@ test("album metadata browses by artist, genre, label and year and lists more by 
     library.getSnapshot().related.map((release) => release.id),
     ["other"],
   );
-  assert(paths.includes("/api/v1/music/releases?artist_id=artist&limit=13"));
+  assert(paths.includes("/api/v1/albums?artistId=artist&limit=13"));
   await library.browse({ genre: "Jazz", year: 2026 });
-  assert.equal(paths.at(-1), "/api/v1/music/releases?genre=Jazz&year=2026");
+  assert.equal(paths.at(-1), "/api/v1/albums?genre=Jazz&year=2026");
   assert.equal(library.getSnapshot().selected, null);
   await library.browse({ label: "Blue Note" });
-  assert.equal(paths.at(-1), "/api/v1/music/releases?genre=Jazz&label=Blue+Note&year=2026");
+  assert.equal(paths.at(-1), "/api/v1/albums?genre=Jazz&label=Blue+Note&year=2026");
   await library.openArtist("artist");
-  assert.equal(paths.at(-1), "/api/v1/music/releases?artist_id=artist");
+  assert.equal(paths.at(-1), "/api/v1/albums?artistId=artist");
   assert.equal(library.getSnapshot().genre, "");
   assert.equal(library.getSnapshot().artist?.name, "Ensemble");
 });

@@ -39,19 +39,19 @@ export function StorageStatus({ balance, running }: { balance: StorageBalance; r
       </View>
     );
   const outcome = runOutcome(balance.run);
-  if (!outcome && !balance.next_run_at) return null;
+  if (!outcome && !balance.nextRunAt) return null;
   return (
     <View style={{ gap: 4 }}>
-      {outcome && balance.run?.finished_at && (
+      {outcome && balance.run?.finishedAt && (
         <Text style={styles.text}>
           <Text style={styles.label}>{outcome}</Text>
           <Text style={styles.muted}>
-            {` · ${[totals, balanceRunTime(balance.run.finished_at)].filter(Boolean).join(" · ")}`}
+            {` · ${[totals, balanceRunTime(balance.run.finishedAt)].filter(Boolean).join(" · ")}`}
           </Text>
         </Text>
       )}
-      {balance.next_run_at && (
-        <Text style={styles.muted}>{`Next run ${balanceRunTime(balance.next_run_at)}`}</Text>
+      {balance.nextRunAt && (
+        <Text style={styles.muted}>{`Next run ${balanceRunTime(balance.nextRunAt)}`}</Text>
       )}
     </View>
   );

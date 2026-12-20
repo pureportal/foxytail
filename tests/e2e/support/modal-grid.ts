@@ -5,19 +5,19 @@ export async function modalGridFixture(page: Page) {
   const unhandled = await layoutFixture(page, { adult: true });
   const rows = Array.from({ length: 60 }, (_, index) => ({
     id: `grid-${index}`,
-    library_id: "films",
+    libraryId: "films",
     title: `Title ${String(index + 1).padStart(2, "0")}`,
     year: 2025,
-    external_ids: {},
+    externalIds: {},
     genres: [],
     protected: false,
     watched: false,
-    available_count: 0,
-    edition_count: 0,
-    version_count: 0,
+    availableCount: 0,
+    editionCount: 0,
+    versionCount: 0,
     kind: "series",
-    episode_count: 8,
-    watched_count: 0,
+    episodeCount: 8,
+    watchedCount: 0,
   }));
   await page.route(/\/api\/v1\/(movies|television\/series)\?/, (route) =>
     route.fulfill({ json: { items: rows, next_cursor: null } }),

@@ -26,8 +26,8 @@ function Thumbnail({ src, children }: { src?: string | null; children?: ReactNod
 function VideoBadge({ video }: { video: YoutubeVideo }) {
   if (video.live === "live") return <span className="yt-badge yt-badge-live">Live</span>;
   if (video.live === "upcoming") return <span className="yt-badge">Upcoming</span>;
-  if (!video.duration_seconds) return null;
-  return <span className="yt-badge">{youtubeDuration(video.duration_seconds)}</span>;
+  if (!video.durationSeconds) return null;
+  return <span className="yt-badge">{youtubeDuration(video.durationSeconds)}</span>;
 }
 
 export function Avatar({ src, large = false }: { src?: string | null; large?: boolean }) {
@@ -57,7 +57,7 @@ export function VideoCard({
 }) {
   const progress = youtubeProgress(video);
   const watch = () => open({ kind: "watch", video: video.id, list, start: null });
-  const channel = () => open({ kind: "channel", channel: video.channel_id, tab: "videos" });
+  const channel = () => open({ kind: "channel", channel: video.channelId, tab: "videos" });
   const classes = ["yt-video", compact && "yt-video-compact", video.watched && "yt-video-watched"];
   const context = useContextMenu(`${video.title} actions`, () => [
     { label: progress !== null ? "Resume" : "Play", icon: "play", onSelect: watch },
@@ -100,7 +100,7 @@ export function VideoCard({
             aria-hidden="true"
             onClick={channel}
           >
-            <Avatar src={video.channel_avatar} />
+            <Avatar src={video.channelAvatar} />
           </button>
         )}
         <div className="yt-video-text">
@@ -114,7 +114,7 @@ export function VideoCard({
           </button>
           <span className="yt-video-meta">
             <button type="button" className="yt-channel-link" onClick={channel}>
-              {video.channel_title}
+              {video.channelTitle}
             </button>
             <span>{youtubeRemaining(video) ?? youtubeMeta(video)}</span>
           </span>
@@ -256,8 +256,8 @@ export function ChannelCard({ channel, open }: { channel: YoutubeChannel; open: 
       >
         <Avatar src={channel.avatar} />
         <strong>{channel.title}</strong>
-        {channel.subscriber_count !== null && channel.subscriber_count !== undefined && (
-          <span>{youtubeSubscribers(channel.subscriber_count)}</span>
+        {channel.subscriberCount !== null && channel.subscriberCount !== undefined && (
+          <span>{youtubeSubscribers(channel.subscriberCount)}</span>
         )}
       </button>
     </li>
@@ -277,8 +277,8 @@ export function PlaylistCard({ playlist, open }: { playlist: YoutubePlaylist; op
         <Thumbnail src={playlist.thumbnail}>
           <span className="yt-playlist-count">
             <Icon name="chapters" />
-            {playlist.item_count !== null && playlist.item_count !== undefined
-              ? youtubeVideoCount(playlist.item_count)
+            {playlist.itemCount !== null && playlist.itemCount !== undefined
+              ? youtubeVideoCount(playlist.itemCount)
               : null}
           </span>
         </Thumbnail>
@@ -291,9 +291,9 @@ export function PlaylistCard({ playlist, open }: { playlist: YoutubePlaylist; op
         >
           {playlist.title}
         </button>
-        {playlist.channel_title && (
+        {playlist.channelTitle && (
           <span className="yt-video-meta">
-            <span>{playlist.channel_title}</span>
+            <span>{playlist.channelTitle}</span>
           </span>
         )}
       </div>

@@ -72,8 +72,9 @@ async fn indexed_catalog_search_stable_continuations_and_effective_access() {
     let origin = format!("http://{}", listener.local_addr().unwrap());
     config.public_url = Some(origin.parse().unwrap());
     let state = media_server::connect(config, true).await.unwrap();
-    let server =
-        tokio::spawn(axum::serve(listener, media_server::router(state.clone())).into_future());
+    let server = tokio::spawn(
+        axum::serve(listener, media_server::router(state.clone()).unwrap()).into_future(),
+    );
     let outcome = std::panic::AssertUnwindSafe(async {
         let mut clients = Vec::new();
         let mut identities = Vec::new();
@@ -104,7 +105,7 @@ async fn indexed_catalog_search_stable_continuations_and_effective_access() {
         let original = ids(&first);
         assert_eq!(original.len(), 50);
         assert!(!first.to_string().contains("next_offset"));
-        let cursor = first["next_cursor"].as_str().unwrap().to_owned();
+        let cursor = first["nextCursor"].as_str().unwrap().to_owned();
         let anchor = original[49];
         let new = Uuid::new_v4();
         sqlx::query("DELETE FROM items WHERE id=$1").bind(anchor).execute(&state.db).await.unwrap();
@@ -114,10 +115,10 @@ async fn indexed_catalog_search_stable_continuations_and_effective_access() {
         let second = viewer.page(&next).await;
         assert_eq!(ids(&second).len(), 50);
         assert!(ids(&second).iter().all(|id| !original.contains(id) && *id != new));
-        next[2].1 = second["next_cursor"].as_str().unwrap().to_owned();
+        next[2].1 = second["nextCursor"].as_str().unwrap().to_owned();
         let final_page = viewer.page(&next).await;
         assert_eq!(ids(&final_page).len(), 20);
-        assert!(final_page["next_cursor"].is_null());
+        assert!(final_page["nextCursor"].is_null());
         let all: HashSet<_> = original.iter().chain(ids(&second).iter()).chain(ids(&final_page).iter()).copied().collect();
         assert_eq!(all.len(), 120);
         assert_eq!(ids(&viewer.page(&base).await)[0], new);
@@ -146,7 +147,7 @@ async fn indexed_catalog_search_stable_continuations_and_effective_access() {
             .bind(identities[0].session_id).execute(&state.db).await.unwrap();
         let private_page = admin.page(&[("library_id",protected.to_string()),("limit","2".into())]).await;
         assert_eq!(ids(&private_page).len(), 2);
-        let private_parameters = [("library_id",protected.to_string()),("cursor",private_page["next_cursor"].as_str().unwrap().into())];
+        let private_parameters = [("library_id",protected.to_string()),("cursor",private_page["nextCursor"].as_str().unwrap().into())];
         sqlx::query("UPDATE sessions SET unlocked_until=NULL WHERE id=$1")
             .bind(identities[0].session_id).execute(&state.db).await.unwrap();
         assert_eq!(admin.get(&private_parameters).await.status(), 400);
@@ -200,8 +201,9 @@ async fn hundred_thousand_item_catalog_query_probe() {
     let origin = format!("http://{}", listener.local_addr().unwrap());
     config.public_url = Some(origin.parse().unwrap());
     let state = media_server::connect(config, true).await.unwrap();
-    let server =
-        tokio::spawn(axum::serve(listener, media_server::router(state.clone())).into_future());
+    let server = tokio::spawn(
+        axum::serve(listener, media_server::router(state.clone()).unwrap()).into_future(),
+    );
     let outcome = std::panic::AssertUnwindSafe(async {
         let account = auth::insert_account(&state, AccountInput { name: "catalog-probe".into(), child: false, birth_year: None, rating_offset: 0, admin: false, adult: false }).await.unwrap();
         let profile: Uuid = sqlx::query_scalar("SELECT id FROM profiles WHERE account_id=$1").bind(account).fetch_one(&state.db).await.unwrap();
@@ -234,16 +236,16 @@ async fn hundred_thousand_item_catalog_query_probe() {
         }
         let all_first = client.page(&[("limit","200".into())]).await;
         let mut visited: HashSet<_> = ids(&all_first).into_iter().collect();
-        let mut cursor = all_first["next_cursor"].as_str().unwrap().to_owned();
+        let mut cursor = all_first["nextCursor"].as_str().unwrap().to_owned();
         let mut last = Value::Null;
         let seek_start = Instant::now();
         for _ in 0..499 {
             last = client.page(&[("limit","200".into()),("cursor",cursor.clone())]).await;
             for id in ids(&last) { assert!(visited.insert(id), "Repeated catalog item"); }
-            if let Some(next) = last["next_cursor"].as_str() { cursor=next.into(); }
+            if let Some(next) = last["nextCursor"].as_str() { cursor=next.into(); }
         }
         assert_eq!(ids(&last).len(),200);
-        assert!(last["next_cursor"].is_null());
+        assert!(last["nextCursor"].is_null());
         assert_eq!(visited.len(),100000);
         let mut warmed: Vec<f64> = trials.iter().filter(|trial|trial["phase"]=="warm").map(|trial|trial["elapsed_ms"].as_f64().unwrap()).collect();
         warmed.sort_by(f64::total_cmp);

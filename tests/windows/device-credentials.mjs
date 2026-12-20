@@ -194,7 +194,7 @@ try {
       return Boolean(pending);
     })
     .toBe(true);
-  await api("/api/v1/auth/device/approve", "POST", {
+  await api("/api/v1/device-pairings/approve", "POST", {
     user_code: pending.user_code,
     administration: false,
   });

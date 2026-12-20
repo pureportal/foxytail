@@ -59,17 +59,17 @@ class MusicMetadataTest {
         try {
             progress("Connect")
             openAcquisitionClient()
-            assertEquals(true, request("/api/v1/auth/me").getBoolean("admin"))
-            val artist = request("/api/v1/music/artists").getJSONArray("items").getJSONObject(0)
+            assertEquals(true, request("/api/v1/me").getBoolean("admin"))
+            val artist = request("/api/v1/artists").getJSONArray("items").getJSONObject(0)
             val artistId = artist.getString("id")
-            val artistRoute = "/api/v1/music/metadata/artist/$artistId"
+            val artistRoute = "/api/v1/music-entities/$artistId/metadata?kind=artist"
             acquisitionControl("Music")
             acquisitionControl("Artists")
             acquisitionControl("Edit artist ${artist.getString("name")}")
             enter("Name", "Unfinished native artist")
             progress("Conflicting edit")
             val initial = request(artistRoute)
-            request(artistRoute, "PUT", JSONObject().put("revision", initial.getLong("revision"))
+            request(artistRoute, "PATCH", JSONObject().put("revision", initial.getLong("revision"))
                 .put("overrides", JSONObject().put("name", "Concurrent native artist")))
             acquisitionControl("Save")
             acquisitionText("This entry changed. Reload it before saving.")
@@ -83,9 +83,9 @@ class MusicMetadataTest {
             acquisitionControl("Canonical native artist")
             acquisitionControl("Open album, Test Album")
             progress("Album validation")
-            val release = request("/api/v1/music/releases").getJSONArray("items").getJSONObject(0)
+            val release = request("/api/v1/albums").getJSONArray("items").getJSONObject(0)
             val releaseId = release.getString("id")
-            val route = "/api/v1/music/metadata/release/$releaseId"
+            val route = "/api/v1/music-entities/$releaseId/metadata?kind=release"
             acquisitionControl("Edit album")
             enter("Title", "")
             acquisitionText("Enter a title.")
@@ -102,7 +102,7 @@ class MusicMetadataTest {
             acquisitionControl("Edit album")
             enter("Title", "Unfinished native album")
             acquisitionControl("History")
-            val history = request("$route/history").getJSONArray("items")
+            val history = request("/api/v1/music-entities/$releaseId/metadata-history?kind=release").getJSONArray("items")
             val originalEdit = history.getJSONObject(history.length() - 1).getLong("id")
             assertFalse(revealNativeControl("Undo edit $originalEdit", requireEnabled = false).isEnabled)
             assertEquals("Corrected native album", request(route).getJSONObject("fields").getString("title"))
@@ -111,13 +111,13 @@ class MusicMetadataTest {
             onElement(10000) { contentDescription == "Title" && textAsString() == "Corrected native album" }
             acquisitionControl("Close", true)
             progress("Current source")
-            val tracks = request("/api/v1/music/releases/$releaseId/tracks").getJSONArray("items")
+            val tracks = request("/api/v1/albums/$releaseId/tracks").getJSONArray("items")
             for (index in 0 until tracks.length()) {
                 val item = tracks.getJSONObject(index).getJSONObject("item")
                 request("/api/v1/items/${item.getString("id")}", "PATCH", JSONObject()
                     .put("title", item.getString("title"))
                     .put("metadata", item.getJSONObject("metadata").put("label", "Current native source"))
-                    .put("locked_fields", org.json.JSONArray()), 204)
+                    .put("lockedFields", org.json.JSONArray()), 200)
             }
             acquisitionControl("Edit album")
             onElement(10000) { contentDescription == "Label" && textAsString() == "Edited native label" }

@@ -15,11 +15,21 @@ const REMOVED: &str = "WITH saved AS (
     )";
 
 #[derive(Serialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct RemovedTitles {
     pub count: i64,
 }
 
-#[utoipa::path(get, path = "/api/v1/removed-titles", operation_id = "catalog_removed_titles", tag = "catalog", responses((status = 200, body = RemovedTitles), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [], "csrf" = [])))]
+#[utoipa::path(
+    get,
+    path = "/removed-titles",
+    operation_id = "count_removed_titles",
+    tag = "removed-titles",
+    summary = "Count removed titles",
+    description = "Counts titles whose files disappeared from disk and that are kept only for their watch history.",
+    responses((status = 200, description = "OK", body = RemovedTitles)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "server", "synonyms": ["missing files", "orphans"]})))
+)]
 pub async fn count(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -35,7 +45,16 @@ pub async fn count(
     Ok(Json(RemovedTitles { count }))
 }
 
-#[utoipa::path(delete, path = "/api/v1/removed-titles", operation_id = "catalog_purge_removed_titles", tag = "catalog", responses((status = 204), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [], "csrf" = [])))]
+#[utoipa::path(
+    delete,
+    path = "/removed-titles",
+    operation_id = "purge_removed_titles",
+    tag = "removed-titles",
+    summary = "Purge removed titles",
+    description = "Deletes titles whose files disappeared from disk, with their watch history. Administrators with approved settings access only.",
+    responses((status = 204, description = "No Content")),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "server", "synonyms": ["clean up", "forget missing"], "confirm": true})))
+)]
 pub async fn purge(State(state): State<AppState>, headers: HeaderMap) -> ApiResult<StatusCode> {
     let identity = auth::authenticate(&state, &headers).await?;
     identity.require_settings()?;

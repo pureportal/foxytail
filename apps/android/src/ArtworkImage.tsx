@@ -27,9 +27,9 @@ export const ArtworkImage = memo(function ArtworkImage({
   style?: StyleProp<ImageStyle>;
 }) {
   const identity = api.identity;
-  const fingerprint = variant === "backdrop" ? artwork.backdrop_fingerprint : artwork.fingerprint;
-  const profile = identity?.profile_id ?? "";
-  const permissions = identity?.permissions_version ?? "";
+  const fingerprint = variant === "backdrop" ? artwork.backdropFingerprint : artwork.fingerprint;
+  const profile = identity?.profileId ?? "";
+  const permissions = identity?.permissionsVersion ?? "";
   const unlocked = identity?.unlocked ?? false;
   const image = useCachedImage(
     profile && fingerprint

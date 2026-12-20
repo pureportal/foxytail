@@ -36,7 +36,7 @@ test("related filters are included in movie and series pagination", async () => 
     const paths: string[] = [];
     const client = api(async (path) => {
       paths.push(path);
-      return { items: [], next_cursor: path.includes("cursor=") ? null : "next" };
+      return { items: [], nextCursor: path.includes("cursor=") ? null : "next" };
     });
     if (kind === "movie") {
       const model = new Movies(client);
@@ -88,7 +88,7 @@ test("movie filters translate decades into an inclusive year range and encode va
   } as const;
   assert.equal(
     movieFilterQuery(filters),
-    "&genres=%5B%22Science%20%26%20Fiction%22%5D&tags=%5B%22space%20%26%20time%22%5D&year_min=1990&year_max=1999&status=in_progress&available=true&resolution=2160&sort=year&order=asc",
+    "&genres=%5B%22Science%20%26%20Fiction%22%5D&tags=%5B%22space%20%26%20time%22%5D&yearMin=1990&yearMax=1999&status=in_progress&available=true&resolution=2160&sort=year&order=asc",
   );
   assert.equal(activeFilterCount(filters), 6);
 });
@@ -154,11 +154,11 @@ test("series filters scope by library", () => {
   } as const;
   assert.equal(
     seriesFilterQuery(filters),
-    "&library_id=series-library&status=watched&resolution=720&sort=added&order=desc",
+    "&libraryId=series-library&status=watched&resolution=720&sort=added&order=desc",
   );
   assert.equal(
     seriesFilterQuery({ ...filters, category: "anime" }),
-    "&category=anime&library_id=series-library&status=watched&resolution=720&sort=added&order=desc",
+    "&category=anime&libraryId=series-library&status=watched&resolution=720&sort=added&order=desc",
   );
   assert.equal(activeFilterCount(filters), 3);
   assert.equal(activeFilterCount({ ...filters, category: "anime" }), 3);
@@ -170,8 +170,8 @@ test("movie paging keeps the active filters", async () => {
     api(async (path) => {
       paths.push(path);
       return path.includes("cursor=")
-        ? { items: [], next_cursor: null }
-        : { items: [], next_cursor: "next" };
+        ? { items: [], nextCursor: null }
+        : { items: [], nextCursor: "next" };
     }),
   );
   await model.refresh("night", {
@@ -198,7 +198,7 @@ test("series paging keeps the selected tag and clearing it resets the cursor", a
   const model = new TelevisionLibrary(
     api(async (path) => {
       paths.push(path);
-      return { items: [], next_cursor: path.includes("cursor=") ? null : "next" };
+      return { items: [], nextCursor: path.includes("cursor=") ? null : "next" };
     }),
     false,
   );
@@ -206,9 +206,9 @@ test("series paging keeps the selected tag and clearing it resets the cursor", a
   await model.moreSeries();
   await model.refresh("", defaultSeriesFilters);
   assert.deepEqual(paths, [
-    "/api/v1/television/series?query=&tags=%5B%22space%20%26%20time%22%2C%22dance%22%5D&sort=added&order=desc",
-    "/api/v1/television/series?query=&tags=%5B%22space%20%26%20time%22%2C%22dance%22%5D&sort=added&order=desc&cursor=next",
-    "/api/v1/television/series?query=&sort=added&order=desc",
+    "/api/v1/series?query=&tags=%5B%22space%20%26%20time%22%2C%22dance%22%5D&sort=added&order=desc",
+    "/api/v1/series?query=&tags=%5B%22space%20%26%20time%22%2C%22dance%22%5D&sort=added&order=desc&cursor=next",
+    "/api/v1/series?query=&sort=added&order=desc",
   ]);
 });
 
@@ -219,16 +219,13 @@ test("series refresh keeps loaded facets and applies filters", async () => {
       paths.push(path);
       if (path.endsWith("/facets"))
         return { genres: ["Mystery"], kinds: ["series"], unavailable: true };
-      return { items: [], next_cursor: null };
+      return { items: [], nextCursor: null };
     }),
     false,
   );
   await model.loadFacets();
   await model.refresh("", { ...defaultSeriesFilters, available: true });
-  assert.equal(
-    paths.at(-1),
-    "/api/v1/television/series?query=&available=true&sort=added&order=desc",
-  );
+  assert.equal(paths.at(-1), "/api/v1/series?query=&available=true&sort=added&order=desc");
   assert.deepEqual(model.getSnapshot().facets, {
     genres: ["Mystery"],
     kinds: ["series"],

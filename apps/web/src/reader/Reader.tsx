@@ -151,11 +151,11 @@ export function Reader({
     if (!target) return;
     if (location)
       onProgress({
-        file_id: file.id,
+        fileId: file.id,
         locator: location.locator,
         fraction: location.fraction,
         finished: false,
-        updated_at: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
       });
     onEdition(target.id);
   };
@@ -231,7 +231,7 @@ export function Reader({
       if (initial.current !== null && next.locator === initial.current) return;
       initial.current = null;
       saver.queue({
-        file_id: file.id,
+        fileId: file.id,
         locator: next.locator,
         fraction: next.atEnd ? 1 : next.fraction,
         finished: next.atEnd,

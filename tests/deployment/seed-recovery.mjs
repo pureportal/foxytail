@@ -59,7 +59,7 @@ assert.deepEqual(
   ),
   [items[0].id],
 );
-const session = await client.json("/api/v1/playback/sessions", {
+const session = await client.json("/api/v1/playback-sessions", {
   method: "POST",
   data: {
     item_id: items[0].id,
@@ -86,7 +86,7 @@ try {
   checksum = createHash("sha256").update(media.body).digest("hex");
 } finally {
   assert.equal(
-    (await client.request(`/api/v1/playback/sessions/${session.session_id}`, { method: "DELETE" }))
+    (await client.request(`/api/v1/playback-sessions/${session.session_id}`, { method: "DELETE" }))
       .status,
     204,
   );
@@ -94,15 +94,15 @@ try {
 const libraries = await client.json("/api/v1/libraries");
 const television = libraries.find((library) => library.name === "Compose verification series");
 assert.ok(television, "Scan the television verification library before recording recovery state");
-const seriesPage = await client.json(`/api/v1/television/series?library_id=${television.id}`);
+const seriesPage = await client.json(`/api/v1/series?libraryId=${television.id}`);
 assert.equal(seriesPage.items.length, 1);
 const series = seriesPage.items[0];
-const seriesRoute = `/api/v1/television/series/${series.id}`;
+const seriesRoute = `/api/v1/series/${series.id}`;
 const episodes = (await client.json(`${seriesRoute}/episodes?order=aired&season=1`)).items;
 for (const episode of [episodes[0], episodes[2]]) {
   assert.equal(
     (
-      await client.request(`/api/v1/television/episodes/${episode.id}/watched`, {
+      await client.request(`/api/v1/episodes/${episode.id}/watched`, {
         method: "PUT",
         data: { watched: false },
       })
@@ -110,7 +110,7 @@ for (const episode of [episodes[0], episodes[2]]) {
     204,
   );
   const item = await client.json(`/api/v1/items/${episode.versions[0].id}`);
-  const reset = await client.json("/api/v1/playback/sessions", {
+  const reset = await client.json("/api/v1/playback-sessions", {
     method: "POST",
     data: {
       item_id: item.id,
@@ -118,13 +118,13 @@ for (const episode of [episodes[0], episodes[2]]) {
     },
   });
   try {
-    await client.json(`/api/v1/playback/sessions/${reset.session_id}/progress`, {
+    await client.json(`/api/v1/playback-sessions/${reset.session_id}/progress`, {
       method: "POST",
       data: { position: 0, duration: reset.plan.duration, sequence: 1, revision: item.revision },
     });
   } finally {
     assert.equal(
-      (await client.request(`/api/v1/playback/sessions/${reset.session_id}`, { method: "DELETE" }))
+      (await client.request(`/api/v1/playback-sessions/${reset.session_id}`, { method: "DELETE" }))
         .status,
       204,
     );
@@ -179,11 +179,11 @@ const order = await client.json(`${seriesRoute}/orders`, {
     ],
   },
 });
-const definition = await client.json(`/api/v1/television/orders/${order.id}`);
+const definition = await client.json(`/api/v1/episode-orders/${order.id}`);
 definition.entries[0].title = "Third restored first";
 assert.equal(
   (
-    await client.request(`/api/v1/television/orders/${order.id}`, {
+    await client.request(`/api/v1/episode-orders/${order.id}`, {
       method: "PUT",
       data: definition,
     })
@@ -200,8 +200,8 @@ assert.equal(
   ).status,
   204,
 );
-const previousQueue = await client.json("/api/v1/television/queue");
-const queue = await client.json("/api/v1/television/queue", {
+const previousQueue = await client.json("/api/v1/video-queues/current");
+const queue = await client.json("/api/v1/video-queues/current", {
   method: "PUT",
   data: {
     revision: previousQueue.revision,
@@ -210,12 +210,12 @@ const queue = await client.json("/api/v1/television/queue", {
     order_revision: order.revision,
   },
 });
-const claimed = await client.json("/api/v1/television/queue/claim", {
+const claimed = await client.json("/api/v1/video-queues/claim", {
   method: "POST",
   data: { queue_id: queue.id, revision: queue.revision },
 });
 const videoItem = await client.json(`/api/v1/items/${claimed.item_id}`);
-const video = await client.json("/api/v1/playback/sessions", {
+const video = await client.json("/api/v1/playback-sessions", {
   method: "POST",
   data: {
     item_id: videoItem.id,
@@ -224,14 +224,14 @@ const video = await client.json("/api/v1/playback/sessions", {
 });
 let videoChecksum;
 try {
-  await client.json("/api/v1/television/queue/attach", {
+  await client.json("/api/v1/video-queues/attach", {
     method: "POST",
     data: {
       control: { queue_id: queue.id, revision: claimed.queue.revision, lease_id: claimed.lease_id },
       playback_session_id: video.session_id,
     },
   });
-  await client.json(`/api/v1/playback/sessions/${video.session_id}/progress`, {
+  await client.json(`/api/v1/playback-sessions/${video.session_id}/progress`, {
     method: "POST",
     data: {
       position: 1.25,
@@ -245,12 +245,12 @@ try {
   videoChecksum = createHash("sha256").update(media.body).digest("hex");
 } finally {
   assert.equal(
-    (await client.request(`/api/v1/playback/sessions/${video.session_id}`, { method: "DELETE" }))
+    (await client.request(`/api/v1/playback-sessions/${video.session_id}`, { method: "DELETE" }))
       .status,
     204,
   );
 }
-const savedQueue = await client.json("/api/v1/television/queue");
+const savedQueue = await client.json("/api/v1/video-queues/current");
 assert.equal(savedQueue.status, "ready");
 let collection = await client.json("/api/v1/collections", {
   method: "POST",
@@ -266,7 +266,7 @@ for (const target of [
   });
 assert.equal(
   (
-    await client.request("/api/v1/watchlist", {
+    await client.request("/api/v1/watchlist-items", {
       method: "PUT",
       data: { target: { type: "series", id: series.id }, saved: true },
     })
@@ -283,7 +283,7 @@ const movieLibrary = (await client.json("/api/v1/libraries")).find(
   (entry) => entry.name === "Compose verification movies",
 );
 assert.ok(movieLibrary);
-const movie = (await client.json(`/api/v1/movies?library_id=${movieLibrary.id}`)).items.find(
+const movie = (await client.json(`/api/v1/movies?libraryId=${movieLibrary.id}`)).items.find(
   (entry) => entry.title === "Deployed Movie",
 );
 assert.ok(movie);
@@ -304,7 +304,7 @@ const movieVersions = await client.json(`${movieRoute}/versions`);
 const movieExtras = await client.json(`${movieRoute}/versions?extras=true`);
 const movieVersion = movieVersions.items.find((entry) => entry.edition_id === movieEdition.id);
 assert.ok(movieVersion);
-const movieSession = await client.json("/api/v1/playback/sessions", {
+const movieSession = await client.json("/api/v1/playback-sessions", {
   method: "POST",
   data: {
     item_id: movieVersion.item.id,
@@ -316,7 +316,7 @@ const movieSession = await client.json("/api/v1/playback/sessions", {
 let movieChecksum;
 try {
   const current = await client.json(`/api/v1/items/${movieVersion.item.id}`);
-  await client.json(`/api/v1/playback/sessions/${movieSession.session_id}/progress`, {
+  await client.json(`/api/v1/playback-sessions/${movieSession.session_id}/progress`, {
     method: "POST",
     data: {
       position: 1.25,
@@ -332,7 +332,7 @@ try {
 } finally {
   assert.equal(
     (
-      await client.request(`/api/v1/playback/sessions/${movieSession.session_id}`, {
+      await client.request(`/api/v1/playback-sessions/${movieSession.session_id}`, {
         method: "DELETE",
       })
     ).status,
@@ -352,7 +352,7 @@ movieCollection = await client.json(`/api/v1/collections/${movieCollection.id}/e
 });
 assert.equal(
   (
-    await client.request("/api/v1/watchlist", {
+    await client.request("/api/v1/watchlist-items", {
       method: "PUT",
       data: { target: { type: "movie", id: movie.id }, saved: true },
     })

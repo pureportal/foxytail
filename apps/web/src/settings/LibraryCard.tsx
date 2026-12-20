@@ -1,4 +1,4 @@
-import { catalog_add_library_root, type Api } from "@foxytail/sdk";
+import { add_library_folder, delete_library_folder, update_library, type Api } from "@foxytail/sdk";
 import type { Library } from "@foxytail/contracts";
 import {
   displayPath,
@@ -33,7 +33,7 @@ function AddDisk({
       success="Folders created. Scanning…"
       onSaved={close}
       action={async (data) => {
-        await catalog_add_library_root(
+        await add_library_folder(
           api,
           { id: library.id },
           { disk: String(data.get("disk")), folder: String(data.get("folder") ?? "") },
@@ -92,9 +92,7 @@ export function LibraryCard({
                 success="Renamed."
                 onSaved={close}
                 action={async (data) => {
-                  await api.request(`/api/v1/libraries/${library.id}`, "PATCH", {
-                    name: data.get("name"),
-                  });
+                  await update_library(api, { id: library.id }, { name: String(data.get("name")) });
                   await refresh();
                 }}
               >
@@ -126,10 +124,10 @@ export function LibraryCard({
                   aria-label={`Remove ${displayPath(root.path)}`}
                   onClick={() =>
                     void run(async () => {
-                      await api.request(
-                        `/api/v1/libraries/${library.id}/folders/${root.folder.id}`,
-                        "DELETE",
-                      );
+                      await delete_library_folder(api, {
+                        id: library.id,
+                        folderId: root.folder.id,
+                      });
                       await refresh();
                     })
                   }

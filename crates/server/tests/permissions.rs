@@ -77,20 +77,20 @@ async fn permission_changes_reject_stale_clients_relock_cancel_tickets_and_close
         let client = Client::new();
         let call = |method, path: &str, scope: Option<Uuid>, cookie: bool, csrf: &str| {
             let mut request = client.request(method, format!("{origin}{path}"))
-                .header("X-CSRF-Token", csrf).header("X-Foxytail-Profile", profile.to_string());
+                .header("X-CSRF-Token", csrf).header("Origin", origin.to_string()).header("X-Foxytail-Profile", profile.to_string());
             request = if cookie { request.header("Cookie", format!("media_session={token}")) }
                 else { request.bearer_auth(&token) };
             if let Some(scope) = scope { request = request.header("X-Foxytail-Permissions", scope.to_string()); }
             request.send()
         };
         assert_eq!(call(Method::GET, &format!("/api/v1/items/{item}"), Some(before), false, &login.csrf).await.unwrap().status(), 200);
-        let invalid = client.get(format!("{origin}/api/v1/auth/me")).bearer_auth(&token)
+        let invalid = client.get(format!("{origin}/api/v1/me")).bearer_auth(&token)
             .header("X-Foxytail-Permissions", "invalid").send().await.unwrap();
         assert_eq!(invalid.status(), 400);
-        assert_eq!(invalid.json::<Value>().await.unwrap()["error"], "invalid_permission_scope");
+        assert_eq!(invalid.json::<Value>().await.unwrap()["reason"], "invalid_permission_scope");
         let denied = call(Method::PUT, &format!("/api/v1/items/{item}/favorite"), Some(before), true, "wrong").await.unwrap();
         assert_eq!(denied.status(), 403);
-        assert_eq!(denied.json::<Value>().await.unwrap()["error"], "csrf_rejected");
+        assert_eq!(denied.json::<Value>().await.unwrap()["reason"], "csrf_rejected");
         sqlx::query("INSERT INTO events(profile_id,kind,payload) VALUES($1,'permission_fixture',$2)")
             .bind(profile).bind(json!({"marker":"before-change"})).execute(&state.db).await.unwrap();
         let mut events = call(Method::GET, "/api/v1/events", None, true, &login.csrf).await.unwrap();
@@ -130,20 +130,20 @@ async fn permission_changes_reject_stale_clients_relock_cancel_tickets_and_close
         event_hold.commit().await.unwrap();
         assert!(receiving.await.unwrap().is_none());
         for (method, path, cookie) in [
-            (Method::GET, "/api/v1/auth/me".to_owned(), false),
+            (Method::GET, "/api/v1/me".to_owned(), false),
             (Method::GET, "/api/v1/items".to_owned(), true),
             (Method::PUT, format!("/api/v1/items/{item}/favorite"), false),
             (Method::PUT, format!("/api/v1/items/{item}/favorite"), true),
         ] {
             let stale = call(method, &path, Some(before), cookie, &login.csrf).await.unwrap();
             assert_eq!(stale.status(), 409);
-            assert_eq!(stale.json::<Value>().await.unwrap()["error"], "session_changed");
+            assert_eq!(stale.json::<Value>().await.unwrap()["reason"], "session_changed");
         }
-        let restored = call(Method::GET, "/api/v1/auth/me", None, true, &login.csrf).await.unwrap();
+        let restored = call(Method::GET, "/api/v1/me", None, true, &login.csrf).await.unwrap();
         assert_eq!(restored.status(), 200);
         let restored: Value = restored.json().await.unwrap();
-        assert_eq!(restored["session_id"], json!(login.session_id));
-        assert_eq!(restored["permissions_version"], json!(changed));
+        assert_eq!(restored["sessionId"], json!(login.session_id));
+        assert_eq!(restored["permissionsVersion"], json!(changed));
         assert_eq!(restored["unlocked"], false);
         assert_eq!(call(Method::GET, &format!("/api/v1/items/{item}"), Some(changed), false, &login.csrf).await.unwrap().status(), 404);
         let (revoked, unlocked): (bool, bool) = sqlx::query_as("SELECT revoked,unlocked_until IS NOT NULL FROM sessions WHERE id=$1")
@@ -168,7 +168,7 @@ async fn permission_changes_reject_stale_clients_relock_cancel_tickets_and_close
             .bind(login.session_id).execute(&state.db).await.unwrap();
         let revoked = call(Method::PUT, &format!("/api/v1/items/{item}/favorite"), None, true, &login.csrf).await.unwrap();
         assert_eq!(revoked.status(), 401);
-        assert_eq!(revoked.json::<Value>().await.unwrap()["error"], "sign_in_required");
+        assert_eq!(revoked.json::<Value>().await.unwrap()["reason"], "sign_in_required");
     }).catch_unwind().await;
     drop(task);
     sqlx::query(sqlx::AssertSqlSafe(format!("DROP SCHEMA {schema} CASCADE")))

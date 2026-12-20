@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Api } from "@foxytail/sdk";
-import { catalog_dismiss_continue_watching } from "@foxytail/sdk";
+import { dismiss_continue_watching } from "@foxytail/sdk";
 import type { Item } from "@foxytail/contracts";
 import { cachedContinueWatching, loadContinueWatching } from "@foxytail/features";
 import { ArtworkImage } from "./ArtworkImage";
@@ -46,7 +46,7 @@ function ContinueWatchingCard({
             <ArtworkImage
               api={api}
               artwork={item.artwork}
-              variant={item.artwork.backdrop_fingerprint ? "backdrop" : "poster"}
+              variant={item.artwork.backdropFingerprint ? "backdrop" : "poster"}
             />
           )}
           <span className="continue-watching-play" aria-hidden="true">
@@ -117,7 +117,7 @@ export function ContinueWatching({
     generation.current++;
     setItems(items.filter((entry) => entry.id !== item.id));
     try {
-      await catalog_dismiss_continue_watching(api, { id: item.id });
+      await dismiss_continue_watching(api, { id: item.id });
     } catch (error) {
       setItems(previous);
       onError(error);
@@ -126,7 +126,7 @@ export function ContinueWatching({
     await reload();
   }
   if (items.length === 0) return null;
-  const featured = items.find((item) => item.artwork?.backdrop_fingerprint);
+  const featured = items.find((item) => item.artwork?.backdropFingerprint);
   const featuredSeries =
     featured && typeof featured.metadata.series_title === "string"
       ? featured.metadata.series_title

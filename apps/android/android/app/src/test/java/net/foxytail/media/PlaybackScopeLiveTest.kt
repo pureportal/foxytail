@@ -23,7 +23,7 @@ class PlaybackScopeLiveTest {
         val permissions = requireNotNull(System.getenv("FOXYTAIL_NATIVE_TEST_PERMISSIONS"))
         val current = PlaybackApi(origin, authorization, profile, session, permissions)
         current.verify()
-        assertEquals(permissions, current.request("/api/v1/auth/me").getString("permissions_version"))
+        assertEquals(permissions, current.request("/api/v1/me").getString("permissionsVersion"))
         val stale = PlaybackApi(origin, authorization, profile, session, UUID.randomUUID().toString())
         assertEquals("playback_conflict", assertThrows(PlaybackApiError::class.java) { stale.verify() }.code)
         assertEquals("playback_conflict", assertThrows(PlaybackApiError::class.java) { stale.request("/api/v1/items") }.code)

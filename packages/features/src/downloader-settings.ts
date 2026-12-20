@@ -13,7 +13,7 @@ export function gigabytesOf(bytes: number) {
 }
 
 export function downloaderSpaceUpdate(gigabytes: number): DownloaderSpaceUpdate {
-  return { keep_free: gigabytes * gigabyte };
+  return { keepFree: gigabytes * gigabyte };
 }
 
 export type DownloaderDraft = {
@@ -204,7 +204,7 @@ export function downloaderUpdate(draft: DownloaderDraft): DownloaderUpdate {
     connections: draft.connections,
     tls: true,
     vpn: draft.vpn,
-    ...(secret ? { vpn_secret: secret } : {}),
-    ...(draft.vpn === "nordvpn" && country ? { vpn_country: country } : {}),
+    ...(secret ? { vpnSecret: secret } : {}),
+    ...(draft.vpn === "nordvpn" && country ? { vpnCountry: country } : {}),
   };
 }

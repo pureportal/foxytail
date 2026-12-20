@@ -19,15 +19,17 @@ use crate::{
 };
 use axum::{
     Json,
-    extract::{Path, State},
+    extract::{Path, Query, State},
     http::{HeaderMap, StatusCode},
 };
+use pureportal_api::cursor::Page;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use sqlx::{Postgres, Transaction};
 use uuid::Uuid;
 
 #[derive(Clone, Serialize, Deserialize, sqlx::FromRow, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct MetadataRecord {
     pub title: String,
     #[schema(value_type = std::collections::BTreeMap<String, Value>)]
@@ -39,7 +41,15 @@ pub struct MetadataRecord {
     pub provenance: Value,
 }
 
+#[derive(Deserialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
+#[serde(deny_unknown_fields)]
+pub struct HistoryChoice {
+    pub history_id: i64,
+}
+
 #[derive(Serialize, Deserialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct MetadataHistory {
     pub id: i64,
     pub previous: MetadataRecord,
@@ -307,7 +317,17 @@ pub async fn edit(
     save(tx, id, &previous, &next).await
 }
 
-#[utoipa::path(delete, path = "/api/v1/items/{id}/metadata/fields/{field}/override", operation_id = "metadata_reset_override", tag = "metadata", params(("id" = Uuid, Path), ("field" = String, Path)), responses((status = 204), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [], "csrf" = [])))]
+#[utoipa::path(
+    delete,
+    path = "/items/{id}/metadata-overrides/{field}",
+    operation_id = "delete_metadata_override",
+    tag = "metadata",
+    summary = "Reset an edited metadata field",
+    description = "Drops a manual edit of a metadata field so the provider's value applies again.",
+    params(("id" = Uuid, Path, description = "Item ID"), ("field" = String, Path, max_length = 64, description = "Field name")),
+    responses((status = 204, description = "No Content")),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "library"})))
+)]
 pub async fn reset_override(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -360,7 +380,17 @@ pub async fn reset_override(
     Ok(StatusCode::NO_CONTENT)
 }
 
-#[utoipa::path(get, path = "/api/v1/items/{id}/metadata", operation_id = "metadata_inspect", tag = "metadata", params(("id" = Uuid, Path)), responses((status = 200, body = MetadataRecord), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [])))]
+#[utoipa::path(
+    get,
+    path = "/items/{id}/metadata",
+    operation_id = "get_item_metadata",
+    tag = "metadata",
+    summary = "Get a title's metadata sources",
+    description = "Returns every metadata field of a library item with its value, where it came from and whether it was edited.",
+    params(("id" = Uuid, Path)),
+    responses((status = 200, description = "OK", body = MetadataRecord)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "library"})))
+)]
 pub async fn inspect(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -375,26 +405,50 @@ pub async fn inspect(
     Ok(Json(metadata))
 }
 
-#[utoipa::path(get, path = "/api/v1/items/{id}/metadata/history", operation_id = "metadata_history", tag = "metadata", params(("id" = Uuid, Path)), responses((status = 200, body = Vec<MetadataHistory>), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [])))]
+#[utoipa::path(
+    get,
+    path = "/items/{id}/metadata-history",
+    operation_id = "list_metadata_history",
+    tag = "metadata",
+    summary = "List metadata changes of a title",
+    description = "Lists earlier metadata of a library item that can be restored.",
+    params(("id" = Uuid, Path, description = "Item ID"), crate::api::Pagination),
+    responses((status = 200, description = "OK", body = Page<MetadataHistory>)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "library"})))
+)]
 pub async fn history(
     State(state): State<AppState>,
     headers: HeaderMap,
     Path(id): Path<Uuid>,
-) -> ApiResult<Json<Vec<MetadataHistory>>> {
+    Query(page): Query<crate::api::Pagination>,
+) -> ApiResult<Json<Page<MetadataHistory>>> {
     let identity = auth::authenticate(&state, &headers).await?;
     identity.require_admin()?;
     catalog::authorize_item(&state, &identity, id).await?;
     let rows: Vec<Value> = sqlx::query_scalar("SELECT jsonb_build_object('id',id,'previous',previous,'changed_at',changed_at) FROM metadata_history WHERE item_id=$1 ORDER BY id DESC LIMIT 100")
         .bind(id).fetch_all(&state.db).await?;
-    crate::api::response(json!(rows))
+    let Json(items) = crate::api::response(json!(rows))?;
+    Ok(Json(page.apply(items, |entry: &MetadataHistory| entry.id)?))
 }
 
-#[utoipa::path(post, path = "/api/v1/items/{id}/metadata/history/{history_id}/restore", operation_id = "metadata_restore", tag = "metadata", params(("id" = Uuid, Path), ("history_id" = i64, Path)), responses((status = 204), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [], "csrf" = [])))]
+#[utoipa::path(
+    post,
+    path = "/items/{id}/restore-metadata",
+    operation_id = "restore_metadata",
+    tag = "metadata",
+    summary = "Restore earlier metadata of a title",
+    description = "Puts back metadata of a library item from `list_metadata_history`.",
+    params(("id" = Uuid, Path, description = "Item ID")),
+    request_body = crate::metadata::HistoryChoice,
+    responses((status = 200, description = "OK", body = MetadataRecord)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "library"})))
+)]
 pub async fn restore(
     State(state): State<AppState>,
     headers: HeaderMap,
-    Path((id, history_id)): Path<(Uuid, i64)>,
-) -> ApiResult<StatusCode> {
+    Path(id): Path<Uuid>,
+    Json(HistoryChoice { history_id }): Json<HistoryChoice>,
+) -> ApiResult<Json<MetadataRecord>> {
     let identity = auth::authenticate(&state, &headers).await?;
     identity.require_admin()?;
     catalog::authorize_item(&state, &identity, id).await?;
@@ -423,8 +477,9 @@ pub async fn restore(
     )
     .await
     .map_err(|_| ApiError(StatusCode::INTERNAL_SERVER_ERROR, "metadata_update_failed"))?;
+    let metadata = record(&mut tx, id).await?;
     tx.commit().await?;
-    Ok(StatusCode::NO_CONTENT)
+    Ok(Json(metadata))
 }
 
 #[cfg(test)]

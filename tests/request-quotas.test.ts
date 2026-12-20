@@ -8,10 +8,10 @@ import type { RequestPolicy, RequestQuotaUsage } from "../packages/contracts/src
 
 const profile = "00000000-0000-4000-8000-000000000001";
 const policy: RequestPolicy = {
-  profile_id: profile,
+  profileId: profile,
   protected: false,
-  daily_limit: null,
-  auto_approve: false,
+  dailyLimit: null,
+  autoApprove: false,
   revision: 1,
 };
 type Call = { path: string; method: string; body: unknown };
@@ -42,7 +42,7 @@ function fixture(handler?: (call: Call) => Promise<RequestPolicy>, protectedRequ
 
 test("quota editing validates limits and writes the explicit target, scope and revision", async () => {
   const { model, calls } = fixture(
-    async (call) => (call.method === "PUT" ? { ...policy, daily_limit: 0, revision: 2 } : policy),
+    async (call) => (call.method === "PUT" ? { ...policy, dailyLimit: 0, revision: 2 } : policy),
     true,
   );
   await model.refresh();
@@ -61,7 +61,7 @@ test("quota editing validates limits and writes the explicit target, scope and r
   const writes = calls.filter((call) => call.method === "PUT");
   assert.equal(writes.length, 1);
   assert.equal(writes[0].path, `/api/v1/profiles/${profile}/request-policy?protected=true`);
-  assert.deepEqual(writes[0].body, { revision: 1, daily_limit: 0, auto_approve: false });
+  assert.deepEqual(writes[0].body, { revision: 1, dailyLimit: 0, autoApprove: false });
   assert.equal(await model.save(), false);
   assert.equal(model.getSnapshot().canSave, false);
   model.clear();
@@ -69,14 +69,14 @@ test("quota editing validates limits and writes the explicit target, scope and r
 
 test("an approval-only change saves with its unchanged quota", async () => {
   const { model, calls } = fixture(async (call) =>
-    call.method === "PUT" ? { ...policy, auto_approve: true, revision: 2 } : policy,
+    call.method === "PUT" ? { ...policy, autoApprove: true, revision: 2 } : policy,
   );
   await model.refresh();
   model.setAutoApprove(true);
   assert.equal(model.getSnapshot().dirty, true);
   assert.equal(model.getSnapshot().canSave, true);
   assert.equal(await model.save(), true);
-  assert.deepEqual(calls.at(-1)?.body, { revision: 1, daily_limit: null, auto_approve: true });
+  assert.deepEqual(calls.at(-1)?.body, { revision: 1, dailyLimit: null, autoApprove: true });
   assert.equal(model.getSnapshot().autoApprove, true);
   assert.equal(model.getSnapshot().canSave, false);
   assert.equal(model.getSnapshot().dirty, false);
@@ -101,7 +101,7 @@ test("a conflicting policy write preserves both drafts until an explicit reload"
   model.setUnlimited(false);
   model.setLimit("6");
   model.setAutoApprove(true);
-  current = { ...policy, daily_limit: 4, revision: 2 };
+  current = { ...policy, dailyLimit: 4, revision: 2 };
   await assert.rejects(
     model.save(),
     (error) => error instanceof ApiError && error.code === "request_policy_changed",
@@ -124,13 +124,13 @@ test("clearing a held quota read retires it and permits a fresh load", async () 
   const held = deferred<RequestPolicy>();
   let reads = 0;
   const { model } = fixture(async () =>
-    ++reads === 1 ? held.promise : { ...policy, daily_limit: 5, revision: 3 },
+    ++reads === 1 ? held.promise : { ...policy, dailyLimit: 5, revision: 3 },
   );
   const old = model.refresh();
   await setImmediate();
   model.clear();
   await model.refresh();
-  held.resolve({ ...policy, daily_limit: 1, revision: 2 });
+  held.resolve({ ...policy, dailyLimit: 1, revision: 2 });
   await old;
   assert.equal(model.getSnapshot().limit, "5");
   assert.equal(model.getSnapshot().policy?.revision, 3);
@@ -149,7 +149,7 @@ test("pending quota saves reject duplicate clicks and cannot repopulate a retire
   assert.equal(await model.save(), false);
   assert.equal(model.getSnapshot().canSave, false);
   model.clear();
-  held.resolve({ ...policy, daily_limit: 2, revision: 2 });
+  held.resolve({ ...policy, dailyLimit: 2, revision: 2 });
   assert.equal(await saving, false);
   assert.equal(model.getSnapshot().policy, null);
   assert.equal(model.getSnapshot().dirty, false);
@@ -161,26 +161,26 @@ test("quota status omits unlimited budgets and shows the current finite state", 
     policy,
     used: 0,
     remaining: null,
-    next_available_at: null,
-    server_time: "2026-10-18T00:00:00Z",
+    nextAvailableAt: null,
+    serverTime: "2026-10-18T00:00:00Z",
   };
   assert.equal(requestQuotaMessage(null), null);
   assert.equal(requestQuotaMessage(usage), null);
   assert.equal(
-    requestQuotaMessage({ ...usage, policy: { ...policy, daily_limit: 0 }, remaining: 0 }),
+    requestQuotaMessage({ ...usage, policy: { ...policy, dailyLimit: 0 }, remaining: 0 }),
     "New requests are disabled for this profile.",
   );
   assert.equal(
-    requestQuotaMessage({ ...usage, policy: { ...policy, daily_limit: 3 }, used: 1, remaining: 2 }),
+    requestQuotaMessage({ ...usage, policy: { ...policy, dailyLimit: 3 }, used: 1, remaining: 2 }),
     "2 of 3 new requests remaining",
   );
   assert.match(
     requestQuotaMessage({
       ...usage,
-      policy: { ...policy, daily_limit: 3 },
+      policy: { ...policy, dailyLimit: 3 },
       used: 3,
       remaining: 0,
-      next_available_at: "2026-10-19T00:00:00Z",
+      nextAvailableAt: "2026-10-19T00:00:00Z",
     })!,
     /^New requests available /,
   );

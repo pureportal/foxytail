@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { catalog_libraries, type Api } from "@foxytail/sdk";
+import { allPages, list_libraries, type Api } from "@foxytail/sdk";
 import type { Library } from "@foxytail/contracts";
 import { holdsAnyKind } from "@foxytail/features";
 
@@ -7,7 +7,7 @@ export function useLibraries(api: Api, kinds: readonly string[]) {
   const [libraries, setLibraries] = useState<Library[]>([]);
   useEffect(() => {
     let active = true;
-    void catalog_libraries(api)
+    void allPages((query) => list_libraries(api, query))
       .then((all) => {
         if (active) setLibraries(all.filter((library) => holdsAnyKind(library, kinds)));
       })

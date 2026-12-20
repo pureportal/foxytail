@@ -1,5 +1,11 @@
 import { useCallback, useEffect, useState } from "react";
-import { downloader_reconnect, downloader_space_update, type Api } from "@foxytail/sdk";
+import {
+  get_downloader_settings,
+  reconnect_download_client,
+  update_download_space,
+  update_downloader_settings,
+  type Api,
+} from "@foxytail/sdk";
 import type { components } from "@foxytail/contracts";
 import {
   downloaderSpaceUpdate,
@@ -26,7 +32,7 @@ const states: Record<Settings["state"], string> = {
 
 function VpnFields({ vpn, settings }: { vpn: Vpn; settings: Settings }) {
   const [config, setConfig] = useState("");
-  const keep = settings.has_vpn_secret && settings.vpn === vpn;
+  const keep = settings.hasVpnSecret && settings.vpn === vpn;
   if (vpn === "nordvpn")
     return (
       <div className="download-settings-fields">
@@ -43,7 +49,7 @@ function VpnFields({ vpn, settings }: { vpn: Vpn; settings: Settings }) {
         </label>
         <label>
           Country
-          <select name="vpn_country" defaultValue={settings.vpn_country ?? ""}>
+          <select name="vpn_country" defaultValue={settings.vpnCountry ?? ""}>
             <option value="">Fastest</option>
             {nordvpnCountryOptions().map((country) => (
               <option key={country.code} value={country.code}>
@@ -97,7 +103,7 @@ export function DownloadSettings({
   const [settings, setSettings] = useState<Settings | null>(null);
   const [vpn, setVpn] = useState<Vpn>("none");
   const load = useCallback(async () => {
-    const value = await api.request<Settings>("/api/v1/downloader");
+    const value = await get_downloader_settings(api);
     setSettings(value);
     return value;
   }, [api]);
@@ -117,8 +123,8 @@ export function DownloadSettings({
       <div className="download-settings-status">
         <p className="download-settings-state" data-state={settings.state} role="status">
           {states[settings.state]}
-          {settings.public_address && settings.vpn !== "none" ? (
-            <span>VPN address {settings.public_address}</span>
+          {settings.publicAddress && settings.vpn !== "none" ? (
+            <span>VPN address {settings.publicAddress}</span>
           ) : null}
           {settings.message ? <span>{settings.message}</span> : null}
         </p>
@@ -127,7 +133,7 @@ export function DownloadSettings({
             type="button"
             onClick={() =>
               void run(async () => {
-                await downloader_reconnect(api);
+                await reconnect_download_client(api);
                 await load();
               })
             }
@@ -141,9 +147,8 @@ export function DownloadSettings({
         success="Saved. Connecting…"
         onSaved={() => void load()}
         action={async (data) => {
-          await api.request(
-            "/api/v1/downloader",
-            "PUT",
+          await update_downloader_settings(
+            api,
             downloaderUpdate({
               host: String(data.get("host") ?? ""),
               port: Number(data.get("port")),
@@ -198,10 +203,10 @@ export function DownloadSettings({
               <input
                 name="password"
                 type="password"
-                required={!settings.has_password}
+                required={!settings.hasPassword}
                 maxLength={4096}
                 autoComplete="new-password"
-                placeholder={settings.has_password ? "Unchanged" : undefined}
+                placeholder={settings.hasPassword ? "Unchanged" : undefined}
               />
             </label>
             <label>
@@ -242,7 +247,7 @@ export function DownloadSettings({
         requireChanges
         onSaved={() => void load()}
         action={async (data) => {
-          await downloader_space_update(api, downloaderSpaceUpdate(Number(data.get("keep_free"))));
+          await update_download_space(api, downloaderSpaceUpdate(Number(data.get("keep_free"))));
         }}
       >
         <fieldset>
@@ -257,7 +262,7 @@ export function DownloadSettings({
                 min={keepFreeGigabytes.lowest}
                 max={keepFreeGigabytes.highest}
                 step={1}
-                defaultValue={gigabytesOf(settings.keep_free)}
+                defaultValue={gigabytesOf(settings.keepFree)}
               />
             </label>
           </div>

@@ -102,7 +102,7 @@ async fn shared_devices_offer_every_household_member_and_follow_selection_order(
             .unwrap();
 
         let kid = member(&state, "kid", false, true).await;
-        let viewers = expect(&client, &origin, &tv, Method::GET, "/api/v1/auth/session/viewers", Value::Null, 200).await;
+        let viewers = expect(&client, &origin, &tv, Method::GET, "/api/v1/sessions/viewers", Value::Null, 200).await;
         assert_eq!(names(&viewers), ["bea", "kid", "owner"]);
 
         let chosen = expect(
@@ -110,14 +110,14 @@ async fn shared_devices_offer_every_household_member_and_follow_selection_order(
             &origin,
             &tv,
             Method::PUT,
-            "/api/v1/auth/session/viewers",
+            "/api/v1/sessions/viewers",
             json!({"accounts": [kid.0, owner.0]}),
             200,
         )
         .await;
-        assert_eq!(chosen["profile_id"], kid.1.to_string());
+        assert_eq!(chosen["profileId"], kid.1.to_string());
         assert_eq!(chosen["party"], json!([owner.0]));
-        assert!(chosen["age_limit"].is_number());
+        assert!(chosen["ageLimit"].is_number());
 
         let devices = expect(&client, &origin, &owner_browser, Method::GET, "/api/v1/devices", Value::Null, 200).await;
         let listed = devices
@@ -141,7 +141,7 @@ async fn shared_devices_offer_every_household_member_and_follow_selection_order(
         assert!(locked);
         assert_ne!(account, kid.0);
         assert_eq!(party, 0);
-        let viewers = expect(&client, &origin, &tv, Method::GET, "/api/v1/auth/session/viewers", Value::Null, 200).await;
+        let viewers = expect(&client, &origin, &tv, Method::GET, "/api/v1/sessions/viewers", Value::Null, 200).await;
         assert_eq!(names(&viewers), ["bea", "owner"]);
 
         let personal = |account: Uuid| json!({"name": "Bea's TV", "access": {"mode": "personal", "account": account}});
@@ -153,7 +153,7 @@ async fn shared_devices_offer_every_household_member_and_follow_selection_order(
             .unwrap();
         assert_eq!((account, name.as_str(), shared, locked, viewers), (bea.0, "Bea's TV", false, true, 0));
         let devices = expect(&client, &origin, &owner_browser, Method::GET, "/api/v1/devices", Value::Null, 200).await;
-        assert!(devices.as_array().unwrap().iter().any(|device| device["id"] == identity.session_id.to_string() && device["account_id"] == bea.0.to_string()));
+        assert!(devices.as_array().unwrap().iter().any(|device| device["id"] == identity.session_id.to_string() && device["accountId"] == bea.0.to_string()));
         let devices = expect(&client, &origin, &bea_browser, Method::GET, "/api/v1/devices", Value::Null, 200).await;
         assert!(devices.as_array().unwrap().iter().any(|device| device["id"] == identity.session_id.to_string()));
         expect(&client, &origin, &owner_browser, Method::PUT, &path, personal(owner.0), 204).await;

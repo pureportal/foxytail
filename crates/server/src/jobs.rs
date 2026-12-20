@@ -1,7 +1,12 @@
 use crate::{AppState, auth, error::ApiResult};
 use anyhow::{Context, Result, ensure};
-use axum::{Json, extract::State, http::HeaderMap};
+use axum::{
+    Json,
+    extract::{Query, State},
+    http::HeaderMap,
+};
 use futures_util::{StreamExt, TryStreamExt, stream};
+use pureportal_api::cursor::Page;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use std::{
@@ -88,18 +93,29 @@ pub(crate) async fn enqueue_in(
 ) -> Result<Uuid, sqlx::Error> {
     sqlx::query_scalar("INSERT INTO jobs(id,kind,payload,idempotency_key) VALUES($1,$2,$3,$4) ON CONFLICT(idempotency_key) DO UPDATE SET state=CASE WHEN jobs.state IN ('done','failed') THEN 'queued' ELSE jobs.state END,attempts=CASE WHEN jobs.state IN ('done','failed') THEN 0 ELSE jobs.attempts END,available_at=now(),payload=EXCLUDED.payload,reschedule_requested=jobs.state='running' RETURNING id").bind(Uuid::new_v4()).bind(kind).bind(payload).bind(key).fetch_one(connection).await
 }
-#[utoipa::path(get, path = "/api/v1/jobs", operation_id = "jobs_list", tag = "jobs", responses((status = 200, body = Vec<crate::api::models::Job>), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [])))]
+#[utoipa::path(
+    get,
+    path = "/worker-jobs",
+    operation_id = "list_worker_jobs",
+    tag = "worker-jobs",
+    summary = "List background work",
+    description = "Lists the server's recent background work, such as scans, imports and transcodes, with their state.",
+    params(crate::api::Pagination),
+    responses((status = 200, description = "OK", body = Page<crate::api::models::WorkerJob>)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "server", "synonyms": ["tasks", "queue", "activity"]})))
+)]
 pub async fn list(
     State(state): State<AppState>,
     headers: HeaderMap,
-) -> ApiResult<Json<Vec<crate::api::models::Job>>> {
+    Query(page): Query<crate::api::Pagination>,
+) -> ApiResult<Json<Page<crate::api::models::WorkerJob>>> {
     let identity = auth::authenticate(&state, &headers).await?;
     identity.require_admin()?;
     let sql = format!(
         "SELECT jsonb_build_object('id',j.id,'kind',j.kind,'state',j.state,'attempts',j.attempts,'error_code',j.error_code) FROM jobs j LEFT JOIN import_journal ij ON ij.id::text=j.payload->>'import_id' LEFT JOIN playback_sessions ps ON ps.id::text=j.payload->>'session_id' LEFT JOIN media_files f ON f.id=ps.file_id LEFT JOIN items i ON i.id=f.item_id LEFT JOIN libraries l ON l.id::text=COALESCE(j.payload->>'library_id',ij.library_id::text,i.library_id::text) WHERE (l.id IS NOT NULL AND {}) OR (j.kind='provider_operation' AND EXISTS(SELECT 1 FROM provider_operations o WHERE o.id::text=j.payload->>'operation_id' AND o.profile_id=$2 AND o.session_id=$4 AND (o.item_id IS NULL OR EXISTS(SELECT 1 FROM items oi JOIN libraries ol ON ol.id=oi.library_id WHERE oi.id=o.item_id AND (NOT ol.protected OR $3))) AND (o.request_id IS NULL OR EXISTS(SELECT 1 FROM requests r WHERE r.id=o.request_id AND (NOT r.protected OR ($3 AND r.profile_id=$2)))) AND (o.artwork_id IS NULL OR EXISTS(SELECT 1 FROM artwork_selections art JOIN libraries al ON al.id=art.library_id WHERE art.target_kind=o.artwork_kind AND art.target_id=o.artwork_id AND (NOT al.protected OR $3))))) OR (j.kind='download_submit' AND EXISTS(SELECT 1 FROM acquisitions a JOIN requests r ON r.id=a.request_id WHERE a.id::text=j.payload->>'acquisition_id' AND (NOT r.protected OR ($3 AND r.profile_id=$2)))) OR (j.kind='release_search' AND EXISTS(SELECT 1 FROM requests r WHERE r.id::text=j.payload->>'request_id' AND (NOT r.protected OR ($3 AND r.profile_id=$2)))) OR (j.kind='reconcile' AND $1) ORDER BY j.created_at DESC LIMIT 100",
         crate::catalog::ACCESS
     );
-    crate::api::response(json!(
+    let Json(items) = crate::api::response(json!(
         sqlx::query_scalar::<_, Value>(sqlx::AssertSqlSafe(sql.as_str()))
             .bind(identity.admin)
             .bind(identity.profile_id)
@@ -107,6 +123,9 @@ pub async fn list(
             .bind(identity.session_id)
             .fetch_all(&state.db)
             .await?
+    ))?;
+    Ok(Json(
+        page.apply(items, |job: &crate::api::models::WorkerJob| job.id)?,
     ))
 }
 #[derive(Debug)]

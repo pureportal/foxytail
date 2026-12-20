@@ -21,7 +21,7 @@ export function FranchiseAutoRequest({
 }) {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
-  const status = detail.auto_request;
+  const status = detail.autoRequest;
   const label = status.enabled ? "Auto download is on" : "Auto download";
   const save = (enabled: boolean) =>
     void run(async () => {
@@ -54,15 +54,15 @@ export function FranchiseAutoRequest({
               Every missing title is requested and downloaded, including new ones added to the
               franchise later.
             </p>
-            {status.last_run_at && (
+            {status.lastRunAt && (
               <p className="auto-request-status">
                 {status.requested} requested so far · Last checked{" "}
-                {checked.format(new Date(status.last_run_at))}
+                {checked.format(new Date(status.lastRunAt))}
               </p>
             )}
-            {status.last_error && (
+            {status.lastError && (
               <p className="form-error" role="alert">
-                {message(new ApiError(status.last_error, 400))}
+                {message(new ApiError(status.lastError, 400))}
               </p>
             )}
             <div className="auto-request-actions">

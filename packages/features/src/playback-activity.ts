@@ -18,14 +18,14 @@ export function serverHints(server: ServerLoad): StreamHint[] {
   if (server.cpu != null && server.cpu >= 0.9)
     hints.push({ code: "server_cpu_busy", label: "Server CPU busy", detail: percent(server.cpu) });
   if (
-    server.memory_used != null &&
-    server.memory_total &&
-    server.memory_used / server.memory_total >= 0.95
+    server.memoryUsed != null &&
+    server.memoryTotal &&
+    server.memoryUsed / server.memoryTotal >= 0.95
   )
     hints.push({
       code: "server_memory_full",
       label: "Server memory almost full",
-      detail: percent(server.memory_used / server.memory_total),
+      detail: percent(server.memoryUsed / server.memoryTotal),
     });
   return hints;
 }
@@ -38,12 +38,12 @@ export function streamHints(
   const hints: StreamHint[] = [];
   const telemetry = stream.telemetry;
   const stale =
-    !stream.telemetry_at || now - new Date(stream.telemetry_at).getTime() > STALE_TELEMETRY_MS;
+    !stream.telemetryAt || now - new Date(stream.telemetryAt).getTime() > STALE_TELEMETRY_MS;
   const playing = Boolean(telemetry && !telemetry.paused);
   const encoding = stream.encoding;
   const converting = encoding?.state === "building" && encoding.speed != null;
   const lead =
-    encoding?.encoded_until != null ? encoding.encoded_until - stream.record.position : null;
+    encoding?.encodedUntil != null ? encoding.encodedUntil - stream.record.position : null;
   const serverSlow = converting && encoding!.speed! < 0.95 && (lead === null || lead < 60);
   if (serverSlow)
     hints.push({
@@ -67,14 +67,14 @@ export function streamHints(
       label: "Network bandwidth too low",
       detail: `${formatBitrate(report.bandwidth!)} available, ${formatBitrate(report.bitrate!)} needed`,
     });
-  if (report.latency_ms != null && report.latency_ms >= 1000)
+  if (report.latencyMs != null && report.latencyMs >= 1000)
     hints.push({
       code: "server_slow_response",
       label: "Server slow to respond",
-      detail: `${Math.round(report.latency_ms)} ms per request`,
+      detail: `${Math.round(report.latencyMs)} ms per request`,
     });
   const frames = report.frames ?? 0;
-  const dropped = report.dropped_frames ?? 0;
+  const dropped = report.droppedFrames ?? 0;
   if (frames >= 50 && dropped / frames >= 0.05)
     hints.push({
       code: "device_dropping_frames",
@@ -91,13 +91,13 @@ export function streamHints(
     hints.push({
       code: "buffering",
       label: "Buffering",
-      detail: `${(report.stall_seconds ?? 0).toFixed(1)} s waiting in the last report`,
+      detail: `${((report.stallMs ?? 0) / 1000).toFixed(1)} s waiting in the last report`,
     });
-  else if (playing && report.buffer_seconds != null && report.buffer_seconds < 2 && !explained)
+  else if (playing && report.bufferMs != null && report.bufferMs < 2000 && !explained)
     hints.push({
       code: "buffer_low",
       label: "Buffer almost empty",
-      detail: `${report.buffer_seconds.toFixed(1)} s buffered`,
+      detail: `${(report.bufferMs / 1000).toFixed(1)} s buffered`,
     });
   return hints;
 }

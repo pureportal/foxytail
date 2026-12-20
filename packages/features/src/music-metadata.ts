@@ -1,10 +1,10 @@
 import type { MusicEntityKind, MusicEntityMetadata, MusicEntityHistory } from "@foxytail/contracts";
 import {
   ApiError,
-  music_metadata,
-  music_metadata_edit,
-  music_metadata_history,
-  music_metadata_restore,
+  get_music_metadata,
+  update_music_metadata,
+  list_music_metadata_history,
+  restore_music_metadata,
   type Api,
 } from "@foxytail/sdk";
 
@@ -24,7 +24,7 @@ interface State {
   draft: Record<string, string>;
   custom: string[];
   history: MusicEntityHistory[];
-  historyCursor: number | null;
+  historyCursor: string | null;
   loading: boolean;
   saving: boolean;
   historyLoading: boolean;
@@ -95,7 +95,7 @@ export class MusicMetadata {
     const generation = this.generation;
     this.publish({ loading: true });
     try {
-      const record = await music_metadata(this.api, { kind: this.kind, id: this.id });
+      const record = await get_music_metadata(this.api, { id: this.id }, { kind: this.kind });
       if (generation === this.generation) this.accept(record);
     } catch (error) {
       if (generation === this.generation) throw error;
@@ -114,7 +114,7 @@ export class MusicMetadata {
   reset(field: string) {
     if (!this.state.record || this.state.saving) return;
     this.publish({
-      draft: { ...this.state.draft, [field]: String(this.state.record.source_fields[field] ?? "") },
+      draft: { ...this.state.draft, [field]: String(this.state.record.sourceFields[field] ?? "") },
       custom: this.state.custom.filter((key) => key !== field),
     });
   }
@@ -187,17 +187,23 @@ export class MusicMetadata {
     if (!this.ready()) return null;
     const overrides = this.overrides();
     return this.mutate((revision) =>
-      music_metadata_edit(this.api, { kind: this.kind, id: this.id }, { revision, overrides }),
+      update_music_metadata(
+        this.api,
+        { id: this.id },
+        { revision, overrides },
+        { kind: this.kind },
+      ),
     );
   }
   async restore(historyId: number) {
     if (this.dirty()) return null;
     if (!this.state.history.some(({ id }) => id === historyId)) return null;
     return this.mutate((revision) =>
-      music_metadata_restore(
+      restore_music_metadata(
         this.api,
-        { kind: this.kind, id: this.id, history_id: historyId },
-        { revision },
+        { id: this.id },
+        { historyId, revision },
+        { kind: this.kind },
       ),
     );
   }
@@ -210,13 +216,13 @@ export class MusicMetadata {
     if (more && !cursor) return;
     this.publish({ historyLoading: true });
     try {
-      const page = await music_metadata_history(
+      const page = await list_music_metadata_history(
         this.api,
-        { kind: this.kind, id: this.id },
-        cursor ? { cursor } : {},
+        { id: this.id },
+        cursor ? { kind: this.kind, cursor } : { kind: this.kind },
       );
       if (generation === this.generation && revision === this.state.record?.revision)
-        this.publish({ history: page.items, historyCursor: page.next_cursor ?? null });
+        this.publish({ history: page.items, historyCursor: page.nextCursor ?? null });
     } catch (error) {
       if (generation === this.generation) throw error;
     } finally {

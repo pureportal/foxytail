@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 #[derive(Clone, Debug, Deserialize, Serialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct SearchCapability {
     pub function: String,
     pub available: bool,
@@ -12,6 +13,7 @@ pub struct SearchCapability {
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct Category {
     pub id: u32,
     pub name: String,
@@ -19,6 +21,7 @@ pub struct Category {
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct IndexerCapabilities {
     pub max_limit: u32,
     pub searches: Vec<SearchCapability>,
@@ -26,6 +29,7 @@ pub struct IndexerCapabilities {
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct IndexedRelease {
     pub title: String,
     pub size: u64,
@@ -54,6 +58,7 @@ pub enum ReleaseFormat {
 }
 
 #[derive(Clone, Debug, Default, Deserialize, Serialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 #[serde(default)]
 pub struct ReleasePolicy {
     pub format: ReleaseFormat,
@@ -66,6 +71,7 @@ pub struct ReleasePolicy {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct UpgradeBaseline {
     pub resolution: u16,
     pub score: i32,
@@ -85,6 +91,7 @@ pub enum UpgradeGain {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct UpgradeComparison {
     pub gain: Option<UpgradeGain>,
     pub points: i32,
@@ -93,6 +100,7 @@ pub struct UpgradeComparison {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct ScoreLine {
     pub code: String,
     pub points: i32,
@@ -101,12 +109,14 @@ pub struct ScoreLine {
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize, Serialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct ReleaseCoverage {
     pub episodes: u32,
     pub missing: u32,
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct ReleaseAssessment {
     pub eligible: bool,
     pub review_required: bool,
@@ -124,6 +134,7 @@ pub struct ReleaseAssessment {
 }
 
 #[derive(Clone, Deserialize, Serialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct ReleaseCandidate {
     pub id: Uuid,
     pub search_id: Uuid,
@@ -134,6 +145,7 @@ pub struct ReleaseCandidate {
 }
 
 #[derive(Deserialize, Serialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct ReleaseSearchResult {
     pub id: Uuid,
     pub total: u64,
@@ -142,6 +154,7 @@ pub struct ReleaseSearchResult {
 }
 
 #[derive(Deserialize, Serialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct ReleaseSearchSummary {
     pub id: Uuid,
     pub indexer_id: Uuid,
@@ -152,6 +165,7 @@ pub struct ReleaseSearchSummary {
 }
 
 #[derive(Deserialize, Serialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct ReleasePage {
     pub items: Vec<ReleaseCandidate>,
     pub cursor: String,

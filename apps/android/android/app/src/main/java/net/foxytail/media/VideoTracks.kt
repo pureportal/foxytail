@@ -31,9 +31,9 @@ private fun videoCodecName(track: JSONObject): String? =
 
 private fun hdrName(track: JSONObject): String? =
     when {
-        track.optBoolean("dolby_vision") -> "Dolby Vision"
-        track.opt("color_transfer") == "smpte2084" -> "HDR10"
-        track.opt("color_transfer") == "arib-std-b67" -> "HLG"
+        track.optBoolean("dolbyVision") -> "Dolby Vision"
+        track.opt("colorTransfer") == "smpte2084" -> "HDR10"
+        track.opt("colorTransfer") == "arib-std-b67" -> "HLG"
         else -> null
     }
 
@@ -125,25 +125,25 @@ internal data class VideoSelection(
 
     fun json(): JSONObject =
         JSONObject()
-            .put("file_id", fileId)
-            .put("audio_track", audio ?: JSONObject.NULL)
-            .put("video_track", video ?: JSONObject.NULL)
-            .put("subtitle_track", subtitle ?: JSONObject.NULL)
-            .put("subtitle_file_id", sidecar ?: JSONObject.NULL)
-            .put("subtitle_offset_ms", offsetMillis)
+            .put("fileId", fileId)
+            .put("audioTrack", audio ?: JSONObject.NULL)
+            .put("videoTrack", video ?: JSONObject.NULL)
+            .put("subtitleTrack", subtitle ?: JSONObject.NULL)
+            .put("subtitleFileId", sidecar ?: JSONObject.NULL)
+            .put("subtitleOffsetMs", offsetMillis)
 
     companion object {
         fun fromPlan(fileId: String, plan: JSONObject) =
             VideoSelection(
                 fileId,
-                audio = if (plan.isNull("audio_track")) null else integer(plan, "audio_track"),
-                video = if (plan.isNull("video_track")) null else integer(plan, "video_track"),
+                audio = if (plan.isNull("audioTrack")) null else integer(plan, "audioTrack"),
+                video = if (plan.isNull("videoTrack")) null else integer(plan, "videoTrack"),
                 subtitle =
-                    if (plan.isNull("subtitle_track")) null else integer(plan, "subtitle_track"),
+                    if (plan.isNull("subtitleTrack")) null else integer(plan, "subtitleTrack"),
                 sidecar =
-                    if (plan.isNull("subtitle_file_id")) null
-                    else plan.getString("subtitle_file_id"),
-                offsetMillis = integer(plan, "subtitle_offset_ms", -600_000, 600_000),
+                    if (plan.isNull("subtitleFileId")) null
+                    else plan.getString("subtitleFileId"),
+                offsetMillis = integer(plan, "subtitleOffsetMs", -600_000, 600_000),
             )
     }
 }
@@ -157,7 +157,7 @@ internal data class VideoTrack(
 )
 
 internal class VideoTracks(value: JSONObject) {
-    val fileId = playbackId(value.getString("file_id"))
+    val fileId = playbackId(value.getString("fileId"))
     val fingerprint =
         value.getString("fingerprint").also { require(it.matches(Regex("[a-f0-9]{64}"))) }
     val chapters = videoChapters(value.getJSONArray("chapters"))
@@ -210,8 +210,8 @@ internal class VideoTracks(value: JSONObject) {
             for ((field, label) in
                 listOf(
                     "commentary" to "Commentary",
-                    "hearing_impaired" to "SDH",
-                    "visual_impaired" to "Audio description",
+                    "hearingImpaired" to "SDH",
+                    "visualImpaired" to "Audio description",
                     "forced" to "Forced",
                 )) {
                 if (flag(track, field) && !named(label)) labels.add(label)

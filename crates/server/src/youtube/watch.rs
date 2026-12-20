@@ -18,7 +18,17 @@ use axum::{
 };
 use reqwest::Method;
 
-#[utoipa::path(get, path = "/api/v1/youtube/videos/{id}", operation_id = "youtube_video", tag = "youtube", params(("id" = String, Path)), responses((status = 200, body = YoutubeVideoDetail), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [])))]
+#[utoipa::path(
+    get,
+    path = "/youtube-videos/{id}",
+    operation_id = "get_youtube_video",
+    tag = "youtube",
+    summary = "Get a YouTube video",
+    description = "Returns a YouTube video's details, the caller's rating and where they stopped watching.",
+    params(("id" = String, Path, max_length = 100, description = "YouTube video ID")),
+    responses((status = 200, description = "OK", body = YoutubeVideoDetail)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "youtube", "openWorld": true})))
+)]
 pub async fn detail(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -66,13 +76,24 @@ pub async fn detail(
     }))
 }
 
-#[utoipa::path(put, path = "/api/v1/youtube/videos/{id}/rating", operation_id = "youtube_rate", tag = "youtube", params(("id" = String, Path)), request_body = YoutubeRatingInput, responses((status = 204), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [], "csrf" = [])))]
+#[utoipa::path(
+    put,
+    path = "/youtube-videos/{id}/rating",
+    operation_id = "rate_youtube_video",
+    tag = "youtube",
+    summary = "Rate a YouTube video",
+    description = "Likes or dislikes a YouTube video with the caller's account, or removes the rating.",
+    params(("id" = String, Path, max_length = 100, description = "YouTube video ID")),
+    request_body = YoutubeRatingInput,
+    responses((status = 200, description = "OK", body = YoutubeRatingInput)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "youtube", "openWorld": true})))
+)]
 pub async fn rate(
     State(state): State<AppState>,
     headers: HeaderMap,
     Path(id): Path<String>,
     Json(input): Json<YoutubeRatingInput>,
-) -> ApiResult<StatusCode> {
+) -> ApiResult<Json<YoutubeRatingInput>> {
     let identity = auth::authenticate(&state, &headers).await?;
     let id = catalog::video_id(&id)?;
     let session = session::open(&state, &identity).await?;
@@ -94,27 +115,32 @@ pub async fn rate(
         catalog::liked_key(&state, &session, None),
     ];
     cache::forget(&state, &keys).await?;
-    Ok(StatusCode::NO_CONTENT)
+    Ok(Json(input))
 }
 
-#[utoipa::path(put, path = "/api/v1/youtube/videos/{id}/progress", operation_id = "youtube_save_progress", tag = "youtube", params(("id" = String, Path)), request_body = YoutubeProgressInput, responses((status = 204), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [], "csrf" = [])))]
+#[utoipa::path(
+    put,
+    path = "/youtube-videos/{id}/progress",
+    operation_id = "save_youtube_progress",
+    tag = "youtube",
+    summary = "Save where a YouTube video stopped",
+    description = "Remembers how far the caller watched a YouTube video.",
+    params(("id" = String, Path, max_length = 100, description = "YouTube video ID")),
+    request_body = YoutubeProgressInput,
+    responses((status = 200, description = "OK", body = YoutubeProgressInput)),
+    extensions(("x-pureportal" = json!({"mcp": "excluded", "area": "youtube", "reason": "Players report progress while a video plays"})))
+)]
 pub async fn save_progress(
     State(state): State<AppState>,
     headers: HeaderMap,
     Path(id): Path<String>,
     Json(input): Json<YoutubeProgressInput>,
-) -> ApiResult<StatusCode> {
+) -> ApiResult<Json<YoutubeProgressInput>> {
     let identity = auth::authenticate(&state, &headers).await?;
     identity.require_grown_up()?;
     let id = catalog::video_id(&id)?;
-    let position = input.position_seconds;
-    let duration = input.duration_seconds;
-    if !position.is_finite()
-        || position < 0.0
-        || duration.is_some_and(|duration| !duration.is_finite() || duration <= 0.0)
-    {
-        return Err(ApiError(StatusCode::BAD_REQUEST, "invalid_request"));
-    }
+    let position = f64::from(input.position_seconds);
+    let duration = input.duration_seconds.map(f64::from);
     let watched =
         duration.is_some_and(|duration| position >= duration * 0.95 || duration - position <= 20.0);
     sqlx::query("INSERT INTO youtube_progress(profile_id,video_id,position_seconds,duration_seconds,watched) VALUES($1,$2,$3,$4,$5) ON CONFLICT(profile_id,video_id) DO UPDATE SET position_seconds=EXCLUDED.position_seconds,duration_seconds=coalesce(EXCLUDED.duration_seconds,youtube_progress.duration_seconds),watched=EXCLUDED.watched,dismissed=false,updated_at=now()")
@@ -125,10 +151,20 @@ pub async fn save_progress(
         .bind(watched)
         .execute(&state.db)
         .await?;
-    Ok(StatusCode::NO_CONTENT)
+    Ok(Json(input))
 }
 
-#[utoipa::path(delete, path = "/api/v1/youtube/videos/{id}/progress", operation_id = "youtube_dismiss_progress", tag = "youtube", params(("id" = String, Path)), responses((status = 204), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [], "csrf" = [])))]
+#[utoipa::path(
+    delete,
+    path = "/youtube-videos/{id}/progress",
+    operation_id = "delete_youtube_progress",
+    tag = "youtube",
+    summary = "Forget where a YouTube video stopped",
+    description = "Removes a YouTube video from the caller's continue-watching list.",
+    params(("id" = String, Path, max_length = 100, description = "YouTube video ID")),
+    responses((status = 204, description = "No Content")),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "youtube"})))
+)]
 pub async fn dismiss_progress(
     State(state): State<AppState>,
     headers: HeaderMap,

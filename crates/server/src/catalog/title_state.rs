@@ -10,7 +10,8 @@ use axum::{
 use serde::Deserialize;
 use uuid::Uuid;
 
-#[derive(Deserialize, utoipa::ToSchema)]
+#[derive(Deserialize, utoipa::ToSchema, Clone, serde::Serialize)]
+#[schema(rename_all = "camelCase")]
 #[serde(deny_unknown_fields)]
 pub struct TitleStateInput {
     #[serde(default)]
@@ -82,13 +83,24 @@ async fn apply(
     Ok(StatusCode::NO_CONTENT)
 }
 
-#[utoipa::path(put, path = "/api/v1/movies/{id}/state", operation_id = "movies_state", tag = "movies", request_body = TitleStateInput, params(("id" = Uuid, Path)), responses((status = 204), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [], "csrf" = [])))]
+#[utoipa::path(
+    put,
+    path = "/movies/{id}/state",
+    operation_id = "update_movie_state",
+    tag = "movies",
+    summary = "Mark a movie watched or unwatched",
+    description = "Sets whether the caller has watched a movie, including all its versions.",
+    params(("id" = Uuid, Path)),
+    request_body = TitleStateInput,
+    responses((status = 200, description = "OK", body = crate::catalog::title_state::TitleStateInput)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "library", "synonyms": ["seen", "unseen"]})))
+)]
 pub async fn movie(
     State(state): State<AppState>,
     headers: HeaderMap,
     Path(id): Path<Uuid>,
     Json(input): Json<TitleStateInput>,
-) -> ApiResult<StatusCode> {
+) -> ApiResult<Json<TitleStateInput>> {
     let identity = auth::authenticate(&state, &headers).await?;
     crate::movies::catalog::authorize(&state, &identity, id).await?;
     apply(
@@ -96,18 +108,30 @@ pub async fn movie(
         identity.profile_id,
         id,
         (MOVIE_ITEMS, MOVIE_MAIN_ITEMS),
-        input,
+        input.clone(),
     )
-    .await
+    .await?;
+    Ok(Json(input))
 }
 
-#[utoipa::path(put, path = "/api/v1/television/series/{id}/state", operation_id = "television_state", tag = "television", request_body = TitleStateInput, params(("id" = Uuid, Path)), responses((status = 204), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [], "csrf" = [])))]
+#[utoipa::path(
+    put,
+    path = "/series/{id}/state",
+    operation_id = "update_series_state",
+    tag = "series",
+    summary = "Mark a series watched or unwatched",
+    description = "Sets whether the caller has watched every episode of a series.",
+    params(("id" = Uuid, Path)),
+    request_body = TitleStateInput,
+    responses((status = 200, description = "OK", body = crate::catalog::title_state::TitleStateInput)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "library"})))
+)]
 pub async fn series(
     State(state): State<AppState>,
     headers: HeaderMap,
     Path(id): Path<Uuid>,
     Json(input): Json<TitleStateInput>,
-) -> ApiResult<StatusCode> {
+) -> ApiResult<Json<TitleStateInput>> {
     let identity = auth::authenticate(&state, &headers).await?;
     crate::television::catalog::authorize(&state, &identity, id).await?;
     apply(
@@ -115,7 +139,8 @@ pub async fn series(
         identity.profile_id,
         id,
         (SERIES_ITEMS, SERIES_MAIN_ITEMS),
-        input,
+        input.clone(),
     )
-    .await
+    .await?;
+    Ok(Json(input))
 }

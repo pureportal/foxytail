@@ -13,7 +13,7 @@ test("invalid provider references show a recovery action and preserve the select
   await enterCredentials(page);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
-  const csrf = (await (await page.request.get("/api/v1/auth/me")).json()).csrf as string;
+  const csrf = (await (await page.request.get("/api/v1/me")).json()).csrf as string;
   const root = path.resolve("data", process.env.MEDIA_DB_SCHEMA!, `artwork-error-${randomUUID()}`);
   const series = path.join(sectionFolder(root, "anime"), "Artwork series");
   const season = path.join(series, "Season 01");
@@ -42,8 +42,8 @@ test("invalid provider references show a recovery action and preserve the select
     await expect
       .poll(
         async () =>
-          (await (await page.request.get(`/api/v1/television/series?library_id=${library}`)).json())
-            .items[0]?.artwork?.fingerprint,
+          (await (await page.request.get(`/api/v1/series?libraryId=${library}`)).json()).items[0]
+            ?.artwork?.fingerprint,
         { timeout: 30000 },
       )
       .toMatch(/^[a-f0-9]{64}$/);
@@ -52,7 +52,7 @@ test("invalid provider references show a recovery action and preserve the select
       data: {
         kind: "anilist",
         name: "Artwork recovery",
-        base_url: "https://graphql.anilist.co",
+        baseUrl: "https://graphql.anilist.co",
         secret: "",
       },
     });
@@ -86,7 +86,7 @@ test("invalid provider references show a recovery action and preserve the select
     });
   } finally {
     if (integration)
-      await page.request.patch(`/api/v1/integrations/${integration}`, {
+      await page.request.patch(`/api/v1/integrations/${integration}/enabled`, {
         headers: { "X-CSRF-Token": csrf },
         data: { enabled: false },
       });

@@ -14,6 +14,7 @@ use axum::{
     extract::{Path, Query, State},
     http::{HeaderMap, StatusCode},
 };
+use pureportal_api::cursor::Page;
 use serde_json::Value;
 use std::collections::HashMap;
 use uuid::Uuid;
@@ -70,12 +71,23 @@ fn sort(summaries: &mut [FranchiseSummary]) {
     });
 }
 
-#[utoipa::path(get, path = "/api/v1/franchises", operation_id = "franchises_list", tag = "franchises", params(FranchiseQuery), responses((status = 200, body = Vec<FranchiseSummary>), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [])))]
+#[utoipa::path(
+    get,
+    path = "/franchises",
+    operation_id = "list_franchises",
+    tag = "franchises",
+    summary = "List franchises",
+    description = "Lists movie and series franchises the library has titles of, such as a film series.",
+    params(FranchiseQuery, crate::api::Pagination),
+    responses((status = 200, description = "OK", body = Page<FranchiseSummary>)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "library", "synonyms": ["film series", "universe", "saga"]})))
+)]
 pub async fn list(
     State(state): State<AppState>,
     headers: HeaderMap,
     Query(input): Query<FranchiseQuery>,
-) -> ApiResult<Json<Vec<FranchiseSummary>>> {
+    Query(page): Query<crate::api::Pagination>,
+) -> ApiResult<Json<Page<FranchiseSummary>>> {
     let identity = auth::authenticate(&state, &headers).await?;
     if input.query.chars().count() > 200 || input.query.chars().any(char::is_control) {
         return Err(ApiError(StatusCode::BAD_REQUEST, "invalid_franchise_query"));
@@ -105,7 +117,9 @@ pub async fn list(
     if !query.is_empty() {
         summaries.sort_by_key(|summary| !matches(&query, &summary.name));
     }
-    Ok(Json(summaries))
+    Ok(Json(
+        page.apply(summaries, |franchise| franchise.id.clone())?,
+    ))
 }
 
 async fn owned_values(
@@ -173,7 +187,17 @@ fn decode<T: serde::de::DeserializeOwned>(value: Value) -> ApiResult<T> {
     })
 }
 
-#[utoipa::path(get, path = "/api/v1/franchises/{id}", operation_id = "franchises_detail", tag = "franchises", params(("id" = String, Path)), responses((status = 200, body = FranchiseDetail), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [])))]
+#[utoipa::path(
+    get,
+    path = "/franchises/{id}",
+    operation_id = "get_franchise",
+    tag = "franchises",
+    summary = "Get a franchise",
+    description = "Returns a franchise with all its titles, which of them the library has and which are missing.",
+    params(("id" = String, Path, max_length = 100)),
+    responses((status = 200, description = "OK", body = FranchiseDetail)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "library", "synonyms": ["film series", "saga", "missing parts"]})))
+)]
 pub async fn detail(
     State(state): State<AppState>,
     headers: HeaderMap,

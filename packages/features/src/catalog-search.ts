@@ -1,4 +1,4 @@
-import type { Api } from "@foxytail/sdk";
+import { list_franchises, type Api } from "@foxytail/sdk";
 import type {
   Book,
   FranchiseSummary,
@@ -51,14 +51,12 @@ export async function searchCatalog(
   const failSoft = <T>(work: Promise<T[]>) => work.catch(() => [] as T[]);
   const [movies, series, books, albums, franchises] = await Promise.all([
     failSoft(page<Movie>("movies", "/api/v1/movies")),
-    failSoft(page<TelevisionSeries>("series", "/api/v1/television/series")),
+    failSoft(page<TelevisionSeries>("series", "/api/v1/series")),
     failSoft(page<Book>("books", "/api/v1/books")),
-    failSoft(page<MusicRelease>("albums", "/api/v1/music/releases")),
+    failSoft(page<MusicRelease>("albums", "/api/v1/albums")),
     failSoft(
       wanted("franchises")
-        ? api
-            .request<FranchiseSummary[]>(`/api/v1/franchises?${new URLSearchParams({ query })}`)
-            .then((items) => items.slice(0, limit))
+        ? list_franchises(api, { query, limit }).then((page) => page.items)
         : Promise.resolve([]),
     ),
   ]);

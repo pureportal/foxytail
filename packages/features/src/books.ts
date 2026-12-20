@@ -115,7 +115,7 @@ export function activeBookFilterCount(filters: BookFilters) {
 export function bookFilterQuery(filters: BookFilters) {
   const params = new URLSearchParams();
   if (filters.category) params.set("category", filters.category);
-  if (filters.library) params.set("library_id", filters.library);
+  if (filters.library) params.set("libraryId", filters.library);
   if (filters.author) params.set("author", filters.author);
   if (filters.series) params.set("series", filters.series);
   if (filters.genres.length) params.set("genres", JSON.stringify(filters.genres));
@@ -176,7 +176,7 @@ export function readableFiles(
 
 export function preferredLanguage(detail: BookDetail, wanted: readonly string[]) {
   const { languages, progress } = detail.book;
-  const reading = detail.files.find((file) => file.id === progress?.file_id)?.language;
+  const reading = detail.files.find((file) => file.id === progress?.fileId)?.language;
   return (
     [reading, ...wanted].find((language) => language && languages.includes(language)) ??
     languages[0] ??
@@ -190,7 +190,7 @@ export function preferredFile(
   readable: Readable = readableInBrowser,
 ): BookFile | null {
   const files = readableFiles(detail, language, readable);
-  const reading = (file: BookFile) => file.id === detail.book.progress?.file_id;
+  const reading = (file: BookFile) => file.id === detail.book.progress?.fileId;
   const matches = (file: BookFile) => (file.language ?? null) === language;
   return (
     files.find((file) => reading(file) && matches(file)) ??
@@ -209,7 +209,7 @@ export function bookEditions(detail: BookDetail, readable: Readable = readableIn
 }
 
 export function resumeLocator(progress: BookProgress | null | undefined, file: BookFile) {
-  return progress && !progress.finished && progress.file_id === file.id ? progress.locator : null;
+  return progress && !progress.finished && progress.fileId === file.id ? progress.locator : null;
 }
 
 export function bookFileUrl(book: string, file: string, download = false) {
@@ -311,14 +311,14 @@ export class Books {
   private seriesPath(cursor?: string | null) {
     const params = new URLSearchParams({ query: this.state.query });
     if (this.state.filters.category) params.set("category", this.state.filters.category);
-    if (this.state.filters.library) params.set("library_id", this.state.filters.library);
+    if (this.state.filters.library) params.set("libraryId", this.state.filters.library);
     if (cursor) params.set("cursor", cursor);
-    return `/api/v1/books/series?${params}`;
+    return `/api/v1/book-series?${params}`;
   }
   async loadFacets(category: BookCategory | "", library: string) {
     const params = new URLSearchParams();
     if (category) params.set("category", category);
-    if (library) params.set("library_id", library);
+    if (library) params.set("libraryId", library);
     const facets = await this.api.request<BookFacets>(`/api/v1/books/facets?${params}`);
     this.publish({ facets });
   }
@@ -344,12 +344,12 @@ export class Books {
       if (filters.view === "series" && !filters.series) {
         const page = await this.api.request<BookSeriesPage>(this.seriesPath());
         if (generation === this.generation)
-          this.publish({ series: page.items, seriesCursor: page.next_cursor ?? null });
+          this.publish({ series: page.items, seriesCursor: page.nextCursor ?? null });
         return;
       }
       const page = await this.api.request<BookPage>(this.listPath());
       if (generation === this.generation)
-        this.publish({ books: page.items, cursor: page.next_cursor ?? null });
+        this.publish({ books: page.items, cursor: page.nextCursor ?? null });
     });
   }
   more() {
@@ -361,7 +361,7 @@ export class Books {
         if (generation === this.generation)
           this.publish({
             series: [...this.state.series, ...page.items],
-            seriesCursor: page.next_cursor ?? null,
+            seriesCursor: page.nextCursor ?? null,
           });
         return;
       }
@@ -369,7 +369,7 @@ export class Books {
       if (generation === this.generation)
         this.publish({
           books: [...this.state.books, ...page.items],
-          cursor: page.next_cursor ?? null,
+          cursor: page.nextCursor ?? null,
         });
     });
   }

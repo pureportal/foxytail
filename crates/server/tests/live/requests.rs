@@ -119,7 +119,7 @@ pub(super) async fn verify(admin: &Browser, viewer: &Browser, state: &AppState) 
     admin
         .json(
             Method::POST,
-            "/api/v1/protected/unlock",
+            "/api/v1/protected-libraries/unlock",
             json!({"pin":"12345678"}),
         )
         .await;
@@ -149,7 +149,7 @@ pub(super) async fn verify(admin: &Browser, viewer: &Browser, state: &AppState) 
         other
             .call(
                 Method::PUT,
-                "/api/v1/protected/pin",
+                "/api/v1/settings/protected-pin",
                 json!({"pin":"87654321"})
             )
             .await
@@ -159,7 +159,7 @@ pub(super) async fn verify(admin: &Browser, viewer: &Browser, state: &AppState) 
     other
         .json(
             Method::POST,
-            "/api/v1/protected/unlock",
+            "/api/v1/protected-libraries/unlock",
             json!({"pin":"87654321"}),
         )
         .await;
@@ -193,7 +193,7 @@ pub(super) async fn verify(admin: &Browser, viewer: &Browser, state: &AppState) 
             .call(
                 Method::POST,
                 &action_path,
-                json!({"action":"submit","request_id":private_id,"nzb":include_str!("../fixtures/valid.nzb")})
+                json!({"action":"submit","requestId":private_id,"nzb":include_str!("../fixtures/valid.nzb")})
             )
             .await
             .status(),
@@ -205,7 +205,7 @@ pub(super) async fn verify(admin: &Browser, viewer: &Browser, state: &AppState) 
                 .call(
                     Method::POST,
                     &action_path,
-                    json!({"action":action,"download_id":"83d4c5e7-708f-49c5-b0ee-64d53564337c"})
+                    json!({"action":action,"downloadId":"83d4c5e7-708f-49c5-b0ee-64d53564337c"})
                 )
                 .await
                 .status(),
@@ -217,7 +217,7 @@ pub(super) async fn verify(admin: &Browser, viewer: &Browser, state: &AppState) 
             .call(
                 Method::POST,
                 &action_path,
-                json!({"action":"pause","download_id":"83d4c5e7-708f-49c5-b0ee-64d53564337c,dc021f6e-baf0-4b49-86ea-957973f1347a"})
+                json!({"action":"pause","downloadId":"83d4c5e7-708f-49c5-b0ee-64d53564337c,dc021f6e-baf0-4b49-86ea-957973f1347a"})
             )
             .await
             .status(),
@@ -228,7 +228,7 @@ pub(super) async fn verify(admin: &Browser, viewer: &Browser, state: &AppState) 
             .call(
                 Method::POST,
                 &action_path,
-                json!({"action":"pause","download_id":"all"})
+                json!({"action":"pause","downloadId":"all"})
             )
             .await
             .status(),
@@ -239,7 +239,7 @@ pub(super) async fn verify(admin: &Browser, viewer: &Browser, state: &AppState) 
             .call(
                 Method::POST,
                 &format!("/api/v1/integrations/{provider_id}/action"),
-                json!({"action":"submit","request_id":private_id,"nzb":include_str!("../fixtures/valid.nzb")})
+                json!({"action":"submit","requestId":private_id,"nzb":include_str!("../fixtures/valid.nzb")})
             )
             .await
             .status(),
@@ -284,14 +284,22 @@ pub(super) async fn verify(admin: &Browser, viewer: &Browser, state: &AppState) 
     );
     assert_eq!(
         admin
-            .call(Method::POST, "/api/v1/protected/lock", Value::Null)
+            .call(
+                Method::POST,
+                "/api/v1/protected-libraries/lock",
+                Value::Null
+            )
             .await
             .status(),
         204
     );
     assert_eq!(
         other
-            .call(Method::POST, "/api/v1/protected/lock", Value::Null)
+            .call(
+                Method::POST,
+                "/api/v1/protected-libraries/lock",
+                Value::Null
+            )
             .await
             .status(),
         204

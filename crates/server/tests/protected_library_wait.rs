@@ -62,7 +62,7 @@ async fn protected_requests_wait_for_a_library_and_resume_in_its_private_section
         .unwrap();
     let server_state = state.clone();
     let server = tokio::spawn(async move {
-        axum::serve(listener, media_server::router(server_state))
+        axum::serve(listener, media_server::router(server_state).unwrap())
             .await
             .unwrap();
     });
@@ -92,7 +92,7 @@ async fn protected_requests_wait_for_a_library_and_resume_in_its_private_section
         let added = call(
             Method::POST,
             "/integrations".into(),
-            json!({"kind":"newznab","name":"Indexer","base_url":indexer_origin,"secret":"indexer-secret"}),
+            json!({"kind":"newznab","name":"Indexer","baseUrl":indexer_origin,"secret":"indexer-secret"}),
         )
         .await
         .unwrap();
@@ -115,7 +115,7 @@ async fn protected_requests_wait_for_a_library_and_resume_in_its_private_section
         let waiting = &waiting["request"];
         assert_eq!(waiting["status"], "monitoring");
         assert_eq!(waiting["reason"], "library_folder_unavailable");
-        assert_eq!(waiting["automatic_acquisition"], false);
+        assert_eq!(waiting["automaticAcquisition"], false);
         let monitors: i64 = sqlx::query_scalar("SELECT count(*) FROM request_search_monitors")
             .fetch_one(&state.db)
             .await
@@ -151,8 +151,8 @@ async fn protected_requests_wait_for_a_library_and_resume_in_its_private_section
         let resumed = &resumed["request"];
         assert_eq!(resumed["status"], "monitoring");
         assert_eq!(resumed["reason"], Value::Null);
-        assert_eq!(resumed["automatic_acquisition"], true);
-        assert_eq!(resumed["activity"]["target_library"], "Movies (Private)");
+        assert_eq!(resumed["automaticAcquisition"], true);
+        assert_eq!(resumed["activity"]["targetLibrary"], "Movies (Private)");
         let reasons: Vec<Option<String>> = sqlx::query_scalar(
             "SELECT reason FROM request_history WHERE request_id=$1::uuid ORDER BY id",
         )

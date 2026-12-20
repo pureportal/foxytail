@@ -1,5 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { Api } from "@foxytail/sdk";
+import {
+  get_naming_settings,
+  preview_naming_scheme,
+  update_naming_scheme,
+  type Api,
+} from "@foxytail/sdk";
 import type { NamingPreview, NamingScheme, NamingSettings as Settings } from "@foxytail/contracts";
 import { message, namingKindLabels, namingProblemText, withNamingToken } from "@foxytail/features";
 import "./naming.css";
@@ -31,7 +36,7 @@ export function NamingSettings({
     setSaved(false);
   }, []);
   const load = useCallback(async () => {
-    const value = await api.request<Settings>("/api/v1/naming");
+    const value = await get_naming_settings(api);
     setSettings(value);
     return value;
   }, [api]);
@@ -45,8 +50,7 @@ export function NamingSettings({
     if (!folder || !file) return;
     const attempt = ++sequence.current;
     const timer = setTimeout(() => {
-      void api
-        .request<NamingPreview>(`/api/v1/naming/${kind}/preview`, "POST", { folder, file })
+      void preview_naming_scheme(api, { kind }, { folder, file })
         .then((value) => {
           if (attempt === sequence.current) {
             setPreview(value);
@@ -62,7 +66,7 @@ export function NamingSettings({
   const scheme = settings?.schemes.find((entry) => entry.kind === kind);
   const dirty = Boolean(scheme) && (scheme!.folder !== folder || scheme!.file !== file);
   const standard =
-    Boolean(scheme) && folder === scheme!.standard_folder && file === scheme!.standard_file;
+    Boolean(scheme) && folder === scheme!.standardFolder && file === scheme!.standardFile;
   const issue = preview?.problem;
   function insert(token: string) {
     const field = focused.current;
@@ -82,7 +86,7 @@ export function NamingSettings({
     setBusy(true);
     void run(async () => {
       try {
-        await api.request(`/api/v1/naming/${kind}`, "PUT", { folder, file });
+        await update_naming_scheme(api, { kind }, { folder, file });
         await load();
         setSaved(true);
       } finally {
@@ -194,8 +198,8 @@ export function NamingSettings({
             type="button"
             disabled={busy || standard || !scheme}
             onClick={() => {
-              setFolder(scheme!.standard_folder);
-              setFile(scheme!.standard_file);
+              setFolder(scheme!.standardFolder);
+              setFile(scheme!.standardFile);
               setSaved(false);
             }}
           >

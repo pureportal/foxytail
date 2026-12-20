@@ -44,7 +44,7 @@ export async function renderer(
       if (command === "read_credential") return stored;
       if (command === "save_credential") {
         expect(args.origin).toBe(remote);
-        expect(args.serverId).toBe(challenge?.server_id);
+        expect(args.serverId).toBe(challenge?.serverId);
         expect(typeof args.token).toBe("string");
         writes.push({ serverId: args.serverId, origin: args.origin });
         await save(args.token!);
@@ -52,7 +52,7 @@ export async function renderer(
       }
       if (command === "replace_credential") {
         expect(args.origin).toBe(remote);
-        expect(args.serverId).toBe(challenge?.server_id);
+        expect(args.serverId).toBe(challenge?.serverId);
         await interruption?.beforeReplace?.(args.token!);
         if (stored !== args.expected) return false;
         stored = args.token!;
@@ -80,7 +80,7 @@ export async function renderer(
       "access-control-allow-methods": "GET,POST,PUT,DELETE,OPTIONS",
     };
     if (incoming.method() === "OPTIONS") return route.fulfill({ status: 204, headers: cors });
-    if (url.pathname === "/api/v1/auth/me") await interruption?.beforeMe?.();
+    if (url.pathname === "/api/v1/me") await interruption?.beforeMe?.();
     const response = await proxy.fetch(new URL(url.pathname + url.search, baseURL).href, {
       method: incoming.method(),
       headers: { ...incoming.headers(), origin: new URL(baseURL).origin },
@@ -108,7 +108,7 @@ export async function renderer(
       });
     }
     if (url.pathname === "/api/v1/auth/device/poll") polls++;
-    if (url.pathname === "/api/v1/auth/me" && response.ok())
+    if (url.pathname === "/api/v1/me" && response.ok())
       identity = (await response.json()) as Identity;
     await route.fulfill({ status: response.status(), headers, body: await response.body() });
   });

@@ -106,8 +106,8 @@ async fn title_ordering_keeps_missing_values_last_and_pages_through_ties() {
             .bind(profile).bind(library).execute(&state.db).await.unwrap();
         sqlx::query("INSERT INTO favorites(profile_id,item_id) SELECT $1,id FROM items WHERE library_id=$2 AND title='Beta'")
             .bind(profile).bind(library).execute(&state.db).await.unwrap();
-        let app = media_server::router(state.clone());
-        for route in ["/api/v1/movies", "/api/v1/television/series"] {
+        let app = media_server::router(state.clone()).unwrap();
+        for route in ["/api/v1/movies", "/api/v1/series"] {
             for (sort, expected) in [
                 ("added&order=asc", vec!["Alpha","Beta","Gamma","Missing A","Missing B"]),
                 ("watched", vec!["Gamma","Alpha","Beta","Missing A","Missing B"]),
@@ -123,7 +123,7 @@ async fn title_ordering_keeps_missing_values_last_and_pages_through_ties() {
                 ("title", vec!["Alpha","Beta","Gamma","Missing A","Missing B"]),
                 ("title&order=desc", vec!["Missing B","Missing A","Gamma","Beta","Alpha"]),
             ] {
-                let base = format!("{route}?library_id={library}&sort={sort}");
+                let base = format!("{route}?libraryId={library}&sort={sort}");
                 let full = page(&app, &token, &base).await;
                 let titles: Vec<_> = full["items"].as_array().unwrap().iter().map(|item|item["title"].as_str().unwrap()).collect();
                 assert_eq!(titles, expected, "{route} {sort}");
@@ -132,7 +132,7 @@ async fn title_ordering_keeps_missing_values_last_and_pages_through_ties() {
                 for _ in 0..6 {
                     let next = page(&app, &token, &format!("{base}&limit=1{cursor}")).await;
                     actual.extend(next["items"].as_array().unwrap().iter().map(|item|item["title"].as_str().unwrap().to_owned()));
-                    match next["next_cursor"].as_str() {
+                    match next["nextCursor"].as_str() {
                         Some(id) => cursor = format!("&cursor={id}"),
                         None => break,
                     }
@@ -145,13 +145,13 @@ async fn title_ordering_keeps_missing_values_last_and_pages_through_ties() {
                 (json!({"runtime_min":100,"favorites":true}), vec!["Beta"]),
             ] {
                 let encoded: String = url::form_urlencoded::byte_serialize(refine.to_string().as_bytes()).collect();
-                let base = format!("{route}?library_id={library}&refine={encoded}");
+                let base = format!("{route}?libraryId={library}&refine={encoded}");
                 let mut cursor = String::new();
                 let mut actual = Vec::new();
                 for _ in 0..4 {
                     let next = page(&app, &token, &format!("{base}&limit=1{cursor}")).await;
                     actual.extend(next["items"].as_array().unwrap().iter().map(|item|item["title"].as_str().unwrap().to_owned()));
-                    match next["next_cursor"].as_str() {
+                    match next["nextCursor"].as_str() {
                         Some(id) => cursor = format!("&cursor={id}"),
                         None => break,
                     }
@@ -170,12 +170,12 @@ async fn title_ordering_keeps_missing_values_last_and_pages_through_ties() {
         sqlx::query("INSERT INTO title_ratings(entity,imdb_id,ratings) VALUES('movie','tt9999999',$1)")
             .bind(json!([{"source":"imdb","value":10,"scale":10,"votes":42}])).execute(&state.db).await.unwrap();
         let linked = page(&app,&token,&format!("/api/v1/movies/{gamma}/metadata-links")).await;
-        assert_eq!(linked["tmdb_id"],"3");
-        assert_eq!(linked["imdb_id"],"tt9999999");
+        assert_eq!(linked["tmdbId"],"3");
+        assert_eq!(linked["imdbId"],"tt9999999");
         let detail = page(&app,&token,&format!("/api/v1/movies/{gamma}")).await;
         assert_eq!(detail["details"]["ratings"][1]["value"].as_f64(),Some(10.0));
-        assert_eq!(detail["movie"]["external_ids"]["tmdb:movie"]["id"],"3");
-        let sorted = page(&app,&token,&format!("/api/v1/movies?library_id={library}&sort=rating_imdb")).await;
+        assert_eq!(detail["movie"]["externalIds"]["tmdb:movie"]["id"],"3");
+        let sorted = page(&app,&token,&format!("/api/v1/movies?libraryId={library}&sort=rating_imdb")).await;
         assert_eq!(sorted["items"][0]["id"],gamma.to_string());
         let response = app.clone().oneshot(Request::builder().method("PUT")
             .uri(format!("/api/v1/movies/{gamma}/metadata-links")).header("Authorization",format!("Bearer {token}"))

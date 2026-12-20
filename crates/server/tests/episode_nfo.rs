@@ -77,18 +77,18 @@ async fn catalog(state: &AppState, api: &Api, original: &Path, root: &Path) {
     sidecars(root, "Combined", Some("7001")).await;
     jobs::scan_library(state, library).await.unwrap();
     let series = api
-        .get(&format!("/api/v1/television/series?library_id={library}"))
+        .get(&format!("/api/v1/series?libraryId={library}"))
         .await;
     assert_eq!(series["items"].as_array().unwrap().len(), 1);
     let series = series["items"][0]["id"].as_str().unwrap();
-    let route = format!("/api/v1/television/series/{series}/episodes");
+    let route = format!("/api/v1/series/{series}/episodes");
     let episodes = api.get(&route).await;
     let rows = episodes["items"].as_array().unwrap();
     assert_eq!(rows.len(), 2, "{episodes}");
     assert_eq!(rows[0]["title"], "Last orbit");
     assert_eq!(rows[1]["title"], "First sunrise");
-    assert_eq!(rows[0]["air_date"], "2026-10-01");
-    assert_eq!(rows[0]["metadata_provenance"]["title"]["source"], "nfo");
+    assert_eq!(rows[0]["airDate"], "2026-10-01");
+    assert_eq!(rows[0]["metadataProvenance"]["title"]["source"], "nfo");
     assert_eq!(rows[0]["versions"][0]["id"], rows[1]["versions"][0]["id"]);
     assert!(
         rows[0]["versions"][0]["metadata"]
@@ -168,22 +168,22 @@ async fn catalog(state: &AppState, api: &Api, original: &Path, root: &Path) {
     let preferred = api.get(&route).await;
     assert_eq!(preferred["items"][1]["title"], "Provider sunrise");
     assert_eq!(
-        preferred["items"][1]["metadata_provenance"]["title"]["source"],
+        preferred["items"][1]["metadataProvenance"]["title"]["source"],
         "provider"
     );
-    let expected = format!("/api/v1/television/series/{series}/expected");
+    let expected = format!("/api/v1/series/{series}/expected");
     let result = api
         .call(
             Method::PUT,
             &expected,
-            json!({"revision":0,"episodes":[{"season":2,"number":1,"title":null,"air_date":null}]}),
+            json!({"revision":0,"episodes":[{"season":2,"number":1,"title":null,"airDate":null}]}),
         )
         .await;
     assert_eq!(result.status(), 204);
     let cleared = api.get(&route).await;
     assert!(cleared["items"][1]["title"].is_null(), "{cleared}");
     assert_eq!(
-        cleared["items"][1]["metadata_provenance"]["title"]["source"],
+        cleared["items"][1]["metadataProvenance"]["title"]["source"],
         "user"
     );
     tokio::fs::copy(original, root.join("Conflicting.mp4"))
@@ -201,13 +201,13 @@ async fn catalog(state: &AppState, api: &Api, original: &Path, root: &Path) {
     .await
     .unwrap();
     jobs::scan_library(state, library).await.unwrap();
-    let reviews = api.get("/api/v1/television/reviews").await;
+    let reviews = api.get("/api/v1/series/reviews").await;
     assert!(
         reviews["items"]
             .as_array()
             .unwrap()
             .iter()
-            .any(|entry| entry["item"]["library_id"] == library.to_string()
+            .any(|entry| entry["item"]["libraryId"] == library.to_string()
                 && entry["reason"] == "conflicting_identity"),
         "{reviews}"
     );
@@ -258,21 +258,21 @@ async fn imports(
                 format!("/api/v1/integrations/{integration}/downloads/{acquisition}/import-review");
             let review = api.get(&review_route).await;
             assert_eq!(
-                review["files"][0]["metadata_files"]
+                review["files"][0]["metadataFiles"]
                     .as_array()
                     .unwrap()
                     .len(),
                 3
             );
             assert_eq!(
-                review["files"][0]["episode_members"]
+                review["files"][0]["episodeMembers"]
                     .as_array()
                     .unwrap()
                     .len(),
                 2
             );
-            assert_eq!(review["can_reinspect"], true);
-            let confirmation = json!({"manifest_hash":review["manifest_hash"],"identity_confirmed":true,"files":[{"file_index":0,"season":null,"episodes":[],"members":review["files"][0]["episode_members"]}]});
+            assert_eq!(review["canReinspect"], true);
+            let confirmation = json!({"manifestHash":review["manifestHash"],"identityConfirmed":true,"files":[{"fileIndex":0,"season":null,"episodes":[],"members":review["files"][0]["episodeMembers"]}]});
             let changed = source.join("Combined-S02E01.nfo");
             tokio::fs::write(
                 &changed,
@@ -287,7 +287,7 @@ async fn imports(
                 api.call(
                     Method::POST,
                     &action,
-                    json!({"action":"import","download_id":acquisition,"confirmation":confirmation})
+                    json!({"action":"import","downloadId":acquisition,"confirmation":confirmation})
                 )
                 .await
                 .status(),
@@ -308,7 +308,7 @@ async fn imports(
                 api.call(
                     Method::POST,
                     &action,
-                    json!({"action":"reinspect","download_id":acquisition})
+                    json!({"action":"reinspect","downloadId":acquisition})
                 )
                 .await
                 .status(),
@@ -316,13 +316,13 @@ async fn imports(
             );
             queued::run(state, &format!("acquisition_inspect:{acquisition}")).await;
             let mut fresh = api.get(&review_route).await;
-            assert_ne!(fresh["manifest_hash"], review["manifest_hash"]);
-            let first_hash = fresh["manifest_hash"].clone();
+            assert_ne!(fresh["manifestHash"], review["manifestHash"]);
+            let first_hash = fresh["manifestHash"].clone();
             assert_eq!(
                 api.call(
                     Method::POST,
                     &action,
-                    json!({"action":"reinspect","download_id":acquisition})
+                    json!({"action":"reinspect","downloadId":acquisition})
                 )
                 .await
                 .status(),
@@ -330,25 +330,25 @@ async fn imports(
             );
             queued::run(state, &format!("acquisition_inspect:{acquisition}")).await;
             fresh = api.get(&review_route).await;
-            assert_ne!(fresh["manifest_hash"], first_hash);
+            assert_ne!(fresh["manifestHash"], first_hash);
             assert_eq!(
                 api.call(
                     Method::POST,
                     &action,
-                    json!({"action":"import","download_id":acquisition,"confirmation":confirmation})
+                    json!({"action":"import","downloadId":acquisition,"confirmation":confirmation})
                 )
                 .await
                 .status(),
                 409
             );
             let mut confirmation = confirmation;
-            confirmation["manifest_hash"] = fresh["manifest_hash"].clone();
+            confirmation["manifestHash"] = fresh["manifestHash"].clone();
             sqlx::query("UPDATE request_episodes SET provider_id='999' WHERE request_id=$1 AND season=1 AND episode=12").bind(request).execute(&state.db).await.unwrap();
             assert_eq!(
                 api.call(
                     Method::POST,
                     &action,
-                    json!({"action":"import","download_id":acquisition,"confirmation":confirmation})
+                    json!({"action":"import","downloadId":acquisition,"confirmation":confirmation})
                 )
                 .await
                 .status(),
@@ -378,7 +378,7 @@ async fn imports(
                 api.call(
                     Method::POST,
                     &action,
-                    json!({"action":"import","download_id":acquisition,"confirmation":confirmation})
+                    json!({"action":"import","downloadId":acquisition,"confirmation":confirmation})
                 )
                 .await
                 .status(),
@@ -433,7 +433,7 @@ async fn imports(
             api.call(
                 Method::POST,
                 &action,
-                json!({"action":"reinspect","download_id":acquisition})
+                json!({"action":"reinspect","downloadId":acquisition})
             )
             .await
             .status(),
@@ -454,12 +454,12 @@ async fn imports(
             .call(
                 Method::POST,
                 &action,
-                json!({"action":"reinspect","download_id":acquisition}),
+                json!({"action":"reinspect","downloadId":acquisition}),
             )
             .await;
         assert_eq!(locked.status(), 409);
         assert_eq!(
-            locked.json::<Value>().await.unwrap()["error"],
+            locked.json::<Value>().await.unwrap()["reason"],
             "import_reinspection_locked"
         );
     }

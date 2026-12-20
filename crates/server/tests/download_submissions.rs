@@ -43,10 +43,10 @@ async fn queued_uploads_are_encrypted_cancellable_and_recover_after_restart() {
         let queue=fixture.call(Method::GET,&format!("/api/v1/integrations/{}/queue",fixture.integration),Value::Null,&fixture.token).await;
         assert_eq!(queue.status(),200);
         let queue:Value=queue.json().await.unwrap();
-        assert_eq!(queue["submissions"][0]["acquisition_id"],acquisition.to_string());
+        assert_eq!(queue["submissions"][0]["acquisitionId"],acquisition.to_string());
         assert_eq!(fixture.service.reads.load(Ordering::SeqCst),0);
         assert_eq!(fixture.call(Method::GET,&format!("/api/v1/acquisitions/{acquisition}/submission"),Value::Null,&fixture.viewer).await.status(),403);
-        let duplicate=fixture.call(Method::POST,&format!("/api/v1/integrations/{}/action",fixture.integration),json!({"action":"submit","request_id":request,"nzb":include_str!("fixtures/valid.nzb")}),&fixture.token).await;
+        let duplicate=fixture.call(Method::POST,&format!("/api/v1/integrations/{}/action",fixture.integration),json!({"action":"submit","requestId":request,"nzb":include_str!("fixtures/valid.nzb")}),&fixture.token).await;
         assert_eq!(duplicate.status(),409);
         assert_eq!(fixture.call(Method::DELETE,&format!("/api/v1/acquisitions/{acquisition}/submission"),Value::Null,&fixture.token).await.status(),204);
         let resumed_search:bool=sqlx::query_scalar("SELECT m.enabled AND j.state='queued' AND j.available_at=m.next_search_at FROM request_search_monitors m JOIN jobs j ON j.idempotency_key='release_search:'||m.request_id::text WHERE m.request_id=$1")
@@ -62,7 +62,7 @@ async fn queued_uploads_are_encrypted_cancellable_and_recover_after_restart() {
         assert!(job_dispatch::run_next(&restarted).await.unwrap());
         let submitted=fixture.inspect(resumed).await;
         assert_eq!(submitted["status"],"submitted");
-        assert!(submitted["download_id"].is_string());
+        assert!(submitted["downloadId"].is_string());
         assert_eq!(fixture.posts(),1);
         sqlx::query("UPDATE acquisitions SET last_seen_at=now()-interval '2 minutes' WHERE id=$1").bind(resumed).execute(&fixture.state.db).await.unwrap();
         let queue:Value=fixture.call(Method::GET,&format!("/api/v1/integrations/{}/queue",fixture.integration),Value::Null,&fixture.token).await.json().await.unwrap();
@@ -131,7 +131,7 @@ async fn uncertain_posts_and_worker_restart_reconcile_without_posting_again() {
                 fixture.dispatch(acquisition).await;
                 let status=fixture.inspect(acquisition).await;
                 assert_eq!(status["status"],"submission_unknown");
-                assert_eq!(status["error_code"],"submission_pending_reconciliation");
+                assert_eq!(status["errorCode"],"submission_pending_reconciliation");
                 assert!(!status.to_string().contains("private-provider-path"));
                 sqlx::query("UPDATE jobs SET state='queued',available_at=now() WHERE idempotency_key=$1").bind(format!("download_submit:{acquisition}")).execute(&fixture.state.db).await.unwrap();
             }
@@ -145,7 +145,7 @@ async fn uncertain_posts_and_worker_restart_reconcile_without_posting_again() {
             assert!(job_dispatch::run_next(&restarted).await.unwrap());
             let recovered=fixture.inspect(acquisition).await;
             assert_eq!(recovered["status"],"queued");
-            assert!(recovered["download_id"].is_string());
+            assert!(recovered["downloadId"].is_string());
             assert_eq!(fixture.posts(),posts);
             restarted.db.close().await;
         }
@@ -186,7 +186,7 @@ async fn lost_leases_cannot_submit_and_explicit_rejection_keeps_the_request_reco
         fixture.dispatch(acquisition).await;
         let value=fixture.inspect(acquisition).await;
         assert_eq!(value["status"],"needs_attention");
-        assert_eq!(value["error_code"],"download_submission_rejected");
+        assert_eq!(value["errorCode"],"download_submission_rejected");
         assert!(!value.to_string().contains("private-provider-path"));
         let request:Value=fixture.call(Method::GET,&format!("/api/v1/requests/{rejected}"),Value::Null,&fixture.token).await.json().await.unwrap();
         assert_eq!(request["request"]["status"],"needs_attention");
@@ -244,7 +244,12 @@ async fn protected_queued_submissions_are_owner_scoped_and_stop_after_locking() 
                 .contains(&acquisition.to_string())
         );
         let jobs: Value = fixture
-            .call(Method::GET, "/api/v1/jobs", Value::Null, &fixture.token)
+            .call(
+                Method::GET,
+                "/api/v1/worker-jobs",
+                Value::Null,
+                &fixture.token,
+            )
             .await
             .json()
             .await
@@ -312,8 +317,8 @@ async fn an_unconfirmed_submission_requires_attention_without_success_or_resubmi
         assert!(job_dispatch::run_next(&fixture.state).await.unwrap());
         let missing = fixture.inspect(acquisition).await;
         assert_eq!(missing["status"], "missing");
-        assert_eq!(missing["error_code"], "submission_unconfirmed");
-        assert!(missing["download_id"].is_null());
+        assert_eq!(missing["errorCode"], "submission_unconfirmed");
+        assert!(missing["downloadId"].is_null());
         let detail: Value = fixture
             .call(
                 Method::GET,

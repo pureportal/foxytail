@@ -4,14 +4,16 @@ use crate::{
 };
 use axum::{
     Json,
-    extract::{Path, State},
+    extract::{Path, Query, State},
     http::{HeaderMap, StatusCode},
 };
+use pureportal_api::cursor::Page;
 use pureportal_auth::{ClientAuthMethod, Connection, ConnectionInput, ConnectionTemplate, JitMode};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 #[derive(Serialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct SignInProvider {
     pub id: Uuid,
     pub issuer: String,
@@ -31,25 +33,53 @@ impl From<Connection> for SignInProvider {
 }
 
 #[derive(Deserialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 #[serde(deny_unknown_fields)]
 pub struct SignInProviderInput {
+    #[schema(max_length = 2048)]
     issuer: String,
+    #[schema(max_length = 512)]
     client_id: String,
+    #[schema(max_length = 4096)]
     client_secret: String,
 }
 
-#[utoipa::path(get, path = "/api/v1/server/sign-in-providers", operation_id = "sign_in_providers", tag = "auth", responses((status = 200, body = Vec<SignInProvider>), (status = "default", body = crate::api::models::Error)), security(("cookie" = [])))]
+#[utoipa::path(
+    get,
+    path = "/sign-in-providers",
+    operation_id = "list_sign_in_providers",
+    tag = "sign-in-providers",
+    summary = "List sign-in providers",
+    description = "Lists the identity providers people can sign in with.",
+    params(crate::api::Pagination),
+    responses((status = 200, description = "OK", body = Page<SignInProvider>)),
+    extensions(("x-pureportal" = json!({"mcp": "excluded", "area": "household", "reason": "Sign-in settings are changed by a person in the app"})))
+)]
 pub async fn list(
     State(state): State<AppState>,
     headers: HeaderMap,
-) -> ApiResult<Json<Vec<SignInProvider>>> {
+    Query(page): Query<crate::api::Pagination>,
+) -> ApiResult<Json<Page<SignInProvider>>> {
     let identity = auth::authenticate(&state, &headers).await?;
     identity.require_admin()?;
     let connections = state.auth.instance_connections().await?;
-    Ok(Json(connections.into_iter().map(Into::into).collect()))
+    Ok(Json(page.apply(
+        connections.into_iter().map(Into::into).collect(),
+        |provider: &SignInProvider| provider.id,
+    )?))
 }
 
-#[utoipa::path(post, path = "/api/v1/server/sign-in-providers", operation_id = "sign_in_provider_save", tag = "auth", request_body = SignInProviderInput, responses((status = 200, body = SignInProvider), (status = "default", body = crate::api::models::Error)), security(("cookie" = [], "csrf" = [])))]
+#[utoipa::path(
+    post,
+    path = "/sign-in-providers",
+    operation_id = "save_sign_in_provider",
+    tag = "sign-in-providers",
+    summary = "Add or change a sign-in provider",
+    description = "Adds an identity provider people can sign in with, or changes one.",
+    request_body = SignInProviderInput,
+    responses((status = 200, description = "OK", body = SignInProvider)),
+    extensions(("x-pureportal" = json!({"mcp": "excluded", "area": "household", "reason": "Sign-in settings are changed by a person in the app"})))
+)]
 pub async fn save(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -90,7 +120,17 @@ pub async fn save(
     Ok(Json(connection.into()))
 }
 
-#[utoipa::path(delete, path = "/api/v1/server/sign-in-providers/{id}", operation_id = "sign_in_provider_remove", tag = "auth", params(("id" = Uuid, Path)), responses((status = 204), (status = "default", body = crate::api::models::Error)), security(("cookie" = [], "csrf" = [])))]
+#[utoipa::path(
+    delete,
+    path = "/sign-in-providers/{id}",
+    operation_id = "delete_sign_in_provider",
+    tag = "sign-in-providers",
+    summary = "Remove a sign-in provider",
+    description = "Stops offering an identity provider for sign-in.",
+    params(("id" = Uuid, Path)),
+    responses((status = 204, description = "No Content")),
+    extensions(("x-pureportal" = json!({"mcp": "excluded", "area": "household", "reason": "Sign-in settings are changed by a person in the app"})))
+)]
 pub async fn remove(
     State(state): State<AppState>,
     headers: HeaderMap,

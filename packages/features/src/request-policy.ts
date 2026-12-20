@@ -1,5 +1,5 @@
 import type { RequestPolicy } from "@foxytail/contracts";
-import { ApiError, requests_policy, requests_update_policy, type Api } from "@foxytail/sdk";
+import { ApiError, get_request_policy, update_request_policy, type Api } from "@foxytail/sdk";
 
 interface Snapshot {
   policy: RequestPolicy | null;
@@ -59,7 +59,7 @@ export class RequestPolicyEditor {
     const value = draftLimit(state);
     state.dirty =
       !!state.policy &&
-      (value !== state.policy.daily_limit || state.autoApprove !== state.policy.auto_approve);
+      (value !== state.policy.dailyLimit || state.autoApprove !== state.policy.autoApprove);
     state.canSave = state.dirty && value !== undefined && !state.loading && !state.saving;
     this.state = state;
     for (const listener of this.listeners) listener();
@@ -89,17 +89,17 @@ export class RequestPolicyEditor {
     this.api = this.parent.sessionClient();
     this.publish({ loading: true });
     try {
-      const policy = await requests_policy(
+      const policy = await get_request_policy(
         this.api,
-        { id: this.profile },
+        { profileId: this.profile },
         { protected: this.protectedRequests },
       );
       if (generation !== this.generation) return;
       this.publish({
         policy,
-        unlimited: policy.daily_limit == null,
-        limit: policy.daily_limit?.toString() ?? "",
-        autoApprove: policy.auto_approve,
+        unlimited: policy.dailyLimit == null,
+        limit: policy.dailyLimit?.toString() ?? "",
+        autoApprove: policy.autoApprove,
       });
     } catch (error) {
       if (generation === this.generation) throw error;
@@ -113,23 +113,22 @@ export class RequestPolicyEditor {
     const policy = this.state.policy;
     const limit = draftLimit(this.state);
     if (!policy || limit === undefined) throw new ApiError("invalid_request_quota", 400);
-    if (limit === policy.daily_limit && this.state.autoApprove === policy.auto_approve)
-      return false;
+    if (limit === policy.dailyLimit && this.state.autoApprove === policy.autoApprove) return false;
     const generation = this.generation;
     this.publish({ saving: true });
     try {
-      const saved = await requests_update_policy(
+      const saved = await update_request_policy(
         this.api,
-        { id: this.profile },
-        { revision: policy.revision, daily_limit: limit, auto_approve: this.state.autoApprove },
+        { profileId: this.profile },
+        { revision: policy.revision, dailyLimit: limit, autoApprove: this.state.autoApprove },
         { protected: this.protectedRequests },
       );
       if (generation !== this.generation) return false;
       this.publish({
         policy: saved,
-        unlimited: saved.daily_limit == null,
-        limit: saved.daily_limit?.toString() ?? "",
-        autoApprove: saved.auto_approve,
+        unlimited: saved.dailyLimit == null,
+        limit: saved.dailyLimit?.toString() ?? "",
+        autoApprove: saved.autoApprove,
       });
       return true;
     } catch (error) {

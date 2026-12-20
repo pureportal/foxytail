@@ -14,8 +14,8 @@ function api(request: (path: string, method?: string, body?: unknown) => Promise
 test("a television handles received commands in order and keeps listening", async () => {
   const bodies: unknown[] = [];
   const batches: RemoteCommand[][] = [
-    [{ type: "item", item_id: "episode" }, { type: "stop" }],
-    [{ type: "book", book_id: "book" }],
+    [{ type: "item", itemId: "episode" }, { type: "stop" }],
+    [{ type: "book", bookId: "book" }],
   ];
   const handled: string[] = [];
   let finished!: () => void;
@@ -24,7 +24,7 @@ test("a television handles received commands in order and keeps listening", asyn
   });
   const stop = receiveRemoteCommands(
     api(async (path, method, body) => {
-      assert.equal(path, "/api/v1/remote/receiver");
+      assert.equal(path, "/api/v1/remote-receivers");
       assert.equal(method, "POST");
       bodies.push(body);
       const commands = batches.shift();

@@ -16,13 +16,13 @@ import {
 const settings: BalanceSettings = {
   enabled: true,
   strategy: "percentage",
-  tolerance_percent: 5,
-  tolerance_gib: 100,
+  tolerancePercent: 5,
+  toleranceGib: 100,
   days: [7, 1, 3],
-  start_minute: 125,
-  duration_minutes: 240,
+  startMinute: 125,
+  durationMinutes: 240,
   timezone: "Europe/Berlin",
-  run_limit_gib: null,
+  runLimitGib: null,
   revision: 3,
 };
 
@@ -43,24 +43,24 @@ test("balancing drafts round-trip schedule, tolerance and limits", () => {
   assert.equal(balanceInput({ ...draft, hours: "0.1" }, 3), null);
   assert.equal(balanceInput({ ...draft, tolerancePercent: "51" }, 3), null);
   assert.equal(balanceInput({ ...draft, limitGib: "abc" }, 3), null);
-  assert.equal(balanceInput({ ...draft, limitGib: "250", hours: "0.5" }, 3)?.run_limit_gib, 250);
-  assert.equal(balanceInput({ ...draft, hours: "0.5" }, 3)?.duration_minutes, 30);
+  assert.equal(balanceInput({ ...draft, limitGib: "250", hours: "0.5" }, 3)?.runLimitGib, 250);
+  assert.equal(balanceInput({ ...draft, hours: "0.5" }, 3)?.durationMinutes, 30);
 });
 
 test("only libraries with one kind spread over several disks can be balanced", () => {
   const folder = (library: string, kind: string, balanced = true) => ({
     id: `${library}-${kind}-${Math.random()}`,
-    library_id: library,
-    library_name: library.toUpperCase(),
+    libraryId: library,
+    libraryName: library.toUpperCase(),
     kind,
     path: `/mnt/${library}/${kind}`,
     balanced,
   });
   const disk = (folders: ReturnType<typeof folder>[]) => ({
     mount: "/mnt",
-    total_bytes: 100,
-    free_bytes: 50,
-    target_used: null,
+    totalBytes: 100,
+    freeBytes: 50,
+    targetUsed: null,
     folders,
   });
   const balance: StorageBalance = {
@@ -75,18 +75,18 @@ test("only libraries with one kind spread over several disks can be balanced", (
 });
 
 test("run and move states read as plain outcomes", () => {
-  const move = (state: BalanceMove["state"], error_code: string | null = null): BalanceMove => ({
+  const move = (state: BalanceMove["state"], errorCode: string | null = null): BalanceMove => ({
     id: "move",
-    library_id: "films",
+    libraryId: "films",
     name: "Dune (2021)",
     source: "/mnt/hdd1/movies",
     destination: "/mnt/hdd2/movies",
     bytes: 1,
     progress: 0,
     state,
-    error_code,
-    created_at: "2026-01-01T00:00:00Z",
-    updated_at: "2026-01-01T00:00:00Z",
+    errorCode,
+    createdAt: "2026-01-01T00:00:00Z",
+    updatedAt: "2026-01-01T00:00:00Z",
   });
   assert.equal(
     moveStatus(move("failed", "destination_exists")),
@@ -97,10 +97,10 @@ test("run and move states read as plain outcomes", () => {
   assert.equal(moveStatus(move("done")), "Moved");
   assert.equal(shortPath("\\\\?\\D:\\Media\\Movies"), "Media/Movies");
   const run = {
-    started_at: "2026-01-01T02:00:00Z",
-    finished_at: "2026-01-01T03:00:00Z",
+    startedAt: "2026-01-01T02:00:00Z",
+    finishedAt: "2026-01-01T03:00:00Z",
     outcome: "limit_reached" as const,
-    moved_bytes: 120_000_000_000,
+    movedBytes: 120_000_000_000,
     moves: 3,
   };
   assert.equal(runOutcome(run), "Run limit reached");

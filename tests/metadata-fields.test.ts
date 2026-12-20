@@ -62,18 +62,18 @@ test("artwork galleries use the matched TMDB title and filter by language", () =
   const reference = { entity: "movie", id: "438631", locale: "en" };
   const selection = {
     mode: "local",
-    integration_id: null,
+    integrationId: null,
     reference: null,
     providers: [
       {
-        integration_id: "anilist",
+        integrationId: "anilist",
         name: "AniList",
         provider: "anilist",
         entities: [],
         references: [],
       },
       {
-        integration_id: "tmdb",
+        integrationId: "tmdb",
         name: "TMDB",
         provider: "tmdb",
         entities: ["movie"],
@@ -84,7 +84,7 @@ test("artwork galleries use the matched TMDB title and filter by language", () =
     scan: null,
     pending: null,
   } as const;
-  assert.deepEqual(artworkGallerySource(selection as never), { integration_id: "tmdb", reference });
+  assert.deepEqual(artworkGallerySource(selection as never), { integrationId: "tmdb", reference });
   assert.equal(
     artworkGallerySource({ ...selection, providers: [selection.providers[0]] } as never),
     null,

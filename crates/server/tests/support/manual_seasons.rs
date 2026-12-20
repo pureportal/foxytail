@@ -21,15 +21,15 @@ pub(super) async fn verify(
         (json!({"type":"season","season":0}), json!([10001])),
     ] {
         let response = api.call(Method::POST, "/api/v1/requests", json!({
-            "kind":"series","title":"Invalid manual season","scope":scope,"episode_numbers":numbers
+            "kind":"series","title":"Invalid manual season","scope":scope,"episodeNumbers":numbers
         })).await;
         assert_eq!(response.status(), 400);
         assert_eq!(
-            response.json::<Value>().await.unwrap()["error"],
+            response.json::<Value>().await.unwrap()["reason"],
             "invalid_request_episodes"
         );
     }
-    let input = json!({"kind":"series","title":"Manual complete season","scope":{"type":"season","season":0},"episode_numbers":[3,1]});
+    let input = json!({"kind":"series","title":"Manual complete season","scope":{"type":"season","season":0},"episodeNumbers":[3,1]});
     let response = api
         .call(Method::POST, "/api/v1/requests", input.clone())
         .await;
@@ -37,7 +37,7 @@ pub(super) async fn verify(
     let created: Value = response.json().await.unwrap();
     let request: Uuid = serde_json::from_value(created["id"].clone()).unwrap();
     let mut reordered = input.clone();
-    reordered["episode_numbers"] = json!([1, 3]);
+    reordered["episodeNumbers"] = json!([1, 3]);
     let duplicate = api.call(Method::POST, "/api/v1/requests", reordered).await;
     assert_eq!(duplicate.status(), 200);
     assert_eq!(
@@ -45,13 +45,13 @@ pub(super) async fn verify(
         created["id"]
     );
     let mut conflicting = input;
-    conflicting["episode_numbers"] = json!([1, 2, 3]);
+    conflicting["episodeNumbers"] = json!([1, 2, 3]);
     let conflict = api
         .call(Method::POST, "/api/v1/requests", conflicting)
         .await;
     assert_eq!(conflict.status(), 409);
     assert_eq!(
-        conflict.json::<Value>().await.unwrap()["error"],
+        conflict.json::<Value>().await.unwrap()["reason"],
         "request_episodes_changed"
     );
     let mut originals = Vec::new();
@@ -101,7 +101,7 @@ pub(super) async fn verify(
             .as_array()
             .unwrap()
             .iter()
-            .find(|item| item["metadata"]["episode_numbers"] == json!([episode]))
+            .find(|item| item["metadata"]["episodeNumbers"] == json!([episode]))
             .unwrap();
         let path: String =
             sqlx::query_scalar("SELECT path FROM media_files WHERE item_id=$1 AND available")

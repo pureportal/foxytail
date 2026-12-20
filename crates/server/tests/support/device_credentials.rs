@@ -27,7 +27,7 @@ pub async fn start(client: &Client, origin: &str) -> Value {
 
 pub async fn approve(client: &Client, origin: &str, approver: &Browser, body: Value) -> Response {
     approver
-        .sign(client.post(format!("{origin}/api/v1/auth/device/approve")))
+        .sign(client.post(format!("{origin}/api/v1/device-pairings/approve")))
         .json(&body)
         .send()
         .await
@@ -56,7 +56,7 @@ pub async fn pair(client: &Client, origin: &str, approver: &Browser) -> Value {
         client,
         origin,
         approver,
-        json!({"user_code":authorization["user_code"]}),
+        json!({"userCode":authorization["user_code"]}),
     )
     .await;
     assert_eq!(approval.status(), 200);
@@ -69,10 +69,10 @@ pub async fn sign_in_android(client: &Client, origin: &str, owner: &Browser) -> 
     let decision = owner
         .sign(client.post(format!("{origin}/api/v1/auth/authorization")))
         .json(&json!({
-            "client_id": ANDROID_CLIENT,
-            "redirect_uri": ANDROID_REDIRECT,
-            "code_challenge": CHALLENGE,
-            "code_challenge_method": "S256",
+            "clientId": ANDROID_CLIENT,
+            "redirectUri": ANDROID_REDIRECT,
+            "codeChallenge": CHALLENGE,
+            "codeChallengeMethod": "S256",
             "state": "android",
             "deny": false,
         }))
@@ -80,7 +80,7 @@ pub async fn sign_in_android(client: &Client, origin: &str, owner: &Browser) -> 
         .await
         .unwrap();
     assert_eq!(decision.status(), 200);
-    let callback: url::Url = decision.json::<Value>().await.unwrap()["redirect_uri"]
+    let callback: url::Url = decision.json::<Value>().await.unwrap()["redirectUri"]
         .as_str()
         .unwrap()
         .parse()

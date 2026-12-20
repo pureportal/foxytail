@@ -1,5 +1,5 @@
-import type { ProviderOperation } from "@foxytail/contracts";
-import { Api, ApiError, provider_operation, provider_operation_cancel } from "@foxytail/sdk";
+import type { Job } from "@foxytail/contracts";
+import { Api, ApiError, get_job, cancel_job } from "@foxytail/sdk";
 import { waitForProviderOperation } from "./provider-operations.ts";
 
 export class ProviderTask<T> {
@@ -8,12 +8,12 @@ export class ProviderTask<T> {
   private listeners = new Set<() => void>();
   private snapshot = { running: false, cancelling: false };
   private api: Api;
-  private accept: (operation: ProviderOperation) => T;
+  private accept: (operation: Job) => T;
   private delay: () => Promise<void>;
 
   constructor(
     api: Api,
-    accept: (operation: ProviderOperation) => T,
+    accept: (operation: Job) => T,
     delay: () => Promise<void> = () => new Promise((resolve) => setTimeout(resolve, 500)),
   ) {
     this.api = api;
@@ -76,15 +76,15 @@ export class ProviderTask<T> {
       if (generation !== this.generation) return null;
       queued = true;
       try {
-        await provider_operation_cancel(this.api, { id });
+        await cancel_job(this.api, { id });
       } catch (error) {
         if (!(error instanceof ApiError) || error.code !== "operation_finished") throw error;
-        const result = await provider_operation(this.api, { id });
+        const result = await get_job(this.api, { id });
         if (generation !== this.generation) return null;
         finished = true;
-        if (result.state === "failed")
-          throw new ApiError(result.error_code ?? "provider_operation_failed", 502);
-        return result.state === "ready" ? this.accept(result) : null;
+        if (result.status === "failed")
+          throw new ApiError(result.error?.reason ?? "provider_operation_failed", 502);
+        return result.status === "completed" ? this.accept(result) : null;
       }
       finished = true;
       return null;

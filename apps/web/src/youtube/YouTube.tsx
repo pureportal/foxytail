@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
-import { ApiError, youtube_account, youtube_sign_out, type Api } from "@foxytail/sdk";
+import { ApiError, get_youtube_account, sign_out_youtube, type Api } from "@foxytail/sdk";
 import type { Identity, YoutubeAccount } from "@foxytail/contracts";
 import {
   parseYoutubeLink,
@@ -94,7 +94,7 @@ export function YouTube({
           await work();
         } catch (error) {
           if (error instanceof ApiError && accountErrors.has(error.code)) {
-            setAccount(await youtube_account(api));
+            setAccount(await get_youtube_account(api));
             return;
           }
           throw error;
@@ -103,7 +103,7 @@ export function YouTube({
     [api, run],
   );
   useEffect(() => {
-    void run(async () => setAccount(await youtube_account(api)));
+    void run(async () => setAccount(await get_youtube_account(api)));
   }, [api, run]);
   const viewQuery = view.kind === "results" ? view.query : null;
   useEffect(() => {
@@ -137,8 +137,8 @@ export function YouTube({
   };
   const signOut = () =>
     run(async () => {
-      await youtube_sign_out(api);
-      setAccount(await youtube_account(api));
+      await sign_out_youtube(api);
+      setAccount(await get_youtube_account(api));
     });
   const tab = activeTab(view);
   return (

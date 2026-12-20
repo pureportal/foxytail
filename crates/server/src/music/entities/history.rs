@@ -1,12 +1,6 @@
 use super::*;
 use axum::extract::Query;
-use serde::Deserialize;
-
-#[derive(Deserialize, utoipa::IntoParams)]
-#[into_params(parameter_in=Query)]
-pub struct HistoryQuery {
-    pub cursor: Option<i64>,
-}
+use pureportal_api::cursor::{Page, page_of};
 
 #[derive(sqlx::FromRow)]
 struct HistoryRow {
@@ -18,32 +12,40 @@ struct HistoryRow {
     changed_at: chrono::DateTime<chrono::Utc>,
 }
 
-#[utoipa::path(get,path="/api/v1/music/metadata/{kind}/{id}/history",operation_id="music_metadata_history",tag="music",params(("kind"=MusicEntityKind,Path),("id"=Uuid,Path),HistoryQuery),responses((status=200,body=MusicEntityHistoryPage),(status="default",body=crate::api::models::Error)),security(("bearer"=[]),("cookie"=[])))]
+#[utoipa::path(
+    get,
+    path = "/music-entities/{id}/metadata-history",
+    operation_id = "list_music_metadata_history",
+    tag = "music",
+    summary = "List music metadata changes",
+    description = "Lists earlier metadata of an artist, album or track that can be restored.",
+    params(("id" = Uuid, Path, description = "Artist, album or track ID"), crate::music::entities::EntityKindQuery, crate::api::Pagination),
+    responses((status = 200, description = "OK", body = Page<MusicEntityHistory>)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "library"})))
+)]
 pub async fn list(
     State(state): State<AppState>,
     headers: HeaderMap,
-    Path((kind, id)): Path<(MusicEntityKind, Uuid)>,
-    Query(query): Query<HistoryQuery>,
-) -> ApiResult<Json<MusicEntityHistoryPage>> {
-    if query.cursor.is_some_and(|cursor| cursor < 1) {
-        return Err(ApiError(StatusCode::BAD_REQUEST, "invalid_history_cursor"));
-    }
+    Path(id): Path<Uuid>,
+    Query(EntityKindQuery { kind }): Query<EntityKindQuery>,
+    Query(page): Query<crate::api::Pagination>,
+) -> ApiResult<Json<Page<MusicEntityHistory>>> {
+    let limit = crate::api::limit(page.limit)?;
+    let before: Option<i64> = crate::api::cursor(page.cursor.as_deref())?;
     let identity = auth::authenticate(&state, &headers).await?;
     identity.require_admin()?;
     let mut tx = state.db.begin().await?;
     let (_, entity) = current(&mut tx, &identity, kind, id).await?;
     let column = kind.history_column();
-    let mut rows: Vec<HistoryRow> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
-        "SELECT id,previous,next,source_fields,revision,changed_at FROM music_entity_history WHERE {column}=$1 AND ($2::bigint IS NULL OR id<$2) ORDER BY id DESC LIMIT 51"
+    let rows: Vec<HistoryRow> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
+        "SELECT id,previous,next,source_fields,revision,changed_at FROM music_entity_history WHERE {column}=$1 AND ($2::bigint IS NULL OR id<$2) ORDER BY id DESC LIMIT $3"
     )))
     .bind(id)
-    .bind(query.cursor)
+    .bind(before)
+    .bind(limit as i64 + 1)
     .fetch_all(&mut *tx)
     .await?;
-    let more = rows.len() > 50;
-    rows.truncate(50);
-    let next_cursor = more.then(|| rows.last().unwrap().id);
-    let items = rows
+    let items: Vec<MusicEntityHistory> = rows
         .into_iter()
         .map(|row| {
             let record = Record {
@@ -69,16 +71,29 @@ pub async fn list(
         })
         .collect();
     tx.commit().await?;
-    Ok(Json(MusicEntityHistoryPage { items, next_cursor }))
+    Ok(Json(page_of(items, limit, |item| item.id)))
 }
 
-#[utoipa::path(post,path="/api/v1/music/metadata/{kind}/{id}/history/{history_id}/restore",operation_id="music_metadata_restore",tag="music",params(("kind"=MusicEntityKind,Path),("id"=Uuid,Path),("history_id"=i64,Path)),request_body=MusicEntityRestore,responses((status=200,body=MusicEntityMetadata),(status="default",body=crate::api::models::Error)),security(("bearer"=[]),("cookie"=[],"csrf"=[])))]
+#[utoipa::path(
+    post,
+    path = "/music-entities/{id}/restore-metadata",
+    operation_id = "restore_music_metadata",
+    tag = "music",
+    summary = "Restore earlier music metadata",
+    description = "Puts back metadata of an artist, album or track from `list_music_metadata_history`.",
+    params(("id" = Uuid, Path, description = "Artist, album or track ID"), crate::music::entities::EntityKindQuery),
+    request_body=MusicEntityRestore,
+    responses((status = 200, description = "OK", body = MusicEntityMetadata)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "library"})))
+)]
 pub async fn restore(
     State(state): State<AppState>,
     headers: HeaderMap,
-    Path((kind, id, history_id)): Path<(MusicEntityKind, Uuid, i64)>,
+    Path(id): Path<Uuid>,
+    Query(EntityKindQuery { kind }): Query<EntityKindQuery>,
     Json(input): Json<MusicEntityRestore>,
 ) -> ApiResult<Json<MusicEntityMetadata>> {
+    let history_id = input.history_id;
     let identity = auth::authenticate(&state, &headers).await?;
     identity.require_admin()?;
     let mut tx = state.db.begin().await?;

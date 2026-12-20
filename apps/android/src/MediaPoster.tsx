@@ -438,7 +438,7 @@ export function MediaHero({
         artwork ? <ArtworkImage api={api} artwork={artwork} style={artworkFill} /> : undefined
       }
       backdrop={
-        theme.layout.backdrops && artwork?.backdrop_fingerprint ? (
+        theme.layout.backdrops && artwork?.backdropFingerprint ? (
           <ArtworkImage api={api} artwork={artwork} variant="backdrop" style={artworkFill} />
         ) : undefined
       }

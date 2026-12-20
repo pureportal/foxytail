@@ -10,12 +10,15 @@ use uuid::Uuid;
 const MUSIC_QUEUE_LIMIT: usize = 10000;
 
 #[derive(Deserialize, ToSchema)]
+#[schema(rename_all = "camelCase")]
 #[serde(deny_unknown_fields)]
 pub struct ReceiverPresence {
+    #[schema(max_length = 80)]
     pub name: String,
 }
 
 #[derive(Serialize, Deserialize, ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct RemoteReceiver {
     pub id: Uuid,
     pub name: String,
@@ -23,6 +26,7 @@ pub struct RemoteReceiver {
 }
 
 #[derive(Serialize, Deserialize, ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct RemoteCommands {
     pub commands: Vec<RemoteCommand>,
 }
@@ -30,27 +34,33 @@ pub struct RemoteCommands {
 #[derive(Serialize, Deserialize, ToSchema)]
 #[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
 pub enum RemoteCommand {
+    #[schema(rename_all = "camelCase")]
     Movie {
         movie_id: Uuid,
         edition_id: Option<Uuid>,
         file_id: Option<Uuid>,
+        #[schema(max_length = 128)]
         expected_fingerprint: Option<String>,
         resume: bool,
-        start_at: Option<f64>,
+        start_position: Option<f64>,
     },
+    #[schema(rename_all = "camelCase")]
     Series {
         series_id: Option<Uuid>,
         start_episode_id: Option<Uuid>,
         order: Option<EpisodeOrder>,
         order_id: Option<Uuid>,
     },
+    #[schema(rename_all = "camelCase")]
     Item {
         item_id: Uuid,
     },
     Music {
+        #[schema(max_items = 10000)]
         items: Vec<Uuid>,
         position: u32,
     },
+    #[schema(rename_all = "camelCase")]
     Book {
         book_id: Uuid,
     },
@@ -63,11 +73,11 @@ impl RemoteCommand {
             Self::Movie {
                 file_id,
                 expected_fingerprint,
-                start_at,
+                start_position,
                 ..
             } => {
                 crate::playback::validate_fingerprint(*file_id, expected_fingerprint.as_deref())?;
-                if start_at.is_some_and(|position| {
+                if start_position.is_some_and(|position| {
                     !position.is_finite() || position < 0. || file_id.is_none()
                 }) {
                     return Err(ApiError(StatusCode::BAD_REQUEST, "invalid_movie_position"));
@@ -117,7 +127,7 @@ mod tests {
     fn accepts_playback_commands() {
         let movie = Uuid::new_v4();
         for value in [
-            json!({"type":"movie","movie_id":movie,"edition_id":null,"file_id":null,"expected_fingerprint":null,"resume":true,"start_at":null}),
+            json!({"type":"movie","movie_id":movie,"edition_id":null,"file_id":null,"expected_fingerprint":null,"resume":true,"start_position":null}),
             json!({"type":"series","series_id":movie,"start_episode_id":null,"order":"aired","order_id":null}),
             json!({"type":"series","series_id":null,"start_episode_id":null,"order":null,"order_id":null}),
             json!({"type":"item","item_id":movie}),
@@ -133,8 +143,8 @@ mod tests {
     fn rejects_inconsistent_commands() {
         let id = Uuid::new_v4();
         for value in [
-            json!({"type":"movie","movie_id":id,"edition_id":null,"file_id":null,"expected_fingerprint":null,"resume":true,"start_at":30.0}),
-            json!({"type":"movie","movie_id":id,"edition_id":null,"file_id":null,"expected_fingerprint":"abc","resume":true,"start_at":null}),
+            json!({"type":"movie","movie_id":id,"edition_id":null,"file_id":null,"expected_fingerprint":null,"resume":true,"start_position":30.0}),
+            json!({"type":"movie","movie_id":id,"edition_id":null,"file_id":null,"expected_fingerprint":"abc","resume":true,"start_position":null}),
             json!({"type":"series","series_id":null,"start_episode_id":id,"order":null,"order_id":null}),
             json!({"type":"music","items":[],"position":0}),
             json!({"type":"music","items":[id],"position":1}),

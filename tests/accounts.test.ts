@@ -9,14 +9,14 @@ const account: Account = {
   id: "account",
   email: "mia@example.com",
   name: "Mia",
-  sign_in: true,
+  signIn: true,
   admin: false,
   adult: false,
   child: true,
   pin: false,
-  birth_year: 2016,
-  rating_offset: 0,
-  allowed_age: 6,
+  birthYear: 2016,
+  ratingOffset: 0,
+  allowedAge: 6,
   avatar: null,
 };
 
@@ -25,15 +25,15 @@ test("roles keep children and administrators apart", () => {
     admin: false,
     adult: false,
     child: true,
-    birth_year: 2016,
-    rating_offset: 1,
+    birthYear: 2016,
+    ratingOffset: 1,
   });
   assert.deepEqual(accountRoles({ role: "admin", birthYear: 2016, ratingOffset: 1 }), {
     admin: true,
     adult: true,
     child: false,
-    birth_year: null,
-    rating_offset: 0,
+    birthYear: null,
+    ratingOffset: 0,
   });
   assert.equal(accountRole(account), "child");
   assert.equal(accountRole({ ...account, admin: true, adult: true, child: false }), "admin");

@@ -29,7 +29,7 @@ async function openCollections(page: Page) {
     await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
     cookies = await page.context().cookies();
   }
-  const identity: Identity = await (await page.request.get("/api/v1/auth/me")).json();
+  const identity: Identity = await (await page.request.get("/api/v1/me")).json();
   const root = path.resolve("data", process.env.MEDIA_DB_SCHEMA!, "draft-music");
   const libraries: Library[] = await (await page.request.get("/api/v1/libraries")).json();
   let library = libraries.find((library) => library.name === "Draft music");
@@ -45,7 +45,7 @@ async function openCollections(page: Page) {
   }
   const created = await page.request.post("/api/v1/collections", {
     headers: { "X-CSRF-Token": identity.csrf },
-    data: { library_id: library.id, name: `First collection ${randomUUID().slice(0, 8)}` },
+    data: { libraryId: library.id, name: `First collection ${randomUUID().slice(0, 8)}` },
   });
   expect(created.ok()).toBe(true);
   const collection: Collection = await created.json();
@@ -151,7 +151,7 @@ test("failed collection creation retains the draft and a real retry prevents dup
   const pattern = "**/api/v1/collections";
   await page.route(pattern, async (route) => {
     if (route.request().method() === "POST")
-      await route.fulfill({ status: 503, json: { error: "service_unavailable" } });
+      await route.fulfill({ status: 503, json: { code: "service_unavailable" } });
     else await route.continue();
   });
   await form.getByRole("button", { name: "Create collection", exact: true }).click();
@@ -193,7 +193,7 @@ test("failed collection creation retains the draft and a real retry prevents dup
     await expect(panel.getByRole("heading", { name, exact: true })).toBeVisible();
     expect(writes).toBe(1);
     const saved = await (
-      await page.request.get(`/api/v1/collections?library_id=${library.id}`)
+      await page.request.get(`/api/v1/collections?libraryId=${library.id}`)
     ).json();
     expect(saved.items.filter((collection: Collection) => collection.name === name)).toHaveLength(
       1,
@@ -221,7 +221,7 @@ test("collection renames retain failed edits and a real retry prevents duplicate
   const pattern = `**/api/v1/collections/${selected.id}`;
   await page.route(pattern, async (route) => {
     if (route.request().method() === "PUT")
-      await route.fulfill({ status: 503, json: { error: "service_unavailable" } });
+      await route.fulfill({ status: 503, json: { code: "service_unavailable" } });
     else await route.continue();
   });
   await save.click();
@@ -260,7 +260,7 @@ test("collection renames retain failed edits and a real retry prevents duplicate
     await expect(panel.getByRole("heading", { name: "Retried rename", exact: true })).toBeVisible();
     expect(writes).toBe(1);
     const saved = await (
-      await page.request.get(`/api/v1/collections?library_id=${selected.library_id}`)
+      await page.request.get(`/api/v1/collections?libraryId=${selected.libraryId}`)
     ).json();
     expect(saved.items.find((collection: Collection) => collection.id === selected.id).name).toBe(
       "Retried rename",

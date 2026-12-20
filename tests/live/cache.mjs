@@ -3,7 +3,7 @@ import { chromium, expect } from "@playwright/test";
 import { withLiveSession } from "./session.mjs";
 
 await withLiveSession(async ({ db, api, request, token, origin, session }) => {
-  const route = "/api/v1/server/playback-cache";
+  const route = "/api/v1/settings/playback-cache";
   const original = await api(route);
   const existed = original.policy.revision > 0;
   let revision = original.policy.revision;

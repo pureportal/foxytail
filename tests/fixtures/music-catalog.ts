@@ -38,10 +38,10 @@ export async function createMusicCatalog(schema: string, api: FixtureApi, count:
     let cursor: string | null = null;
     do {
       const page: CatalogPage = await api(
-        `/api/v1/items?section=music&library_id=${library.id}&limit=200${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`,
+        `/api/v1/items?section=music&libraryId=${library.id}&limit=200${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`,
       );
       items.push(...page.items);
-      cursor = page.next_cursor ?? null;
+      cursor = page.nextCursor ?? null;
       if (cursor && seen.has(cursor)) throw new Error("Music catalog fixture repeated a page");
       if (cursor) seen.add(cursor);
     } while (cursor && items.length <= count);

@@ -26,6 +26,7 @@ pub enum VideoCategory {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 #[serde(deny_unknown_fields)]
 pub struct VersionChoice {
     pub wanted: u16,
@@ -52,6 +53,7 @@ impl VersionChoice {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 #[serde(deny_unknown_fields)]
 pub struct WantedVersions {
     pub default: VersionChoice,
@@ -208,6 +210,7 @@ impl ReleaseFeature {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 #[serde(deny_unknown_fields)]
 pub struct FeatureChoice {
     pub feature: ReleaseFeature,
@@ -215,16 +218,22 @@ pub struct FeatureChoice {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 #[serde(deny_unknown_fields)]
 pub struct ReleasePreferences {
+    #[schema(max_items = 32)]
     pub features: Vec<FeatureChoice>,
     #[serde(default)]
+    #[schema(schema_with = crate::api::labels)]
     pub preferred_groups: Vec<String>,
     #[serde(default)]
+    #[schema(schema_with = crate::api::labels)]
     pub blocked_groups: Vec<String>,
     #[serde(default)]
+    #[schema(schema_with = crate::api::labels)]
     pub excluded_words: Vec<String>,
     #[serde(default)]
+    #[schema(schema_with = crate::api::languages)]
     pub preferred_languages: Vec<String>,
 }
 
@@ -317,6 +326,7 @@ impl ReleasePreferences {
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize, Serialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 #[serde(deny_unknown_fields)]
 pub struct WantedSettings {
     pub versions: WantedVersions,

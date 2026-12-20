@@ -52,12 +52,12 @@ test("release submission resumes after navigation, cancels retrieval, and queues
     await enterCredentials(page);
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
-    const identity = await (await page.request.get("/api/v1/auth/me")).json();
+    const identity = await (await page.request.get("/api/v1/me")).json();
     const headers = { "X-CSRF-Token": identity.csrf };
     const create = async (kind: string, url: string, secret: string, options: unknown = {}) => {
       const response = await page.request.post("/api/v1/integrations", {
         headers,
-        data: { kind, name: title, base_url: url, secret, options },
+        data: { kind, name: title, baseUrl: url, secret, options },
       });
       expect(response.status()).toBe(200);
       return (await response.json()).id as string;
@@ -111,10 +111,7 @@ test("release submission resumes after navigation, cancels retrieval, and queues
     await row.getByRole("button", { name: "Choose release", exact: true }).click();
     await review.getByRole("button", { name: "Cancel submission", exact: true }).click();
     await expect
-      .poll(
-        async () =>
-          (await (await page.request.get(`/api/v1/provider-operations/${operation}`)).json()).state,
-      )
+      .poll(async () => (await (await page.request.get(`/api/v1/jobs/${operation}`)).json()).state)
       .toBe("cancelled");
     indexer.resumeRetrieval();
     await expect(row.getByText("Waiting to search", { exact: true })).toBeVisible();
@@ -137,7 +134,7 @@ test("release submission resumes after navigation, cancels retrieval, and queues
       await page.getByRole("button", { name: "Submit NZB", exact: true }).click();
       const response = await queued;
       expect(response.status()).toBe(202);
-      return (await response.json()).acquisition_id as string;
+      return (await response.json()).acquisitionId as string;
     };
     const cancelled = await upload();
     const download = page
@@ -155,7 +152,7 @@ test("release submission resumes after navigation, cancels retrieval, and queues
     held = false;
     const resumed = await upload();
     const submitted = await submittedDownload(page.request, resumed);
-    expect(submitted.request_id).toBe(requestId);
+    expect(submitted.requestId).toBe(requestId);
     expect(downloader.posts()).toBe(1);
     await expect(
       download.getByRole("button", { name: "Pause download", exact: true }),

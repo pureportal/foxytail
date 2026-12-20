@@ -2,10 +2,10 @@ import { useEffect, useEffectEvent, useState } from "react";
 import type { TitleLanguages } from "@foxytail/contracts";
 import { rememberedLanguages } from "@foxytail/features";
 import {
-  movie_languages,
-  movie_languages_forget,
-  series_languages,
-  series_languages_forget,
+  get_movie_languages,
+  forget_movie_languages,
+  get_series_languages,
+  forget_series_languages,
   type Api,
 } from "@foxytail/sdk";
 import { Icon } from "./Icon";
@@ -27,8 +27,8 @@ export function RememberedLanguages({
     let active = true;
     const load = () =>
       (title.kind === "movie"
-        ? movie_languages(api, { id: title.id })
-        : series_languages(api, { id: title.id })
+        ? get_movie_languages(api, { id: title.id })
+        : get_series_languages(api, { id: title.id })
       ).then((loaded) => {
         if (active) setLanguages(loaded);
       }, failed);
@@ -43,8 +43,8 @@ export function RememberedLanguages({
   if (!summary) return null;
   async function forget() {
     await (title.kind === "movie"
-      ? movie_languages_forget(api, { id: title.id })
-      : series_languages_forget(api, { id: title.id }));
+      ? forget_movie_languages(api, { id: title.id })
+      : forget_series_languages(api, { id: title.id }));
     setLanguages(null);
   }
   return (

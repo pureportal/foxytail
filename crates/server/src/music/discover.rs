@@ -273,12 +273,12 @@ pub(crate) async fn browse(
     let page = input.page();
     let (mut items, more) = decode(&value, searching, list, page);
     annotate(state, identity, &mut items).await?;
-    Ok(DiscoverPage {
-        integration_id: integration.id,
+    Ok(DiscoverPage::new(
+        integration.id,
         items,
         page,
-        total_pages: total_pages(page, more && page < LAST_PAGE),
-    })
+        total_pages(page, more && page < LAST_PAGE),
+    ))
 }
 
 pub(crate) async fn details(state: &AppState, input: &DetailsQuery) -> ApiResult<DiscoverDetails> {
@@ -330,7 +330,7 @@ mod tests {
         assert_eq!(parameter(&released, "past").as_deref(), Some("true"));
         let mut search = input("trending");
         search.query = Some("radiohead".into());
-        search.page = Some(2);
+        search.cursor = Some(2);
         assert_eq!(
             parameter(&lookup(&search).unwrap(), "offset").as_deref(),
             Some("24")

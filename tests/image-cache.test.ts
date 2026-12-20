@@ -31,7 +31,7 @@ const isImage = (value: unknown): value is { data_url: string } =>
 function api(unlocked = false) {
   return {
     origin: "https://media.example",
-    identity: { profile_id: "profile", permissions_version: "7", unlocked },
+    identity: { profileId: "profile", permissionsVersion: "7", unlocked },
   } as unknown as Api;
 }
 

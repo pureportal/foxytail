@@ -57,6 +57,7 @@ impl From<super::Reader> for BookReader {
 }
 
 #[derive(Serialize, Deserialize, ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct BookProgress {
     pub locator: String,
     pub fraction: f64,
@@ -66,6 +67,7 @@ pub struct BookProgress {
 }
 
 #[derive(Serialize, Deserialize, ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct Book {
     pub id: Uuid,
     pub library_id: Uuid,
@@ -87,12 +89,14 @@ pub struct Book {
 }
 
 #[derive(Serialize, Deserialize, ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct BookPage {
     pub items: Vec<Book>,
     pub next_cursor: Option<Uuid>,
 }
 
 #[derive(Serialize, Deserialize, ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct BookSeries {
     pub name: String,
     pub category: BookCategory,
@@ -106,18 +110,21 @@ pub struct BookSeries {
 }
 
 #[derive(Serialize, Deserialize, ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct BookSeriesPage {
     pub items: Vec<BookSeries>,
     pub next_cursor: Option<String>,
 }
 
 #[derive(Serialize, Deserialize, ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct BookCategoryCount {
     pub category: BookCategory,
     pub count: i64,
 }
 
 #[derive(Serialize, Deserialize, ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct BookFacets {
     pub categories: Vec<BookCategoryCount>,
     pub authors: Vec<String>,
@@ -127,6 +134,7 @@ pub struct BookFacets {
 }
 
 #[derive(Serialize, Deserialize, ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct BookFile {
     pub id: Uuid,
     pub format: String,
@@ -138,6 +146,7 @@ pub struct BookFile {
 }
 
 #[derive(Serialize, Deserialize, ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct BookDetail {
     pub book: Book,
     pub overview: Option<String>,
@@ -150,27 +159,32 @@ pub struct BookDetail {
 }
 
 #[derive(Clone, Serialize, Deserialize, ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct BookTextBlock {
     pub heading: bool,
     pub text: String,
 }
 
 #[derive(Serialize, Deserialize, ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct BookTextSection {
     pub title: Option<String>,
     pub blocks: Vec<BookTextBlock>,
 }
 
 #[derive(Serialize, Deserialize, ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct BookText {
     pub sections: Vec<BookTextSection>,
 }
 
 #[derive(Deserialize, ToSchema)]
+#[schema(rename_all = "camelCase")]
 #[serde(deny_unknown_fields)]
 pub struct BookProgressInput {
     #[serde(default)]
     pub file_id: Option<Uuid>,
+    #[schema(max_length = 2048)]
     pub locator: String,
     pub fraction: f64,
     pub finished: bool,

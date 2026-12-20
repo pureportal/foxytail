@@ -10,6 +10,7 @@ pub enum YoutubeLive {
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct YoutubeVideo {
     pub id: String,
     pub title: String,
@@ -22,11 +23,12 @@ pub struct YoutubeVideo {
     pub view_count: Option<i64>,
     pub live: YoutubeLive,
     pub scheduled_at: Option<DateTime<Utc>>,
-    pub progress_seconds: Option<f64>,
+    pub progress_seconds: Option<i64>,
     pub watched: bool,
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct YoutubeChapter {
     pub start_seconds: i64,
     pub title: String,
@@ -44,6 +46,7 @@ pub struct VideoRecord {
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct YoutubeChannel {
     pub id: String,
     pub title: String,
@@ -56,6 +59,7 @@ pub struct YoutubeChannel {
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct YoutubePlaylist {
     pub id: String,
     pub title: String,
@@ -67,31 +71,36 @@ pub struct YoutubePlaylist {
 }
 
 #[derive(Serialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct YoutubeVideoPage {
     pub items: Vec<YoutubeVideo>,
-    pub next: Option<String>,
+    pub next_cursor: Option<String>,
 }
 
 #[derive(Serialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct YoutubePlaylistPage {
     pub playlist: Option<YoutubePlaylist>,
     pub items: Vec<YoutubeVideo>,
-    pub next: Option<String>,
+    pub next_cursor: Option<String>,
 }
 
 #[derive(Serialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct YoutubePlaylists {
     pub items: Vec<YoutubePlaylist>,
-    pub next: Option<String>,
+    pub next_cursor: Option<String>,
 }
 
 #[derive(Serialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct YoutubeHome {
     pub continue_watching: Vec<YoutubeVideo>,
     pub popular: Vec<YoutubeVideo>,
 }
 
 #[derive(Serialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct YoutubeLibrary {
     pub history: Vec<YoutubeVideo>,
     pub liked: Vec<YoutubeVideo>,
@@ -99,14 +108,16 @@ pub struct YoutubeLibrary {
 }
 
 #[derive(Serialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct YoutubeSearchResults {
     pub channels: Vec<YoutubeChannel>,
     pub playlists: Vec<YoutubePlaylist>,
     pub videos: Vec<YoutubeVideo>,
-    pub next: Option<String>,
+    pub next_cursor: Option<String>,
 }
 
 #[derive(Serialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct YoutubeChannelPage {
     pub channel: YoutubeChannel,
     pub subscribed: bool,
@@ -122,6 +133,7 @@ pub enum YoutubeRating {
 }
 
 #[derive(Serialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct YoutubeVideoDetail {
     pub video: YoutubeVideo,
     pub description: String,
@@ -137,6 +149,7 @@ pub struct YoutubeVideoDetail {
 }
 
 #[derive(Serialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct YoutubeProfile {
     pub channel_id: Option<String>,
     pub name: Option<String>,
@@ -144,6 +157,7 @@ pub struct YoutubeProfile {
 }
 
 #[derive(Serialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct YoutubeSignIn {
     pub code: String,
     pub url: String,
@@ -152,6 +166,7 @@ pub struct YoutubeSignIn {
 }
 
 #[derive(Serialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct YoutubeAccount {
     pub configured: bool,
     pub profile: Option<YoutubeProfile>,
@@ -159,40 +174,49 @@ pub struct YoutubeAccount {
 }
 
 #[derive(Serialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct YoutubeSetup {
     pub configured: bool,
     pub client_id: Option<String>,
 }
 
 #[derive(Deserialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 #[serde(deny_unknown_fields)]
 pub struct YoutubeSetupInput {
+    #[schema(max_length = 512)]
     pub client_id: String,
+    #[schema(max_length = 4096)]
     pub client_secret: String,
 }
 
 #[derive(Deserialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 #[serde(deny_unknown_fields)]
 pub struct YoutubeSubscriptionInput {
     pub subscribed: bool,
 }
 
 #[derive(Serialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct YoutubeSubscription {
     pub subscribed: bool,
 }
 
-#[derive(Deserialize, utoipa::ToSchema)]
+#[derive(Deserialize, utoipa::ToSchema, serde::Serialize)]
+#[schema(rename_all = "camelCase")]
 #[serde(deny_unknown_fields)]
 pub struct YoutubeRatingInput {
     pub rating: YoutubeRating,
 }
 
-#[derive(Deserialize, utoipa::ToSchema)]
+#[derive(Deserialize, utoipa::ToSchema, serde::Serialize)]
+#[schema(rename_all = "camelCase")]
 #[serde(deny_unknown_fields)]
 pub struct YoutubeProgressInput {
-    pub position_seconds: f64,
-    pub duration_seconds: Option<f64>,
+    pub position_seconds: u32,
+    #[schema(minimum = 1)]
+    pub duration_seconds: Option<u32>,
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, utoipa::ToSchema)]
@@ -204,27 +228,33 @@ pub enum YoutubeUploadKind {
 }
 
 #[derive(Deserialize, utoipa::IntoParams)]
-#[into_params(parameter_in = Query)]
+#[into_params(rename_all = "camelCase", parameter_in = Query)]
 pub struct YoutubePageQuery {
-    pub page: Option<String>,
+    #[param(max_length = 200)]
+    pub cursor: Option<String>,
 }
 
 #[derive(Deserialize, utoipa::IntoParams)]
-#[into_params(parameter_in = Query)]
+#[into_params(rename_all = "camelCase", parameter_in = Query)]
 pub struct YoutubeUploadsQuery {
+    #[param(inline)]
     pub kind: Option<YoutubeUploadKind>,
-    pub page: Option<String>,
+    #[param(max_length = 200)]
+    pub cursor: Option<String>,
 }
 
 #[derive(Deserialize, utoipa::IntoParams)]
-#[into_params(parameter_in = Query)]
+#[into_params(rename_all = "camelCase", parameter_in = Query)]
 pub struct YoutubeHomeQuery {
+    #[param(max_length = 8)]
     pub region: Option<String>,
 }
 
 #[derive(Deserialize, utoipa::IntoParams)]
-#[into_params(parameter_in = Query)]
+#[into_params(rename_all = "camelCase", parameter_in = Query)]
 pub struct YoutubeSearchQuery {
+    #[param(max_length = 200)]
     pub q: String,
-    pub page: Option<String>,
+    #[param(max_length = 200)]
+    pub cursor: Option<String>,
 }

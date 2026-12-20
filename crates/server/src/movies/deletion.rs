@@ -18,7 +18,17 @@ struct Target {
     path: String,
 }
 
-#[utoipa::path(delete,path="/api/v1/movies/{id}/files",operation_id="movies_delete_files",tag="movies",params(("id"=Uuid,Path)),responses((status=204),(status="default",body=crate::api::models::Error)),security(("bearer"=[]),("cookie"=[],"csrf"=[])))]
+#[utoipa::path(
+    delete,
+    path = "/movies/{id}/files",
+    operation_id = "delete_movie_files",
+    tag = "movies",
+    summary = "Delete a movie's files",
+    description = "Deletes every file of a movie from disk and removes it from the library. Administrators with approved settings access only.",
+    params(("id"=Uuid,Path)),
+    responses((status = 204, description = "No Content")),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "library", "synonyms": ["remove movie", "free space"], "confirm": true})))
+)]
 pub async fn remove_all(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -27,7 +37,17 @@ pub async fn remove_all(
     remove(&state, &headers, id, None).await
 }
 
-#[utoipa::path(delete,path="/api/v1/movies/{id}/files/{file_id}",operation_id="movies_delete_file",tag="movies",params(("id"=Uuid,Path),("file_id"=Uuid,Path)),responses((status=204),(status="default",body=crate::api::models::Error)),security(("bearer"=[]),("cookie"=[],"csrf"=[])))]
+#[utoipa::path(
+    delete,
+    path = "/movies/{id}/files/{fileId}",
+    operation_id = "delete_movie_file",
+    tag = "movies",
+    summary = "Delete one file of a movie",
+    description = "Deletes one file of a movie from disk, for example a lower-quality copy. Administrators with approved settings access only.",
+    params(("id"=Uuid,Path),("fileId" =Uuid,Path)),
+    responses((status = 204, description = "No Content")),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "library", "confirm": true})))
+)]
 pub async fn remove_one(
     State(state): State<AppState>,
     headers: HeaderMap,

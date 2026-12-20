@@ -22,11 +22,11 @@ function api(request: (path: string, method?: string, body?: unknown) => Promise
 const detail = (id: string) => ({
   movie: { id },
   editions: [],
-  selected_edition_id: `${id}-edition`,
+  selectedEditionId: `${id}-edition`,
 });
-const empty = () => ({ items: [], next_cursor: null });
+const empty = () => ({ items: [], nextCursor: null });
 const input: MoviePlaybackInput = {
-  capabilities: { containers: ["mp4"], video_codecs: ["h264"], audio_codecs: [] },
+  capabilities: { containers: ["mp4"], videoCodecs: ["h264"], audioCodecs: [] },
 };
 
 test("refreshing the open movie keeps its details mounted and retains them after a failed read", async () => {
@@ -101,7 +101,7 @@ test("a playback result or error cannot reopen a closed movie", async () => {
     await Promise.resolve();
     model.close();
     if (fail) held.reject(new Error("Old playback failure"));
-    else held.resolve({ version: { file_id: "old" }, position: 2 });
+    else held.resolve({ version: { fileId: "old" }, position: 2 });
     assert.equal(await pending, null);
     assert.equal(model.getSnapshot().selected, null);
   }
@@ -112,8 +112,8 @@ test("movie paging pins the library, query, and selected edition and rejects a s
   const model = new Movies(
     api(async (path) => {
       paths.push(path);
-      if (path.includes("/versions")) return { items: [], next_cursor: "file" };
-      if (path.startsWith("/api/v1/movies?")) return { items: [], next_cursor: "movie" };
+      if (path.includes("/versions")) return { items: [], nextCursor: "file" };
+      if (path.startsWith("/api/v1/movies?")) return { items: [], nextCursor: "movie" };
       return detail("selected");
     }),
   );
@@ -121,13 +121,13 @@ test("movie paging pins the library, query, and selected edition and rejects a s
   await assert.rejects(model.more("movies"), /did not advance/);
   assert.ok(
     paths.includes(
-      "/api/v1/movies?query=A%20%26%20B&library_id=library&sort=added&order=desc&cursor=movie",
+      "/api/v1/movies?query=A%20%26%20B&libraryId=library&sort=added&order=desc&cursor=movie",
     ),
   );
   await model.select("selected");
   await assert.rejects(model.more("versions"), /did not advance/);
   assert.ok(
-    paths.includes("/api/v1/movies/selected/versions?edition_id=selected-edition&cursor=file"),
+    paths.includes("/api/v1/movies/selected/versions?editionId=selected-edition&cursor=file"),
   );
 });
 
@@ -136,7 +136,7 @@ test("edition and matching writes report failed follow-up reads and release busy
     let fail = false;
     const model = new Movies(
       api(async (path, method) => {
-        if (method === "PUT") {
+        if (method === "PUT" || method === "POST") {
           fail = true;
           return undefined;
         }
@@ -147,7 +147,7 @@ test("edition and matching writes report failed follow-up reads and release busy
     await model.select("movie");
     await assert.rejects(
       matching
-        ? model.match("item", { movie_id: "movie", extra_type: null, edition: null })
+        ? model.match("item", { movieId: "movie", extraType: null, edition: null })
         : model.edition("edition"),
       /Reload failed/,
     );
@@ -161,13 +161,13 @@ test("clearing during matching refresh prevents review reads in the old scope", 
   const model = new Movies(
     api(async (path, method) => {
       paths.push(path);
-      if (method === "PUT") return undefined;
+      if (method === "POST") return undefined;
       if (path.startsWith("/api/v1/movies?")) return held.promise;
       return path.includes("/versions") ? empty() : detail("movie");
     }),
   );
   await model.select("movie");
-  const pending = model.match("item", { movie_id: "movie", extra_type: null, edition: null });
+  const pending = model.match("item", { movieId: "movie", extraType: null, edition: null });
   await Promise.resolve();
   model.clear();
   held.resolve(empty());

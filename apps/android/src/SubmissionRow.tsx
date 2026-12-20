@@ -32,7 +32,7 @@ export function SubmissionRow({
   const { theme } = useTheme();
   const metrics = themeMetrics(theme);
   const detail = request ? (requestScopeLabel(request.scope) ?? request.year) : null;
-  const failed = Boolean(submission.error_code);
+  const failed = Boolean(submission.errorCode);
   const poster = Platform.isTV ? 48 : 56;
   return (
     <View
@@ -80,9 +80,9 @@ export function SubmissionRow({
               {submissionStatus(submission)}
             </Text>
           </View>
-          {submission.error_code && (
+          {submission.errorCode && (
             <Text style={[textStyles.small, { color: palette.danger }]}>
-              {message(new ApiError(submission.error_code, 502))}
+              {message(new ApiError(submission.errorCode, 502))}
             </Text>
           )}
         </View>

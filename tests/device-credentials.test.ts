@@ -16,25 +16,25 @@ const reply = (value: unknown, status = 200) => ({
   json: async () => value,
 });
 const identity: Identity = {
-  session_id: credential().session_id,
-  account_id: "00000000-0000-4000-8000-000000000003",
-  profile_id: "00000000-0000-4000-8000-000000000004",
-  permissions_version: "00000000-0000-4000-8000-000000000005",
-  profile_name: "Viewer",
+  sessionId: credential().session_id,
+  accountId: "00000000-0000-4000-8000-000000000003",
+  profileId: "00000000-0000-4000-8000-000000000004",
+  permissionsVersion: "00000000-0000-4000-8000-000000000005",
+  profileName: "Viewer",
   admin: false,
   adult: true,
   child: false,
   pin: false,
-  settings_approved: true,
-  settings_until: new Date(Date.now() + 3_600_000).toISOString(),
-  device_settings: "open",
+  settingsApproved: true,
+  settingsUntil: new Date(Date.now() + 3_600_000).toISOString(),
+  deviceSettings: "open",
   shared: false,
-  age_limit: null,
+  ageLimit: null,
   party: [],
-  unlock_minutes: 15,
+  unlockMinutes: 15,
   unlocked: false,
-  unlocked_until: null,
-  server_time: new Date().toISOString(),
+  unlockedUntil: null,
+  serverTime: new Date().toISOString(),
   csrf: "fixture",
 };
 
@@ -118,7 +118,7 @@ test("a device access expiry rotates once across concurrent session clients befo
         return reply(tokens(replacement));
       }
       if (expire && options.headers!.Authorization === `Bearer ${JSON.parse(initial).access_token}`)
-        return reply({ error: "access_token_expired" }, 401);
+        return reply({ code: "access_token_expired" }, 401);
       assert.equal(
         options.headers!.Authorization,
         `Bearer ${expire ? replacement.access_token : JSON.parse(initial).access_token}`,
@@ -129,7 +129,7 @@ test("a device access expiry rotates once across concurrent session clients befo
   await api.useDeviceCredential(initial, storage.storage);
   const clients = Array.from({ length: 16 }, () => api.sessionClient());
   expire = true;
-  const pending = Promise.all(clients.map((client) => client.request("/api/v1/auth/me")));
+  const pending = Promise.all(clients.map((client) => client.request("/api/v1/me")));
   await started.promise;
   gate.resolve();
   await pending;
@@ -137,7 +137,7 @@ test("a device access expiry rotates once across concurrent session clients befo
   assert.equal(storage.writes.length, 2);
   assert(JSON.parse(storage.writes[0]!).refresh_request_id);
   assert.equal(JSON.parse(storage.read()!).refresh_token, replacement.refresh_token);
-  assert.equal(api.identity?.session_id, identity.session_id);
+  assert.equal(api.identity?.sessionId, identity.sessionId);
 });
 
 test("a lost refresh reply resumes after process recreation with the same durable request identity", async () => {
@@ -263,7 +263,7 @@ test("rejected refresh credentials invalidate the authenticated API and its shar
       url.endsWith("/oauth/token")
         ? reply({ error: "invalid_grant" }, 400)
         : revoke
-          ? reply({ error: "access_token_expired" }, 401)
+          ? reply({ code: "access_token_expired" }, 401)
           : reply(identity),
     ),
   );
@@ -271,7 +271,7 @@ test("rejected refresh credentials invalidate the authenticated API and its shar
   api.subscribeSessionInvalidation((reason) => invalidations.push(reason));
   const child = api.sessionClient();
   revoke = true;
-  await assert.rejects(child.request("/api/v1/auth/me"), { code: "sign_in_required" });
+  await assert.rejects(child.request("/api/v1/me"), { code: "sign_in_required" });
   assert.equal(api.identity, null);
   assert.deepEqual(invalidations, ["expired"]);
 });
@@ -290,7 +290,7 @@ test("credential parsing rejects bare tokens, swapped servers, unknown fields an
     " ".repeat(4097),
   ])
     assert.throws(() => parseDeviceCredential(value), { code: "invalid_device_credential" });
-  assert.throws(() => parseDeviceCredential(JSON.stringify(input), identity.account_id), {
+  assert.throws(() => parseDeviceCredential(JSON.stringify(input), identity.accountId), {
     code: "invalid_device_credential",
   });
 });
@@ -331,7 +331,7 @@ test("a changed installation is rejected before a refresh credential is sent", a
     "https://media.example",
     async (url, options) => {
       requests.push({ url, options });
-      return reply({ server_id: identity.account_id, api_version: "1" });
+      return reply({ server_id: identity.accountId, api_version: "1" });
     },
   );
   await assert.rejects(client.authorization(initial.access_token), { code: "server_mismatch" });

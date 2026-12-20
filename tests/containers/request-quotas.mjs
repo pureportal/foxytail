@@ -6,7 +6,7 @@ import { withCacheContainers } from "./cache-fixture.mjs";
 
 await withCacheContainers(async ({ image, schema, output, db, api, request }) => {
   assert.match(schema, /^[a-z][a-z0-9_]{1,62}$/);
-  const owner = await api("/api/v1/auth/me");
+  const owner = await api("/api/v1/me");
   const policyPath = `/api/v1/profiles/${owner.profile_id}/request-policy`;
   const initial = await api(policyPath);
   assert.equal(initial.auto_approve, false);
@@ -28,7 +28,7 @@ await withCacheContainers(async ({ image, schema, output, db, api, request }) =>
   const challenge = await api("/api/v1/auth/device/start", "POST", {
     device_name: "Container quota viewer",
   });
-  await api("/api/v1/auth/device/approve", "POST", {
+  await api("/api/v1/device-pairings/approve", "POST", {
     user_code: challenge.user_code,
     administration: false,
   });
@@ -38,10 +38,7 @@ await withCacheContainers(async ({ image, schema, output, db, api, request }) =>
   assert.equal(approval.status, "approved");
   const headers = { Authorization: `Bearer ${approval.access_token}` };
   assert.equal((await request(policyPath, "GET", undefined, headers, false)).status, 403);
-  assert.equal(
-    (await request("/api/v1/request-policy-profiles", "GET", undefined, headers, false)).status,
-    403,
-  );
+  assert.equal((await request("/api/v1/profiles", "GET", undefined, headers, false)).status, 403);
   assert.equal(
     (
       await request(
@@ -132,7 +129,7 @@ await withCacheContainers(async ({ image, schema, output, db, api, request }) =>
     adult: false,
     admin: false,
   });
-  const choices = await api("/api/v1/request-policy-profiles?query=container-quota-member");
+  const choices = await api("/api/v1/profiles?query=container-quota-member");
   assert.equal(choices.items.length, 1);
   const target = choices.items[0].id;
   const foreignPath = `/api/v1/profiles/${target}/request-policy`;
@@ -191,18 +188,18 @@ await withCacheContainers(async ({ image, schema, output, db, api, request }) =>
   const administratorPin = String(randomInt(10_000_000, 100_000_000));
   assert.equal(
     (
-      await request("/api/v1/protected/pin", "PUT", {
+      await request("/api/v1/settings/protected-pin", "PUT", {
         password: process.env.MEDIA_BOOTSTRAP_PASSWORD,
         pin: administratorPin,
       })
     ).status,
     204,
   );
-  await api("/api/v1/protected/unlock", "POST", { pin: administratorPin });
+  await api("/api/v1/protected-libraries/unlock", "POST", { pin: administratorPin });
   const username = "container-private-quota-member";
   const password = randomBytes(24).toString("hex");
   await api("/api/v1/accounts", "POST", { username, password, adult: true, admin: false });
-  const privateProfiles = await api(`/api/v1/request-policy-profiles?query=${username}`);
+  const privateProfiles = await api(`/api/v1/profiles?query=${username}`);
   assert.equal(privateProfiles.items.length, 1);
   const privateProfile = privateProfiles.items[0].id;
   const privatePath = `/api/v1/profiles/${privateProfile}/request-policy?protected=true`;
@@ -228,7 +225,7 @@ await withCacheContainers(async ({ image, schema, output, db, api, request }) =>
   assert.equal(
     (
       await request(
-        "/api/v1/protected/pin",
+        "/api/v1/settings/protected-pin",
         "PUT",
         { password, pin: memberPin },
         memberHeaders,
@@ -238,8 +235,15 @@ await withCacheContainers(async ({ image, schema, output, db, api, request }) =>
     204,
   );
   assert.equal(
-    (await request("/api/v1/protected/unlock", "POST", { pin: memberPin }, memberHeaders, false))
-      .status,
+    (
+      await request(
+        "/api/v1/protected-libraries/unlock",
+        "POST",
+        { pin: memberPin },
+        memberHeaders,
+        false,
+      )
+    ).status,
     200,
   );
   assert.equal(
@@ -284,10 +288,10 @@ await withCacheContainers(async ({ image, schema, output, db, api, request }) =>
     ),
   );
   assert.equal(
-    (await request(`/api/v1/requests/quota?protected=true&profile_id=${privateProfile}`)).status,
+    (await request(`/api/v1/requests/quota?protected=true&profileId=${privateProfile}`)).status,
     400,
   );
-  assert.equal((await request("/api/v1/protected/lock", "POST")).status, 204);
+  assert.equal((await request("/api/v1/protected-libraries/lock", "POST")).status, 204);
   assert.equal((await request(privatePath)).status, 404);
   const currentPolicy = await api(policyPath);
   const automatic = await api(policyPath, "PUT", {

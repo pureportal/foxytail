@@ -23,7 +23,7 @@ test("navigation supports keyboard use, retains the session and fits narrow scre
   await enterCredentials(page);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
-  const initialResponse = await page.request.get("/api/v1/auth/me");
+  const initialResponse = await page.request.get("/api/v1/me");
   expect(initialResponse.status()).toBe(200);
   const identity: Identity = await initialResponse.json();
   const root = path.resolve("data", process.env.MEDIA_DB_SCHEMA!, `navigation-${randomUUID()}`);
@@ -47,7 +47,7 @@ test("navigation supports keyboard use, retains the session and fits narrow scre
     await expect
       .poll(
         async () => {
-          const response = await page.request.get(`/api/v1/items?library_id=${library}`);
+          const response = await page.request.get(`/api/v1/items?libraryId=${library}`);
           expect(response.status()).toBe(200);
           return (await response.json()).items.some(
             (item: { title: string }) => item.title === "Navigation Movie",
@@ -117,10 +117,10 @@ test("navigation supports keyboard use, retains the session and fits narrow scre
       "aria-current",
       "page",
     );
-    const restoredResponse = await page.request.get("/api/v1/auth/me");
+    const restoredResponse = await page.request.get("/api/v1/me");
     expect(restoredResponse.status()).toBe(200);
     const restored: Identity = await restoredResponse.json();
-    expect(restored.session_id).toBe(identity.session_id);
+    expect(restored.sessionId).toBe(identity.sessionId);
     await expect(page.getByRole("alert")).toHaveCount(0);
   } finally {
     const database = new pg.Client({

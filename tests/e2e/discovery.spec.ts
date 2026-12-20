@@ -42,7 +42,7 @@ test("desktop discovery only fills the address until explicit HTTPS verification
           user_code: "ABCDEF12",
           verification_uri: "https://media.example/activate",
           interval: 5,
-          expires_at: new Date(Date.now() + 300000).toISOString(),
+          expiresAt: new Date(Date.now() + 300000).toISOString(),
         },
         headers,
       });

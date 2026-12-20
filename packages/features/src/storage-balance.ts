@@ -57,7 +57,7 @@ export function activeMove(balance: StorageBalance) {
 }
 
 export function runActive(balance: StorageBalance) {
-  return Boolean(balance.run && !balance.run.finished_at);
+  return Boolean(balance.run && !balance.run.finishedAt);
 }
 
 export function balanceRunning(balance: StorageBalance) {
@@ -92,7 +92,7 @@ export function runOutcome(run: BalanceRun | null | undefined) {
 
 export function runTotals(run: BalanceRun) {
   if (!run.moves) return null;
-  return `${run.moves} ${run.moves === 1 ? "title" : "titles"} · ${formatBytes(run.moved_bytes)}`;
+  return `${run.moves} ${run.moves === 1 ? "title" : "titles"} · ${formatBytes(run.movedBytes)}`;
 }
 
 const moveErrors: Record<string, string> = {
@@ -116,7 +116,7 @@ export function moveStatus(move: BalanceMove) {
     case "publishing":
       return "Switching over";
     case "cleanup":
-      return move.error_code === "cleanup_failed"
+      return move.errorCode === "cleanup_failed"
         ? "Old copy could not be removed"
         : "Removing old copy";
     case "done":
@@ -124,7 +124,7 @@ export function moveStatus(move: BalanceMove) {
     case "cancelled":
       return "Stopped";
     case "failed":
-      return (move.error_code && moveErrors[move.error_code]) || "Failed";
+      return (move.errorCode && moveErrors[move.errorCode]) || "Failed";
   }
 }
 
@@ -133,11 +133,11 @@ export function balanceableLibraries(balance: StorageBalance) {
   const libraries = new Map<string, { id: string; name: string; balanced: boolean }>();
   balance.disks.forEach((disk, index) => {
     for (const folder of disk.folders) {
-      const key = `${folder.library_id}:${folder.kind}`;
+      const key = `${folder.libraryId}:${folder.kind}`;
       disks.set(key, (disks.get(key) ?? new Set()).add(index));
-      libraries.set(folder.library_id, {
-        id: folder.library_id,
-        name: folder.library_name,
+      libraries.set(folder.libraryId, {
+        id: folder.libraryId,
+        name: folder.libraryName,
         balanced: folder.balanced,
       });
     }
@@ -164,12 +164,12 @@ export function balanceDraft(settings: BalanceSettings, browserTimezone: string)
   return {
     enabled: settings.enabled,
     strategy: settings.strategy,
-    tolerancePercent: String(settings.tolerance_percent),
-    toleranceGib: String(settings.tolerance_gib),
+    tolerancePercent: String(settings.tolerancePercent),
+    toleranceGib: String(settings.toleranceGib),
     days: [...settings.days].sort((left, right) => left - right),
-    start: clockTime(settings.start_minute),
-    hours: String(settings.duration_minutes / 60),
-    limitGib: settings.run_limit_gib == null ? "" : String(settings.run_limit_gib),
+    start: clockTime(settings.startMinute),
+    hours: String(settings.durationMinutes / 60),
+    limitGib: settings.runLimitGib == null ? "" : String(settings.runLimitGib),
     timezone: settings.revision === 0 ? browserTimezone : settings.timezone,
   };
 }
@@ -198,13 +198,13 @@ export function balanceInput(draft: BalanceDraft, revision: number): BalanceSett
   return {
     enabled: draft.enabled,
     strategy: draft.strategy,
-    tolerance_percent: tolerancePercent,
-    tolerance_gib: toleranceGib,
+    tolerancePercent: tolerancePercent,
+    toleranceGib: toleranceGib,
     days: [...draft.days].sort((left, right) => left - right),
-    start_minute: start,
-    duration_minutes: duration,
+    startMinute: start,
+    durationMinutes: duration,
     timezone: draft.timezone,
-    run_limit_gib: limit,
+    runLimitGib: limit,
     revision,
   };
 }

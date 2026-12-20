@@ -31,7 +31,7 @@ test("deployed television projection, next-up and scoped original video", async 
   const scan = await json(`/api/v1/libraries/${library.id}/scan`, { method: "POST" });
   let complete = false;
   for (let attempt = 0; attempt < 60; attempt++) {
-    const job = (await json("/api/v1/jobs")).find((job) => job.id === scan.job_id);
+    const job = (await json("/api/v1/worker-jobs")).find((job) => job.id === scan.job_id);
     assert.notEqual(job?.state, "failed");
     if (job?.state === "done") {
       complete = true;
@@ -40,9 +40,9 @@ test("deployed television projection, next-up and scoped original video", async 
     await new Promise((resolve) => setTimeout(resolve, 500));
   }
   assert.ok(complete, "The container scan did not finish");
-  let list = await json(`/api/v1/television/series?library_id=${library.id}`);
+  let list = await json(`/api/v1/series?libraryId=${library.id}`);
   assert.equal(list.items.length, 1);
-  const route = `/api/v1/television/series/${list.items[0].id}`;
+  const route = `/api/v1/series/${list.items[0].id}`;
   const initialCatalog = await json(`${route}/expected`);
   assert.equal(
     (
@@ -58,7 +58,7 @@ test("deployed television projection, next-up and scoped original video", async 
     ).status,
     204,
   );
-  list = await json(`/api/v1/television/series?library_id=${library.id}`);
+  list = await json(`/api/v1/series?libraryId=${library.id}`);
   assert.equal(list.items[0].episode_count, 4);
   assert.equal(list.items[0].available_count, 3);
   assert.equal(
@@ -76,7 +76,7 @@ test("deployed television projection, next-up and scoped original video", async 
     for (const episode of [episodes.items[0], episodes.items[2]]) {
       assert.equal(
         (
-          await request(`/api/v1/television/episodes/${episode.id}/watched`, {
+          await request(`/api/v1/episodes/${episode.id}/watched`, {
             method: "PUT",
             data: { watched: false },
           })
@@ -84,7 +84,7 @@ test("deployed television projection, next-up and scoped original video", async 
         204,
       );
       const item = await json(`/api/v1/items/${episode.versions[0].id}`);
-      const reset = await json("/api/v1/playback/sessions", {
+      const reset = await json("/api/v1/playback-sessions", {
         method: "POST",
         data: {
           item_id: item.id,
@@ -92,7 +92,7 @@ test("deployed television projection, next-up and scoped original video", async 
         },
       });
       try {
-        await json(`/api/v1/playback/sessions/${reset.session_id}/progress`, {
+        await json(`/api/v1/playback-sessions/${reset.session_id}/progress`, {
           method: "POST",
           data: {
             position: 0,
@@ -103,7 +103,7 @@ test("deployed television projection, next-up and scoped original video", async 
         });
       } finally {
         assert.equal(
-          (await request(`/api/v1/playback/sessions/${reset.session_id}`, { method: "DELETE" }))
+          (await request(`/api/v1/playback-sessions/${reset.session_id}`, { method: "DELETE" }))
             .status,
           204,
         );
@@ -115,7 +115,7 @@ test("deployed television projection, next-up and scoped original video", async 
   assert.equal(first.episode.number, 1);
   assert.equal(
     (
-      await request(`/api/v1/television/episodes/${first.episode.id}/watched`, {
+      await request(`/api/v1/episodes/${first.episode.id}/watched`, {
         method: "PUT",
         data: { watched: true },
       })
@@ -124,7 +124,7 @@ test("deployed television projection, next-up and scoped original video", async 
   );
   const next = await json(`${route}/next`);
   assert.equal(next.episode.number, 3);
-  const session = await json("/api/v1/playback/sessions", {
+  const session = await json("/api/v1/playback-sessions", {
     method: "POST",
     data: {
       item_id: next.item_id,
@@ -149,13 +149,13 @@ test("deployed television projection, next-up and scoped original video", async 
     assert.match(range.headers["cache-control"], /no-store/);
   } finally {
     assert.equal(
-      (await request(`/api/v1/playback/sessions/${session.session_id}`, { method: "DELETE" }))
+      (await request(`/api/v1/playback-sessions/${session.session_id}`, { method: "DELETE" }))
         .status,
       204,
     );
     assert.equal(
       (
-        await request(`/api/v1/television/episodes/${first.episode.id}/watched`, {
+        await request(`/api/v1/episodes/${first.episode.id}/watched`, {
           method: "PUT",
           data: { watched: false },
         })
@@ -183,13 +183,13 @@ test("deployed television projection, next-up and scoped original video", async 
   const existing = (await json(`${route}/orders`)).find((order) => order.name === desired.name);
   const order = existing ?? (await json(`${route}/orders`, { method: "POST", data: desired }));
   if (existing) {
-    const current = await json(`/api/v1/television/orders/${order.id}`);
+    const current = await json(`/api/v1/episode-orders/${order.id}`);
     desired.revision = current.revision;
     desired.entries.forEach((entry, index) => {
       entry.id = current.entries[index]?.id ?? null;
     });
     assert.equal(
-      (await request(`/api/v1/television/orders/${order.id}`, { method: "PUT", data: desired }))
+      (await request(`/api/v1/episode-orders/${order.id}`, { method: "PUT", data: desired }))
         .status,
       204,
     );
@@ -232,14 +232,14 @@ test("deployed television projection, next-up and scoped original video", async 
     const coverage = await json(route);
     assert.equal(coverage.series.episode_count, 4);
     assert.equal(coverage.series.available_count, 3);
-    const savedQueue = await json("/api/v1/television/queue");
-    const queue = await json("/api/v1/television/queue", {
+    const savedQueue = await json("/api/v1/video-queues/current");
+    const queue = await json("/api/v1/video-queues/current", {
       method: "PUT",
       data: { revision: savedQueue.revision, series_id: list.items[0].id, order: "aired" },
     });
     assert.equal(queue.total, 4);
     assert.equal(queue.current.number, 1);
-    let playback = await json("/api/v1/television/queue/claim", {
+    let playback = await json("/api/v1/video-queues/claim", {
       method: "POST",
       data: { queue_id: queue.id, revision: queue.revision },
     });
@@ -248,14 +248,14 @@ test("deployed television projection, next-up and scoped original video", async 
       revision: playback.queue.revision,
       lease_id: playback.lease_id,
     });
-    const queuedSession = await json("/api/v1/playback/sessions", {
+    const queuedSession = await json("/api/v1/playback-sessions", {
       method: "POST",
       data: {
         item_id: playback.item_id,
         capabilities: { containers: ["mp4"], video_codecs: ["h264"], audio_codecs: [] },
       },
     });
-    playback.queue = await json("/api/v1/television/queue/attach", {
+    playback.queue = await json("/api/v1/video-queues/attach", {
       method: "POST",
       data: { control: control(), playback_session_id: queuedSession.session_id },
     });
@@ -268,7 +268,7 @@ test("deployed television projection, next-up and scoped original video", async 
     assert.ok(queuedRange.body.includes(Buffer.from("ftyp")));
     assert.equal(
       (
-        await request("/api/v1/television/queue/navigate", {
+        await request("/api/v1/video-queues/navigate", {
           method: "POST",
           data: { control: control(), direction: 1, completed: true },
         })
@@ -280,7 +280,7 @@ test("deployed television projection, next-up and scoped original video", async 
       const playing =
         number === 3
           ? queuedSession
-          : await json("/api/v1/playback/sessions", {
+          : await json("/api/v1/playback-sessions", {
               method: "POST",
               data: {
                 item_id: playback.item_id,
@@ -288,13 +288,13 @@ test("deployed television projection, next-up and scoped original video", async 
               },
             });
       if (number === 4)
-        playback.queue = await json("/api/v1/television/queue/attach", {
+        playback.queue = await json("/api/v1/video-queues/attach", {
           method: "POST",
           data: { control: control(), playback_session_id: playing.session_id },
         });
       const item = await json(`/api/v1/items/${playback.item_id}`);
       assert.ok(Number.isFinite(playing.plan.duration) && playing.plan.duration > 0);
-      await json(`/api/v1/playback/sessions/${playing.session_id}/progress`, {
+      await json(`/api/v1/playback-sessions/${playing.session_id}/progress`, {
         method: "POST",
         data: {
           position: playing.plan.duration,
@@ -303,7 +303,7 @@ test("deployed television projection, next-up and scoped original video", async 
           revision: item.revision,
         },
       });
-      playback = await json("/api/v1/television/queue/navigate", {
+      playback = await json("/api/v1/video-queues/navigate", {
         method: "POST",
         data: { control: control(), direction: 1, completed: true },
       });
@@ -314,14 +314,14 @@ test("deployed television projection, next-up and scoped original video", async 
     assert.equal((await request(queuedSession.media_url, { authenticated: false })).status, 404);
     assert.equal(
       (
-        await request("/api/v1/television/queue/navigate", {
+        await request("/api/v1/video-queues/navigate", {
           method: "POST",
           data: { control: previousControl, direction: 1, completed: false },
         })
       ).status,
       409,
     );
-    const persisted = await json("/api/v1/television/queue");
+    const persisted = await json("/api/v1/video-queues/current");
     assert.equal(persisted.position, 3);
     assert.equal(persisted.reason, "episode_unavailable");
     assert.equal(

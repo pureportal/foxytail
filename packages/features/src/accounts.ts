@@ -29,14 +29,14 @@ export function accountRoles({
     admin: role === "admin",
     adult: role === "admin" || role === "adult",
     child,
-    birth_year: child ? birthYear : null,
-    rating_offset: child ? ratingOffset : 0,
+    birthYear: child ? birthYear : null,
+    ratingOffset: child ? ratingOffset : 0,
   };
 }
 
 export function accountRoleLabel(account: Account) {
   const role = accountRole(account);
-  if (role === "child") return `Child · ${account.allowed_age ?? 0}+`;
+  if (role === "child") return `Child · ${account.allowedAge ?? 0}+`;
   return accountRoleOptions.find(([value]) => value === role)![1];
 }
 

@@ -208,7 +208,7 @@ export function PlayerControls({
   const [knownDuration, setKnownDuration] = useState(session?.plan.duration ?? 0);
   if (session && session.plan.duration !== knownDuration) setKnownDuration(session.plan.duration);
   const duration = session?.plan.duration ?? knownDuration;
-  const timeline = session?.plan.start_position ?? 0;
+  const timeline = session?.plan.startPosition ?? 0;
   const position = seekingTo ?? state.position + timeline;
   const chapters = source?.chapters ?? [];
   const chapter = currentChapter(chapters, position);
@@ -222,10 +222,10 @@ export function PlayerControls({
   ];
   const activeCaption = captionChoices.findIndex((choice) =>
     choice?.track
-      ? choice.track.index === session?.plan.subtitle_track
+      ? choice.track.index === session?.plan.subtitleTrack
       : choice?.sidecar
-        ? choice.sidecar.id === session?.plan.subtitle_file_id
-        : session?.plan.subtitle_track == null && !session?.plan.subtitle_file_id,
+        ? choice.sidecar.id === session?.plan.subtitleFileId
+        : session?.plan.subtitleTrack == null && !session?.plan.subtitleFileId,
   );
   useEffect(() => {
     const media = element.current;
@@ -271,7 +271,7 @@ export function PlayerControls({
   }, [restartOffer]);
   useEffect(() => {
     if (activeCaption > 0) lastCaption.current = captionChoices[activeCaption] ?? null;
-  }, [activeCaption, session?.session_id]);
+  }, [activeCaption, session?.sessionId]);
   useEffect(() => {
     if (loop?.end != null && position >= loop.end) void onSeek(loop.start).catch(onError);
   }, [loop, position]);
@@ -348,7 +348,7 @@ export function PlayerControls({
     return true;
   };
   const subtitlesShown =
-    (activeCaption > 0 || Boolean(localSubtitle)) && !session?.plan.subtitle_burn_in;
+    (activeCaption > 0 || Boolean(localSubtitle)) && !session?.plan.subtitleBurnIn;
   const holdSpeed = (active: boolean) => {
     if (active) {
       if (!ready || element.current?.paused) return;
@@ -399,7 +399,7 @@ export function PlayerControls({
     },
     nextAudio: () => {
       if (audioTracks.length < 2) return;
-      const active = audioTracks.findIndex((track) => track.index === session?.plan.audio_track);
+      const active = audioTracks.findIndex((track) => track.index === session?.plan.audioTrack);
       const next = audioTracks[(active + 1) % audioTracks.length];
       if (next) onAudio(next);
     },
@@ -429,8 +429,7 @@ export function PlayerControls({
       const media = element.current;
       if (media?.paused) {
         const frameRate =
-          source?.tracks.find((track) => track.index === session?.plan.video_track)?.frame_rate ||
-          24;
+          source?.tracks.find((track) => track.index === session?.plan.videoTrack)?.frameRate || 24;
         media.currentTime = Math.max(0, media.currentTime + direction / frameRate);
       }
     },
@@ -637,7 +636,7 @@ export function PlayerControls({
           duration={duration}
           chapters={chapters}
           loop={loop}
-          previewUrl={session?.preview_url}
+          previewUrl={session?.previewUrl}
           disabled={!ready || !duration}
           goingToTime={goingToTime}
           onGoToTime={setGoingToTime}

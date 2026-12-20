@@ -14,7 +14,7 @@ test("same-size media edits with restored timestamps repair the catalog and play
   await enterCredentials(page);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
-  const identity = await (await page.request.get("/api/v1/auth/me")).json();
+  const identity = await (await page.request.get("/api/v1/me")).json();
   const root = path.resolve("data", schema, `file-revisions-${randomUUID()}`);
   const music = sectionFolder(root, "music");
   const file = path.join(music, "Track.flac");
@@ -28,21 +28,21 @@ test("same-size media edits with restored timestamps repair the catalog and play
   const library = await response.json();
   try {
     const items = async () =>
-      (await (await page.request.get(`/api/v1/items?library_id=${library.id}`)).json()).items;
+      (await (await page.request.get(`/api/v1/items?libraryId=${library.id}`)).json()).items;
     await expect.poll(async () => (await items()).length, { timeout: 30000 }).toBe(1);
     const initial = (await items())[0];
     expect(initial.title).toBe("Synthetic Track");
-    const prepared = await page.request.post("/api/v1/playback/sessions", {
+    const prepared = await page.request.post("/api/v1/playback-sessions", {
       headers: { "X-CSRF-Token": identity.csrf },
       data: {
-        item_id: initial.id,
-        music_only: true,
-        capabilities: { containers: ["flac"], audio_codecs: ["flac"], video_codecs: [] },
+        itemId: initial.id,
+        musicOnly: true,
+        capabilities: { containers: ["flac"], audioCodecs: ["flac"], videoCodecs: [] },
       },
     });
     expect(prepared.status()).toBe(200);
     const session = await prepared.json();
-    const old = await page.request.get(session.media_url);
+    const old = await page.request.get(session.mediaUrl);
     expect(old.status()).toBe(200);
     const oldEtag = old.headers().etag!;
     const original = await readFile(file);
@@ -54,7 +54,7 @@ test("same-size media edits with restored timestamps repair the catalog and play
     expect(edited.length).toBe(original.length);
     await writeFile(file, edited);
     await utimes(file, before.atime, before.mtime);
-    const blocked = await page.request.get(session.media_url, {
+    const blocked = await page.request.get(session.mediaUrl, {
       headers: { Range: "bytes=0-15", "If-Range": oldEtag },
     });
     expect(blocked.status()).toBe(409);
@@ -63,7 +63,7 @@ test("same-size media edits with restored timestamps repair the catalog and play
       .toBe("Changed Track 1");
     const updated = (await items())[0];
     expect(updated.id).toBe(initial.id);
-    expect((await page.request.get(session.media_url)).status()).toBe(404);
+    expect((await page.request.get(session.mediaUrl)).status()).toBe(404);
     await page
       .getByRole("navigation", { name: "Main" })
       .getByRole("button", { name: "Music", exact: true })

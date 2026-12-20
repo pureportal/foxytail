@@ -89,7 +89,7 @@ let privateInputWritten = false;
 try {
   await mkdir(path.join(directory, flavor), { recursive: true });
   const descriptor = await api("/.well-known/media-platform");
-  const identity = await api("/api/v1/auth/me");
+  const identity = await api("/api/v1/me");
   const profiles = await database.query(
     `WITH created AS (INSERT INTO "${schema}".accounts(id,username,password_hash,admin,adult) SELECT gen_random_uuid(),'native-quota-'||lpad(n::text,4,'0'),$1,false,false FROM generate_series(0,64) n RETURNING id,username) INSERT INTO "${schema}".profiles(id,account_id,name) SELECT gen_random_uuid(),id,'Member'||right(username,4) FROM created RETURNING id,name`,
     [randomBytes(24).toString("hex")],

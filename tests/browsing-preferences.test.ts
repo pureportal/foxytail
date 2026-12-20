@@ -15,14 +15,14 @@ test("browsing preferences are isolated by server, account and profile", () => {
       stored.set(key, value);
     },
   };
-  const profile = { account_id: "account", profile_id: "profile" };
+  const profile = { accountId: "account", profileId: "profile" };
   const key = browsingScope("https://media.example", profile);
   assert(saveBrowsingPreference(key, "Movies", "?sort=added", storage));
   assert.equal(readBrowsingPreference(key, "Movies", storage), "?sort=added");
   for (const other of [
     browsingScope("https://other.example", profile),
-    browsingScope("https://media.example", { ...profile, account_id: "other" }),
-    browsingScope("https://media.example", { ...profile, profile_id: "other" }),
+    browsingScope("https://media.example", { ...profile, accountId: "other" }),
+    browsingScope("https://media.example", { ...profile, profileId: "other" }),
     browsingScope("https://media.example", null),
   ])
     assert.equal(readBrowsingPreference(other, "Movies", storage), null);

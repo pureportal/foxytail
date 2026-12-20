@@ -29,7 +29,7 @@ function api(request: (path: string, method?: string, body?: unknown) => Promise
 
 const book = (id: string, extra: Partial<Book> = {}): Book => ({
   id,
-  library_id: "library",
+  libraryId: "library",
   title: `Title ${id}`,
   category: "book",
   authors: ["Ursula K. Le Guin"],
@@ -57,10 +57,10 @@ test("book labels describe authors, series volumes, formats and reading progress
   assert.equal(bookFormatLabel("lrf"), "LRF");
   assert.equal(readingPercent(null), null);
   assert.equal(
-    readingPercent({ locator: "", fraction: 0.996, finished: false, updated_at: "" }),
+    readingPercent({ locator: "", fraction: 0.996, finished: false, updatedAt: "" }),
     99,
   );
-  assert.equal(readingPercent({ locator: "", fraction: 0.2, finished: true, updated_at: "" }), 100);
+  assert.equal(readingPercent({ locator: "", fraction: 0.2, finished: true, updatedAt: "" }), 100);
 });
 
 test("filters round-trip through routes and become catalog queries", () => {
@@ -132,11 +132,11 @@ test("each language edition opens its own file and resumes where the reader stop
     ],
   );
   const reading = detail({
-    file_id: "en",
+    fileId: "en",
     locator: "epubcfi(/6/4)",
     fraction: 0.4,
     finished: false,
-    updated_at: "",
+    updatedAt: "",
   });
   assert.equal(preferredLanguage(reading, ["de"]), "en");
   assert.equal(resumeLocator(reading.book.progress, reading.files[1]!), "epubcfi(/6/4)");
@@ -148,12 +148,12 @@ test("series view loads series and marking a book read updates every visible cop
   const model = new Books(
     api(async (path, method, body) => {
       calls.push(`${method ?? "GET"} ${path}`);
-      if (path.startsWith("/api/v1/books/series"))
-        return { items: [{ name: "Akira" }], next_cursor: "akira" };
-      if (path.startsWith("/api/v1/books?")) return { items: [book("one")], next_cursor: null };
+      if (path.startsWith("/api/v1/book-series"))
+        return { items: [{ name: "Akira" }], nextCursor: "akira" };
+      if (path.startsWith("/api/v1/books?")) return { items: [book("one")], nextCursor: null };
       if (path === "/api/v1/books/one")
         return { book: book("one"), volumes: [book("one")], files: [] };
-      if (method === "PUT") return { ...(body as object), updated_at: "2030-01-01T00:00:00Z" };
+      if (method === "PUT") return { ...(body as object), updatedAt: "2030-01-01T00:00:00Z" };
       return undefined;
     }),
   );
@@ -194,7 +194,7 @@ test("a book lists more titles by its first author outside its own series", asyn
           book("messiah", { series: "Dune" }),
           book("whipping-star", { series: null }),
         ],
-        next_cursor: null,
+        nextCursor: null,
       };
     }),
   );

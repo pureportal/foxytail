@@ -28,6 +28,7 @@ impl Browser {
             .request(method, format!("{}{path}", self.origin))
             .header("Cookie", &self.cookie)
             .header("X-CSRF-Token", &self.csrf)
+            .header("Origin", &self.origin)
             .json(&body)
             .send()
             .await
@@ -107,7 +108,7 @@ async fn acquired_captions_are_manifest_bound_recoverable_and_protected() {
     .unwrap();
     let server_state = state.clone();
     let server = tokio::spawn(async move {
-        axum::serve(listener, media_server::router(server_state))
+        axum::serve(listener, media_server::router(server_state).unwrap())
             .await
             .unwrap();
     });
@@ -116,7 +117,7 @@ async fn acquired_captions_are_manifest_bound_recoverable_and_protected() {
         let login = browser::login(&state, "admin").await;
         let cookie = login.headers()["set-cookie"].to_str().unwrap().split(';').next().unwrap().to_owned();
         let identity: Value = login.json().await.unwrap();
-        let profile: Uuid = serde_json::from_value(identity["profile_id"].clone()).unwrap();
+        let profile: Uuid = serde_json::from_value(identity["profileId"].clone()).unwrap();
         let browser = Browser { client: client.clone(), origin, cookie, csrf: identity["csrf"].as_str().unwrap().into() };
         let incoming = directory.path().join("downloads");
         let root = directory.path().join("movies");
@@ -164,11 +165,11 @@ async fn acquired_captions_are_manifest_bound_recoverable_and_protected() {
         assert!(media_server::acquisition_import::run(&state, id).await.is_err());
         tokio::fs::write(source.join("Film.en.forced.srt"), srt).await.unwrap();
         tokio::fs::remove_file(target.join("Film.en.forced.srt")).await.unwrap();
-        let confirmation = json!({"manifest_hash":review["manifest_hash"],"identity_confirmed":true,"files":review["files"].as_array().unwrap().iter().rev().map(|file| json!({"file_index":file["file_index"],"season":null,"episodes":[]})).collect::<Vec<_>>()});
+        let confirmation = json!({"manifestHash":review["manifestHash"],"identityConfirmed":true,"files":review["files"].as_array().unwrap().iter().rev().map(|file| json!({"fileIndex":file["fileIndex"],"season":null,"episodes":[]})).collect::<Vec<_>>()});
         let mut changed_selection = confirmation.clone();
         changed_selection["files"].as_array_mut().unwrap().pop();
-        assert_eq!(browser.request(Method::POST, &format!("/api/v1/integrations/{integration}/action"), json!({"action":"import","download_id":id,"confirmation":changed_selection})).await.status(), 409);
-        assert_eq!(browser.request(Method::POST, &format!("/api/v1/integrations/{integration}/action"), json!({"action":"import","download_id":id,"confirmation":confirmation})).await.status(), 200);
+        assert_eq!(browser.request(Method::POST, &format!("/api/v1/integrations/{integration}/action"), json!({"action":"import","downloadId":id,"confirmation":changed_selection})).await.status(), 409);
+        assert_eq!(browser.request(Method::POST, &format!("/api/v1/integrations/{integration}/action"), json!({"action":"import","downloadId":id,"confirmation":confirmation})).await.status(), 200);
         assert!(job_dispatch::run_next(&state).await.unwrap());
         assert_eq!(sqlx::query_scalar::<_, String>("SELECT status FROM requests WHERE id=$1").bind(request).fetch_one(&state.db).await.unwrap(), "available");
         assert_eq!(sqlx::query_scalar::<_, i64>("SELECT count(*) FROM import_journal WHERE acquisition_id=$1 AND state='published'").bind(id).fetch_one(&state.db).await.unwrap(), 5);
@@ -181,9 +182,9 @@ async fn acquired_captions_are_manifest_bound_recoverable_and_protected() {
         let item: Uuid = sqlx::query_scalar("SELECT item_id FROM media_files WHERE path=$1").bind(target.join("Film.mp4").to_str().unwrap()).fetch_one(&state.db).await.unwrap();
         let tracks: Value = browser.request(Method::GET, &format!("/api/v1/items/{item}/tracks"), Value::Null).await.json().await.unwrap();
         assert_eq!(tracks[0]["sidecars"].as_array().unwrap().len(), 2);
-        let session: Value = browser.request(Method::POST, "/api/v1/playback/sessions", json!({"item_id":item,"file_id":tracks[0]["file_id"],"subtitle_file_id":tracks[0]["sidecars"][0]["id"],"capabilities":{"containers":["mp4"],"video_codecs":["h264"],"audio_codecs":[]}})).await.json().await.unwrap();
+        let session: Value = browser.request(Method::POST, "/api/v1/playback-sessions", json!({"itemId":item,"fileId":tracks[0]["fileId"],"subtitleFileId":tracks[0]["sidecars"][0]["id"],"capabilities":{"containers":["mp4"],"videoCodecs":["h264"],"audioCodecs":[]}})).await.json().await.unwrap();
         assert!(jobs::run_one(&state, jobs::Workload::Subtitles).await.unwrap());
-        let caption = session["subtitle_url"].as_str().unwrap();
+        let caption = session["subtitleUrl"].as_str().unwrap();
         let delivered = client.get(caption).send().await.unwrap();
         assert_eq!(delivered.status(), 200);
         assert!(delivered.text().await.unwrap().contains("Imported caption"));

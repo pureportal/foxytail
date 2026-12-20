@@ -70,7 +70,9 @@ async fn preferred_languages_choose_tracks_and_remember_title_choices() {
     let server = tokio::spawn(
         axum::serve(
             listener,
-            media_server::router(state.clone()).into_make_service(),
+            media_server::router(state.clone())
+                .unwrap()
+                .into_make_service(),
         )
         .into_future(),
     );
@@ -119,7 +121,7 @@ async fn preferred_languages_choose_tracks_and_remember_title_choices() {
         );
         let id = value(&origin, token, Method::POST, "/api/v1/libraries", json!({"name":"Movies","roots":[{"folder":media}]})).await["id"].as_str().unwrap().to_owned();
         jobs::scan_library(&state, id.parse().unwrap()).await.unwrap();
-        let movies = value(&origin, token, Method::GET, &format!("/api/v1/movies?library_id={id}"), Value::Null).await;
+        let movies = value(&origin, token, Method::GET, &format!("/api/v1/movies?libraryId={id}"), Value::Null).await;
         let movie_id = movies["items"][0]["id"].as_str().unwrap().to_owned();
         let item: Uuid = sqlx::query_scalar("SELECT item_id FROM movie_items WHERE movie_id=$1")
             .bind(movie_id.parse::<Uuid>().unwrap())
@@ -127,47 +129,47 @@ async fn preferred_languages_choose_tracks_and_remember_title_choices() {
             .await
             .unwrap();
         let tracks = value(&origin, token, Method::GET, &format!("/api/v1/items/{item}/tracks"), Value::Null).await;
-        let file = tracks[0]["file_id"].as_str().unwrap().to_owned();
+        let file = tracks[0]["fileId"].as_str().unwrap().to_owned();
         let described = &tracks[0]["tracks"];
         assert_eq!(described[3]["commentary"], true);
         assert_eq!(described[4]["forced"], true);
         assert_eq!(described[5]["language"], "de");
-        let caps = json!({"containers":["mp4"],"video_codecs":["h264"],"audio_codecs":["aac"]});
+        let caps = json!({"containers":["mp4"],"videoCodecs":["h264"],"audioCodecs":["aac"]});
         let automatic = || async {
-            value(&origin, token, Method::POST, "/api/v1/playback/sessions", json!({"item_id":item,"capabilities":caps,"preferred_tracks":true})).await["plan"].clone()
+            value(&origin, token, Method::POST, "/api/v1/playback-sessions", json!({"itemId":item,"capabilities":caps,"preferredTracks":true})).await["plan"].clone()
         };
-        let defaults = value(&origin, token, Method::GET, "/api/v1/profile/playback-languages", Value::Null).await;
-        assert_eq!(defaults["movies"]["subtitle_mode"], "forced");
-        assert_eq!(defaults["anime"]["audio_languages"], json!(["ja"]));
+        let defaults = value(&origin, token, Method::GET, "/api/v1/settings/playback-languages", Value::Null).await;
+        assert_eq!(defaults["movies"]["subtitleMode"], "forced");
+        assert_eq!(defaults["anime"]["audioLanguages"], json!(["ja"]));
         let plan = automatic().await;
-        assert_eq!((plan["audio_track"].clone(), plan["subtitle_track"].clone()), (json!(1), json!(4)));
+        assert_eq!((plan["audioTrack"].clone(), plan["subtitleTrack"].clone()), (json!(1), json!(4)));
         assert_eq!(
-            call(&origin, token, Method::POST, "/api/v1/playback/sessions", json!({"item_id":item,"file_id":file,"audio_track":1,"capabilities":caps,"preferred_tracks":true})).await.status(),
+            call(&origin, token, Method::POST, "/api/v1/playback-sessions", json!({"itemId":item,"fileId":file,"audioTrack":1,"capabilities":caps,"preferredTracks":true})).await.status(),
             400
         );
         let mut languages = defaults.clone();
-        languages["movies"] = json!({"audio_languages":["ja"],"subtitle_mode":"foreign","subtitle_languages":["de"],"hearing_impaired":false});
-        assert_eq!(call(&origin, token, Method::PUT, "/api/v1/profile/playback-languages", languages.clone()).await.status(), 204);
+        languages["movies"] = json!({"audioLanguages":["ja"],"subtitleMode":"foreign","subtitleLanguages":["de"],"hearingImpaired":false});
+        assert_eq!(call(&origin, token, Method::PUT, "/api/v1/settings/playback-languages", languages.clone()).await.status(), 204);
         let mut invalid = languages.clone();
-        invalid["series"]["audio_languages"] = json!(["German"]);
-        assert_eq!(call(&origin, token, Method::PUT, "/api/v1/profile/playback-languages", invalid).await.status(), 400);
+        invalid["series"]["audioLanguages"] = json!(["German"]);
+        assert_eq!(call(&origin, token, Method::PUT, "/api/v1/settings/playback-languages", invalid).await.status(), 400);
         let plan = automatic().await;
-        assert_eq!((plan["audio_track"].clone(), plan["subtitle_track"].clone()), (json!(2), json!(5)));
+        assert_eq!((plan["audioTrack"].clone(), plan["subtitleTrack"].clone()), (json!(2), json!(5)));
         let remembered_at = format!("/api/v1/items/{item}/languages");
         let remember = |choice: Value| {
             let mut choice = choice;
-            choice["file_id"] = json!(file);
+            choice["fileId"] = json!(file);
             call(&origin, token, Method::POST, &remembered_at, choice)
         };
-        assert_eq!(remember(json!({"audio_track":1})).await.status(), 204);
-        assert_eq!(remember(json!({"audio_track":4})).await.status(), 400);
+        assert_eq!(remember(json!({"audioTrack":1})).await.status(), 204);
+        assert_eq!(remember(json!({"audioTrack":4})).await.status(), 400);
         let remembered = value(&origin, token, Method::GET, &format!("/api/v1/movies/{movie_id}/languages"), Value::Null).await;
-        assert_eq!(remembered, json!({"audio_language":"en","subtitle_mode":null,"subtitle_language":null}));
+        assert_eq!(remembered, json!({"audioLanguage":"en","subtitleMode":null,"subtitleLanguage":null}));
         let plan = automatic().await;
-        assert_eq!((plan["audio_track"].clone(), plan["subtitle_track"].clone()), (json!(1), json!(5)));
-        assert_eq!(remember(json!({"subtitles":{"track":null,"subtitle_file_id":null}})).await.status(), 204);
+        assert_eq!((plan["audioTrack"].clone(), plan["subtitleTrack"].clone()), (json!(1), json!(5)));
+        assert_eq!(remember(json!({"subtitles":{"track":null,"subtitleFileId":null}})).await.status(), 204);
         let plan = automatic().await;
-        assert_eq!((plan["audio_track"].clone(), plan["subtitle_track"].clone()), (json!(1), Value::Null));
+        assert_eq!((plan["audioTrack"].clone(), plan["subtitleTrack"].clone()), (json!(1), Value::Null));
         let guest = sessions[1].1.profile_id;
         let guest_choices: i64 = sqlx::query_scalar("SELECT count(*) FROM profile_title_languages WHERE profile_id=$1")
             .bind(guest)
@@ -177,9 +179,9 @@ async fn preferred_languages_choose_tracks_and_remember_title_choices() {
         assert_eq!(guest_choices, 0);
         assert_eq!(call(&origin, token, Method::DELETE, &format!("/api/v1/movies/{movie_id}/languages"), Value::Null).await.status(), 204);
         let forgotten = value(&origin, token, Method::GET, &format!("/api/v1/movies/{movie_id}/languages"), Value::Null).await;
-        assert!(forgotten["audio_language"].is_null() && forgotten["subtitle_mode"].is_null());
+        assert!(forgotten["audioLanguage"].is_null() && forgotten["subtitleMode"].is_null());
         let plan = automatic().await;
-        assert_eq!((plan["audio_track"].clone(), plan["subtitle_track"].clone()), (json!(2), json!(5)));
+        assert_eq!((plan["audioTrack"].clone(), plan["subtitleTrack"].clone()), (json!(2), json!(5)));
         sqlx::query("UPDATE libraries SET protected=true WHERE id=$1")
             .bind(id.parse::<Uuid>().unwrap())
             .execute(&state.db)
@@ -190,7 +192,7 @@ async fn preferred_languages_choose_tracks_and_remember_title_choices() {
             .execute(&state.db)
             .await
             .unwrap();
-        assert_eq!(remember(json!({"audio_track":1})).await.status(), 204);
+        assert_eq!(remember(json!({"audioTrack":1})).await.status(), 204);
         let private: i64 = sqlx::query_scalar("SELECT count(*) FROM profile_title_languages")
             .fetch_one(&state.db)
             .await

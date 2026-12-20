@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Image, Platform, View } from "react-native";
-import { ApiError, youtube_account, youtube_sign_out, type Api } from "@foxytail/sdk";
+import { ApiError, get_youtube_account, sign_out_youtube, type Api } from "@foxytail/sdk";
 import type { Identity, YoutubeAccount } from "@foxytail/contracts";
 import { parseYoutubeLink, type YoutubeView } from "@foxytail/features";
 import { Button, IconButton, Loading, SearchField, useStyles } from "../controls";
@@ -62,7 +62,7 @@ export function YouTube({
           await work();
         } catch (error) {
           if (error instanceof ApiError && accountErrors.has(error.code)) {
-            setAccount(await youtube_account(api));
+            setAccount(await get_youtube_account(api));
             return;
           }
           throw error;
@@ -71,7 +71,7 @@ export function YouTube({
     [api, run],
   );
   useEffect(() => {
-    void run(async () => setAccount(await youtube_account(api)));
+    void run(async () => setAccount(await get_youtube_account(api)));
   }, [api, run]);
   useBack(() => setStack((current) => current.slice(0, -1)), stack.length > 1);
   const open = useCallback((next: YoutubeView) => setStack((current) => [...current, next]), []);
@@ -99,9 +99,9 @@ export function YouTube({
   };
   const signOut = () =>
     void run(async () => {
-      await youtube_sign_out(api);
+      await sign_out_youtube(api);
       setStack([{ kind: "home" }]);
-      setAccount(await youtube_account(api));
+      setAccount(await get_youtube_account(api));
     });
   const tab = activeTab(view);
   const profile = account.profile;

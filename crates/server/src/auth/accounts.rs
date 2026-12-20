@@ -12,8 +12,10 @@ use sqlx::{PgConnection, Postgres, Transaction};
 use uuid::Uuid;
 
 #[derive(Deserialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 #[serde(deny_unknown_fields)]
 pub struct AccountInput {
+    #[schema(max_length = 64)]
     pub name: String,
     pub adult: bool,
     #[serde(default)]
@@ -93,9 +95,11 @@ pub(crate) async fn insert_member(
 }
 
 #[derive(Deserialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 #[serde(deny_unknown_fields)]
 pub struct AccountUpdate {
     #[serde(default)]
+    #[schema(max_length = 64)]
     name: Option<String>,
     #[serde(default)]
     admin: Option<bool>,
@@ -109,13 +113,24 @@ pub struct AccountUpdate {
     rating_offset: Option<i16>,
 }
 
-#[utoipa::path(patch, path = "/api/v1/accounts/{id}", operation_id = "auth_update_account", tag = "auth", params(("id" = Uuid, Path)), request_body = AccountUpdate, responses((status = 204), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [], "csrf" = [])))]
+#[utoipa::path(
+    patch,
+    path = "/accounts/{id}",
+    operation_id = "update_account",
+    tag = "accounts",
+    summary = "Change an account",
+    description = "Changes an account's name, role or limits.",
+    params(("id" = Uuid, Path)),
+    request_body = AccountUpdate,
+    responses((status = 200, description = "OK", body = crate::api::models::Account)),
+    extensions(("x-pureportal" = json!({"mcp": "excluded", "area": "household", "reason": "Account roles are changed by a person in the app"})))
+)]
 pub async fn update_account(
     State(state): State<AppState>,
     headers: HeaderMap,
     Path(id): Path<Uuid>,
     Json(input): Json<AccountUpdate>,
-) -> ApiResult<StatusCode> {
+) -> ApiResult<Json<crate::api::models::Account>> {
     let identity = super::authenticate(&state, &headers).await?;
     identity.require_settings()?;
     if input
@@ -187,10 +202,25 @@ pub async fn update_account(
                 )
             })?;
     }
-    Ok(StatusCode::NO_CONTENT)
+    super::account_list(&state.db, Some(id))
+        .await?
+        .into_iter()
+        .next()
+        .map(Json)
+        .ok_or(ApiError(StatusCode::NOT_FOUND, "account_not_found"))
 }
 
-#[utoipa::path(delete, path = "/api/v1/accounts/{id}", operation_id = "auth_delete_account", tag = "auth", params(("id" = Uuid, Path)), responses((status = 204), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [], "csrf" = [])))]
+#[utoipa::path(
+    delete,
+    path = "/accounts/{id}",
+    operation_id = "delete_account",
+    tag = "accounts",
+    summary = "Delete an account",
+    description = "Removes an account and its profile from the household.",
+    params(("id" = Uuid, Path)),
+    responses((status = 204, description = "No Content")),
+    extensions(("x-pureportal" = json!({"mcp": "excluded", "area": "household", "reason": "Accounts are removed by a person in the app"})))
+)]
 pub async fn delete_account(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -310,7 +340,17 @@ pub(crate) async fn release(
     Ok(())
 }
 
-#[utoipa::path(delete, path = "/api/v1/accounts/{id}/pin", operation_id = "auth_clear_account_pin", tag = "auth", params(("id" = Uuid, Path)), responses((status = 204), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [], "csrf" = [])))]
+#[utoipa::path(
+    delete,
+    path = "/accounts/{id}/pin",
+    operation_id = "delete_account_pin",
+    tag = "accounts",
+    summary = "Remove an account's PIN",
+    description = "Removes the protected-content PIN of an account.",
+    params(("id" = Uuid, Path)),
+    responses((status = 204, description = "No Content")),
+    extensions(("x-pureportal" = json!({"mcp": "excluded", "area": "household", "reason": "PINs are managed by a person in the app"})))
+)]
 pub async fn clear_pin(
     State(state): State<AppState>,
     headers: HeaderMap,

@@ -68,7 +68,7 @@ export function PlayerSettingsMenu({
   onError: (error: unknown) => void;
 }) {
   const videos = source.tracks.filter((track) => track.kind === "video");
-  const current = videos.find((track) => track.index === session.plan.video_track) ?? videos[0];
+  const current = videos.find((track) => track.index === session.plan.videoTrack) ?? videos[0];
   const qualities = qualityOptions(current);
   const [adjusting, setAdjusting] = useState(Boolean(pictureFilter(preferences)));
   return (
@@ -117,7 +117,7 @@ export function PlayerSettingsMenu({
           Video track
           <select
             aria-label="Video track"
-            value={session.plan.video_track ?? ""}
+            value={session.plan.videoTrack ?? ""}
             disabled={!ready}
             onChange={(event) => onVideo(Number(event.target.value))}
           >
@@ -137,12 +137,12 @@ export function PlayerSettingsMenu({
           Version
           <select
             aria-label="Version"
-            value={source.file_id}
+            value={source.fileId}
             disabled={!ready}
             onChange={(event) => onVersion(event.target.value)}
           >
             {files.map((file) => (
-              <option key={file.file_id} value={file.file_id}>
+              <option key={file.fileId} value={file.fileId}>
                 {versionLabel(file)}
               </option>
             ))}

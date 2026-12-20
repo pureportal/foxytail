@@ -20,7 +20,7 @@ test("an unlocked administrator sets another account's protected limit without v
   const pin = "728491";
   expect(
     (
-      await page.request.put("/api/v1/protected/pin", {
+      await page.request.put("/api/v1/settings/protected-pin", {
         headers: { "X-CSRF-Token": identity.csrf },
         data: { pin },
       })
@@ -36,7 +36,7 @@ test("an unlocked administrator sets another account's protected limit without v
   await page.getByLabel("PIN", { exact: true }).fill(pin);
   const unlocked = page.waitForResponse(
     (response) =>
-      new URL(response.url()).pathname === "/api/v1/protected/unlock" &&
+      new URL(response.url()).pathname === "/api/v1/protected-libraries/unlock" &&
       response.request().method() === "POST",
   );
   await page.getByRole("button", { name: "Unlock", exact: true }).click();
@@ -64,13 +64,13 @@ test("an unlocked administrator sets another account's protected limit without v
   expect((await saved).status()).toBe(200);
   const policy: RequestPolicy = await (await page.request.get(`${route}?protected=true`)).json();
   expect(policy).toEqual({
-    profile_id: target,
+    profileId: target,
     protected: true,
-    auto_approve: false,
-    daily_limit: 1,
+    autoApprove: false,
+    dailyLimit: 1,
     revision: 2,
   });
-  expect(((await (await page.request.get(route)).json()) as RequestPolicy).daily_limit).toBeNull();
+  expect(((await (await page.request.get(route)).json()) as RequestPolicy).dailyLimit).toBeNull();
   await panel.getByRole("checkbox", { name: "Protected requests", exact: true }).uncheck();
   await expect(picker).toHaveValue(target);
   await expect(panel.getByRole("checkbox", { name: "Unlimited", exact: true })).toBeChecked();
@@ -101,7 +101,7 @@ async function signIn(page: Page) {
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   expect((await signedIn).status()).toBe(200);
   await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
-  return (await (await page.request.get("/api/v1/auth/me")).json()) as Identity;
+  return (await (await page.request.get("/api/v1/me")).json()) as Identity;
 }
 
 test("a limited account enforces its saved request limit and cannot create a bypass account", async ({
@@ -162,8 +162,8 @@ test("a limited account enforces its saved request limit and cannot create a byp
   const usage: RequestQuotaUsage = await (await page.request.get("/api/v1/requests/quota")).json();
   expect(usage.used).toBe(2);
   expect(usage.remaining).toBe(0);
-  expect(usage.next_available_at).toBeTruthy();
-  const current: Identity = await (await page.request.get("/api/v1/auth/me")).json();
+  expect(usage.nextAvailableAt).toBeTruthy();
+  const current: Identity = await (await page.request.get("/api/v1/me")).json();
   expect(
     (
       await page.request.post("/api/v1/accounts", {
@@ -191,11 +191,11 @@ test("quota conflicts preserve the draft and reload the accepted revision on mob
   await limit.fill("3");
   const autoApprove = panel.getByRole("checkbox", { name: "Auto-approve requests", exact: true });
   await autoApprove.check();
-  const route = `/api/v1/profiles/${identity.profile_id}/request-policy`;
+  const route = `/api/v1/profiles/${identity.profileId}/request-policy`;
   const current: RequestPolicy = await (await page.request.get(route)).json();
   const changed = await page.request.put(route, {
     headers: { "X-CSRF-Token": identity.csrf },
-    data: { revision: current.revision, auto_approve: false, daily_limit: 4 },
+    data: { revision: current.revision, autoApprove: false, dailyLimit: 4 },
   });
   expect(changed.status()).toBe(200);
   await panel.getByRole("button", { name: "Save policy", exact: true }).click();
@@ -222,7 +222,7 @@ test("quota conflicts preserve the draft and reload the accepted revision on mob
   );
   await panel.getByRole("button", { name: "Save policy", exact: true }).click();
   expect((await saved).status()).toBe(200);
-  expect(((await (await page.request.get(route)).json()) as RequestPolicy).daily_limit).toBeNull();
+  expect(((await (await page.request.get(route)).json()) as RequestPolicy).dailyLimit).toBeNull();
   await expect(limit).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await panel.screenshot({ path: "test-results/request-quotas-settings-mobile.png" });
@@ -286,8 +286,8 @@ test("quota account pages find other accounts and keep the selected limit outsid
     const policy: RequestPolicy = await (
       await page.request.get(`/api/v1/profiles/${selected}/request-policy`)
     ).json();
-    expect(policy.profile_id).toBe(selected);
-    expect(policy.daily_limit).toBe(3);
+    expect(policy.profileId).toBe(selected);
+    expect(policy.dailyLimit).toBe(3);
     await panel.getByRole("button", { name: "Previous accounts", exact: true }).click();
     await expect(
       chooser.getByRole("option", {

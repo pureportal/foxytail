@@ -220,7 +220,7 @@ export function Books({
         book={selected.book}
         file={file}
         editions={bookEditions(selected, androidReadable)}
-        rightToLeft={selected.right_to_left}
+        rightToLeft={selected.rightToLeft}
         onProgress={(progress) => model.updateProgress(selected.book.id, progress)}
         onEdition={(edition) => {
           setChosenLanguage(selected.files.find((entry) => entry.id === edition)?.language ?? null);

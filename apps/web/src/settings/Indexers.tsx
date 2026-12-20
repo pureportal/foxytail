@@ -1,5 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
-import { indexer_priority_update, integrations_list, type Api } from "@foxytail/sdk";
+import {
+  allPages,
+  create_integration,
+  list_integrations,
+  update_indexer_priority,
+  update_integration,
+  type Api,
+} from "@foxytail/sdk";
 import type { Integration } from "@foxytail/contracts";
 import { integrationUrl } from "@foxytail/features";
 import { ActionDialog } from "../ActionDialog";
@@ -25,21 +32,15 @@ function IndexerForm({
       onSaved={onSaved}
       action={async (data) => {
         const name = String(data.get("name") ?? "");
-        const base_url = integrationUrl(String(data.get("url") ?? ""));
+        const baseUrl = integrationUrl(String(data.get("url") ?? ""));
         const secret = String(data.get("secret") ?? "");
         if (integration)
-          await api.request(`/api/v1/integrations/${integration.id}`, "PUT", {
-            name,
-            base_url,
-            ...(secret ? { secret } : {}),
-          });
-        else
-          await api.request("/api/v1/integrations", "POST", {
-            kind: "newznab",
-            name,
-            base_url,
-            secret,
-          });
+          await update_integration(
+            api,
+            { id: integration.id },
+            { name, baseUrl, ...(secret ? { secret } : {}) },
+          );
+        else await create_integration(api, { kind: "newznab", name, baseUrl, secret });
         await refresh();
       }}
     >
@@ -56,7 +57,7 @@ function IndexerForm({
           inputMode="url"
           autoComplete="off"
           spellCheck={false}
-          defaultValue={integration?.base_url}
+          defaultValue={integration?.baseUrl}
         />
       </label>
       <label className="full-width">
@@ -83,7 +84,7 @@ export function IndexerSettings({
 }) {
   const [indexers, setIndexers] = useState<Integration[] | null>(null);
   const refresh = useCallback(async () => {
-    const integrations = await integrations_list(api);
+    const integrations = await allPages((query) => list_integrations(api, query));
     setIndexers(integrations.filter((integration) => integration.kind === "newznab"));
   }, [api]);
   useEffect(() => {
@@ -93,7 +94,7 @@ export function IndexerSettings({
     run(async () => {
       const order = indexers!.map((integration) => integration.id);
       [order[index], order[index + offset]] = [order[index + offset]!, order[index]!];
-      await indexer_priority_update(api, { indexer_ids: order });
+      await update_indexer_priority(api, { indexerIds: order });
       await refresh();
     });
   return (
@@ -113,7 +114,7 @@ export function IndexerSettings({
               integration={integration}
               run={run}
               refresh={refresh}
-              detail={integration.base_url}
+              detail={integration.baseUrl}
               actions={
                 <>
                   {indexers!.length > 1 && (

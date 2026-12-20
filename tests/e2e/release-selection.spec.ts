@@ -31,11 +31,11 @@ test("saved release selections reject changed indexers and recover with a new se
     await enterCredentials(page);
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
-    const identity = await (await page.request.get("/api/v1/auth/me")).json();
+    const identity = await (await page.request.get("/api/v1/me")).json();
     const headers = { "X-CSRF-Token": identity.csrf };
     const created = await page.request.post("/api/v1/integrations", {
       headers,
-      data: { kind: "newznab", name: title, base_url: indexer.url, secret: indexer.secret },
+      data: { kind: "newznab", name: title, baseUrl: indexer.url, secret: indexer.secret },
     });
     expect(created.status()).toBe(200);
     integration = (await created.json()).id;

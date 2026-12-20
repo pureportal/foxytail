@@ -91,7 +91,7 @@ pub(crate) async fn inspect(fixture: &Fixture, actor: &Actor, kind: &str, id: Uu
         fixture
             .request(
                 Method::GET,
-                &format!("/api/v1/music/metadata/{kind}/{id}"),
+                &format!("/api/v1/music-entities/{id}/metadata?kind={kind}"),
                 Some(&actor.token),
                 Value::Null,
             )
@@ -112,8 +112,8 @@ pub(crate) async fn edit(
     pairing::response_json(
         fixture
             .request(
-                Method::PUT,
-                &format!("/api/v1/music/metadata/{kind}/{id}"),
+                Method::PATCH,
+                &format!("/api/v1/music-entities/{id}/metadata?kind={kind}"),
                 Some(&actor.token),
                 json!({"revision":revision,"overrides":overrides}),
             )

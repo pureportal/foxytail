@@ -25,8 +25,8 @@ class MusicSessionsLiveTest {
         )
         val sessions = MusicSessions(api, JSONObject()
             .put("containers", JSONArray().put("flac"))
-            .put("audio_codecs", JSONArray().put("flac"))
-            .put("video_codecs", JSONArray()))
+            .put("audioCodecs", JSONArray().put("flac"))
+            .put("videoCodecs", JSONArray()))
         try {
             val track = sessions.prepare(MusicQueueState(
                 listOf(requireNotNull(System.getenv("FOXYTAIL_NATIVE_TEST_MUSIC"))), 0, "off", false, 0

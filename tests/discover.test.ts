@@ -50,28 +50,28 @@ test("discover pages search before listing and keep filters", () => {
     locales: ["de-DE", "en-US"],
   } as const;
   assert.equal(
-    discoverPagePath(search, 2, "trending"),
-    "/api/v1/discover?kind=series&page=2&list=trending&genre=18&sort=rating",
+    discoverPagePath(search, "c2", "trending"),
+    "/api/v1/featured-titles?kind=series&cursor=c2&list=trending&genre=18&sort=rating",
   );
   assert.equal(
-    discoverPagePath({ ...search, query: " dune " }, 1, "trending"),
-    "/api/v1/discover?kind=series&page=1&query=dune&locales=de-DE%2Cen-US&genre=18&sort=rating",
+    discoverPagePath({ ...search, query: " dune " }, null, "trending"),
+    "/api/v1/featured-titles?kind=series&query=dune&locales=de-DE%2Cen-US&genre=18&sort=rating",
   );
   assert.equal(
-    discoverPagePath({ ...search, kind: "books", category: "manga", language: "ja" }, 1, "new"),
-    "/api/v1/discover?kind=books&category=manga&page=1&list=new&genre=18&sort=rating",
+    discoverPagePath({ ...search, kind: "books", category: "manga", language: "ja" }, null, "new"),
+    "/api/v1/featured-titles?kind=books&category=manga&list=new&genre=18&sort=rating",
   );
   assert.equal(
-    discoverPagePath({ ...search, kind: "music" }, 3, "upcoming"),
-    "/api/v1/discover?kind=music&page=3&list=upcoming",
+    discoverPagePath({ ...search, kind: "music" }, "c3", "upcoming"),
+    "/api/v1/featured-titles?kind=music&cursor=c3&list=upcoming",
   );
   assert.equal(
-    discoverPagePath({ ...search, kind: "music", query: "dune" }, 1, null),
-    "/api/v1/discover?kind=music&page=1&query=dune",
+    discoverPagePath({ ...search, kind: "music", query: "dune" }, null, null),
+    "/api/v1/featured-titles?kind=music&query=dune",
   );
   assert.equal(
     discoverDetailsPath("books", { ...title, id: "30664", entity: "manga", kind: "manga" }),
-    "/api/v1/discover/details?kind=books&category=manga&id=30664",
+    "/api/v1/title-details?kind=books&category=manga&id=30664",
   );
 });
 
@@ -167,15 +167,15 @@ test("requesting a discover title monitors each scope and starts automatic searc
     const body = options.body ? JSON.parse(String(options.body)) : null;
     calls.push({ url, method: options.method ?? "GET", body });
     if (url === "/api/v1/requests/from-provider") return json({ id: `operation-${++operations}` });
-    if (url.startsWith("/api/v1/provider-operations/"))
+    if (url.startsWith("/api/v1/jobs/"))
       return json({
         id: url.split("/").at(-1),
-        state: "ready",
-        result: { request: { id: `request-${url.at(-1)}`, status: "monitoring" } },
+        status: "completed",
+        result: { type: "request", request: { id: `request-${url.at(-1)}`, status: "monitoring" } },
       });
     if (url.endsWith("/search-monitor") && options.method === "PUT") return json({});
     if (url.endsWith("/search-monitor")) return json(null);
-    return json({ error: "not_found" }, 404);
+    return json({ code: "not_found" }, 404);
   });
   const item = { id: "1399", entity: "tv", title: "Show" } as DiscoverItem;
   await requestDiscoverTitle(api, {
@@ -190,7 +190,7 @@ test("requesting a discover title monitors each scope and starts automatic searc
   assert.deepEqual(
     requests.map((call) => call.body),
     [1, 2].map((season) => ({
-      integration_id: "tmdb-integration",
+      integrationId: "tmdb-integration",
       reference: { entity: "tv", id: "1399", locale: "en-US" },
       kind: "anime",
       scope: { type: "season", season },
@@ -208,8 +208,8 @@ test("requesting a discover title monitors each scope and starts automatic searc
     generation: null,
     language: "ja",
     enabled: true,
-    interval_seconds: 3600,
-    next_search_at: null,
+    intervalSeconds: 3600,
+    nextSearchAt: null,
     automatic: true,
   });
 });
@@ -221,13 +221,13 @@ test("books and music request through their own provider", async () => {
       posted.push(JSON.parse(String(options.body)));
       return json({ id: "operation" });
     }
-    if (url.startsWith("/api/v1/provider-operations/"))
+    if (url.startsWith("/api/v1/jobs/"))
       return json({
         id: "operation",
-        state: "ready",
-        result: { request: { id: "request", status: "awaiting_approval" } },
+        status: "completed",
+        result: { type: "request", request: { id: "request", status: "awaiting_approval" } },
       });
-    return json({ error: "not_found" }, 404);
+    return json({ code: "not_found" }, 404);
   });
   await requestDiscoverTitle(api, {
     item: { id: "30664", entity: "manga", kind: "manga", title: "Akira" } as DiscoverItem,
@@ -239,7 +239,7 @@ test("books and music request through their own provider", async () => {
   });
   assert.deepEqual(posted, [
     {
-      integration_id: "anilist-integration",
+      integrationId: "anilist-integration",
       reference: { entity: "manga", id: "30664", locale: "en" },
       kind: "manga",
       scope: { type: "title" },
@@ -256,7 +256,7 @@ test("book requests offer the languages a work exists in and mark the ones alrea
     entity: "work",
     kind: "book",
     title: "The Hobbit",
-    library_languages: ["en"],
+    libraryLanguages: ["en"],
     request: { id: "request", status: "monitoring", languages: ["fr"] },
   } as DiscoverItem;
   const choices = bookRequestLanguages(
@@ -273,7 +273,7 @@ test("book requests offer the languages a work exists in and mark the ones alrea
     ],
   );
   assert.deepEqual(
-    bookRequestLanguages({ ...item, library_languages: [], request: null }, null, ["sv"]).map(
+    bookRequestLanguages({ ...item, libraryLanguages: [], request: null }, null, ["sv"]).map(
       (choice) => choice.code,
     ),
     ["de", "en", "fr", "es", "it", "ja", "sv"],

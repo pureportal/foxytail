@@ -25,14 +25,14 @@ function pick(title: string, owned = false): RecommendedTitle {
     movie: owned
       ? {
           id: `movie-${title}`,
-          library_id: "films",
+          libraryId: "films",
           title,
           year: 2010,
-          external_ids: {},
+          externalIds: {},
           protected: false,
-          edition_count: 1,
-          version_count: 1,
-          available_count: 1,
+          editionCount: 1,
+          versionCount: 1,
+          availableCount: 1,
           watched: false,
           favorite: false,
           watchlisted: false,
@@ -212,7 +212,7 @@ test("songs open their album and feed playlists", () => {
     ...pick("Hurt"),
     kind: "song",
     creator: "Someone else",
-    track: { id: "track-1", release_id: "album-1", artists: ["Johnny Cash"], artwork: null },
+    track: { id: "track-1", releaseId: "album-1", artists: ["Johnny Cash"], artwork: null },
   };
   assert.deepEqual(recommendationTarget(song), { type: "release", id: "album-1" });
   assert.equal(recommendationCreator(song), "Johnny Cash");
@@ -223,7 +223,7 @@ test("songs open their album and feed playlists", () => {
       intro: "",
       picks: [song, pick("Dune")],
       sources: [],
-      integration_id: null,
+      integrationId: null,
     }),
     ["track-1"],
   );

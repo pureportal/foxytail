@@ -50,7 +50,7 @@ test("mixed season NFO review reinspects changed files and imports individual ep
     await enterCredentials(page);
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
-    const identity = await (await page.request.get("/api/v1/auth/me")).json();
+    const identity = await (await page.request.get("/api/v1/me")).json();
     const headers = { "X-CSRF-Token": identity.csrf };
     const created = await page.request.post("/api/v1/libraries", {
       headers,
@@ -63,7 +63,7 @@ test("mixed season NFO review reinspects changed files and imports individual ep
       data: {
         name: title,
         kind: "sabnzbd",
-        base_url: service.url,
+        baseUrl: service.url,
         secret: service.secret,
         options: { download_path: { remote_root: "/downloads", local_root: incoming } },
       },
@@ -78,17 +78,17 @@ test("mixed season NFO review reinspects changed files and imports individual ep
       provider: "tmdb",
       reference: { entity: "tv", id: "7002", locale: "en-US" },
       fields: { title },
-      external_ids: { "tmdb:tv": { entity: "tv", id: "7002" } },
-      fetched_at: new Date().toISOString(),
+      externalIds: { "tmdb:tv": { entity: "tv", id: "7002" } },
+      fetchedAt: new Date().toISOString(),
       attribution: "Fixture provider",
     };
     await db.query(
       "INSERT INTO requests(id,profile_id,kind,title,status,scope,source_metadata) VALUES($1,$2,'series',$3,'validating',$4,$5)",
-      [request, identity.profile_id, title, { type: "title" }, snapshot],
+      [request, identity.profileId, title, { type: "title" }, snapshot],
     );
     await db.query("INSERT INTO request_interests(request_id,profile_id) VALUES($1,$2)", [
       request,
-      identity.profile_id,
+      identity.profileId,
     ]);
     for (const [season, number] of [
       [1, 12],
@@ -108,7 +108,7 @@ test("mixed season NFO review reinspects changed files and imports individual ep
       (
         await page.request.post(action, {
           headers,
-          data: { action: "import", nzo_id: id, library_id: library },
+          data: { action: "import", nzo_id: id, libraryId: library },
         })
       ).status(),
     ).toBe(200);
@@ -146,7 +146,7 @@ test("mixed season NFO review reinspects changed files and imports individual ep
     expect((await reinspected).status()).toBe(200);
     await expect.poll(status, { timeout: 60000 }).toBe("needs_attention");
     const fresh = await (await page.request.get(reviewRoute)).json();
-    expect(fresh.manifest_hash).not.toBe(previous.manifest_hash);
+    expect(fresh.manifestHash).not.toBe(previous.manifestHash);
     expect(
       (
         await page.request.post(action, {
@@ -154,11 +154,11 @@ test("mixed season NFO review reinspects changed files and imports individual ep
           data: {
             action: "import",
             nzo_id: id,
-            library_id: library,
+            libraryId: library,
             confirmation: {
-              manifest_hash: previous.manifest_hash,
-              identity_confirmed: true,
-              files: [{ file_index: 0, members: previous.files[0].episode_members }],
+              manifestHash: previous.manifestHash,
+              identityConfirmed: true,
+              files: [{ fileIndex: 0, members: previous.files[0].episodeMembers }],
             },
           },
         })
@@ -210,11 +210,9 @@ test("mixed season NFO review reinspects changed files and imports individual ep
         await readFile(path.join(source, filename)),
       );
     }
-    const series = await (
-      await page.request.get(`/api/v1/television/series?library_id=${library}`)
-    ).json();
+    const series = await (await page.request.get(`/api/v1/series?libraryId=${library}`)).json();
     const episodes = await (
-      await page.request.get(`/api/v1/television/series/${series.items[0].id}/episodes`)
+      await page.request.get(`/api/v1/series/${series.items[0].id}/episodes`)
     ).json();
     expect(episodes.items.map((episode: { title: string }) => episode.title)).toEqual([
       "Last orbit",

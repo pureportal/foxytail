@@ -1,9 +1,4 @@
-import {
-  auth_clear_account_pin,
-  auth_delete_account,
-  auth_update_account,
-  type Api,
-} from "@foxytail/sdk";
+import { delete_account_pin, delete_account, update_account, type Api } from "@foxytail/sdk";
 import type { components } from "@foxytail/contracts";
 import { ActionForm } from "../ActionForm";
 import { useConfirm } from "../Confirmation";
@@ -37,7 +32,7 @@ function AccountActions({
           className="button-with-icon"
           onClick={() =>
             void run(async () => {
-              await auth_clear_account_pin(api, { id: account.id });
+              await delete_account_pin(api, { id: account.id });
               await refresh();
             })
           }
@@ -58,7 +53,7 @@ function AccountActions({
               ))
             )
               return;
-            await auth_delete_account(api, { id: account.id });
+            await delete_account(api, { id: account.id });
             close();
             await refresh();
           })
@@ -95,7 +90,7 @@ export function UserEditor({
         requireChanges
         onSaved={close}
         action={async (data) => {
-          await auth_update_account(
+          await update_account(
             api,
             { id: account.id },
             {

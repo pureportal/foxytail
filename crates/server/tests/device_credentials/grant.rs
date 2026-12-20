@@ -148,9 +148,9 @@ async fn device_grant_issues_playback_tokens_only_to_the_tv_app_after_account_ap
         let bearer = fixture
             .request(
                 Method::POST,
-                "/api/v1/auth/device/approve",
+                "/api/v1/device-pairings/approve",
                 Some(&owner.token),
-                json!({"user_code":user_code}),
+                json!({"userCode":user_code}),
             )
             .await;
         assert_eq!(error(bearer, 403).await, "account_session_required");
@@ -159,7 +159,7 @@ async fn device_grant_issues_playback_tokens_only_to_the_tv_app_after_account_ap
                 .browser_request(
                     Method::GET,
                     &format!(
-                        "/api/v1/auth/device/challenge?code={}",
+                        "/api/v1/device-pairings/challenge?code={}",
                         user_code.to_lowercase()
                     ),
                     &owner,
@@ -169,15 +169,15 @@ async fn device_grant_issues_playback_tokens_only_to_the_tv_app_after_account_ap
             200,
         )
         .await;
-        assert_eq!(review["client_name"], "Foxytail TV");
-        assert_eq!(review["device_name"], "Living room");
+        assert_eq!(review["clientName"], "Foxytail TV");
+        assert_eq!(review["deviceName"], "Living room");
         assert_eq!(
             fixture
                 .browser_request(
                     Method::POST,
-                    "/api/v1/auth/device/approve",
+                    "/api/v1/device-pairings/approve",
                     &owner,
-                    json!({"user_code":user_code.replace('-', "")})
+                    json!({"userCode":user_code.replace('-', "")})
                 )
                 .await
                 .status(),
@@ -191,7 +191,7 @@ async fn device_grant_issues_playback_tokens_only_to_the_tv_app_after_account_ap
             fixture
                 .request(
                     Method::GET,
-                    "/api/v1/auth/me",
+                    "/api/v1/me",
                     issued["access_token"].as_str(),
                     Value::Null,
                 )
@@ -199,12 +199,12 @@ async fn device_grant_issues_playback_tokens_only_to_the_tv_app_after_account_ap
             200,
         )
         .await;
-        assert_eq!(identity["account_id"], json!(owner.account));
+        assert_eq!(identity["accountId"], json!(owner.account));
         assert_eq!(identity["admin"], false);
         let invitation = fixture
             .request(
                 Method::POST,
-                "/api/v1/auth/device/invitations",
+                "/api/v1/device-invitations",
                 issued["access_token"].as_str(),
                 Value::Null,
             )
@@ -228,25 +228,25 @@ async fn denied_expired_and_disabled_device_grants_issue_nothing() {
     let outcome = std::panic::AssertUnwindSafe(async {
         let owner = fixture.actor("grant-denier", true, true).await;
         for _ in 0..10 {
-            let unknown = fixture.browser_request(Method::GET, "/api/v1/auth/device/challenge?code=BCDF-GHJK", &owner, Value::Null).await;
+            let unknown = fixture.browser_request(Method::GET, "/api/v1/device-pairings/challenge?code=BCDF-GHJK", &owner, Value::Null).await;
             assert_eq!(error(unknown, 404).await, "invalid_or_expired_code");
         }
-        let limited = fixture.browser_request(Method::GET, "/api/v1/auth/device/challenge?code=BCDF-GHJK", &owner, Value::Null).await;
+        let limited = fixture.browser_request(Method::GET, "/api/v1/device-pairings/challenge?code=BCDF-GHJK", &owner, Value::Null).await;
         assert_eq!(limited.status(), 429);
         let denied = credentials_support::start(&fixture.client, &fixture.origin).await;
-        assert_eq!(credentials_support::approve(&fixture.client, &fixture.origin, &owner.browser, json!({"user_code":denied["user_code"],"deny":true})).await.status(), 200);
+        assert_eq!(credentials_support::approve(&fixture.client, &fixture.origin, &owner.browser, json!({"userCode":denied["user_code"],"deny":true})).await.status(), 200);
         assert_eq!(error(credentials_support::exchange(&fixture.client, &fixture.origin, &denied).await, 400).await, "access_denied");
         let expired = credentials_support::start(&fixture.client, &fixture.origin).await;
         sqlx::query("UPDATE pairing SET expires_at=clock_timestamp()-interval '1 second' WHERE status='pending'")
             .execute(&fixture.state.db)
             .await
             .unwrap();
-        assert_eq!(credentials_support::approve(&fixture.client, &fixture.origin, &owner.browser, json!({"user_code":expired["user_code"]})).await.status(), 404);
+        assert_eq!(credentials_support::approve(&fixture.client, &fixture.origin, &owner.browser, json!({"userCode":expired["user_code"]})).await.status(), 404);
         assert_eq!(error(credentials_support::exchange(&fixture.client, &fixture.origin, &expired).await, 400).await, "expired_token");
         let pending = credentials_support::start(&fixture.client, &fixture.origin).await;
-        let mut policy = response_json(fixture.request(Method::GET, "/api/v1/server/pairing-policy", Some(&owner.token), Value::Null).await, 200).await;
+        let mut policy = response_json(fixture.request(Method::GET, "/api/v1/settings/pairing", Some(&owner.token), Value::Null).await, 200).await;
         policy["enabled"] = json!(false);
-        assert_eq!(fixture.request(Method::PUT, "/api/v1/server/pairing-policy", Some(&owner.token), policy).await.status(), 200);
+        assert_eq!(fixture.request(Method::PUT, "/api/v1/settings/pairing", Some(&owner.token), policy).await.status(), 200);
         assert_eq!(error(authorize(&fixture, &[("client_id", TV_CLIENT)]).await, 400).await, "unauthorized_client");
         assert_eq!(error(credentials_support::exchange(&fixture.client, &fixture.origin, &pending).await, 400).await, "access_denied");
         let sessions: i64 = sqlx::query_scalar("SELECT count(*) FROM sessions WHERE device")

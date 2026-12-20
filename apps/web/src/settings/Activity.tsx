@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import type { ActivityOverview, PlaybackRecord, components } from "@foxytail/contracts";
-import { activity_history, activity_streams, type Api } from "@foxytail/sdk";
+import { list_plays, get_active_streams, type Api } from "@foxytail/sdk";
 import { message, serverHints, streamLabel } from "@foxytail/features";
 import { ErrorNotice } from "../ErrorNotice";
 import { Icon } from "../Icon";
@@ -13,12 +13,12 @@ const HISTORY_INTERVAL_MS = 30_000;
 const HISTORY_PAGE = 50;
 
 function mergeLatest(current: PlaybackRecord[] | null, page: PlaybackRecord[]) {
-  const oldest = page.at(-1)?.started_at;
+  const oldest = page.at(-1)?.startedAt;
   if (!current || !oldest) return page;
   const fresh = new Set(page.map((record) => record.id));
   return [
     ...page,
-    ...current.filter((record) => record.started_at < oldest && !fresh.has(record.id)),
+    ...current.filter((record) => record.startedAt < oldest && !fresh.has(record.id)),
   ];
 }
 
@@ -40,8 +40,8 @@ function ServerSummary({ server }: { server: ActivityOverview["server"] }) {
   const parts = [
     server.cpu != null ? `CPU ${percent(server.cpu)}` : null,
     server.load != null ? `Load ${server.load.toFixed(2)} / ${server.cores} cores` : null,
-    server.memory_used != null && server.memory_total
-      ? `Memory ${percent(server.memory_used / server.memory_total)}`
+    server.memoryUsed != null && server.memoryTotal
+      ? `Memory ${percent(server.memoryUsed / server.memoryTotal)}`
       : null,
   ].filter(Boolean);
   const hints = serverHints(server);
@@ -61,7 +61,7 @@ function ServerSummary({ server }: { server: ActivityOverview["server"] }) {
 }
 
 function HistoryRow({ record }: { record: PlaybackRecord }) {
-  const dropped = record.frames ? record.dropped_frames / record.frames : 0;
+  const dropped = record.frames ? record.droppedFrames / record.frames : 0;
   const problems = [
     record.stalls ? `Waited ${record.stalls}×` : null,
     dropped >= 0.01 ? `${percent(dropped)} frames dropped` : null,
@@ -73,10 +73,10 @@ function HistoryRow({ record }: { record: PlaybackRecord }) {
         {record.context && <span>{record.context}</span>}
       </div>
       <div className="muted">
-        {record.viewers.join(", ")} · {record.device_name}
+        {record.viewers.join(", ")} · {record.deviceName}
       </div>
       <div className="muted">
-        <time dateTime={record.started_at}>{when(record.started_at)}</time> ·{" "}
+        <time dateTime={record.startedAt}>{when(record.startedAt)}</time> ·{" "}
         {streamLabel(record.mode)}
       </div>
       <div className="activity-outcome" data-finished={record.completed || undefined}>
@@ -98,7 +98,7 @@ export function ActivitySettings({
 }) {
   const [overview, setOverview] = useState<ActivityOverview | null>(null);
   const [history, setHistory] = useState<PlaybackRecord[] | null>(null);
-  const [more, setMore] = useState<boolean | null>(null);
+  const [cursor, setCursor] = useState<string | null | undefined>(undefined);
   const [account, setAccount] = useState("");
   const [loadingOlder, setLoadingOlder] = useState(false);
   const [error, setError] = useState("");
@@ -107,7 +107,7 @@ export function ActivitySettings({
     if (!visible) return;
     let active = true;
     const refresh = () =>
-      activity_streams(api)
+      get_active_streams(api)
         .then((result) => {
           if (active) setOverview(result);
         })
@@ -124,18 +124,18 @@ export function ActivitySettings({
 
   useEffect(() => {
     setHistory(null);
-    setMore(null);
+    setCursor(undefined);
   }, [account]);
 
   useEffect(() => {
     if (!visible) return;
     let active = true;
     const refresh = () =>
-      activity_history(api, account ? { account } : {})
+      list_plays(api, { limit: HISTORY_PAGE, ...(account ? { account } : {}) })
         .then((page) => {
           if (!active) return;
-          setHistory((current) => mergeLatest(current, page));
-          setMore((current) => current ?? page.length === HISTORY_PAGE);
+          setHistory((current) => mergeLatest(current, page.items));
+          setCursor((current) => (current === undefined ? page.nextCursor : current));
         })
         .catch((failure: unknown) => {
           if (active) setError(message(failure));
@@ -149,16 +149,16 @@ export function ActivitySettings({
   }, [api, account, visible]);
 
   const older = async () => {
-    const oldest = history?.at(-1)?.started_at;
-    if (!oldest) return;
+    if (!cursor) return;
     setLoadingOlder(true);
     try {
-      const page = await activity_history(api, {
-        before: oldest,
+      const page = await list_plays(api, {
+        cursor,
+        limit: HISTORY_PAGE,
         ...(account ? { account } : {}),
       });
-      setHistory((current) => [...(current ?? []), ...page]);
-      setMore(page.length === HISTORY_PAGE);
+      setHistory((current) => [...(current ?? []), ...page.items]);
+      setCursor(page.nextCursor);
     } catch (failure) {
       setError(message(failure));
     } finally {
@@ -207,7 +207,7 @@ export function ActivitySettings({
             ))}
           </ul>
         )}
-        {more && (
+        {cursor && (
           <button type="button" disabled={loadingOlder} onClick={() => void older()}>
             Load more
           </button>

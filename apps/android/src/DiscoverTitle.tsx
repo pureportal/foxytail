@@ -1,6 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { ScrollView, View, type ScrollViewInstance } from "react-native";
-import { wanted as wantedSettings, type Api } from "@foxytail/sdk";
+import {
+  allPages,
+  get_wanted_settings as wantedSettings,
+  list_integrations,
+  list_libraries,
+  type Api,
+} from "@foxytail/sdk";
 import type {
   BookCategory,
   DiscoverDetails,
@@ -8,7 +14,6 @@ import type {
   DiscoverVersion,
   Identity,
   Integration,
-  Library,
 } from "@foxytail/contracts";
 import {
   bookCategoryLabels,
@@ -50,7 +55,7 @@ const defaultAudio =
 
 function facts(kind: DiscoverKind, item: DiscoverItem, details: DiscoverDetails | null) {
   const rating = item.rating ? `★ ${item.rating.toFixed(1)}` : null;
-  if (kind === "music") return [item.format, item.release_date ?? item.year];
+  if (kind === "music") return [item.format, item.releaseDate ?? item.year];
   if (kind === "books")
     return [
       Object.hasOwn(bookCategoryLabels, item.kind)
@@ -116,8 +121,10 @@ export function DiscoverTitle({
     void run(async () => {
       const [details, libraries, integrations, settings] = await Promise.all([
         api.request<DiscoverDetails>(discoverDetailsPath(kind, item)),
-        api.request<Library[]>("/api/v1/libraries"),
-        identity.admin ? api.request<Integration[]>("/api/v1/integrations") : Promise.resolve([]),
+        allPages((query) => list_libraries(api, query)),
+        identity.admin
+          ? allPages((query) => list_integrations(api, query))
+          : Promise.resolve<Integration[]>([]),
         identity.admin && versionCategoryOf(kind) ? wantedSettings(api) : Promise.resolve(null),
       ]);
       if (!active) return;
@@ -192,9 +199,9 @@ export function DiscoverTitle({
     })();
   };
   const video = Boolean(versionCategoryOf(kind));
-  const mainRequest = !(item.in_library && video && item.entity === "movie");
+  const mainRequest = !(item.inLibrary && video && item.entity === "movie");
   const extraVersions =
-    identity.admin && video && acquisition?.automatic && (item.in_library || pending);
+    identity.admin && video && acquisition?.automatic && (item.inLibrary || pending);
   const provider = isProviderDiscoverKind(kind);
   const options = identity.admin && !provider && (acquisition?.libraries.length ?? 0) > 0;
   const toggle = (season: number) => {
@@ -240,7 +247,7 @@ export function DiscoverTitle({
             </Text>
           ) : null}
         </Hero>
-        {item.in_library && !sent && (
+        {item.inLibrary && !sent && (
           <View style={[styles.row, { gap: 8 }]}>
             <Text accessibilityRole="text" style={styles.text}>
               Already in your library.
@@ -345,7 +352,7 @@ export function DiscoverTitle({
                 primary
                 preferredFocus
                 title={
-                  item.in_library
+                  item.inLibrary
                     ? video
                       ? "Request missing episodes"
                       : "Request another version"

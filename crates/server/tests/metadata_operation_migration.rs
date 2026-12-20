@@ -70,7 +70,7 @@ async fn operation_upgrade_retires_unfenced_work_and_preserves_results_catalog_a
         for (id,state) in [(Uuid::new_v4(),"queued"),(Uuid::new_v4(),"running"),(ready,"ready")] {
             sqlx::query("INSERT INTO provider_operations(id,profile_id,session_id,integration_id,operation,payload,state,result) VALUES($1,$2,$3,$4,'search',$5,$6,$7)")
                 .bind(id).bind(profile).bind(session).bind(integration).bind(json!({"query":"Prior film"})).bind(state)
-                .bind(if state=="ready" {Some(json!({"type":"search","page":{"page":1,"next_page":null,"items":[]}}))}else{None})
+                .bind(if state=="ready" {Some(json!({"type":"search","page":{"page":1,"nextPage":null,"items":[]}}))}else{None})
                 .execute(&prior).await.unwrap();
             if state!="ready" {
                 sqlx::query("INSERT INTO jobs(id,kind,payload,idempotency_key) VALUES($1,'provider_operation',$2,$3)")
@@ -100,11 +100,14 @@ async fn operation_upgrade_retires_unfenced_work_and_preserves_results_catalog_a
         let (state,origin,api)=server::serve(state).await;
         let result=std::panic::AssertUnwindSafe(async {
             assert_eq!(sqlx::query_scalar::<_,i64>("SELECT count(*) FROM provider_operations WHERE state='cancelled' AND result IS NULL AND error_code IS NULL").fetch_one(&state.db).await.unwrap(),2);
+            assert!(sqlx::query_scalar::<_,bool>("SELECT revoked FROM sessions WHERE id=$1").bind(session).fetch_one(&state.db).await.unwrap());
+            let token=security::token();
+            sqlx::query("INSERT INTO sessions(id,account_id,profile_id,token_hash,csrf,device_name,device,administration,api_token,expires_at,access_expires_at) VALUES($1,$2,$3,$4,$5,'Current client',false,true,true,now()+interval '1 day',now()+interval '1 day')").bind(Uuid::new_v4()).bind(account).bind(profile).bind(security::digest(&token)).bind(security::token()).execute(&state.db).await.unwrap();
             let client=reqwest::Client::new();
-            let response=client.get(format!("{origin}/api/v1/provider-operations/{ready}")).bearer_auth(&token).send().await.unwrap();
+            let response=client.get(format!("{origin}/api/v1/jobs/{ready}")).bearer_auth(&token).send().await.unwrap();
             assert_eq!(response.status(),200);
             let old:Value=response.json().await.unwrap();
-            assert_eq!(old["state"],"ready");assert_eq!(old["result"]["type"],"search");
+            assert_eq!(old["status"],"completed");assert_eq!(old["result"]["type"],"search");
             for _ in 0..2 {assert!(job_dispatch::run_next(&state).await.unwrap());}
             assert!(!job_dispatch::run_next(&state).await.unwrap());
             let catalog:Value=sqlx::query_scalar("SELECT jsonb_build_object('title',i.title,'metadata',i.metadata,'position',p.position,'revision',p.revision,'favorite',EXISTS(SELECT 1 FROM favorites f WHERE f.item_id=i.id AND f.profile_id=p.profile_id)) FROM items i JOIN progress p ON p.item_id=i.id WHERE i.id=$1").bind(item).fetch_one(&state.db).await.unwrap();
@@ -113,10 +116,10 @@ async fn operation_upgrade_retires_unfenced_work_and_preserves_results_catalog_a
             let unbound:bool=sqlx::query_scalar("SELECT configuration_signature IS NULL AND request_fingerprint IS NULL FROM release_searches WHERE id=$1").bind(prior_search).fetch_one(&state.db).await.unwrap();
             assert!(unbound);
             sqlx::query("UPDATE requests SET status='monitoring' WHERE id=$1").bind(prior_request).execute(&state.db).await.unwrap();
-            let stale=client.post(format!("{origin}/api/v1/requests/{prior_request}/releases/{prior_release}/submit")).bearer_auth(&token).json(&json!({"downloader_id":prior_downloader})).send().await.unwrap();
+            let stale=client.post(format!("{origin}/api/v1/requests/{prior_request}/download-release")).bearer_auth(&token).json(&json!({"releaseId":prior_release})).send().await.unwrap();
             assert_eq!(stale.status(),409);
-            assert_eq!(stale.json::<Value>().await.unwrap()["error"],"release_search_stale");
-            let accepted=client.post(format!("{origin}/api/v1/integrations/{integration}/metadata")).bearer_auth(&token).json(&json!({"entity":"movie","id":"42","locale":"en"})).send().await.unwrap();
+            assert_eq!(stale.json::<Value>().await.unwrap()["reason"],"release_search_stale");
+            let accepted=client.post(format!("{origin}/api/v1/integrations/{integration}/fetch-metadata")).bearer_auth(&token).json(&json!({"entity":"movie","id":"42","locale":"en"})).send().await.unwrap();
             assert_eq!(accepted.status(),202);
             let signature:bool=sqlx::query_scalar("SELECT configuration_signature ~ '^[a-f0-9]{64}$' FROM provider_operations WHERE state='queued'").fetch_one(&state.db).await.unwrap();
             assert!(signature);

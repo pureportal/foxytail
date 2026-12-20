@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { Keyboard, View } from "react-native";
-import { integrations_list, type Api } from "@foxytail/sdk";
+import { allPages, list_integrations, type Api } from "@foxytail/sdk";
 import type { Integration, Item } from "@foxytail/contracts";
 import {
   MetadataRefresh,
@@ -35,7 +35,10 @@ export function MetadataProvider({
   useEffect(() => {
     let disposed = false;
     void run(async () => {
-      const matching = metadataMatchProviders(await integrations_list(api), item.kind);
+      const matching = metadataMatchProviders(
+        await allPages((query) => list_integrations(api, query)),
+        item.kind,
+      );
       if (disposed) return;
       setIntegrations(matching);
       setSelected(matching[0]?.id ?? "");
@@ -98,7 +101,7 @@ export function MetadataProvider({
               Keyboard.dismiss();
               if (
                 await refresh.refresh({
-                  integration_id: integration.id,
+                  integrationId: integration.id,
                   reference: { entity, id: reference.trim(), locale },
                 })
               )

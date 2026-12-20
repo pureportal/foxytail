@@ -147,13 +147,13 @@ export const VideoCard = memo(function VideoCard({
   const badge =
     video.live === "live"
       ? "LIVE"
-      : video.duration_seconds
-        ? youtubeDuration(video.duration_seconds)
+      : video.durationSeconds
+        ? youtubeDuration(video.durationSeconds)
         : null;
   return (
     <>
       <FocusCard
-        label={`${video.title}, ${video.channel_title}`}
+        label={`${video.title}, ${video.channelTitle}`}
         width={width}
         action={watch}
         menu={() => setMenu(true)}
@@ -187,7 +187,7 @@ export const VideoCard = memo(function VideoCard({
                 {video.title}
               </Text>
               <Text numberOfLines={1} style={[textStyles.small, { color: palette.muted }]}>
-                {video.channel_title}
+                {video.channelTitle}
               </Text>
               <Text numberOfLines={1} style={[textStyles.small, { color: palette.muted }]}>
                 {youtubeMeta(video)}
@@ -210,7 +210,7 @@ export const VideoCard = memo(function VideoCard({
             title="Go to channel"
             action={() => {
               setMenu(false);
-              open({ kind: "channel", channel: video.channel_id, tab: "videos" });
+              open({ kind: "channel", channel: video.channelId, tab: "videos" });
             }}
           />
           {dismiss && (
@@ -234,8 +234,8 @@ export function ChannelCard({ channel, open }: { channel: YoutubeChannel; open: 
   const palette = usePalette();
   const size = tv ? 80 : 88;
   const meta = [
-    channel.subscriber_count ? youtubeSubscribers(channel.subscriber_count) : null,
-    channel.video_count ? youtubeVideoCount(channel.video_count) : null,
+    channel.subscriberCount ? youtubeSubscribers(channel.subscriberCount) : null,
+    channel.videoCount ? youtubeVideoCount(channel.videoCount) : null,
   ].filter(Boolean);
   return (
     <FocusCard
@@ -306,8 +306,8 @@ export function PlaylistCard({
               }}
             >
               <Icon name="collections" size={20} color="#ffffff" />
-              {playlist.item_count !== null && playlist.item_count !== undefined && (
-                <Text style={[textStyles.small, { color: "#ffffff" }]}>{playlist.item_count}</Text>
+              {playlist.itemCount !== null && playlist.itemCount !== undefined && (
+                <Text style={[textStyles.small, { color: "#ffffff" }]}>{playlist.itemCount}</Text>
               )}
             </View>
           </Thumbnail>
@@ -318,9 +318,9 @@ export function PlaylistCard({
             >
               {playlist.title}
             </Text>
-            {playlist.channel_title && (
+            {playlist.channelTitle && (
               <Text numberOfLines={1} style={[textStyles.small, { color: palette.muted }]}>
-                {playlist.channel_title}
+                {playlist.channelTitle}
               </Text>
             )}
           </View>

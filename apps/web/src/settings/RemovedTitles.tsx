@@ -1,4 +1,4 @@
-import { catalog_purge_removed_titles, catalog_removed_titles, type Api } from "@foxytail/sdk";
+import { purge_removed_titles, count_removed_titles, type Api } from "@foxytail/sdk";
 import { useEffect, useState } from "react";
 import { useConfirm } from "../Confirmation";
 
@@ -16,7 +16,7 @@ export function RemovedTitles({
   useEffect(() => {
     let disposed = false;
     void run(async () => {
-      const removed = await catalog_removed_titles(api);
+      const removed = await count_removed_titles(api);
       if (!disposed) setCount(removed.count);
     });
     return () => {
@@ -39,7 +39,7 @@ export function RemovedTitles({
               ))
             )
               return;
-            await catalog_purge_removed_titles(api);
+            await purge_removed_titles(api);
             setCount(0);
           })
         }

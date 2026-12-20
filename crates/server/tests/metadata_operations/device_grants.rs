@@ -11,7 +11,7 @@ async fn queued_and_running_work_use_the_live_device_grant_and_keep_request_expi
         let approver = super::browser::for_bearer(&fixture.state,&fixture.token).await;
         for phase in ["queued-access", "running-access", "queued-grant", "running-grant"] {
             let credential = device_credentials::sign_in_android(&fixture.client, &fixture.origin, &approver).await;
-            let session = credential["session_id"].as_str().unwrap().parse::<Uuid>().unwrap();
+            let session = credential["sessionId"].as_str().unwrap().parse::<Uuid>().unwrap();
             fixture.token = credential["access_token"].as_str().unwrap().to_owned();
             let operation = fixture.start(false).await;
             let mut hold = None;
@@ -25,7 +25,7 @@ async fn queued_and_running_work_use_the_live_device_grant_and_keep_request_expi
             }
             sqlx::query("UPDATE sessions SET access_expires_at=clock_timestamp()-interval '1 second' WHERE id=$1")
                 .bind(session).execute(&fixture.state.db).await.unwrap();
-            assert_eq!(fixture.call(Method::GET,"/api/v1/auth/me",Value::Null,&fixture.token).await.status(),401);
+            assert_eq!(fixture.call(Method::GET,"/api/v1/me",Value::Null,&fixture.token).await.status(),401);
             if phase.ends_with("grant") {
                 sqlx::query("UPDATE sessions SET expires_at=clock_timestamp()-interval '1 second' WHERE id=$1")
                     .bind(session).execute(&fixture.state.db).await.unwrap();
@@ -39,9 +39,9 @@ async fn queued_and_running_work_use_the_live_device_grant_and_keep_request_expi
             if let Some(transaction) = hold.take() { transaction.commit().await.unwrap(); }
             if expected == "ready" {
                 let current = device_credentials::refresh(&fixture.client,&fixture.origin,device_credentials::ANDROID_CLIENT,&credential).await;
-                assert_eq!(current["session_id"],credential["session_id"]);
+                assert_eq!(current["sessionId"],credential["sessionId"]);
                 fixture.token = current["access_token"].as_str().unwrap().to_owned();
-                assert_eq!(fixture.operation(operation).await["state"],"ready");
+                assert_eq!(fixture.operation(operation).await["status"],"completed");
             } else {
                 let response = device_credentials::refresh_with(&fixture.client,&fixture.origin,device_credentials::ANDROID_CLIENT,&credential,Uuid::new_v4()).await;
                 assert_eq!(response.status(),400);

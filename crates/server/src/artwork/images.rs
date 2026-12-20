@@ -2,7 +2,7 @@ use super::{
     access, cleanup,
     models::{
         ArtworkCandidate, ArtworkCandidateQuery, ArtworkCandidates, ArtworkCredit,
-        ArtworkImageInput, ArtworkKind, ArtworkRef, ArtworkVariant, Target,
+        ArtworkImageInput, ArtworkRef, ArtworkVariant, Target,
     },
     render, selection, storage,
     writer::Writer,
@@ -80,13 +80,24 @@ async fn remote_library(
     selection::authorize_remote(&mut connection, identity, target, "tmdb", reference).await
 }
 
-#[utoipa::path(get, path = "/api/v1/artwork/{kind}/{id}/images", operation_id = "artwork_candidates", tag = "metadata", params(("kind" = ArtworkKind, Path), ("id" = Uuid, Path), ArtworkCandidateQuery), responses((status = 200, body = ArtworkCandidates), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [])))]
+#[utoipa::path(
+    get,
+    path = "/artworks/{id}/candidates",
+    operation_id = "get_artwork_candidates",
+    tag = "artwork",
+    summary = "List posters and backdrops to choose from",
+    description = "Lists the posters and backdrops providers offer for a title.",
+    params(("id" = Uuid, Path, description = "ID of the movie, series, season, album or artist"), crate::artwork::models::ArtworkCandidateQuery),
+    responses((status = 200, description = "OK", body = ArtworkCandidates)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "library", "openWorld": true})))
+)]
 pub async fn candidates(
     State(state): State<AppState>,
     headers: HeaderMap,
-    Path((kind, id)): Path<(ArtworkKind, Uuid)>,
+    Path(id): Path<Uuid>,
     Query(query): Query<ArtworkCandidateQuery>,
 ) -> ApiResult<Json<ArtworkCandidates>> {
+    let kind = query.kind;
     let identity = auth::authenticate(&state, &headers).await?;
     identity.require_admin()?;
     let integration = integrations::get(&state, query.integration_id).await?;
@@ -239,13 +250,26 @@ async fn replace(
     current(state, target).await
 }
 
-#[utoipa::path(put, path = "/api/v1/artwork/{kind}/{id}/images/{variant}", operation_id = "artwork_choose_image", tag = "metadata", params(("kind" = ArtworkKind, Path), ("id" = Uuid, Path), ("variant" = ArtworkVariant, Path)), request_body = ArtworkImageInput, responses((status = 200, body = ArtworkRef), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [], "csrf" = [])))]
+#[utoipa::path(
+    post,
+    path = "/artworks/{id}/choose",
+    operation_id = "choose_artwork",
+    tag = "artwork",
+    summary = "Choose a poster or backdrop",
+    description = "Sets a title's poster or backdrop to one from `list_artwork_candidates`.",
+    params(("id" = Uuid, Path, description = "ID of the movie, series, season, album or artist"), crate::artwork::models::ArtworkTarget),
+    request_body = ArtworkImageInput,
+    responses((status = 200, description = "OK", body = ArtworkRef)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "library"})))
+)]
 pub async fn choose(
     State(state): State<AppState>,
     headers: HeaderMap,
-    Path((kind, id, variant)): Path<(ArtworkKind, Uuid, ArtworkVariant)>,
+    Path(id): Path<Uuid>,
+    Query(artwork): Query<super::models::ArtworkTarget>,
     Json(input): Json<ArtworkImageInput>,
 ) -> ApiResult<Json<ArtworkRef>> {
+    let (kind, variant) = (artwork.kind, input.variant);
     let identity = auth::authenticate(&state, &headers).await?;
     identity.require_admin()?;
     if !valid_image_file(&input.file) || input.file.ends_with(".webp") {
@@ -274,13 +298,26 @@ pub async fn choose(
     ))
 }
 
-#[utoipa::path(put, path = "/api/v1/artwork/{kind}/{id}/images/{variant}/upload", operation_id = "artwork_upload_image", tag = "metadata", params(("kind" = ArtworkKind, Path), ("id" = Uuid, Path), ("variant" = ArtworkVariant, Path)), request_body(content = Vec<u8>, content_type = "application/octet-stream"), responses((status = 200, body = ArtworkRef), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [], "csrf" = [])))]
+#[utoipa::path(
+    post,
+    path = "/artworks/{id}/upload",
+    operation_id = "upload_artwork",
+    tag = "artwork",
+    summary = "Upload a poster or backdrop",
+    description = "Sets a title's poster or backdrop to an uploaded image.",
+    params(("id" = Uuid, Path, description = "ID of the movie, series, season, album or artist"), crate::artwork::models::ArtworkUpload),
+    request_body(content = crate::api::Binary, content_type = "application/octet-stream"),
+    responses((status = 200, description = "OK", body = ArtworkRef)),
+    extensions(("x-pureportal" = json!({"mcp": "excluded", "area": "library", "reason": "Images are uploaded from the user's device", "maxBodyBytes": 16777216})))
+)]
 pub async fn upload(
     State(state): State<AppState>,
     headers: HeaderMap,
-    Path((kind, id, variant)): Path<(ArtworkKind, Uuid, ArtworkVariant)>,
+    Path(id): Path<Uuid>,
+    Query(upload): Query<super::models::ArtworkUpload>,
     body: Bytes,
 ) -> ApiResult<Json<ArtworkRef>> {
+    let (kind, variant) = (upload.kind, upload.variant);
     let identity = auth::authenticate(&state, &headers).await?;
     identity.require_admin()?;
     if body.is_empty() || body.len() > UPLOAD_LIMIT {
@@ -296,12 +333,24 @@ pub async fn upload(
     ))
 }
 
-#[utoipa::path(delete, path = "/api/v1/artwork/{kind}/{id}/images/{variant}", operation_id = "artwork_remove_image", tag = "metadata", params(("kind" = ArtworkKind, Path), ("id" = Uuid, Path), ("variant" = ArtworkVariant, Path)), responses((status = 200, body = ArtworkRef), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [], "csrf" = [])))]
+#[utoipa::path(
+    delete,
+    path = "/artworks/{id}/images/{variant}",
+    operation_id = "delete_artwork",
+    tag = "artwork",
+    summary = "Remove a poster or backdrop",
+    description = "Removes a title's chosen poster or backdrop so the provider's default applies.",
+    params(("id" = Uuid, Path, description = "ID of the movie, series, season, album or artist"), ("variant" = crate::artwork::models::ArtworkVariant, Path), crate::artwork::models::ArtworkTarget),
+    responses((status = 200, description = "OK", body = ArtworkRef)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "library"})))
+)]
 pub async fn remove(
     State(state): State<AppState>,
     headers: HeaderMap,
-    Path((kind, id, variant)): Path<(ArtworkKind, Uuid, ArtworkVariant)>,
+    Path((id, variant)): Path<(Uuid, ArtworkVariant)>,
+    Query(artwork): Query<super::models::ArtworkTarget>,
 ) -> ApiResult<Json<ArtworkRef>> {
+    let kind = artwork.kind;
     let identity = auth::authenticate(&state, &headers).await?;
     identity.require_admin()?;
     if variant != ArtworkVariant::Backdrop {

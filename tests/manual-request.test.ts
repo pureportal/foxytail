@@ -4,7 +4,7 @@ import { setImmediate } from "node:timers/promises";
 import { Api, ApiError } from "../packages/sdk/src/index.ts";
 import { ManualRequestDraft } from "../packages/features/src/manual-request.ts";
 
-type Input = { title: string; kind: string; scope: unknown; episode_numbers?: number[] };
+type Input = { title: string; kind: string; scope: unknown; episodeNumbers?: number[] };
 function fixture(handler: (input: Input) => Promise<void> = async () => {}) {
   const calls: Input[] = [];
   const api = new Api("https://server.example", null, async (url, options) => {
@@ -150,7 +150,7 @@ test("manual seasons capture noncontiguous ranges and preserve single episode dr
     title: "Season request",
     kind: "series",
     scope: { type: "season", season: 0 },
-    episode_numbers: [1, 2, 3, 5, 14],
+    episodeNumbers: [1, 2, 3, 5, 14],
   });
   model.setTitle("Episode request");
   model.setExtent("episode");
@@ -172,7 +172,7 @@ test("manual seasons capture noncontiguous ranges and preserve single episode dr
   model.setNumbering("season");
   model.setTitle("Anime season");
   assert.equal(await model.submit(), true);
-  assert.deepEqual(calls[3]?.episode_numbers, [1, 2, 3, 5, 14]);
+  assert.deepEqual(calls[3]?.episodeNumbers, [1, 2, 3, 5, 14]);
   model.clear();
   assert.equal(model.getSnapshot().episodes, "");
   assert.equal(model.getSnapshot().extent, "episode");

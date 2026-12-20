@@ -13,25 +13,41 @@ use axum::{
     extract::{Query, State},
     http::{HeaderMap, StatusCode},
 };
-use serde::{Deserialize, Serialize};
+use pureportal_api::cursor::Page;
+use pureportal_api::cursor::{decode_cursor, encode_cursor};
+use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::Value;
 use uuid::Uuid;
 
 const MAX_SEARCH_LOCALES: usize = 3;
 
 #[derive(Debug, Default, Deserialize, utoipa::IntoParams)]
-#[into_params(parameter_in = Query)]
+#[into_params(rename_all = "camelCase", parameter_in = Query)]
 pub struct DiscoverQuery {
+    #[param(max_length = 40)]
     pub kind: String,
     pub category: Option<BookCategory>,
+    #[param(max_length = 40)]
     pub list: Option<String>,
+    #[param(max_length = 200)]
     pub query: Option<String>,
+    #[param(max_length = 200)]
     pub genre: Option<String>,
     pub year: Option<u16>,
+    #[param(max_length = 40)]
     pub sort: Option<String>,
+    #[param(max_length = 35)]
     pub language: Option<String>,
+    #[param(max_length = 200)]
     pub locales: Option<String>,
-    pub page: Option<u32>,
+    #[serde(default, deserialize_with = "page_cursor")]
+    #[param(value_type = Option<String>, max_length = 100)]
+    pub cursor: Option<u32>,
+}
+
+fn page_cursor<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Option<u32>, D::Error> {
+    let cursor = Option::<String>::deserialize(deserializer)?;
+    decode_cursor(cursor.as_deref()).map_err(|_| serde::de::Error::custom("invalid cursor"))
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -128,11 +144,12 @@ impl DiscoverQuery {
     }
 
     pub(crate) fn page(&self) -> u32 {
-        self.page.unwrap_or(1).max(1)
+        self.cursor.unwrap_or(1).max(1)
     }
 }
 
 #[derive(Clone, Serialize, Deserialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct DiscoverRequest {
     pub id: Uuid,
     pub status: String,
@@ -141,6 +158,7 @@ pub struct DiscoverRequest {
 }
 
 #[derive(Clone, Serialize, Deserialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct DiscoverVersion {
     pub resolution: u16,
     pub held: bool,
@@ -149,6 +167,7 @@ pub struct DiscoverVersion {
 }
 
 #[derive(Serialize, Deserialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct DiscoverItem {
     pub id: String,
     pub entity: String,
@@ -204,20 +223,37 @@ impl DiscoverItem {
 }
 
 #[derive(Serialize, Deserialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct DiscoverPage {
     pub integration_id: Uuid,
     pub items: Vec<DiscoverItem>,
-    pub page: u32,
-    pub total_pages: u32,
+    pub next_cursor: Option<String>,
+}
+
+impl DiscoverPage {
+    pub(crate) fn new(
+        integration_id: Uuid,
+        items: Vec<DiscoverItem>,
+        page: u32,
+        total_pages: u32,
+    ) -> Self {
+        Self {
+            integration_id,
+            items,
+            next_cursor: (page < total_pages).then(|| encode_cursor(&(page + 1))),
+        }
+    }
 }
 
 #[derive(Serialize, Deserialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct DiscoverGenre {
     pub id: String,
     pub name: String,
 }
 
 #[derive(Serialize, Deserialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct DiscoverSeason {
     pub number: u32,
     pub name: String,
@@ -226,6 +262,7 @@ pub struct DiscoverSeason {
 }
 
 #[derive(Default, Serialize, Deserialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct DiscoverDetails {
     pub overview: Option<String>,
     pub tagline: Option<String>,
@@ -239,16 +276,19 @@ pub struct DiscoverDetails {
 }
 
 #[derive(Debug, Deserialize, utoipa::IntoParams)]
-#[into_params(parameter_in = Query)]
+#[into_params(rename_all = "camelCase", parameter_in = Query)]
 pub struct DetailsQuery {
+    #[param(max_length = 40)]
     pub kind: String,
     pub category: Option<BookCategory>,
+    #[param(max_length = 100)]
     pub id: String,
 }
 
 #[derive(Debug, Deserialize, utoipa::IntoParams)]
-#[into_params(parameter_in = Query)]
+#[into_params(rename_all = "camelCase", parameter_in = Query)]
 pub struct GenreQuery {
+    #[param(max_length = 40)]
     pub kind: String,
     pub category: Option<BookCategory>,
 }
@@ -338,7 +378,17 @@ pub(crate) async fn tmdb_get(
     Ok(value)
 }
 
-#[utoipa::path(get, path = "/api/v1/discover", operation_id = "discover_browse", tag = "requests", params(DiscoverQuery), responses((status = 200, body = DiscoverPage), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [])))]
+#[utoipa::path(
+    get,
+    path = "/featured-titles",
+    operation_id = "discover_titles",
+    tag = "discover",
+    summary = "Browse titles to request",
+    description = "Lists trending, popular, new, upcoming or top-rated movies, series, books and comics from the metadata providers, or titles matching a genre, year or text. Each title says whether it is already in the library or requested.",
+    params(DiscoverQuery),
+    responses((status = 200, description = "OK", body = DiscoverPage)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "requests", "synonyms": ["trending", "popular", "browse", "explore"], "openWorld": true})))
+)]
 pub async fn browse(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -354,7 +404,17 @@ pub async fn browse(
     Ok(Json(page))
 }
 
-#[utoipa::path(get, path = "/api/v1/discover/details", operation_id = "discover_details", tag = "requests", params(DetailsQuery), responses((status = 200, body = DiscoverDetails), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [])))]
+#[utoipa::path(
+    get,
+    path = "/title-details",
+    operation_id = "get_title_details",
+    tag = "discover",
+    summary = "Get details of a title to request",
+    description = "Returns the description, cast, ratings and seasons of a title from `discover_titles`.",
+    params(DetailsQuery),
+    responses((status = 200, description = "OK", body = DiscoverDetails)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "requests", "openWorld": true})))
+)]
 pub async fn details(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -370,12 +430,23 @@ pub async fn details(
     Ok(Json(details))
 }
 
-#[utoipa::path(get, path = "/api/v1/discover/genres", operation_id = "discover_genres", tag = "requests", params(GenreQuery), responses((status = 200, body = Vec<DiscoverGenre>), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [])))]
+#[utoipa::path(
+    get,
+    path = "/genres",
+    operation_id = "list_genres",
+    tag = "discover",
+    summary = "List genres to browse",
+    description = "Lists the genres `discover_titles` can filter by for a kind of title.",
+    params(crate::metadata::discover::GenreQuery, crate::api::Pagination),
+    responses((status = 200, description = "OK", body = Page<DiscoverGenre>)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "requests", "openWorld": true})))
+)]
 pub async fn genres(
     State(state): State<AppState>,
     headers: HeaderMap,
     Query(input): Query<GenreQuery>,
-) -> ApiResult<Json<Vec<DiscoverGenre>>> {
+    Query(page): Query<crate::api::Pagination>,
+) -> ApiResult<Json<Page<DiscoverGenre>>> {
     let identity = auth::authenticate(&state, &headers).await?;
     identity.require_grown_up()?;
     let genres = match input.kind.as_str() {
@@ -383,7 +454,7 @@ pub async fn genres(
         "music" => Vec::new(),
         _ => titles::genres(&state, &identity, &input.kind).await?,
     };
-    Ok(Json(genres))
+    Ok(Json(page.apply(genres, |genre| genre.id.clone())?))
 }
 
 #[cfg(test)]

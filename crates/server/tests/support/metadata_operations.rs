@@ -45,12 +45,12 @@ impl Fixture {
     pub(crate) async fn start(&self, refresh: bool) -> Uuid {
         let (route, body) = if refresh {
             (
-                format!("/api/v1/items/{}/metadata/refresh", self.item),
-                json!({"integration_id":self.integration,"reference":{"entity":"movie","id":"42","locale":"en"}}),
+                format!("/api/v1/items/{}/refresh-metadata", self.item),
+                json!({"integrationId":self.integration,"reference":{"entity":"movie","id":"42","locale":"en"}}),
             )
         } else {
             (
-                format!("/api/v1/integrations/{}/metadata", self.integration),
+                format!("/api/v1/integrations/{}/fetch-metadata", self.integration),
                 json!({"entity":"movie","id":"42","locale":"en"}),
             )
         };
@@ -68,7 +68,7 @@ impl Fixture {
         let response = self
             .call(
                 Method::GET,
-                &format!("/api/v1/provider-operations/{id}"),
+                &format!("/api/v1/jobs/{id}"),
                 Value::Null,
                 &self.token,
             )

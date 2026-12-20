@@ -37,8 +37,8 @@ internal data class VideoQueueState(
             require(total == 0 && position == 0 || position < total)
             val current = value.optJSONObject("current")
             val item =
-                if (current == null || current.isNull("item_id")) null
-                else playbackId(current.getString("item_id"))
+                if (current == null || current.isNull("itemId")) null
+                else playbackId(current.getString("itemId"))
             require(
                 status !in listOf(VideoQueueStatus.READY, VideoQueueStatus.PLAYING) || item != null
             )
@@ -59,9 +59,9 @@ private constructor(
 
     private fun control(): JSONObject =
         JSONObject()
-            .put("queue_id", state.id)
+            .put("queueId", state.id)
             .put("revision", state.revision)
-            .put("lease_id", lease)
+            .put("leaseId", lease)
 
     fun attach(source: VideoSource) {
         require(source.itemId == state.itemId && !source.revoked)
@@ -69,7 +69,7 @@ private constructor(
             api.request(
                 "$ROUTE/attach",
                 "POST",
-                JSONObject().put("control", control()).put("playback_session_id", source.sessionId),
+                JSONObject().put("control", control()).put("playbackSessionId", source.sessionId),
             )
         val next = VideoQueueState.parse(saved)
         require(next.id == state.id && next.revision > state.revision)
@@ -89,34 +89,34 @@ private constructor(
             )
         val next = VideoQueueState.parse(result.getJSONObject("queue"))
         require(
-            result.getString("lease_id") == lease &&
+            result.getString("leaseId") == lease &&
                 next.id == state.id &&
                 next.revision > state.revision
         )
-        val item = if (result.isNull("item_id")) null else playbackId(result.getString("item_id"))
+        val item = if (result.isNull("itemId")) null else playbackId(result.getString("itemId"))
         require(next.itemId == item)
         state = next
         return item
     }
 
     companion object {
-        private const val ROUTE = "/api/v1/television/queue"
+        private const val ROUTE = "/api/v1/video-queues"
 
         fun start(api: PlaybackApi, series: String?, from: VideoQueueStart?): VideoQueueSession {
             require(series != null || from == null)
             api.verify()
-            var queue = api.request(ROUTE)
+            var queue = api.request("$ROUTE/current")
             if (series != null) {
                 val selection =
                     JSONObject()
                         .put("revision", queue.getLong("revision"))
-                        .put("series_id", playbackId(series))
+                        .put("seriesId", playbackId(series))
                 if (from != null) {
-                    selection.put("start_episode_id", from.episodeId)
+                    selection.put("startEpisodeId", from.episodeId)
                     from.order?.let { selection.put("order", it) }
-                    from.orderId?.let { selection.put("order_id", it) }
+                    from.orderId?.let { selection.put("orderId", it) }
                 }
-                queue = api.request(ROUTE, "PUT", selection)
+                queue = api.request("$ROUTE/current", "PUT", selection)
             }
             if (queue.isNull("id")) throw PlaybackApiError("video_queue_empty")
             val before = VideoQueueState.parse(queue)
@@ -128,12 +128,12 @@ private constructor(
                 api.request(
                     "$ROUTE/claim",
                     "POST",
-                    JSONObject().put("queue_id", before.id).put("revision", before.revision),
+                    JSONObject().put("queueId", before.id).put("revision", before.revision),
                 )
             val next = VideoQueueState.parse(claimed.getJSONObject("queue"))
-            val item = playbackId(claimed.getString("item_id"))
+            val item = playbackId(claimed.getString("itemId"))
             require(next.id == before.id && next.revision > before.revision && next.itemId == item)
-            return VideoQueueSession(api, playbackId(claimed.getString("lease_id")), next)
+            return VideoQueueSession(api, playbackId(claimed.getString("leaseId")), next)
         }
     }
 }

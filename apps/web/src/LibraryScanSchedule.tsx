@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { Api } from "@foxytail/sdk";
+import { get_scan_schedule, update_scan_schedule, type Api } from "@foxytail/sdk";
 import type { Library, ScanSchedule } from "@foxytail/contracts";
 import { message } from "@foxytail/features";
 import { Modal } from "./Modal";
@@ -20,17 +20,17 @@ export function LibraryScanSchedule({
   const [error, setError] = useState("");
   const [saved, setSaved] = useState(false);
   const generation = useRef(0);
-  const route = `/api/v1/libraries/${encodeURIComponent(library.id)}/scan-schedule`;
+  const id = library.id;
   useEffect(() => {
     const current = ++generation.current;
     setSchedule(null);
     setError("");
     void (async () => {
       try {
-        const value = await client.request<ScanSchedule>(route);
+        const value = await get_scan_schedule(client, { id });
         if (current !== generation.current) return;
         setSchedule(value);
-        setMinutes(String(value.interval_seconds / 60));
+        setMinutes(String(value.intervalSeconds / 60));
       } catch (error) {
         if (current === generation.current) setError(message(error));
       }
@@ -38,14 +38,14 @@ export function LibraryScanSchedule({
     return () => {
       generation.current++;
     };
-  }, [client, route]);
+  }, [client, id]);
   return (
     <Modal
       title="Scan schedule"
       closeLabel="Close scan schedule"
       onClose={onClose}
       busy={busy}
-      dirty={schedule !== null && Number(minutes) * 60 !== schedule.interval_seconds}
+      dirty={schedule !== null && Number(minutes) * 60 !== schedule.intervalSeconds}
     >
       <p className="muted">{library.name}</p>
       {error && <p role="alert">{error}</p>}
@@ -61,10 +61,11 @@ export function LibraryScanSchedule({
           setSaved(false);
           void (async () => {
             try {
-              const value = await client.request<ScanSchedule>(route, "PUT", {
-                revision: schedule.revision,
-                interval_seconds: Number(minutes) * 60,
-              });
+              const value = await update_scan_schedule(
+                client,
+                { id },
+                { revision: schedule.revision, intervalSeconds: Number(minutes) * 60 },
+              );
               if (current === generation.current) {
                 setSchedule(value);
                 setSaved(true);
@@ -95,8 +96,8 @@ export function LibraryScanSchedule({
         </button>
         {saved && <p role="status">Scan schedule saved.</p>}
         {schedule && (
-          <time dateTime={schedule.next_scan_at}>
-            Next scan: {new Date(schedule.next_scan_at).toLocaleString()}
+          <time dateTime={schedule.nextScanAt}>
+            Next scan: {new Date(schedule.nextScanAt).toLocaleString()}
           </time>
         )}
       </form>

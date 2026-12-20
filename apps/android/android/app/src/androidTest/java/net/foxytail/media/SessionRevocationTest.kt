@@ -58,7 +58,7 @@ class SessionRevocationTest {
             assertTrue("Revocation retained native music state", cleared)
             assertNull(storedCredential(context, serverId, origin))
             assertNull(onElementOrNull(250) { contentDescription == "Sign out" })
-            http.newCall(Request.Builder().url("$origin/api/v1/auth/me").header("Authorization", "Bearer $access").build()).execute().use {
+            http.newCall(Request.Builder().url("$origin/api/v1/me").header("Authorization", "Bearer $access").build()).execute().use {
                 assertTrue("The old device credential was still accepted", it.code == 401)
             }
         } catch (error: Throwable) {
@@ -104,7 +104,7 @@ class SessionRevocationTest {
             onElement(35000) { contentDescription == "Server URL" }
             assertNull(onElementOrNull(250) { textAsString() == "Private Fixture" || contentDescription == "PIN" })
             assertNull(storedCredential(context, serverId, origin))
-            http.newCall(Request.Builder().url("$origin/api/v1/auth/me").header("Authorization", "Bearer $access").build()).execute().use {
+            http.newCall(Request.Builder().url("$origin/api/v1/me").header("Authorization", "Bearer $access").build()).execute().use {
                 if (revoked) assertTrue(it.code == 401)
                 else {
                     assertTrue(it.isSuccessful)

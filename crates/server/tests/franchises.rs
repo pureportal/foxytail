@@ -138,32 +138,32 @@ async fn franchises_combine_provider_collections_universes_and_watch_orders() {
         }
         sqlx::query("INSERT INTO requests(id,profile_id,kind,title,provider,external_id,status) VALUES($1,$2,'movie','Return of the Jedi','tmdb:movie','1892','monitoring')")
             .bind(Uuid::new_v4()).bind(profile).execute(&state.db).await.unwrap();
-        let app = media_server::router(state.clone());
+        let app = media_server::router(state.clone()).unwrap();
 
         let list = ok(&app, &token, "/api/v1/franchises").await;
         assert_eq!(ids(&list), ["universe-star-wars", "collection-10", "collection-8650"], "{list}");
         assert_eq!(list[0]["kind"], "universe");
-        assert_eq!(list[0]["part_count"], 5);
-        assert_eq!(list[0]["movie_count"], 4);
-        assert_eq!(list[0]["series_count"], 1);
-        assert_eq!(list[0]["owned_count"], 3);
+        assert_eq!(list[0]["partCount"], 5);
+        assert_eq!(list[0]["movieCount"], 4);
+        assert_eq!(list[0]["seriesCount"], 1);
+        assert_eq!(list[0]["ownedCount"], 3);
         assert_eq!(list[0]["poster"], "11.jpg");
-        assert_eq!(list[1]["part_count"], 4);
-        assert_eq!(list[1]["movie_count"], 4);
-        assert_eq!(list[1]["series_count"], 0);
-        assert_eq!(list[1]["owned_count"], 2);
-        assert_eq!(list[1]["watched_count"], 1);
+        assert_eq!(list[1]["partCount"], 4);
+        assert_eq!(list[1]["movieCount"], 4);
+        assert_eq!(list[1]["seriesCount"], 0);
+        assert_eq!(list[1]["ownedCount"], 2);
+        assert_eq!(list[1]["watchedCount"], 1);
         assert_eq!(list[1]["started"], true);
         assert_eq!(list[1]["poster"], "collection.jpg");
-        assert_eq!(list[2]["part_count"], 2);
+        assert_eq!(list[2]["partCount"], 2);
         assert_eq!(list[2]["started"], false);
 
         let transformers = movies["1858"].0;
-        let filtered = ok(&app, &token, &format!("/api/v1/franchises?movie_id={transformers}")).await;
+        let filtered = ok(&app, &token, &format!("/api/v1/franchises?movieId={transformers}")).await;
         assert_eq!(ids(&filtered), ["collection-8650"]);
-        let filtered = ok(&app, &token, &format!("/api/v1/franchises?series_id={series}")).await;
+        let filtered = ok(&app, &token, &format!("/api/v1/franchises?seriesId={series}")).await;
         assert_eq!(ids(&filtered), ["universe-star-wars"]);
-        let (status, _) = get(&app, &token, &format!("/api/v1/franchises?movie_id={transformers}&series_id={series}")).await;
+        let (status, _) = get(&app, &token, &format!("/api/v1/franchises?movieId={transformers}&seriesId={series}")).await;
         assert_eq!(status, 400);
 
         let saga = ok(&app, &token, "/api/v1/franchises/collection-10").await;
@@ -180,7 +180,7 @@ async fn franchises_combine_provider_collections_universes_and_watch_orders() {
         assert_eq!(parts[0]["movie"]["id"], movies["11"].0.to_string());
         assert!(parts[2]["movie"].is_null());
         assert_eq!(parts[2]["request"]["status"], "monitoring");
-        assert_eq!(parts[2]["release_date"], "1983-05-25");
+        assert_eq!(parts[2]["releaseDate"], "1983-05-25");
 
         let universe = ok(&app, &token, "/api/v1/franchises/universe-star-wars").await;
         assert_eq!(order(&universe, "story"), [

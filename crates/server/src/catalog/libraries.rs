@@ -7,9 +7,10 @@ use crate::{
 };
 use axum::{
     Json,
-    extract::{Path, State},
+    extract::{Path, Query, State},
     http::{HeaderMap, StatusCode},
 };
+use pureportal_api::cursor::Page;
 use serde::Deserialize;
 use serde_json::{Value, json};
 use uuid::Uuid;
@@ -26,19 +27,53 @@ struct Row {
     parent_id: Option<Uuid>,
 }
 
-#[utoipa::path(get, path = "/api/v1/libraries", operation_id = "catalog_libraries", tag = "catalog", responses((status = 200, body = Vec<crate::api::models::Library>), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [])))]
+#[utoipa::path(
+    get,
+    path = "/libraries",
+    operation_id = "list_libraries",
+    tag = "libraries",
+    summary = "List libraries",
+    description = "Lists the libraries the caller can see with their folders, kinds of media and item counts.",
+    params(crate::api::Pagination),
+    responses((status = 200, description = "OK", body = Page<crate::api::models::Library>)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "library", "synonyms": ["collections of media", "folders", "sections"]})))
+)]
 pub async fn list(
     State(state): State<AppState>,
     headers: HeaderMap,
-) -> ApiResult<Json<Vec<crate::api::models::Library>>> {
+    Query(page): Query<crate::api::Pagination>,
+) -> ApiResult<Json<Page<crate::api::models::Library>>> {
     let identity = auth::authenticate(&state, &headers).await?;
+    let libraries = libraries(&state, &identity, None).await?;
+    Ok(Json(page.apply(libraries, |library| library.id)?))
+}
+
+pub(crate) async fn library(
+    state: &AppState,
+    identity: &crate::auth::Identity,
+    id: Uuid,
+) -> ApiResult<Json<crate::api::models::Library>> {
+    libraries(state, identity, Some(id))
+        .await?
+        .into_iter()
+        .next()
+        .map(Json)
+        .ok_or(ApiError(StatusCode::NOT_FOUND, "unavailable"))
+}
+
+async fn libraries(
+    state: &AppState,
+    identity: &crate::auth::Identity,
+    only: Option<Uuid>,
+) -> ApiResult<Vec<crate::api::models::Library>> {
     let sql = format!(
-        "SELECT l.id,l.name,l.protected,l.balanced,l.available,l.scanned_at,(SELECT count(*) FROM items i WHERE i.library_id=l.id) AS count,l.parent_id FROM libraries l WHERE {ACCESS} ORDER BY l.name,l.id"
+        "SELECT l.id,l.name,l.protected,l.balanced,l.available,l.scanned_at,(SELECT count(*) FROM items i WHERE i.library_id=l.id) AS count,l.parent_id FROM libraries l WHERE {ACCESS} AND ($4::uuid IS NULL OR l.id=$4) ORDER BY l.name,l.id"
     );
     let rows: Vec<Row> = sqlx::query_as(sqlx::AssertSqlSafe(sql.as_str()))
         .bind(identity.age_limit)
         .bind(identity.profile_id)
         .bind(identity.unlocked)
+        .bind(only)
         .fetch_all(&state.db)
         .await?;
     let ids: Vec<Uuid> = rows.iter().map(|row| row.id).collect();
@@ -75,7 +110,7 @@ pub async fn list(
                 listed.push(json!({
                     "id": folder.id,
                     "kind": folder.kind,
-                    "section": folder.section,
+                    "section": folder.section(),
                     "root": folder.root,
                     "path": folder.path,
                     "available": folder.available,
@@ -97,7 +132,7 @@ pub async fn list(
             "parent_id": row.parent_id,
         }));
     }
-    crate::api::response(Value::Array(libraries))
+    crate::api::response(Value::Array(libraries)).map(|Json(libraries)| libraries)
 }
 
 pub(crate) fn valid_name(name: &str) -> bool {
@@ -105,8 +140,10 @@ pub(crate) fn valid_name(name: &str) -> bool {
 }
 
 #[derive(Deserialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 #[serde(deny_unknown_fields)]
 pub struct LibraryUpdate {
+    #[schema(max_length = 120)]
     name: Option<String>,
     balanced: Option<bool>,
 }
@@ -128,13 +165,24 @@ async fn editable(
     }
 }
 
-#[utoipa::path(patch, path = "/api/v1/libraries/{id}", operation_id = "catalog_update_library", tag = "catalog", request_body = LibraryUpdate, params(("id" = Uuid, Path)), responses((status = 204), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [], "csrf" = [])))]
+#[utoipa::path(
+    patch,
+    path = "/libraries/{id}",
+    operation_id = "update_library",
+    tag = "libraries",
+    summary = "Change a library",
+    description = "Renames a library or changes whether it is protected or balanced across disks. Administrators with approved settings access only.",
+    params(("id" = Uuid, Path)),
+    request_body = LibraryUpdate,
+    responses((status = 200, description = "OK", body = crate::api::models::Library)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "server", "synonyms": ["rename library", "protect library"]})))
+)]
 pub async fn update(
     State(state): State<AppState>,
     headers: HeaderMap,
     Path(id): Path<Uuid>,
     Json(input): Json<LibraryUpdate>,
-) -> ApiResult<StatusCode> {
+) -> ApiResult<Json<crate::api::models::Library>> {
     let identity = auth::authenticate(&state, &headers).await?;
     identity.require_settings()?;
     if input.name.as_deref().is_some_and(|name| !valid_name(name)) {
@@ -164,10 +212,20 @@ pub async fn update(
         .execute(&mut *tx)
         .await?;
     tx.commit().await?;
-    Ok(StatusCode::NO_CONTENT)
+    library(&state, &identity, id).await
 }
 
-#[utoipa::path(delete, path = "/api/v1/libraries/{id}/folders/{folder_id}", operation_id = "catalog_remove_library_folder", tag = "catalog", params(("id" = Uuid, Path), ("folder_id" = Uuid, Path)), responses((status = 204), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [], "csrf" = [])))]
+#[utoipa::path(
+    delete,
+    path = "/libraries/{id}/folders/{folderId}",
+    operation_id = "delete_library_folder",
+    tag = "libraries",
+    summary = "Remove a folder from a library",
+    description = "Stops including a folder in a library. The files on disk stay. Administrators with approved settings access only.",
+    params(("id" = Uuid, Path), ("folderId" = Uuid, Path)),
+    responses((status = 204, description = "No Content")),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "server", "synonyms": ["remove path", "remove root"], "confirm": true})))
+)]
 pub async fn remove_folder(
     State(state): State<AppState>,
     headers: HeaderMap,

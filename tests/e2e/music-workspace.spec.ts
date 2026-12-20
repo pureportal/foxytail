@@ -95,9 +95,9 @@ test("a long selected playlist name fits the mobile track destination", async ({
   await enterCredentials(page);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
-  const identity = await (await page.request.get("/api/v1/auth/me")).json();
+  const identity = await (await page.request.get("/api/v1/me")).json();
   const name = "P".repeat(120);
-  const response = await page.request.post("/api/v1/music/playlists", {
+  const response = await page.request.post("/api/v1/playlists", {
     headers: { "X-CSRF-Token": identity.csrf },
     data: { name, definition: { kind: "manual", items: [] } },
   });
@@ -124,10 +124,10 @@ test("a long selected playlist name fits the mobile track destination", async ({
       await expect(page.getByRole("heading", { name, exact: true })).toBeVisible();
     });
   } finally {
-    const current = await (await page.request.get(`/api/v1/music/playlists/${id}`)).json();
+    const current = await (await page.request.get(`/api/v1/playlists/${id}`)).json();
     expect(
       (
-        await page.request.delete(`/api/v1/music/playlists/${id}?revision=${current.revision}`, {
+        await page.request.delete(`/api/v1/playlists/${id}?revision=${current.revision}`, {
           headers: { "X-CSRF-Token": identity.csrf },
         })
       ).status(),

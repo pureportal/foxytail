@@ -39,20 +39,18 @@ export function StorageStatus({ balance, running }: { balance: StorageBalance; r
     );
   }
   const outcome = runOutcome(balance.run);
-  if (!outcome && !balance.next_run_at) return null;
+  if (!outcome && !balance.nextRunAt) return null;
   return (
     <div className="storage-status" role="status">
-      {outcome && balance.run?.finished_at && (
+      {outcome && balance.run?.finishedAt && (
         <p>
           <strong>{outcome}</strong>
           <span className="muted">
-            {[totals, balanceRunTime(balance.run.finished_at)].filter(Boolean).join(" · ")}
+            {[totals, balanceRunTime(balance.run.finishedAt)].filter(Boolean).join(" · ")}
           </span>
         </p>
       )}
-      {balance.next_run_at && (
-        <p className="muted">Next run {balanceRunTime(balance.next_run_at)}</p>
-      )}
+      {balance.nextRunAt && <p className="muted">Next run {balanceRunTime(balance.nextRunAt)}</p>}
     </div>
   );
 }

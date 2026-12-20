@@ -13,7 +13,13 @@ use serde_json::Value;
 use std::collections::HashMap;
 use uuid::Uuid;
 
+#[derive(Serialize, utoipa::ToSchema)]
+pub struct ItemTracks {
+    pub files: Vec<FileTracks>,
+}
+
 #[derive(Clone, Serialize, Deserialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct Track {
     pub index: u32,
     pub kind: String,
@@ -37,6 +43,7 @@ pub struct Track {
 }
 
 #[derive(Serialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct FileTracks {
     pub file_id: Uuid,
     pub fingerprint: String,
@@ -49,6 +56,7 @@ pub struct FileTracks {
 }
 
 #[derive(Serialize, Deserialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct SidecarSubtitle {
     pub id: Uuid,
     pub codec: String,
@@ -244,12 +252,22 @@ pub(crate) async fn sidecars(
     Ok(sidecars)
 }
 
-#[utoipa::path(get, path = "/api/v1/items/{id}/tracks", operation_id = "item_tracks", tag = "playback", params(("id" = Uuid, Path)), responses((status = 200, body = Vec<FileTracks>), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [])))]
+#[utoipa::path(
+    get,
+    path = "/items/{id}/tracks",
+    operation_id = "get_item_tracks",
+    tag = "playback",
+    summary = "List audio and subtitle tracks",
+    description = "Lists the audio and subtitle tracks of each file of a library item, with languages and formats.",
+    params(("id" = Uuid, Path)),
+    responses((status = 200, description = "OK", body = crate::playback::tracks::ItemTracks)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "playback", "synonyms": ["languages", "subtitles", "audio", "dub"]})))
+)]
 pub async fn list(
     State(state): State<AppState>,
     headers: HeaderMap,
     Path(id): Path<Uuid>,
-) -> ApiResult<Json<Vec<FileTracks>>> {
+) -> ApiResult<Json<ItemTracks>> {
     let identity = auth::authenticate(&state, &headers).await?;
     catalog::authorize_item(&state, &identity, id).await?;
     let files: Vec<(Uuid,String, Value)> = sqlx::query_as(
@@ -260,8 +278,8 @@ pub async fn list(
     .await?;
     let ids: Vec<_> = files.iter().map(|(id, _, _)| *id).collect();
     let mut sidecars = sidecars(&state, &ids).await?;
-    Ok(Json(
-        files
+    Ok(Json(ItemTracks {
+        files: files
             .into_iter()
             .map(|(file_id, fingerprint, probe)| {
                 let (chapters, chapter_error) = match crate::media::chapters::inspect(&probe) {
@@ -286,7 +304,7 @@ pub async fn list(
                 }
             })
             .collect(),
-    ))
+    }))
 }
 
 #[cfg(test)]

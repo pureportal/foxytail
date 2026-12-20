@@ -24,14 +24,14 @@ class VideoTracksTest {
             .put("codec", if (kind == "audio") "eac3" else "subrip")
             .put("channels", if (kind == "audio") 6 else 0)
             .put("commentary", kind == "audio")
-            .put("hearing_impaired", kind == "subtitle")
-            .put("visual_impaired", false)
+            .put("hearingImpaired", kind == "subtitle")
+            .put("visualImpaired", false)
             .put("forced", false)
             .put("selectable", selectable)
 
     private fun tracks() =
         JSONObject()
-            .put("file_id", file)
+            .put("fileId", file)
             .put("fingerprint", "a".repeat(64))
             .put("chapters", JSONArray())
             .put(
@@ -97,7 +97,7 @@ class VideoTracksTest {
                 .put("codec", codec)
                 .put("width", width)
                 .put("height", height)
-                .put("dolby_vision", dolbyVision)
+                .put("dolbyVision", dolbyVision)
                 .put("selectable", true)
         val model =
             VideoTracks(
@@ -138,7 +138,7 @@ class VideoTracksTest {
         }
         val original = VideoSelection(file, 5, video = 0, sidecar = caption, offsetMillis = -1250)
         assertEquals(original, VideoSelection.fromPlan(file, original.json()))
-        assertTrue(VideoSelection(file).json().isNull("subtitle_file_id"))
+        assertTrue(VideoSelection(file).json().isNull("subtitleFileId"))
     }
 
     @Test
@@ -161,7 +161,7 @@ class VideoTracksTest {
         val value = tracks()
         value.getJSONArray("sidecars").getJSONObject(0).put("selectable", "true")
         assertThrows(IllegalArgumentException::class.java) { VideoTracks(value) }
-        val plan = VideoSelection(file, subtitle = 8).json().put("subtitle_offset_ms", 1250.5)
+        val plan = VideoSelection(file, subtitle = 8).json().put("subtitleOffsetMs", 1250.5)
         assertThrows(IllegalArgumentException::class.java) { VideoSelection.fromPlan(file, plan) }
     }
 }

@@ -33,7 +33,7 @@ test("movie paging, search and favorites reach actual media and keep multilingua
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   expect((await signedIn).status()).toBe(200);
   await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
-  const identity = await (await page.request.get("/api/v1/auth/me")).json();
+  const identity = await (await page.request.get("/api/v1/me")).json();
   const created = await page.request.post("/api/v1/libraries", {
     headers: { "X-CSRF-Token": identity.csrf },
     data: { name: "Paged movies", roots: [{ folder: root }] },
@@ -103,7 +103,7 @@ test("movie paging, search and favorites reach actual media and keep multilingua
     await expect(posters).toHaveCount(0);
     await expect(page.getByRole("alert")).toHaveCount(0);
     const favorite = await (
-      await page.request.get(`/api/v1/items?library_id=${library.id}&favorites=true`)
+      await page.request.get(`/api/v1/items?libraryId=${library.id}&favorites=true`)
     ).json();
     const selected = favorite.items[0];
     expect(selected.title).toBe(title);
@@ -112,13 +112,13 @@ test("movie paging, search and favorites reach actual media and keep multilingua
       data: {
         title: selected.title,
         metadata: { ...selected.metadata, aliases: ["Étoile Astrale", "星界旅行"] },
-        locked_fields: [],
+        lockedFields: [],
       },
     });
     expect(edited.status()).toBe(204);
     for (const query of ["astrale ÉTOILE", "星界"]) {
       const result = await page.request.get(
-        `/api/v1/items?library_id=${library.id}&query=${encodeURIComponent(query)}`,
+        `/api/v1/items?libraryId=${library.id}&query=${encodeURIComponent(query)}`,
       );
       expect(result.status()).toBe(200);
       expect((await result.json()).items.map((item: { id: string }) => item.id)).toEqual([
@@ -126,7 +126,7 @@ test("movie paging, search and favorites reach actual media and keep multilingua
       ]);
     }
     const literal = await page.request.get(
-      `/api/v1/items?library_id=${library.id}&query=${encodeURIComponent("%")}`,
+      `/api/v1/items?libraryId=${library.id}&query=${encodeURIComponent("%")}`,
     );
     expect((await literal.json()).items).toEqual([]);
   } finally {

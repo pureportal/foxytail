@@ -4,6 +4,7 @@ use std::time::Duration;
 const CPU_SAMPLE: Duration = Duration::from_millis(250);
 
 #[derive(Serialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct ServerLoad {
     pub cpu: Option<f64>,
     pub cores: u32,

@@ -90,7 +90,7 @@ export function DownloaderStatus({
         </View>
         {vpn && (
           <StatusChip>
-            {settings.public_address ? `${vpn} · ${settings.public_address}` : vpn}
+            {settings.publicAddress ? `${vpn} · ${settings.publicAddress}` : vpn}
           </StatusChip>
         )}
         {speed && <StatusChip>{`↓ ${speed}`}</StatusChip>}

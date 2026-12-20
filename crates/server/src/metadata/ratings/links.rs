@@ -14,6 +14,7 @@ use serde_json::json;
 use uuid::Uuid;
 
 #[derive(Serialize, Deserialize, utoipa::ToSchema, sqlx::FromRow)]
+#[schema(rename_all = "camelCase")]
 pub struct MovieMetadataLinks {
     pub tmdb_id: Option<String>,
     pub imdb_id: Option<String>,
@@ -21,13 +22,26 @@ pub struct MovieMetadataLinks {
 }
 
 #[derive(Deserialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 #[serde(deny_unknown_fields)]
 pub struct MovieMetadataLinkInput {
+    #[schema(max_length = 20)]
     pub tmdb_id: Option<String>,
+    #[schema(max_length = 20)]
     pub imdb_id: Option<String>,
 }
 
-#[utoipa::path(get,path="/api/v1/movies/{id}/metadata-links",operation_id="movie_metadata_links",tag="metadata",params(("id"=Uuid,Path)),responses((status=200,body=MovieMetadataLinks),(status="default",body=crate::api::models::Error)),security(("bearer"=[]),("cookie"=[])))]
+#[utoipa::path(
+    get,
+    path = "/movies/{id}/metadata-links",
+    operation_id = "get_movie_metadata_links",
+    tag = "metadata",
+    summary = "Get a movie's rating links",
+    description = "Returns the IMDb, Rotten Tomatoes and other entries a movie's ratings come from.",
+    params(("id"=Uuid,Path)),
+    responses((status = 200, description = "OK", body = MovieMetadataLinks)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "library"})))
+)]
 pub async fn inspect(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -71,13 +85,24 @@ async fn lock(tx: &mut sqlx::Transaction<'_, sqlx::Postgres>, id: Uuid) -> ApiRe
         .bind(id).fetch_one(&mut **tx).await?)
 }
 
-#[utoipa::path(put,path="/api/v1/movies/{id}/metadata-links",operation_id="movie_metadata_link",tag="metadata",params(("id"=Uuid,Path)),request_body=MovieMetadataLinkInput,responses((status=204),(status="default",body=crate::api::models::Error)),security(("bearer"=[]),("cookie"=[],"csrf"=[])))]
+#[utoipa::path(
+    put,
+    path = "/movies/{id}/metadata-links",
+    operation_id = "update_movie_metadata_links",
+    tag = "metadata",
+    summary = "Set a movie's rating links",
+    description = "Sets which IMDb, Rotten Tomatoes and other entries a movie's ratings come from.",
+    params(("id"=Uuid,Path)),
+    request_body=MovieMetadataLinkInput,
+    responses((status = 200, description = "OK", body = MovieMetadataLinks)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "library"})))
+)]
 pub async fn update(
     State(state): State<AppState>,
     headers: HeaderMap,
     Path(id): Path<Uuid>,
     Json(input): Json<MovieMetadataLinkInput>,
-) -> ApiResult<StatusCode> {
+) -> ApiResult<Json<MovieMetadataLinks>> {
     let identity = auth::authenticate(&state, &headers).await?;
     identity.require_admin()?;
     crate::movies::catalog::authorize(&state, &identity, id).await?;
@@ -106,10 +131,20 @@ pub async fn update(
     matching::restore_movie_links(&mut tx, id).await?;
     queue(&mut tx, id, library).await?;
     tx.commit().await?;
-    Ok(StatusCode::NO_CONTENT)
+    inspect(State(state), headers, Path(id)).await
 }
 
-#[utoipa::path(delete,path="/api/v1/movies/{id}/metadata-links",operation_id="movie_metadata_automatic",tag="metadata",params(("id"=Uuid,Path)),responses((status=204),(status="default",body=crate::api::models::Error)),security(("bearer"=[]),("cookie"=[],"csrf"=[])))]
+#[utoipa::path(
+    delete,
+    path = "/movies/{id}/metadata-links",
+    operation_id = "reset_movie_metadata_links",
+    tag = "metadata",
+    summary = "Find a movie's rating links automatically",
+    description = "Drops manually set rating links of a movie so the server finds them again.",
+    params(("id"=Uuid,Path)),
+    responses((status = 204, description = "No Content")),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "library"})))
+)]
 pub async fn automatic(
     State(state): State<AppState>,
     headers: HeaderMap,

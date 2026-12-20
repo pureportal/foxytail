@@ -44,7 +44,6 @@ async fn library_path(state: &AppState, source: &Source) -> ApiResult<std::path:
         .map_err(|_| ApiError(StatusCode::NOT_FOUND, "unavailable"))
 }
 
-#[utoipa::path(method(get, head), path = "/api/v1/offline/downloads/{id}/media", operation_id = "offline_media", tag = "offline", params(("id" = Uuid, Path), ("ticket" = String, Query), ("Range" = Option<String>, Header), ("If-Range" = Option<String>, Header), ("If-None-Match" = Option<String>, Header)), responses((status = 200, body = String, content_type = "application/octet-stream"), (status = 206, body = String, content_type = "application/octet-stream"), (status = 304), (status = 416), (status = "default", body = crate::api::models::Error)), security(("ticket" = [])))]
 pub async fn media(
     State(state): State<AppState>,
     AxumPath(id): AxumPath<Uuid>,
@@ -67,7 +66,6 @@ pub async fn media(
     .await
 }
 
-#[utoipa::path(method(get, head), path = "/api/v1/offline/downloads/{id}/hls/{asset}", operation_id = "offline_hls", tag = "offline", params(("id" = Uuid, Path), ("asset" = String, Path), ("ticket" = String, Query), ("Range" = Option<String>, Header), ("If-Range" = Option<String>, Header), ("If-None-Match" = Option<String>, Header)), responses((status = 200, body = String, content_type = "application/octet-stream"), (status = 206, body = String, content_type = "application/octet-stream"), (status = 304), (status = 416), (status = 503), (status = "default", body = crate::api::models::Error)), security(("ticket" = [])))]
 pub async fn hls(
     State(state): State<AppState>,
     AxumPath((id, asset)): AxumPath<(Uuid, String)>,
@@ -109,7 +107,6 @@ pub async fn hls(
     .await
 }
 
-#[utoipa::path(get, path = "/api/v1/offline/downloads/{id}/subtitles/{subtitle}", operation_id = "offline_subtitle", tag = "offline", params(("id" = Uuid, Path), ("subtitle" = Uuid, Path), ("ticket" = String, Query)), responses((status = 200, body = String, content_type = "text/plain"), (status = "default", body = crate::api::models::Error)), security(("ticket" = [])))]
 pub async fn subtitle(
     State(state): State<AppState>,
     AxumPath((id, subtitle)): AxumPath<(Uuid, Uuid)>,
@@ -147,7 +144,6 @@ pub async fn subtitle(
         .into_response())
 }
 
-#[utoipa::path(get, path = "/api/v1/offline/downloads/{id}/artwork", operation_id = "offline_artwork", tag = "offline", params(("id" = Uuid, Path), ("ticket" = String, Query)), responses((status = 200, body = String, content_type = "image/jpeg"), (status = "default", body = crate::api::models::Error)), security(("ticket" = [])))]
 pub async fn artwork(
     State(state): State<AppState>,
     AxumPath(id): AxumPath<Uuid>,

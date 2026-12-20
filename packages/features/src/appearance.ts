@@ -1,8 +1,8 @@
 import { parseTheme, serializeTheme, type Theme } from "@foxytail/design";
-import { profile_appearance, profile_appearance_update, type Api } from "@foxytail/sdk";
+import { get_appearance, update_appearance, type Api } from "@foxytail/sdk";
 
 export async function loadAppearance(api: Api): Promise<Theme | null> {
-  const { theme } = await profile_appearance(api);
+  const { theme } = await get_appearance(api);
   return theme ? parseTheme(JSON.stringify(theme)) : null;
 }
 
@@ -15,7 +15,7 @@ export function appearanceSaver(api: Api, onError: (error: unknown) => void, del
     const theme = pending;
     pending = null;
     if (!theme) return Promise.resolve();
-    return profile_appearance_update(api, {
+    return update_appearance(api, {
       theme: JSON.parse(serializeTheme(theme)) as Record<string, never>,
     }).catch(onError);
   };

@@ -1,11 +1,12 @@
 import type { Upload, UploadTarget } from "@foxytail/contracts";
 import {
+  allPages,
   ApiError,
-  uploads_cancel,
-  uploads_create,
-  uploads_episode,
-  uploads_inspect,
-  uploads_list,
+  cancel_upload,
+  create_upload,
+  set_upload_episode,
+  get_upload,
+  list_uploads,
   type Api,
   type DocumentRange,
 } from "@foxytail/sdk";
@@ -141,16 +142,16 @@ export class UploadQueue {
       size: upload.size,
       received: upload.received,
       state: attached && upload.state === "receiving" ? "waiting" : serverState(upload),
-      error: upload.error_code ?? null,
+      error: upload.errorCode ?? null,
       title,
-      itemId: upload.item_id ?? null,
+      itemId: upload.itemId ?? null,
       rate: 0,
       attached,
     };
   }
 
   async sync() {
-    const uploads = await uploads_list(this.api);
+    const uploads = await allPages((query) => list_uploads(this.api, query));
     const known = new Map(this.entries.map((entry) => [entry.id, entry]));
     this.entries = uploads
       .filter((upload) => upload.state !== "cancelled")
@@ -168,7 +169,7 @@ export class UploadQueue {
   }
 
   async add(file: UploadFile, target: UploadTarget, title: string) {
-    const upload = await uploads_create(this.api, { name: file.name, size: file.size, target });
+    const upload = await create_upload(this.api, { name: file.name, size: file.size, target });
     this.files.set(upload.id, file);
     this.titles.set(upload.id, title);
     this.entries = [this.entry(upload, title, true), ...this.entries];
@@ -195,7 +196,7 @@ export class UploadQueue {
 
   async cancel(id: string) {
     this.aborts.get(id)?.abort();
-    await uploads_cancel(this.api, { id });
+    await cancel_upload(this.api, { id });
     this.files.delete(id);
     this.entries = this.entries.filter((entry) => entry.id !== id);
     this.remember();
@@ -208,7 +209,7 @@ export class UploadQueue {
   }
 
   async answer(id: string, season: number, episode: number) {
-    const upload = await uploads_episode(this.api, { id }, { season, episode });
+    const upload = await set_upload_episode(this.api, { id }, { season, episode });
     this.update(id, { state: serverState(upload), error: null });
     this.watch();
   }
@@ -233,13 +234,13 @@ export class UploadQueue {
     const file = this.files.get(id)!;
     const abort = new AbortController();
     this.aborts.set(id, abort);
-    let upload = await uploads_inspect(this.api, { id });
+    let upload = await get_upload(this.api, { id });
     let offset = upload.received;
     let failures = 0;
     this.update(id, { state: "sending", received: offset });
     while (offset < file.size && !abort.signal.aborted) {
       const started = Date.now();
-      const end = Math.min(file.size, offset + upload.chunk_bytes);
+      const end = Math.min(file.size, offset + upload.chunkBytes);
       try {
         upload = await this.api.sendBytes<Upload>(
           `/api/v1/uploads/${encodeURIComponent(id)}/content?offset=${offset}`,
@@ -259,7 +260,7 @@ export class UploadQueue {
       } catch (error) {
         if (abort.signal.aborted) return;
         if (error instanceof ApiError && error.code === "upload_offset_mismatch") {
-          upload = await uploads_inspect(this.api, { id });
+          upload = await get_upload(this.api, { id });
           offset = upload.received;
           continue;
         }
@@ -294,12 +295,12 @@ export class UploadQueue {
           if (!open.length) return;
           await wait(POLL_MS);
           for (const entry of open) {
-            const upload = await uploads_inspect(this.api, { id: entry.id }).catch(() => null);
+            const upload = await get_upload(this.api, { id: entry.id }).catch(() => null);
             if (!upload) continue;
             this.update(entry.id, {
               state: serverState(upload),
-              error: upload.error_code ?? null,
-              itemId: upload.item_id ?? null,
+              error: upload.errorCode ?? null,
+              itemId: upload.itemId ?? null,
             });
           }
         }

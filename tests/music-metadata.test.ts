@@ -9,11 +9,11 @@ function record(): MusicEntityMetadata {
     id: "release",
     kind: "release",
     revision: 4,
-    source_fields: {
+    sourceFields: {
       title: "Source album",
       edition: "First",
       label: "Source label",
-      catalog_number: null,
+      catalogNumber: null,
       year: 2026,
     },
     overrides: { label: "Edited label" },
@@ -21,7 +21,7 @@ function record(): MusicEntityMetadata {
       title: "Source album",
       edition: "First",
       label: "Edited label",
-      catalog_number: null,
+      catalogNumber: null,
       year: 2026,
     },
   };
@@ -72,7 +72,7 @@ test("music validation handles UTF-8 limits on native engines without TextEncode
 test("failed saves preserve music drafts and revision conflicts require explicit reload", async () => {
   let failure: Error | null = new Error("Network disconnected");
   const { model } = fixture(async (_path, options) => {
-    if (options.method === "PUT" && failure) throw failure;
+    if (options.method === "PATCH" && failure) throw failure;
     return record();
   });
   await model.load();
@@ -123,13 +123,13 @@ test("history pages stay bounded and restoration binds the current entity revisi
     revision: 4,
     previous: record(),
     next: record(),
-    changed_at: "2026-10-20T00:00:00Z",
+    changedAt: "2026-10-20T00:00:00Z",
   };
   const { model, calls } = fixture(async (path) =>
-    path.endsWith("/history")
-      ? { items: [entry], next_cursor: 8 }
-      : path.includes("?cursor=")
-        ? { items: [{ ...entry, id: 7 }], next_cursor: null }
+    path.endsWith("/metadata-history?kind=release")
+      ? { items: [entry], nextCursor: 8 }
+      : path.includes("&cursor=")
+        ? { items: [{ ...entry, id: 7 }], nextCursor: null }
         : record(),
   );
   await model.load();
@@ -142,8 +142,8 @@ test("history pages stay bounded and restoration binds the current entity revisi
   await model.restore(8);
   assert.equal(calls.length, 3);
   await model.restore(7);
-  assert.match(calls.at(-1)!.path, /release\/release\/history\/7\/restore$/);
-  assert.deepEqual(calls.at(-1)?.body, { revision: 4 });
+  assert.match(calls.at(-1)!.path, /music-entities\/release\/restore-metadata\?kind=release$/);
+  assert.deepEqual(calls.at(-1)?.body, { historyId: 7, revision: 4 });
 });
 
 test("undo cannot discard an unsaved music draft", async () => {
@@ -152,10 +152,12 @@ test("undo cannot discard an unsaved music draft", async () => {
     revision: 4,
     previous: record(),
     next: record(),
-    changed_at: "2026-10-20T00:00:00Z",
+    changedAt: "2026-10-20T00:00:00Z",
   };
   const { model, calls } = fixture(async (path) =>
-    path.endsWith("/history") ? { items: [entry], next_cursor: null } : record(),
+    path.endsWith("/metadata-history?kind=release")
+      ? { items: [entry], nextCursor: null }
+      : record(),
   );
   await model.load();
   await model.history();

@@ -296,7 +296,7 @@ try {
       ).rows.filter((session) => !existingDevices.has(session.id));
       assert.equal(paired.length, 1);
       assert.equal(paired[0].administration, true);
-      await api("/api/v1/protected/unlock", "POST", { pin });
+      await api("/api/v1/protected-libraries/unlock", "POST", { pin });
       const privateTitle = `Native private upload ${flavor}`;
       const sensitive = await api("/api/v1/requests", "POST", {
         title: privateTitle,

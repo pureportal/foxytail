@@ -54,9 +54,9 @@ export function PlayerStats({
   onClose: () => void;
 }) {
   const plan = session.plan;
-  const video = source?.tracks.find((track) => track.index === plan.video_track);
-  const audio = source?.tracks.find((track) => track.index === plan.audio_track);
-  const hdr = ["smpte2084", "arib-std-b67"].includes(video?.color_transfer ?? "");
+  const video = source?.tracks.find((track) => track.index === plan.videoTrack);
+  const audio = source?.tracks.find((track) => track.index === plan.audioTrack);
+  const hdr = ["smpte2084", "arib-std-b67"].includes(video?.colorTransfer ?? "");
   return (
     <section className="player-stats" aria-label="Stream info">
       <header>
@@ -76,13 +76,13 @@ export function PlayerStats({
         </dd>
         <dt>Playing</dt>
         <dd>
-          {measurements.width} × {measurements.height} · {plan.video_codec}
+          {measurements.width} × {measurements.height} · {plan.videoCodec}
         </dd>
         <dt>Frame rate</dt>
-        <dd>{video?.frame_rate?.toFixed(3) ?? "—"} fps</dd>
+        <dd>{video?.frameRate?.toFixed(3) ?? "—"} fps</dd>
         <dt>Audio</dt>
         <dd>
-          {languageName(audio?.language) || "Undetermined"} · {audio?.codec} → {plan.audio_codec}
+          {languageName(audio?.language) || "Undetermined"} · {audio?.codec} → {plan.audioCodec}
           {audio?.channels ? ` · ${audio.channels} ch` : ""}
         </dd>
         <dt>Source bitrate</dt>
@@ -100,11 +100,11 @@ export function PlayerStats({
           {measurements.dropped} / {measurements.frames}
         </dd>
         <dt>Session</dt>
-        <dd>{session.session_id}</dd>
-        {plan.reason_codes.length > 0 && (
+        <dd>{session.sessionId}</dd>
+        {plan.reasonCodes.length > 0 && (
           <>
             <dt>Converted for</dt>
-            <dd>{plan.reason_codes.map((code) => reasons[code] ?? code).join(", ")}</dd>
+            <dd>{plan.reasonCodes.map((code) => reasons[code] ?? code).join(", ")}</dd>
           </>
         )}
       </dl>

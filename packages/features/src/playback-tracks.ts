@@ -83,9 +83,9 @@ function resolutionName(track: Track): string {
 }
 
 function hdrName(track: Track): string {
-  if (track.dolby_vision) return "Dolby Vision";
-  if (track.color_transfer === "smpte2084") return "HDR10";
-  if (track.color_transfer === "arib-std-b67") return "HLG";
+  if (track.dolbyVision) return "Dolby Vision";
+  if (track.colorTransfer === "smpte2084") return "HDR10";
+  if (track.colorTransfer === "arib-std-b67") return "HLG";
   return "";
 }
 
@@ -130,7 +130,7 @@ export function audioTrackLabel(track: Track, position: number): TrackLabel {
     detail: detailOf([
       language && track.title,
       track.commentary && "Commentary",
-      track.visual_impaired && "Audio description",
+      track.visualImpaired && "Audio description",
       channelLayout(track.channels),
       codecName(track.codec),
     ]),
@@ -145,7 +145,7 @@ export function subtitleTrackLabel(track: Track, position: number): TrackLabel {
     detail: detailOf([
       language && track.title,
       track.forced && "Forced",
-      track.hearing_impaired && "SDH",
+      track.hearingImpaired && "SDH",
       codecName(track.codec),
     ]),
   };
@@ -158,7 +158,7 @@ export function sidecarLabel(track: SidecarSubtitle): TrackLabel {
     detail: detailOf([
       language && track.title,
       track.forced && "Forced",
-      track.hearing_impaired && "SDH",
+      track.hearingImpaired && "SDH",
     ]),
   };
 }
@@ -171,7 +171,7 @@ export function videoTrackLabel(track: Track, position: number): TrackLabel {
       track.title && resolution,
       codecName(track.codec),
       hdrName(track),
-      track.frame_rate ? `${Number(track.frame_rate.toFixed(3))} fps` : "",
+      track.frameRate ? `${Number(track.frameRate.toFixed(3))} fps` : "",
     ]),
   };
 }
@@ -191,9 +191,9 @@ export function versionLabel(file: FileTracks): string {
 export type QualityOption = {
   height: number;
   label: string;
-  max_width: number;
-  max_height: number;
-  max_bitrate: number;
+  maxWidth: number;
+  maxHeight: number;
+  maxBitrate: number;
 };
 
 const qualitySteps = [
@@ -212,9 +212,9 @@ export function qualityOptions(video: Track | undefined): QualityOption[] {
     .map((step) => ({
       height: step.height,
       label: `${step.height}p`,
-      max_width: step.width,
-      max_height: step.height,
-      max_bitrate: step.bitrate,
+      maxWidth: step.width,
+      maxHeight: step.height,
+      maxBitrate: step.bitrate,
     }));
 }
 
@@ -264,14 +264,14 @@ export function parseTimestamp(value: string): number | null {
 export function episodeLabel(episode: {
   season?: number | null;
   number?: number | null;
-  absolute_number?: number | null;
+  absoluteNumber?: number | null;
   title?: string | null;
 }): string {
   const code =
     episode.season != null && episode.number != null
       ? `S${String(episode.season).padStart(2, "0")}E${String(episode.number).padStart(2, "0")}`
-      : episode.number != null || episode.absolute_number != null
-        ? `Episode ${episode.number ?? episode.absolute_number}`
+      : episode.number != null || episode.absoluteNumber != null
+        ? `Episode ${episode.number ?? episode.absoluteNumber}`
         : "";
   return detailOf([code, episode.title]);
 }

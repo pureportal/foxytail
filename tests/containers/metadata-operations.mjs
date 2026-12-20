@@ -34,7 +34,7 @@ export async function verifyMetadataOperations({ api, request, db, schema, until
   const ready = async (id) => {
     let operation;
     await until(async () => {
-      operation = await api(`/api/v1/provider-operations/${id}`);
+      operation = await api(`/api/v1/jobs/${id}`);
       assert(
         !["failed", "cancelled"].includes(operation.state),
         `Metadata operation failed: ${operation.error_code ?? operation.state}`,
@@ -44,26 +44,29 @@ export async function verifyMetadataOperations({ api, request, db, schema, until
     assert.equal(operation.id, id);
     return operation.result;
   };
-  const fetched = await start(`/api/v1/integrations/${integration.id}/metadata`, reference);
+  const fetched = await start(`/api/v1/integrations/${integration.id}/fetch-metadata`, reference);
   const preview = await ready(fetched);
   assert.equal(preview.type, "metadata");
   assert.deepEqual(preview.patch.reference, reference);
   assert.equal(preview.patch.fields.overview, "Worker metadata");
-  assert.equal((await request(`/api/v1/integrations/${integration.id}/metadata`)).status, 405);
+  assert.equal(
+    (await request(`/api/v1/integrations/${integration.id}/fetch-metadata`)).status,
+    405,
+  );
   const scope = `foxytail:${schema}:Background`;
   await db.query("SELECT pg_advisory_lock(hashtextextended($1,0))", [scope]);
   try {
-    const cancelled = await start(`/api/v1/items/${item}/metadata/refresh`, {
+    const cancelled = await start(`/api/v1/items/${item}/refresh-metadata`, {
       integration_id: integration.id,
       reference,
     });
-    assert.equal((await api(`/api/v1/provider-operations/${cancelled}`)).state, "queued");
-    assert.equal((await request(`/api/v1/provider-operations/${cancelled}`, "DELETE")).status, 204);
-    assert.equal((await api(`/api/v1/provider-operations/${cancelled}`)).state, "cancelled");
+    assert.equal((await api(`/api/v1/jobs/${cancelled}`)).state, "queued");
+    assert.equal((await request(`/api/v1/jobs/${cancelled}`, "DELETE")).status, 204);
+    assert.equal((await api(`/api/v1/jobs/${cancelled}`)).state, "cancelled");
   } finally {
     await db.query("SELECT pg_advisory_unlock(hashtextextended($1,0))", [scope]);
   }
-  const refreshed = await start(`/api/v1/items/${item}/metadata/refresh`, {
+  const refreshed = await start(`/api/v1/items/${item}/refresh-metadata`, {
     integration_id: integration.id,
     reference,
   });
@@ -85,7 +88,7 @@ export async function verifyMetadataOperations({ api, request, db, schema, until
       secret: "",
       options: { cache_ttl_seconds: 0 },
     });
-    const id = await start(`/api/v1/integrations/${live.id}/metadata`, {
+    const id = await start(`/api/v1/integrations/${live.id}/fetch-metadata`, {
       entity: "media",
       id: "1",
       locale: "en",
@@ -113,7 +116,7 @@ export async function verifyMetadataOperations({ api, request, db, schema, until
       await db.query("BEGIN");
       await db.query(`LOCK TABLE "${schema}".provider_cache IN SHARE MODE`);
       held = true;
-      stale = await start(`/api/v1/integrations/${live.id}/metadata`, {
+      stale = await start(`/api/v1/integrations/${live.id}/fetch-metadata`, {
         entity: "media",
         id: "1",
         locale: "en",
@@ -136,7 +139,7 @@ export async function verifyMetadataOperations({ api, request, db, schema, until
     }
     let rejected;
     await until(async () => {
-      rejected = await api(`/api/v1/provider-operations/${stale}`);
+      rejected = await api(`/api/v1/jobs/${stale}`);
       return rejected.state === "failed";
     });
     assert.equal(rejected.error_code, "provider_configuration_changed");
@@ -146,7 +149,7 @@ export async function verifyMetadataOperations({ api, request, db, schema, until
       [live.id],
     );
     assert.equal(cached.rows[0].count, 0);
-    const current = await start(`/api/v1/integrations/${live.id}/metadata`, {
+    const current = await start(`/api/v1/integrations/${live.id}/fetch-metadata`, {
       entity: "media",
       id: "1",
       locale: "en",

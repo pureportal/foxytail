@@ -1,5 +1,5 @@
 import type { components } from "@foxytail/contracts";
-import { Api, ApiError, metadata_refresh } from "@foxytail/sdk";
+import { Api, ApiError, refresh_metadata } from "@foxytail/sdk";
 import { ProviderTask } from "./provider-task.ts";
 
 export class MetadataRefresh {
@@ -15,7 +15,7 @@ export class MetadataRefresh {
     this.task = new ProviderTask(
       api,
       (operation) => {
-        if (operation.result?.type !== "metadata_refreshed" || operation.result.item_id !== item)
+        if (operation.result?.type !== "metadata_refreshed" || operation.result.itemId !== item)
           throw new ApiError("invalid_provider_response", 502);
         return true;
       },
@@ -29,7 +29,7 @@ export class MetadataRefresh {
   }
   async refresh(input: components["schemas"]["Refresh"]): Promise<boolean> {
     return (
-      (await this.task.start(() => metadata_refresh(this.api, { id: this.item }, input))) ?? false
+      (await this.task.start(() => refresh_metadata(this.api, { id: this.item }, input))) ?? false
     );
   }
   async cancel(): Promise<boolean> {

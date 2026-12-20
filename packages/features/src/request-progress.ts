@@ -125,7 +125,7 @@ function when(value: string | null | undefined) {
 }
 
 function searchSummary(activity: NonNullable<MediaRequest["activity"]>, next: string | null) {
-  const summary = activity.last_search;
+  const summary = activity.lastSearch;
   const found = summary
     ? summary.found === 0
       ? "Nothing found"
@@ -136,11 +136,11 @@ function searchSummary(activity: NonNullable<MediaRequest["activity"]>, next: st
 
 function waitingLabel(request: MediaRequest) {
   if (requestRelease(request)?.upcoming) return "Not released yet";
-  const held = request.library_languages ?? [];
+  const held = request.libraryLanguages ?? [];
   const wanted = (request.languages ?? []).filter((language) => !held.includes(language));
   if (held.length && wanted.length)
     return `Looking for ${wanted.map((language) => languageName(language) || language).join(", ")}`;
-  const summary = request.episode_summary;
+  const summary = request.episodeSummary;
   if (!summary || summary.available === 0) return "No matching release yet";
   const missing = summary.released - summary.available;
   if (missing <= 0) return "Waiting for new episodes";
@@ -178,7 +178,7 @@ function downloadProgress(request: MediaRequest): RequestProgress {
 
 function searchProgress(request: MediaRequest): RequestProgress {
   const progress = { ...base, step: 0 };
-  if (request.submission_pending)
+  if (request.submissionPending)
     return { ...progress, step: 1, label: "Sending to downloader", tone: "working" };
   if (request.reason === "library_folder_unavailable")
     return {
@@ -198,8 +198,8 @@ function searchProgress(request: MediaRequest): RequestProgress {
             : "Searching",
       tone: "working",
     };
-  const next = when(request.activity?.next_search_at);
-  const error = request.activity?.monitor_error;
+  const next = when(request.activity?.nextSearchAt);
+  const error = request.activity?.monitorError;
   if (error) {
     const state = searchStates[error] ?? { label: "Search problem", detail: null, tone: "blocked" };
     return {
@@ -209,14 +209,14 @@ function searchProgress(request: MediaRequest): RequestProgress {
       tone: state.tone,
     };
   }
-  if (request.activity?.last_search_at)
+  if (request.activity?.lastSearchAt)
     return {
       ...progress,
       label: waitingLabel(request),
       detail: searchSummary(request.activity, next),
       tone: "idle",
     };
-  if (request.automatic_acquisition) return { ...progress, label: "Searching", tone: "working" };
+  if (request.automaticAcquisition) return { ...progress, label: "Searching", tone: "working" };
   return { ...progress, label: "Waiting to search", tone: "idle" };
 }
 
@@ -225,7 +225,7 @@ function attentionProgress(request: MediaRequest): RequestProgress {
   if (request.reason === "import_quality_check")
     return { ...base, step: 2, label: "Checking files", tone: "working" };
   const reason = requestAttentionReason(request.reason);
-  const retry = when(request.retry_at);
+  const retry = when(request.retryAt);
   if (retry)
     return {
       ...base,
@@ -249,7 +249,7 @@ function readyLabel(kind: string) {
 }
 
 export function requestProgress(request: MediaRequest): RequestProgress {
-  const library = request.download?.library ?? request.activity?.target_library ?? null;
+  const library = request.download?.library ?? request.activity?.targetLibrary ?? null;
   if (request.reason === "catalog_media_unavailable")
     return {
       ...base,
@@ -396,11 +396,11 @@ export function releaseFacts(traits: ReleaseTraitsView | null | undefined) {
 
 export function packLabel(traits: ReleaseTraitsView | null | undefined) {
   if (!traits) return null;
-  if (traits.complete_series) return "Complete series";
+  if (traits.completeSeries) return "Complete series";
   if (traits.episodes.length > 1) return `${traits.episodes.length} episodes`;
   if (traits.season == null || traits.episodes.length) return null;
-  return traits.last_season != null
-    ? `Seasons ${traits.season}–${traits.last_season}`
+  return traits.lastSeason != null
+    ? `Seasons ${traits.season}–${traits.lastSeason}`
     : `Season ${traits.season} pack`;
 }
 

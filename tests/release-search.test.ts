@@ -10,25 +10,25 @@ const reply = (value: unknown, status = 200) => ({
   json: async () => value,
 });
 const input = {
-  indexer_id: "indexer",
+  indexerId: "indexer",
   policy: {
     tier: "balanced" as const,
-    target_resolution: null,
+    targetResolution: null,
     format: "flac" as const,
-    min_size: null,
-    max_size: null,
+    minSize: null,
+    maxSize: null,
     language: null,
-    required_words: [],
-    excluded_words: [],
-    preferred_groups: [],
+    requiredWords: [],
+    excludedWords: [],
+    preferredGroups: [],
   } as unknown as ReleasePolicy,
 };
 const ready = {
-  state: "ready",
+  status: "completed",
   result: {
     type: "release_search",
-    request_id: "request",
-    search: { id: "search", total: 0, candidates: [], next_offset: null },
+    requestId: "request",
+    search: { id: "search", total: 0, candidates: [], nextOffset: null },
   },
 };
 
@@ -36,8 +36,8 @@ test("continuations preserve the stored search and provider offset", async () =>
   for (const id of ["search", "other-search"]) {
     const api = new Api("", null, async (url, options) => {
       if (options.method === "POST") {
-        assert.equal(url, "/api/v1/requests/request/release-search/search/next");
-        assert.deepEqual(JSON.parse(options.body as string), { offset: 100 });
+        assert.equal(url, "/api/v1/requests/request/find-more-releases");
+        assert.deepEqual(JSON.parse(options.body as string), { searchId: "search", offset: 100 });
         return reply({ id: "operation" }, 202);
       }
       return reply({
@@ -55,14 +55,14 @@ test("release searches follow queued work and require the selected request's res
   for (const request of ["request", "other"]) {
     let polls = 0;
     const api = new Api("", null, async (url, options) => {
-      if (url.endsWith("/release-search")) {
+      if (url.endsWith("/find-releases")) {
         assert.equal(options.method, "POST");
-        assert.equal(url, `/api/v1/requests/${request}/release-search`);
+        assert.equal(url, `/api/v1/requests/${request}/find-releases`);
         assert.deepEqual(JSON.parse(options.body as string), input);
         return reply({ id: "operation" }, 202);
       }
-      assert.equal(url, "/api/v1/provider-operations/operation");
-      return reply(++polls < 2 ? { state: "queued" } : ready);
+      assert.equal(url, "/api/v1/jobs/operation");
+      return reply(++polls < 2 ? { status: "working" } : ready);
     });
     const search = new ReleaseSearch(api, request, async () => {});
     if (request === "request") assert.deepEqual(await search.search(input), ready.result.search);
@@ -76,7 +76,7 @@ test("cancelled and closed release reviews reject delayed results", async () => 
     let finish!: (value: ReturnType<typeof reply>) => void;
     let cancelled = false;
     const api = new Api("", null, async (url, options) => {
-      if (url.endsWith("/release-search")) return reply({ id: "operation" }, 202);
+      if (url.endsWith("/find-releases")) return reply({ id: "operation" }, 202);
       if (options.method === "DELETE") {
         cancelled = true;
         return reply(null, 204);
@@ -100,10 +100,10 @@ test("failed release searches release controls and allow retry", async () => {
   let failed = true;
   const api = new Api("", null, async (url) =>
     reply(
-      url.endsWith("/release-search")
+      url.endsWith("/find-releases")
         ? { id: "operation" }
         : failed
-          ? { state: "failed", error_code: "request_changed" }
+          ? { status: "failed", error: { code: "unavailable", reason: "request_changed" } }
           : ready,
     ),
   );

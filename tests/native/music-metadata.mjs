@@ -73,9 +73,7 @@ try {
     await command(["shell", "settings", "put", "secure", "show_ime_with_hard_keyboard", "1"]);
   }
   const deadline = performance.now() + 30000;
-  while (
-    !(await api("/api/v1/music/releases")).items.some((release) => release.track_count === 2)
-  ) {
+  while (!(await api("/api/v1/albums")).items.some((release) => release.trackCount === 2)) {
     assert(performance.now() < deadline, "The actual music fixture did not finish scanning");
     await new Promise((resolve) => setTimeout(resolve, 100));
   }
@@ -142,15 +140,13 @@ try {
     result.diagnosticsCollected,
     "Installed checks passed but their diagnostics could not be collected",
   );
-  const artist = (await api("/api/v1/music/artists")).items.find(
+  const artist = (await api("/api/v1/artists")).items.find(
     (entry) => entry.name === "Canonical native artist",
   );
   assert(artist);
-  const release = (await api("/api/v1/music/releases")).items.find(
-    (entry) => entry.title === "Test Album",
-  );
+  const release = (await api("/api/v1/albums")).items.find((entry) => entry.title === "Test Album");
   assert(release);
-  const metadata = await api(`/api/v1/music/metadata/release/${release.id}`);
+  const metadata = await api(`/api/v1/music-entities/${release.id}/metadata?kind=release`);
   assert.deepEqual(metadata.overrides, {});
   assert.equal(metadata.fields.label, "Current native source");
   assert.equal(

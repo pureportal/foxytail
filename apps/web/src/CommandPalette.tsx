@@ -147,7 +147,7 @@ export function CommandPalette({
           titles.franchises.map((franchise) => ({
             key: `franchise:${franchise.id}`,
             title: franchise.name,
-            detail: `${franchise.owned_count} of ${franchise.part_count} in library`,
+            detail: `${franchise.ownedCount} of ${franchise.partCount} in library`,
             icon: "franchises",
             poster: franchise.poster,
             open: () => go("Franchises", franchise.id),

@@ -53,7 +53,7 @@ test("import review copies selected video captions and plays their original cues
     await enterCredentials(page);
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
-    const identity = await (await page.request.get("/api/v1/auth/me")).json();
+    const identity = await (await page.request.get("/api/v1/me")).json();
     const headers = { "X-CSRF-Token": identity.csrf };
     const createdLibrary = await page.request.post("/api/v1/libraries", {
       headers,
@@ -66,7 +66,7 @@ test("import review copies selected video captions and plays their original cues
       data: {
         name: "Completed caption download",
         kind: "sabnzbd",
-        base_url: service.url,
+        baseUrl: service.url,
         secret: service.secret,
         options: { download_path: { remote_root: "/downloads", local_root: incoming } },
       },
@@ -80,17 +80,17 @@ test("import review copies selected video captions and plays their original cues
       provider: "tmdb",
       reference: { entity: "movie", id: "314159", locale: "en-US" },
       fields: { title },
-      external_ids: { "tmdb:movie": { entity: "movie", id: "314159" } },
-      fetched_at: new Date().toISOString(),
+      externalIds: { "tmdb:movie": { entity: "movie", id: "314159" } },
+      fetchedAt: new Date().toISOString(),
       attribution: "TMDB",
     };
     await db.query(
       "INSERT INTO requests(id,profile_id,kind,title,status,source_metadata) VALUES($1,$2,'movie',$3,'validating',$4)",
-      [requestId, identity.profile_id, title, snapshot],
+      [requestId, identity.profileId, title, snapshot],
     );
     await db.query("INSERT INTO request_interests(request_id,profile_id) VALUES($1,$2)", [
       requestId,
-      identity.profile_id,
+      identity.profileId,
     ]);
     await db.query(
       "INSERT INTO acquisitions(id,request_id,integration_id,library_id,fingerprint,nzo_id,status,source_directory) VALUES($1,$2,$3,$4,$5,$5,'validating',$6)",
@@ -101,7 +101,7 @@ test("import review copies selected video captions and plays their original cues
       (
         await page.request.post(action, {
           headers,
-          data: { action: "import", nzo_id: id, library_id: library },
+          data: { action: "import", nzo_id: id, libraryId: library },
         })
       ).status(),
     ).toBe(200);
@@ -187,10 +187,10 @@ test("import review copies selected video captions and plays their original cues
     await expect(dialog).toHaveCount(0);
   } finally {
     if (integration) {
-      const identity = await (await page.request.get("/api/v1/auth/me")).json();
+      const identity = await (await page.request.get("/api/v1/me")).json();
       expect(
         (
-          await page.request.patch(`/api/v1/integrations/${integration}`, {
+          await page.request.patch(`/api/v1/integrations/${integration}/enabled`, {
             headers: { "X-CSRF-Token": identity.csrf },
             data: { enabled: false },
           })

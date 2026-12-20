@@ -46,27 +46,27 @@ async fn rotation_renews_expired_access_without_extending_privileges_and_retries
         let (owner, credential) = paired(&fixture, "refresh-owner").await;
         assert_eq!(credential["token_type"], "Bearer");
         assert_eq!(credential["scope"], "playback");
-        let session = credential["session_id"].as_str().unwrap().parse::<Uuid>().unwrap();
+        let session = credential["sessionId"].as_str().unwrap().parse::<Uuid>().unwrap();
         let access = credential["access_token"].as_str().unwrap();
         let secret = credential["refresh_token"].as_str().unwrap();
         assert_ne!(secret, access);
-        let original: Value = response_json(fixture.request(Method::GET,"/api/v1/auth/me",Some(access),Value::Null).await,200).await;
-        assert_eq!(original["session_id"],credential["session_id"]);
-        assert_eq!(original["profile_id"],json!(owner.profile));
-        assert_eq!(original["account_id"],json!(owner.account));
+        let original: Value = response_json(fixture.request(Method::GET,"/api/v1/me",Some(access),Value::Null).await,200).await;
+        assert_eq!(original["sessionId"],credential["sessionId"]);
+        assert_eq!(original["profileId"],json!(owner.profile));
+        assert_eq!(original["accountId"],json!(owner.account));
         assert_eq!(original["admin"],false);
         assert_eq!(original["unlocked"],false);
-        assert_eq!(fixture.request(Method::GET,"/api/v1/auth/me",Some(secret),Value::Null).await.status(),401);
+        assert_eq!(fixture.request(Method::GET,"/api/v1/me",Some(secret),Value::Null).await.status(),401);
         sqlx::query("UPDATE sessions SET access_expires_at=clock_timestamp()-interval '1 second' WHERE id=$1").bind(session).execute(&fixture.state.db).await.unwrap();
-        assert_eq!(response_json(fixture.request(Method::GET,"/api/v1/auth/me",Some(access),Value::Null).await,401).await["error"],"access_token_expired");
+        assert_eq!(response_json(fixture.request(Method::GET,"/api/v1/me",Some(access),Value::Null).await,401).await["error"],"access_token_expired");
         let request = Uuid::new_v4();
         let rotated = response_json(refresh(&fixture,&credential,request).await,200).await;
-        assert_eq!(rotated["server_id"],credential["server_id"]);
-        assert_eq!(rotated["session_id"],credential["session_id"]);
+        assert_eq!(rotated["serverId"],credential["serverId"]);
+        assert_eq!(rotated["sessionId"],credential["sessionId"]);
         assert_ne!(rotated["access_token"],credential["access_token"]);
         assert_ne!(rotated["refresh_token"],credential["refresh_token"]);
-        assert_eq!(fixture.request(Method::GET,"/api/v1/auth/me",Some(access),Value::Null).await.status(),401);
-        let current = response_json(fixture.request(Method::GET,"/api/v1/auth/me",rotated["access_token"].as_str(),Value::Null).await,200).await;
+        assert_eq!(fixture.request(Method::GET,"/api/v1/me",Some(access),Value::Null).await.status(),401);
+        let current = response_json(fixture.request(Method::GET,"/api/v1/me",rotated["access_token"].as_str(),Value::Null).await,200).await;
         for field in ["session_id","account_id","profile_id","permissions_version","admin","adult","unlocked"] { assert_eq!(current[field],original[field]); }
         let retry = response_json(refresh(&fixture,&credential,request).await,200).await;
         for field in ["access_token","refresh_token","session_id"] {assert_eq!(retry[field],rotated[field]);}
@@ -86,7 +86,7 @@ async fn rotation_renews_expired_access_without_extending_privileges_and_retries
         let renewal:bool=sqlx::query_scalar("SELECT expires_at>clock_timestamp()+interval '27 days' FROM sessions WHERE id=$1").bind(session).fetch_one(&fixture.state.db).await.unwrap();
         assert!(renewal);
         assert_eq!(response_json(refresh(&fixture, &credential, request).await, 400).await["error"], "invalid_grant");
-        assert_eq!(fixture.request(Method::GET, "/api/v1/auth/me", renewed["access_token"].as_str(), Value::Null).await.status(), 200);
+        assert_eq!(fixture.request(Method::GET, "/api/v1/me", renewed["access_token"].as_str(), Value::Null).await.status(), 200);
     }).catch_unwind().await;
     fixture.finish(outcome).await;
 }
@@ -108,13 +108,13 @@ async fn concurrent_idempotent_rotation_and_reuse_revoke_the_whole_device_family
         assert_eq!(first["refresh_token"], second["refresh_token"]);
         let reused = response_json(refresh(&fixture, &credential, Uuid::new_v4()).await, 400).await;
         assert_eq!(reused["error"], "invalid_grant");
-        let audited: i64 = sqlx::query_scalar("SELECT count(*) FROM audit_events WHERE action='refresh_credential_reused' AND object_id=$1").bind(first["session_id"].as_str().unwrap().parse::<Uuid>().unwrap()).fetch_one(&fixture.state.db).await.unwrap();
+        let audited: i64 = sqlx::query_scalar("SELECT count(*) FROM audit_events WHERE action='refresh_credential_reused' AND object_id=$1").bind(first["sessionId"].as_str().unwrap().parse::<Uuid>().unwrap()).fetch_one(&fixture.state.db).await.unwrap();
         assert_eq!(audited, 1);
-        assert_eq!(fixture.request(Method::GET, "/api/v1/auth/me", first["access_token"].as_str(), Value::Null).await.status(), 401);
+        assert_eq!(fixture.request(Method::GET, "/api/v1/me", first["access_token"].as_str(), Value::Null).await.status(), 401);
         assert_eq!(refresh(&fixture, &first, Uuid::new_v4()).await.status(), 400);
         assert_eq!(refresh(&fixture, &credential, request).await.status(), 400);
         assert_eq!(
-            response_json(fixture.request(Method::GET, "/api/v1/auth/me", Some(&owner.token), Value::Null).await, 200).await["session_id"],
+            response_json(fixture.request(Method::GET, "/api/v1/me", Some(&owner.token), Value::Null).await, 200).await["sessionId"],
             json!(owner.session)
         );
     })
@@ -161,7 +161,7 @@ async fn refresh_is_bound_to_the_tv_client_and_the_live_account() {
             fixture
                 .request(
                     Method::GET,
-                    "/api/v1/auth/me",
+                    "/api/v1/me",
                     rotated["access_token"].as_str(),
                     Value::Null
                 )
@@ -170,17 +170,13 @@ async fn refresh_is_bound_to_the_tv_client_and_the_live_account() {
             401
         );
         let signed_out = fixture
-            .browser_request(Method::GET, "/api/v1/auth/me", &owner, Value::Null)
+            .browser_request(Method::GET, "/api/v1/me", &owner, Value::Null)
             .await;
         assert_eq!(signed_out.status(), 401);
         let browser = browser::sign_in(&fixture.state, owner.account).await;
         assert_eq!(
             browser
-                .sign(
-                    fixture
-                        .client
-                        .get(format!("{}/api/v1/auth/me", fixture.origin))
-                )
+                .sign(fixture.client.get(format!("{}/api/v1/me", fixture.origin)))
                 .send()
                 .await
                 .unwrap()

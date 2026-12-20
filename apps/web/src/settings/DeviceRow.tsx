@@ -17,7 +17,7 @@ export function DeviceRow({
   revoke: () => void;
   actions?: ReactNode;
 }) {
-  const { browser, version, os } = deviceClient(device.user_agent);
+  const { browser, version, os } = deviceClient(device.userAgent);
   const client = [browser, os].filter(Boolean).join(" on ");
   const name = !device.device && device.name === "Browser" && client ? client : device.name;
   return (
@@ -28,12 +28,12 @@ export function DeviceRow({
         <span>
           {device.current
             ? "This device"
-            : device.api_token && device.last_seen === device.created_at
+            : device.apiToken && device.lastSeen === device.createdAt
               ? "Never used"
-              : `Last active ${dateTime(device.last_seen)}`}
+              : `Last active ${dateTime(device.lastSeen)}`}
         </span>
-        <span>{device.profile_name}</span>
-        {device.buffer_limited && (
+        <span>{device.profileName}</span>
+        {device.bufferLimited && (
           <span className="device-warning">Playback keeps pausing to buffer</span>
         )}
         <details className="device-details">
@@ -54,12 +54,12 @@ export function DeviceRow({
               </>
             )}
             <dt>Profile</dt>
-            <dd>{device.profile_name}</dd>
+            <dd>{device.profileName}</dd>
             <dt>Access</dt>
             <dd>{device.administration ? "Administrator" : "Standard"}</dd>
             <dt>Connection</dt>
             <dd>
-              {device.api_token
+              {device.apiToken
                 ? "API token"
                 : device.shared
                   ? "Shared device"
@@ -67,24 +67,24 @@ export function DeviceRow({
                     ? "Paired device"
                     : "Browser"}
             </dd>
-            {device.created_at && (
+            {device.createdAt && (
               <>
                 <dt>Signed in</dt>
-                <dd>{dateTime(device.created_at)}</dd>
+                <dd>{dateTime(device.createdAt)}</dd>
               </>
             )}
             {device.current && (
               <>
                 <dt>Last active</dt>
-                <dd>{dateTime(device.last_seen)}</dd>
+                <dd>{dateTime(device.lastSeen)}</dd>
               </>
             )}
             <dt>Expires</dt>
-            <dd>{device.api_token ? "Never" : dateTime(device.expires_at)}</dd>
-            {device.user_agent && (
+            <dd>{device.apiToken ? "Never" : dateTime(device.expiresAt)}</dd>
+            {device.userAgent && (
               <>
                 <dt>User agent</dt>
-                <dd>{device.user_agent}</dd>
+                <dd>{device.userAgent}</dd>
               </>
             )}
           </dl>
@@ -93,7 +93,7 @@ export function DeviceRow({
       {actions}
       {!device.current && (
         <button className="danger" disabled={busy} onClick={revoke}>
-          {device.api_token ? "Revoke token" : "Revoke device"}
+          {device.apiToken ? "Revoke token" : "Revoke device"}
         </button>
       )}
     </li>

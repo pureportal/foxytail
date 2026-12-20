@@ -54,7 +54,7 @@ export function LibrarySettings({
       </div>
       <ul className="library-cards">
         {libraries
-          .filter((library) => !library.parent_id)
+          .filter((library) => !library.parentId)
           .map((library) => (
             <LibraryCard
               key={library.id}

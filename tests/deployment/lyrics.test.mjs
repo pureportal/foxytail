@@ -9,7 +9,7 @@ test("deployed local lyrics bind the actual FLAC source and revoke with playback
     (item) => item.title === "Container Track",
   );
   assert.ok(item);
-  const session = await client.json("/api/v1/playback/sessions", {
+  const session = await client.json("/api/v1/playback-sessions", {
     method: "POST",
     data: {
       item_id: item.id,
@@ -41,7 +41,7 @@ test("deployed local lyrics bind the actual FLAC source and revoke with playback
   } finally {
     assert.equal(
       (
-        await client.request(`/api/v1/playback/sessions/${session.session_id}`, {
+        await client.request(`/api/v1/playback-sessions/${session.session_id}`, {
           method: "DELETE",
         })
       ).status,

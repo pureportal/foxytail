@@ -19,9 +19,11 @@ pub enum PlaylistMatch {
 }
 
 #[derive(Deserialize, Serialize, ToSchema)]
+#[schema(rename_all = "camelCase")]
 #[serde(deny_unknown_fields)]
 pub struct SmartPlaylistRules {
     pub mode: PlaylistMatch,
+    #[schema(max_items = 16)]
     pub conditions: Vec<PlaylistCondition>,
 }
 
@@ -32,13 +34,16 @@ pub enum PlaylistCondition {
         id: Uuid,
     },
     Title {
+        #[schema(max_length = 200)]
         contains: String,
     },
     Artist {
+        #[schema(max_length = 200)]
         contains: String,
         role: Option<MusicRole>,
     },
     Album {
+        #[schema(max_length = 200)]
         contains: String,
     },
     Year {

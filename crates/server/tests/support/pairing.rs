@@ -126,7 +126,7 @@ impl Fixture {
         response_json(
             self.browser_request(
                 Method::POST,
-                "/api/v1/auth/device/invitations",
+                "/api/v1/device-invitations",
                 owner,
                 Value::Null,
             )
@@ -137,7 +137,7 @@ impl Fixture {
     }
 
     pub(super) async fn claim(&self, invitation: &Value) -> Response {
-        let uri: url::Url = invitation["invitation_uri"]
+        let uri: url::Url = invitation["invitationUri"]
             .as_str()
             .unwrap()
             .parse()
@@ -146,7 +146,7 @@ impl Fixture {
             url::form_urlencoded::parse(uri.fragment().unwrap().as_bytes())
                 .into_owned()
                 .collect();
-        self.request(Method::POST, "/api/v1/auth/device/invitations/claim", None, json!({"client_id":"foxytail-tv","server_id":values["server_id"],"invitation_code":values["invitation"],"device_name":"Invitation device"})).await
+        self.request(Method::POST, "/api/v1/device-invitations/claim", None, json!({"clientId":"foxytail-tv","serverId":values["serverId"],"invitationCode":values["invitation"],"deviceName":"Invitation device"})).await
     }
 
     pub(super) async fn browser_request(
@@ -169,9 +169,9 @@ impl Fixture {
     pub(super) async fn approve(&self, owner: &Actor, challenge: &Value) -> Response {
         self.browser_request(
             Method::POST,
-            "/api/v1/auth/device/approve",
+            "/api/v1/device-pairings/approve",
             owner,
-            json!({"user_code":challenge["user_code"]}),
+            json!({"userCode":challenge["userCode"]}),
         )
         .await
     }
@@ -182,7 +182,7 @@ impl Fixture {
             .form(&[
                 ("grant_type", "urn:ietf:params:oauth:grant-type:device_code"),
                 ("client_id", "foxytail-tv"),
-                ("device_code", challenge["device_code"].as_str().unwrap()),
+                ("device_code", challenge["deviceCode"].as_str().unwrap()),
             ])
             .send()
             .await

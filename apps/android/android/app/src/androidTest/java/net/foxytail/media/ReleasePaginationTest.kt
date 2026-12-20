@@ -137,7 +137,7 @@ class ReleasePaginationTest {
                 assertEquals(if (index == 12) 7 else 50, items.length())
                 for (position in 0 until items.length()) assertTrue(visited.add(items.getJSONObject(position).getString("id")))
                 if (index < 12) {
-                    val cursor = URLEncoder.encode(page.getString("next_cursor"), "UTF-8")
+                    val cursor = URLEncoder.encode(page.getString("nextCursor"), "UTF-8")
                     page = releases("?search_id=$search&limit=50&cursor=$cursor")
                     if (television && index == 1) {
                         focusTelevisionControl(revealNativeControl("Previous releases", true))

@@ -42,7 +42,7 @@ async fn artwork(origin: &str, token: &str, library: Uuid, title: &str) -> Value
         origin,
         token,
         Method::GET,
-        &format!("/api/v1/items?library_id={library}"),
+        &format!("/api/v1/items?libraryId={library}"),
         Value::Null,
     )
     .await;
@@ -133,8 +133,9 @@ async fn artwork_scans_cache_recovers_and_obeys_session_library_and_storage_boun
     let origin = format!("http://{}", listener.local_addr().unwrap());
     config.public_url = Some(origin.parse().unwrap());
     let state = media_server::connect(config, true).await.unwrap();
-    let server =
-        tokio::spawn(axum::serve(listener, media_server::router(state.clone())).into_future());
+    let server = tokio::spawn(
+        axum::serve(listener, media_server::router(state.clone()).unwrap()).into_future(),
+    );
     let outcome = std::panic::AssertUnwindSafe(async {
         let mut sessions = Vec::new();
         for (name, admin) in [("artwork-owner", true), ("artwork-viewer", false)] {
@@ -206,7 +207,7 @@ async fn artwork_scans_cache_recovers_and_obeys_session_library_and_storage_boun
             &origin,
             token,
             Method::GET,
-            &format!("/api/v1/items?library_id={library}"),
+            &format!("/api/v1/items?libraryId={library}"),
             Value::Null,
         )
         .await;
@@ -323,7 +324,7 @@ async fn artwork_scans_cache_recovers_and_obeys_session_library_and_storage_boun
                 &origin,
                 token,
                 Method::PUT,
-                "/api/v1/protected/pin",
+                "/api/v1/settings/protected-pin",
                 json!({"pin":"123456"})
             )
             .await
@@ -352,7 +353,7 @@ async fn artwork_scans_cache_recovers_and_obeys_session_library_and_storage_boun
                 &origin,
                 token,
                 Method::POST,
-                "/api/v1/protected/unlock",
+                "/api/v1/protected-libraries/unlock",
                 json!({"pin":"123456"})
             )
             .await
@@ -370,7 +371,7 @@ async fn artwork_scans_cache_recovers_and_obeys_session_library_and_storage_boun
                 &origin,
                 token,
                 Method::POST,
-                "/api/v1/protected/lock",
+                "/api/v1/protected-libraries/lock",
                 Value::Null
             )
             .await
@@ -436,7 +437,7 @@ async fn artwork_scans_cache_recovers_and_obeys_session_library_and_storage_boun
         assert!(tokio::fs::try_exists(&foreign_orphan).await.unwrap());
         assert!(tokio::fs::try_exists(&foreign_image).await.unwrap());
         assert_eq!(sqlx::query_scalar::<_, i64>("SELECT used_bytes FROM artwork_storage WHERE id").fetch_one(&state.db).await.unwrap(), charged);
-        jobs::enqueue(&state,"scan",json!({"library_id":library}),format!("scan:{library}")).await.unwrap();
+        jobs::enqueue(&state,"scan",json!({"libraryId":library}),format!("scan:{library}")).await.unwrap();
         let (first, second) = tokio::join!(media_server::artwork::maintenance::enqueue_due(&state), media_server::artwork::maintenance::enqueue_due(&state));
         assert_ne!(first.unwrap(), second.unwrap());
         assert_eq!(sqlx::query_scalar::<_, i64>("SELECT count(*) FROM jobs WHERE kind='artwork_maintenance' AND state='queued'").fetch_one(&state.db).await.unwrap(), 1);

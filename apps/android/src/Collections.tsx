@@ -57,7 +57,7 @@ export function Collections({
   const kinds: ChoiceKind[] = watchlist
     ? ["movie", "series"]
     : collectionChoiceKinds(
-        state.libraries.find((library) => library.id === state.selected?.library_id),
+        state.libraries.find((library) => library.id === state.selected?.libraryId),
       );
   const rows = watchlist
     ? state.watchlist.map((entry) => ({ id: entry.id, choice: entry.choice, index: -1 }))
@@ -84,8 +84,8 @@ export function Collections({
           void run(() =>
             model.edit({
               type: "move",
-              entry_id: row.id,
-              before_id: state.entries[row.index - 1]!.id,
+              entryId: row.id,
+              beforeId: state.entries[row.index - 1]!.id,
             }),
           ),
       },
@@ -96,14 +96,14 @@ export function Collections({
           void run(() =>
             model.edit({
               type: "move",
-              entry_id: state.entries[row.index + 1]!.id,
-              before_id: row.id,
+              entryId: state.entries[row.index + 1]!.id,
+              beforeId: row.id,
             }),
           ),
       },
       {
         title: "Remove from collection",
-        action: () => void run(() => model.edit({ type: "remove", entry_id: row.id })),
+        action: () => void run(() => model.edit({ type: "remove", entryId: row.id })),
       },
     ];
   }

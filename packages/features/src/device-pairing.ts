@@ -1,6 +1,7 @@
 import {
   Api,
   ApiError,
+  cancel_device_pairing,
   credentialFromTokens,
   deviceCodeGrant,
   type DeviceChallenge,
@@ -222,15 +223,11 @@ export class DevicePairing {
     this.attempt = attempt;
     attempt.api.forgetSession();
     this.publish({ phase: "cancelling", error: null });
-    attempt.cancellation = attempt.api
-      .request<void>(
-        "/api/v1/auth/device/cancel",
-        "POST",
-        {
-          device_code: attempt.challenge.device_code,
-        },
-        { keepalive: true },
-      )
+    attempt.cancellation = cancel_device_pairing(
+      attempt.api,
+      { deviceCode: attempt.challenge.device_code },
+      { keepalive: true },
+    )
       .then(() => {
         if (this.attempt !== attempt) return;
         this.clear();

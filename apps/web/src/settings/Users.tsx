@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { auth_create_account, type Api } from "@foxytail/sdk";
+import { create_account, type Api } from "@foxytail/sdk";
 import type { Identity, components } from "@foxytail/contracts";
 import { accountSummary } from "@foxytail/features";
 import { ActionDialog } from "../ActionDialog";
@@ -30,7 +30,7 @@ function CreateAccount({
       reset
       onSaved={onSaved}
       action={async (data) => {
-        await auth_create_account(api, {
+        await create_account(api, {
           name: String(data.get("name")).trim(),
           ...formRoles(data),
         });
@@ -79,7 +79,7 @@ export function UserSettings({
               <ViewerAvatar name={account.name} avatar={account.avatar} />
               <span className="user-card-text">
                 <strong>{account.name}</strong>
-                <span>{accountSummary(account, account.id === identity.account_id)}</span>
+                <span>{accountSummary(account, account.id === identity.accountId)}</span>
               </span>
               <Icon name="edit" />
             </button>
@@ -91,7 +91,7 @@ export function UserSettings({
           key={edited.id}
           api={api}
           account={edited}
-          own={edited.id === identity.account_id}
+          own={edited.id === identity.accountId}
           refresh={refresh}
           run={run}
           close={() => setEditing(null)}

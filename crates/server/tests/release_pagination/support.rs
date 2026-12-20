@@ -86,8 +86,8 @@ impl Fixture {
         self.operation(
             self.call(
                 Method::POST,
-                &format!("/requests/{}/release-search", self.request),
-                json!({"indexer_id":self.indexer,"format":"flac"}),
+                &format!("/requests/{}/find-releases", self.request),
+                json!({"indexerId":self.indexer,"format":"flac"}),
             )
             .await,
         )
@@ -96,8 +96,8 @@ impl Fixture {
     pub async fn next(&self, search: &str, offset: u32) -> Response {
         self.call(
             Method::POST,
-            &format!("/requests/{}/release-search/{search}/next", self.request),
-            json!({"offset":offset}),
+            &format!("/requests/{}/find-more-releases", self.request),
+            json!({"searchId":search,"offset":offset}),
         )
         .await
     }
@@ -107,7 +107,7 @@ impl Fixture {
         self.work(started["id"].as_str().unwrap()).await;
         self.call(
             Method::GET,
-            &format!("/provider-operations/{}", started["id"].as_str().unwrap()),
+            &format!("/jobs/{}", started["id"].as_str().unwrap()),
             Value::Null,
         )
         .await

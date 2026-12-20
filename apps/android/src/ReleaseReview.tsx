@@ -12,9 +12,10 @@ import {
   releaseSearchInput,
 } from "@foxytail/features";
 import {
-  integrations_list,
-  catalog_libraries,
-  request_search_monitor,
+  allPages,
+  list_integrations,
+  list_libraries,
+  get_search_monitor,
   type Api,
 } from "@foxytail/sdk";
 import type { Integration, Library, MediaRequest, ReleaseCandidate } from "@foxytail/contracts";
@@ -88,10 +89,10 @@ export function ReleaseReview({
     void run(async () => {
       try {
         const [integrations, libraries, , monitor] = await Promise.all([
-          integrations_list(api),
-          catalog_libraries(api),
+          allPages((query) => list_integrations(api, query)),
+          allPages((query) => list_libraries(api, query)),
           catalog.refresh(),
-          request_search_monitor(api, { id: request.id }),
+          get_search_monitor(api, { id: request.id }),
         ]);
         if (current !== generation.current) return;
         const services = integrations.filter((service) => service.enabled);
@@ -240,14 +241,14 @@ export function ReleaseReview({
                   }
                 />
               )}
-              {releases.search?.next_offset != null && (
+              {releases.search?.nextOffset != null && (
                 <Button
                   title="Find more releases"
                   disabled={busy}
                   action={() => {
                     const source = releases.search!;
                     void run(async () => {
-                      await acceptSearch(await search.more(source.id, source.next_offset!));
+                      await acceptSearch(await search.more(source.id, source.nextOffset!));
                     });
                   }}
                 />

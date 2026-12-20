@@ -116,11 +116,11 @@ export function RequestPolicyAdministration({
   const directory = useMemo(
     () =>
       new RequestPolicyProfiles(api, {
-        id: identity.profile_id,
-        name: identity.profile_name,
-        account_name: identity.profile_name,
+        id: identity.profileId,
+        name: identity.profileName,
+        accountName: identity.profileName,
       }),
-    [api, identity.profile_id, identity.profile_name],
+    [api, identity.profileId, identity.profileName],
   );
   const state = useSyncExternalStore(directory.subscribe, directory.getSnapshot);
   const [privateScope, setPrivateScope] = useState(false);

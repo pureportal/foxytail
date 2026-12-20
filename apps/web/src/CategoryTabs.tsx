@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { catalog_libraries, type Api } from "@foxytail/sdk";
+import { allPages, list_libraries, scan_library, type Api } from "@foxytail/sdk";
 import type { Library, TitleCategory } from "@foxytail/contracts";
 import { holdsAnyKind, titleCategories } from "@foxytail/features";
 import { Icon } from "./Icon";
@@ -18,7 +18,7 @@ export function useLibraries(api: Api, kinds?: readonly string[]) {
   const [libraries, setLibraries] = useState<Library[]>([]);
   useEffect(() => {
     let active = true;
-    void catalog_libraries(api)
+    void allPages((query) => list_libraries(api, query))
       .then((all) => {
         if (active)
           setLibraries(kinds ? all.filter((library) => holdsAnyKind(library, kinds)) : all);
@@ -42,7 +42,7 @@ function libraryActions(
       icon: "refresh",
       onSelect: () =>
         void run(async () => {
-          await api.request(`/api/v1/libraries/${library.id}/scan`, "POST");
+          await scan_library(api, { id: library.id });
           notify(`${library.name} scan started`);
         }),
     })),

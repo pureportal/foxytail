@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { ToastAndroid } from "react-native";
-import type { Api } from "@foxytail/sdk";
+import { scan_library, type Api } from "@foxytail/sdk";
 import { Button } from "./controls";
 import { ThemedModal } from "./ThemedModal";
 import { useLibraries } from "./useLibraries";
@@ -34,7 +34,7 @@ export function ManageLibraries({
               action={() => {
                 setOpen(false);
                 void run(async () => {
-                  await api.request(`/api/v1/libraries/${entry.id}/scan`, "POST");
+                  await scan_library(api, { id: entry.id });
                   ToastAndroid.show(`${entry.name} scan started`, ToastAndroid.SHORT);
                 });
               }}

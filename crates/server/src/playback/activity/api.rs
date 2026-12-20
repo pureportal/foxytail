@@ -6,14 +6,15 @@ use axum::{
     http::HeaderMap,
 };
 use chrono::{DateTime, Utc};
+use pureportal_api::cursor::{Page, page_of};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use uuid::Uuid;
 
 const LIVE: &str = "(h.ended_at IS NULL AND h.updated_at>now()-interval '5 minutes' AND EXISTS(SELECT 1 FROM playback_sessions live WHERE live.id=h.playback_session_id AND NOT live.cancelled AND live.expires_at>now()))";
-const HISTORY_PAGE: i64 = 50;
 
 #[derive(Serialize, Deserialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct PlaybackRecord {
     pub id: Uuid,
     pub item_id: Option<Uuid>,
@@ -33,12 +34,13 @@ pub struct PlaybackRecord {
     pub duration: Option<f64>,
     pub completed: bool,
     pub stalls: i32,
-    pub stall_seconds: f64,
+    pub stall_ms: f64,
     pub frames: i64,
     pub dropped_frames: i64,
 }
 
 #[derive(Serialize, Deserialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct StreamOutput {
     pub delivery: String,
     pub reason_codes: Vec<String>,
@@ -50,6 +52,7 @@ pub struct StreamOutput {
 }
 
 #[derive(Serialize, Deserialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct StreamEncoding {
     pub state: String,
     pub speed: Option<f64>,
@@ -59,6 +62,7 @@ pub struct StreamEncoding {
 }
 
 #[derive(Serialize, Deserialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct ActiveStream {
     pub record: PlaybackRecord,
     pub output: StreamOutput,
@@ -68,6 +72,7 @@ pub struct ActiveStream {
 }
 
 #[derive(Serialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct ActivityOverview {
     pub server: load::ServerLoad,
     pub streams: Vec<ActiveStream>,
@@ -75,11 +80,20 @@ pub struct ActivityOverview {
 
 fn record_sql() -> String {
     format!(
-        "jsonb_build_object('id',h.id,'item_id',h.item_id,'title',h.title,'context',h.context,'kind',h.kind,'device_name',h.device_name,'user_agent',h.user_agent,'viewers',ARRAY(SELECT p.name FROM unnest(h.viewers) WITH ORDINALITY v(account,ordinal) JOIN profiles p ON p.account_id=v.account ORDER BY v.ordinal),'mode',h.mode,'started_at',h.started_at,'updated_at',h.updated_at,'ended_at',CASE WHEN {LIVE} THEN NULL ELSE COALESCE(h.ended_at,h.updated_at) END,'live',{LIVE},'start_position',h.start_position,'position',h.position,'duration',h.duration,'completed',h.completed,'stalls',h.stalls,'stall_seconds',h.stall_seconds,'frames',h.frames,'dropped_frames',h.dropped_frames)"
+        "jsonb_build_object('id',h.id,'item_id',h.item_id,'title',h.title,'context',h.context,'kind',h.kind,'device_name',h.device_name,'user_agent',h.user_agent,'viewers',ARRAY(SELECT p.name FROM unnest(h.viewers) WITH ORDINALITY v(account,ordinal) JOIN profiles p ON p.account_id=v.account ORDER BY v.ordinal),'mode',h.mode,'started_at',h.started_at,'updated_at',h.updated_at,'ended_at',CASE WHEN {LIVE} THEN NULL ELSE COALESCE(h.ended_at,h.updated_at) END,'live',{LIVE},'start_position',h.start_position,'position',h.position,'duration',h.duration,'completed',h.completed,'stalls',h.stalls,'stall_ms',h.stall_seconds*1000,'frames',h.frames,'dropped_frames',h.dropped_frames)"
     )
 }
 
-#[utoipa::path(get, path = "/api/v1/activity/streams", operation_id = "activity_streams", tag = "activity", responses((status = 200, body = ActivityOverview), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [])))]
+#[utoipa::path(
+    get,
+    path = "/streams",
+    operation_id = "get_active_streams",
+    tag = "activity",
+    summary = "See who is watching",
+    description = "Shows the playback sessions running now: who plays what on which device, and the server's load. Administrators only.",
+    responses((status = 200, description = "OK", body = ActivityOverview)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "playback", "synonyms": ["now playing", "sessions", "activity"]})))
+)]
 pub async fn streams(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -100,30 +114,46 @@ pub async fn streams(
 }
 
 #[derive(Deserialize, utoipa::IntoParams)]
-#[into_params(parameter_in = Query)]
+#[into_params(rename_all = "camelCase", parameter_in = Query)]
 pub struct HistoryQuery {
-    before: Option<DateTime<Utc>>,
     account: Option<Uuid>,
 }
 
-#[utoipa::path(get, path = "/api/v1/activity/history", operation_id = "activity_history", tag = "activity", params(HistoryQuery), responses((status = 200, body = Vec<PlaybackRecord>), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [])))]
+#[utoipa::path(
+    get,
+    path = "/plays",
+    operation_id = "list_plays",
+    tag = "activity",
+    summary = "List playback history",
+    description = "Lists what the household played, newest first, with profile, device and duration. Administrators only.",
+    params(HistoryQuery, crate::api::Pagination),
+    responses((status = 200, description = "OK", body = Page<PlaybackRecord>)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "playback", "synonyms": ["history", "watched recently", "statistics"]})))
+)]
 pub async fn history(
     State(state): State<AppState>,
     headers: HeaderMap,
     Query(input): Query<HistoryQuery>,
-) -> ApiResult<Json<Vec<PlaybackRecord>>> {
+    Query(page): Query<crate::api::Pagination>,
+) -> ApiResult<Json<Page<PlaybackRecord>>> {
     let identity = auth::authenticate(&state, &headers).await?;
     identity.require_personal()?;
     identity.require_admin()?;
     let query = format!(
-        "SELECT {} FROM playback_history h WHERE ($1::timestamptz IS NULL OR h.started_at<$1) AND ($2::uuid IS NULL OR $2=ANY(h.viewers)) ORDER BY h.started_at DESC,h.id DESC LIMIT $3",
+        "SELECT {} FROM playback_history h WHERE ($1::timestamptz IS NULL OR (h.started_at,h.id)<($1,$4)) AND ($2::uuid IS NULL OR $2=ANY(h.viewers)) ORDER BY h.started_at DESC,h.id DESC LIMIT $3",
         record_sql()
     );
+    let limit = crate::api::limit(page.limit)?;
+    let after: Option<(DateTime<Utc>, Uuid)> = crate::api::cursor(page.cursor.as_deref())?;
     let rows: Vec<Value> = sqlx::query_scalar(sqlx::AssertSqlSafe(query))
-        .bind(input.before)
+        .bind(after.map(|(started_at, _)| started_at))
         .bind(input.account)
-        .bind(HISTORY_PAGE)
+        .bind(limit as i64 + 1)
+        .bind(after.map(|(_, id)| id))
         .fetch_all(&state.db)
         .await?;
-    crate::api::response(Value::Array(rows))
+    let Json(records): Json<Vec<PlaybackRecord>> = crate::api::response(Value::Array(rows))?;
+    Ok(Json(page_of(records, limit, |record| {
+        (record.started_at, record.id)
+    })))
 }

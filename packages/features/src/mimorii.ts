@@ -37,13 +37,13 @@ export function mimoriiEnrollmentUrl(baseUrl: string) {
 }
 
 export function mimoriiStatusLabel(status: ConnectionStatus) {
-  return !status.enabled ? "Reporting paused" : status.last_error ? "Reports failing" : "Connected";
+  return !status.enabled ? "Reporting paused" : status.lastError ? "Reports failing" : "Connected";
 }
 
 export function mimoriiPolicy(status: ConnectionStatus): MimoriiPolicy {
   return {
     enabled: status.enabled,
-    report_problems: status.report_problems,
+    reportProblems: status.reportProblems,
     metrics: status.metrics,
   };
 }

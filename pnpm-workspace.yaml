@@ -15,3 +15,5 @@ patchedDependencies:
   braces@3.0.3: patches/braces@3.0.3.patch
 minimumReleaseAgeExclude:
   - '@pureportal/*'
+allowBuilds:
+  '@scarf/scarf': false

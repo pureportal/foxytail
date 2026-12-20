@@ -38,9 +38,9 @@ export function expectedEpisode(
   return {
     season: sourceSeason,
     number: sourceEpisode,
-    absolute_number: absoluteNumber,
+    absoluteNumber: absoluteNumber,
     title: title.trim() || null,
-    air_date: date || null,
+    airDate: date || null,
   };
 }
 export function orderEntry(
@@ -59,13 +59,13 @@ export function orderEntry(
     number: entryNumber,
     title: title.trim() || null,
     special,
-    episode_ids: episodes,
+    episodeIds: episodes,
   };
 }
 export function episodeChoiceLabel(episode: TelevisionEpisodeChoice) {
   const coordinates =
     episode.number != null
       ? `S${episode.season} E${episode.number}`
-      : `Episode ${episode.absolute_number}`;
+      : `Episode ${episode.absoluteNumber}`;
   return episode.title ? `${coordinates} · ${episode.title}` : coordinates;
 }

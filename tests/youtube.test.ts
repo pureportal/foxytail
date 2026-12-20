@@ -20,8 +20,8 @@ function video(overrides: Partial<YoutubeVideo> = {}): YoutubeVideo {
   return {
     id: "dQw4w9WgXcQ",
     title: "Video",
-    channel_id: "UCuAXFkgsw1L7xaCfnd5JJOw",
-    channel_title: "Channel",
+    channelId: "UCuAXFkgsw1L7xaCfnd5JJOw",
+    channelTitle: "Channel",
     live: "none",
     watched: false,
     ...overrides,
@@ -84,11 +84,11 @@ test("YouTube times and counts read naturally", () => {
   assert.equal(youtubeDuration(3723), "1:02:03");
   const now = Date.parse("2026-11-12T12:00:00Z");
   assert.equal(
-    youtubeMeta(video({ view_count: 1_250_000, published_at: "2026-11-09T12:00:00Z" }), now),
+    youtubeMeta(video({ viewCount: 1_250_000, publishedAt: "2026-11-09T12:00:00Z" }), now),
     "1.3M views · 3 days ago",
   );
-  assert.equal(youtubeMeta(video({ live: "live", view_count: 10 }), now), "Live now");
-  assert.equal(youtubeProgress(video({ progress_seconds: 30, duration_seconds: 120 })), 25);
+  assert.equal(youtubeMeta(video({ live: "live", viewCount: 10 }), now), "Live now");
+  assert.equal(youtubeProgress(video({ progressSeconds: 30, durationSeconds: 120 })), 25);
   assert.equal(youtubeProgress(video({ watched: true })), 100);
   assert.equal(youtubeRegion("de-DE"), "DE");
   assert.equal(youtubeRegion("en"), undefined);
@@ -114,11 +114,11 @@ test("Feeds group uploads by day and show time left", () => {
   const at = (days: number) => new Date(now - days * 86_400_000).toISOString();
   const groups = youtubeFeedGroups(
     [
-      video({ id: "a", published_at: at(0.1) }),
-      video({ id: "b", published_at: at(1) }),
-      video({ id: "c", published_at: at(3) }),
-      video({ id: "d", published_at: at(12) }),
-      video({ id: "e", published_at: at(90) }),
+      video({ id: "a", publishedAt: at(0.1) }),
+      video({ id: "b", publishedAt: at(1) }),
+      video({ id: "c", publishedAt: at(3) }),
+      video({ id: "d", publishedAt: at(12) }),
+      video({ id: "e", publishedAt: at(90) }),
     ],
     now,
   );
@@ -133,10 +133,10 @@ test("Feeds group uploads by day and show time left", () => {
     ],
   );
   assert.equal(
-    youtubeRemaining(video({ progress_seconds: 600, duration_seconds: 1500 })),
+    youtubeRemaining(video({ progressSeconds: 600, durationSeconds: 1500 })),
     "15 min left",
   );
-  assert.equal(youtubeRemaining(video({ progress_seconds: 5, duration_seconds: 1500 })), null);
+  assert.equal(youtubeRemaining(video({ progressSeconds: 5, durationSeconds: 1500 })), null);
 });
 
 test("Share links start at the current position after the first seconds", () => {

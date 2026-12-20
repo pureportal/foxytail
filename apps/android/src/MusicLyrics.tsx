@@ -46,7 +46,12 @@ export function MusicLyrics({
         setPlayback(value);
         setSnapshotError("");
         setPosition(value?.playback.position ?? 0);
-        if (value) await model.select(value.source);
+        if (value)
+          await model.select({
+            sessionId: value.source.session_id,
+            fileId: value.source.file_id,
+            sourceFingerprint: value.source.source_fingerprint,
+          });
         else model.clear();
       } catch (error) {
         if (!disposed) {

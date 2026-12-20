@@ -11,6 +11,7 @@ use axum::{
 use serde::{Deserialize, Serialize};
 
 #[derive(Serialize, Deserialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 #[serde(deny_unknown_fields)]
 pub struct CachePolicy {
     pub max_bytes: u64,
@@ -20,6 +21,7 @@ pub struct CachePolicy {
 }
 
 #[derive(Serialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct CacheStatus {
     pub policy: CachePolicy,
     pub used_bytes: u64,
@@ -56,7 +58,16 @@ pub(super) async fn load(state: &AppState) -> Result<CacheConfig, sqlx::Error> {
     })
 }
 
-#[utoipa::path(get, path="/api/v1/server/playback-cache", operation_id="playback_cache_status", tag="playback", responses((status=200,body=CacheStatus),(status="default",body=crate::api::models::Error)),security(("bearer"=[]),("cookie"=[])))]
+#[utoipa::path(
+    get,
+    path = "/settings/playback-cache",
+    operation_id = "get_playback_cache",
+    tag = "settings",
+    summary = "Get the transcoding cache",
+    description = "Shows the size, limits and use of the server's transcoding cache.",
+    responses((status = 200, description = "OK", body = CacheStatus)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "server"})))
+)]
 pub async fn inspect(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -77,7 +88,17 @@ pub async fn inspect(
     }))
 }
 
-#[utoipa::path(put, path="/api/v1/server/playback-cache", operation_id="playback_cache_update", tag="playback", request_body=CachePolicy, responses((status=200,body=CachePolicy),(status="default",body=crate::api::models::Error)),security(("bearer"=[]),("cookie"=[],"csrf"=[])))]
+#[utoipa::path(
+    put,
+    path = "/settings/playback-cache",
+    operation_id = "update_playback_cache",
+    tag = "settings",
+    summary = "Change the transcoding cache",
+    description = "Sets the size and retention of the server's transcoding cache. Administrators with approved settings access only.",
+    request_body=CachePolicy,
+    responses((status = 200, description = "OK", body = CachePolicy)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "server"})))
+)]
 pub async fn update(
     State(state): State<AppState>,
     headers: HeaderMap,

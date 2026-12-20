@@ -22,7 +22,7 @@ export function FranchiseAutoRequest({
   const styles = useStyles();
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
-  const status = detail.auto_request;
+  const status = detail.autoRequest;
   const save = (enabled: boolean) =>
     void run(async () => {
       setBusy(true);
@@ -48,15 +48,15 @@ export function FranchiseAutoRequest({
             Every missing title is requested and downloaded, including new ones added to the
             franchise later.
           </Text>
-          {status.last_run_at && (
+          {status.lastRunAt && (
             <Text style={styles.muted}>
               {status.requested} requested so far · Last checked{" "}
-              {checked.format(new Date(status.last_run_at))}
+              {checked.format(new Date(status.lastRunAt))}
             </Text>
           )}
-          {status.last_error && (
+          {status.lastError && (
             <Text accessibilityRole="alert" style={styles.error}>
-              {message(new ApiError(status.last_error, 400))}
+              {message(new ApiError(status.lastError, 400))}
             </Text>
           )}
           <ActionRow>

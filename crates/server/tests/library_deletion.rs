@@ -118,7 +118,7 @@ async fn deleting_libraries_keeps_files_and_history_but_waits_for_running_work()
             .await
             .unwrap();
         assert_eq!(busy.status(), StatusCode::CONFLICT);
-        assert_eq!(busy.json::<Value>().await.unwrap()["error"], "library_in_use");
+        assert_eq!(busy.json::<Value>().await.unwrap()["reason"], "library_in_use");
         sqlx::query("UPDATE acquisitions SET status='imported' WHERE id=$1")
             .bind(acquisition)
             .execute(&state.db)
@@ -151,12 +151,15 @@ async fn deleting_libraries_keeps_files_and_history_but_waits_for_running_work()
             .await
             .unwrap();
 
-        let disks: Vec<Value> = call(Method::GET, "/storage/disks".into(), Value::Null)
+        let disks: Vec<Value> = call(Method::GET, "/disks".into(), Value::Null)
             .await
             .unwrap()
-            .json()
+            .json::<Value>()
             .await
-            .unwrap();
+            .unwrap()["items"]
+        .as_array()
+        .unwrap()
+        .clone();
         let disk = disks[0]["path"].as_str().unwrap();
         let root = std::path::Path::new(disk).join("Media");
         let standard: Value = call(
@@ -188,7 +191,7 @@ async fn deleting_libraries_keeps_files_and_history_but_waits_for_running_work()
         let scheduled = call(
             Method::PUT,
             format!("/libraries/{standard}/scan-schedule"),
-            json!({"interval_seconds":3600,"revision":schedule["revision"]}),
+            json!({"intervalSeconds":3600,"revision":schedule["revision"]}),
         )
         .await
         .unwrap();
@@ -209,7 +212,7 @@ async fn deleting_libraries_keeps_files_and_history_but_waits_for_running_work()
             .unwrap();
         assert_eq!(locked.status(), StatusCode::FORBIDDEN);
         assert_eq!(
-            locked.json::<Value>().await.unwrap()["error"],
+            locked.json::<Value>().await.unwrap()["reason"],
             "protected_unlock_required"
         );
         sqlx::query("UPDATE sessions SET unlocked_until=now()+interval '10 minutes' WHERE id=$1")

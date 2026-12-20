@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
-import { integrations_list, type Api } from "@foxytail/sdk";
+import { allPages, list_integrations, type Api } from "@foxytail/sdk";
 import {
   MetadataRefresh,
   metadataLocalePattern,
@@ -29,7 +29,10 @@ export function MetadataProvider({
   useEffect(() => {
     let disposed = false;
     void run(async () => {
-      const integrations = metadataMatchProviders(await integrations_list(api), item.kind);
+      const integrations = metadataMatchProviders(
+        await allPages((query) => list_integrations(api, query)),
+        item.kind,
+      );
       if (!disposed) {
         setIntegrations(integrations);
         setSelected(integrations[0]?.id ?? "");
@@ -55,7 +58,7 @@ export function MetadataProvider({
           void run(async () => {
             if (
               await refresh.refresh({
-                integration_id: integration.id,
+                integrationId: integration.id,
                 reference: {
                   entity: entityName,
                   id: String(data.get("provider_id")),

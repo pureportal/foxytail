@@ -6,11 +6,11 @@ import type {
 } from "@foxytail/contracts";
 import {
   type Api,
-  offline_complete,
-  offline_prepare,
-  offline_remove,
-  offline_sync,
-  television_next,
+  complete_offline_download,
+  create_offline_download,
+  delete_offline_download,
+  sync_offline_downloads,
+  get_next_episode,
 } from "@foxytail/sdk";
 import { message } from "./api-errors.ts";
 
@@ -90,8 +90,8 @@ export type OfflineSnapshot = {
 
 const qualityLimits: Record<OfflineQuality, Partial<Capabilities>> = {
   original: {},
-  "1080p": { max_width: 1920, max_height: 1080, max_bitrate: 10_000_000 },
-  "720p": { max_width: 1280, max_height: 720, max_bitrate: 4_000_000 },
+  "1080p": { maxWidth: 1920, maxHeight: 1080, maxBitrate: 10_000_000 },
+  "720p": { maxWidth: 1280, maxHeight: 720, maxBitrate: 4_000_000 },
 };
 
 const unfinished: OfflineEntryState[] = ["preparing", "waiting", "failed"];
@@ -159,9 +159,9 @@ export class OfflineLibrary {
 
   private async request(api: Api, itemId: string, fileId?: string) {
     const capabilities = await this.capabilities();
-    return offline_prepare(api, {
-      item_id: itemId,
-      file_id: fileId ?? null,
+    return create_offline_download(api, {
+      itemId: itemId,
+      fileId: fileId ?? null,
       capabilities: { ...capabilities, ...qualityLimits[this.state.settings.quality] },
     });
   }
@@ -213,7 +213,7 @@ export class OfflineLibrary {
     await this.store.remove(entries.map((entry) => entry.item_id));
     if (api)
       await Promise.allSettled(
-        entries.map((entry) => offline_remove(api, { id: entry.download_id })),
+        entries.map((entry) => delete_offline_download(api, { id: entry.download_id })),
       );
     await this.reload();
   }
@@ -222,11 +222,11 @@ export class OfflineLibrary {
     const watched = duration > 0 && position >= duration * 0.92;
     await this.store.update(itemId, {
       progress: {
-        item_id: itemId,
+        itemId: itemId,
         position: watched ? 0 : position,
         duration,
         watched,
-        updated_at: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
       },
     });
     await this.reload();
@@ -236,31 +236,31 @@ export class OfflineLibrary {
     const entries = this.owned(owner);
     if (!entries.length) return;
     for (const entry of entries.filter((entry) => entry.state === "ready" && !entry.reported)) {
-      await offline_complete(api, { id: entry.download_id }).catch(() => undefined);
+      await complete_offline_download(api, { id: entry.download_id }).catch(() => undefined);
       await this.store.update(entry.item_id, { reported: true });
     }
-    const result = await offline_sync(api, {
+    const result = await sync_offline_downloads(api, {
       copies: entries.map((entry) => ({
-        item_id: entry.item_id,
-        file_id: entry.file_id,
-        source_fingerprint: entry.source_fingerprint,
+        itemId: entry.item_id,
+        fileId: entry.file_id,
+        sourceFingerprint: entry.source_fingerprint,
       })),
       progress: entries.flatMap((entry) => (entry.progress ? [entry.progress] : [])),
     });
     const revoked = result.copies
       .filter((copy) => copy.status === "revoked")
-      .map((copy) => copy.item_id);
+      .map((copy) => copy.itemId);
     if (revoked.length) await this.store.remove(revoked);
     for (const copy of result.copies) {
-      const entry = entries.find((candidate) => candidate.item_id === copy.item_id);
+      const entry = entries.find((candidate) => candidate.item_id === copy.itemId);
       if (entry && copy.status !== "revoked" && entry.outdated !== (copy.status === "changed"))
-        await this.store.update(copy.item_id, { outdated: copy.status === "changed" });
+        await this.store.update(copy.itemId, { outdated: copy.status === "changed" });
     }
     for (const progress of result.progress) {
-      const entry = entries.find((candidate) => candidate.item_id === progress.item_id);
+      const entry = entries.find((candidate) => candidate.item_id === progress.itemId);
       if (
         entry &&
-        (!entry.progress || Date.parse(entry.progress.updated_at) < Date.parse(progress.updated_at))
+        (!entry.progress || Date.parse(entry.progress.updatedAt) < Date.parse(progress.updatedAt))
       )
         await this.store.update(entry.item_id, { progress });
     }
@@ -305,9 +305,9 @@ export class OfflineLibrary {
       const series = entry.metadata.series!.id;
       if (handled.has(series)) continue;
       handled.add(series);
-      const next = await television_next(api, { id: series }).catch(() => null);
-      if (!next?.item_id || this.entry(owner, next.item_id)) continue;
-      await this.add(api, owner, [next.item_id]);
+      const next = await get_next_episode(api, { id: series }).catch(() => null);
+      if (!next?.itemId || this.entry(owner, next.itemId)) continue;
+      await this.add(api, owner, [next.itemId]);
       await this.remove(
         api,
         owner,
@@ -335,7 +335,7 @@ function groupKey(entry: OfflineEntry): Pick<OfflineGroup, "key" | "kind" | "tit
     return { key: `release:${metadata.release.id}`, kind: "music", title: metadata.release.title };
   if (metadata.kind === "music")
     return { key: `track:${entry.item_id}`, kind: "music", title: metadata.title };
-  if (metadata.movie_id)
+  if (metadata.movieId)
     return { key: `movie:${entry.item_id}`, kind: "movie", title: metadata.title };
   return { key: `video:${entry.item_id}`, kind: "video", title: metadata.title };
 }

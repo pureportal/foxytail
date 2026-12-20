@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
 import { Image, Linking, Platform, View } from "react-native";
 import {
-  youtube_cancel_sign_in,
-  youtube_sign_in,
-  youtube_sign_in_poll,
+  cancel_youtube_sign_in,
+  start_youtube_sign_in,
+  poll_youtube_sign_in,
   type Api,
 } from "@foxytail/sdk";
 import type { YoutubeAccount } from "@foxytail/contracts";
@@ -30,7 +30,7 @@ export function YoutubeSignIn({
   const [busy, setBusy] = useState(false);
   const [qr, setQr] = useState("");
   const [copied, setCopied] = useState(false);
-  const pending = account.sign_in;
+  const pending = account.signIn;
   const url = pending?.url;
   useEffect(() => {
     if (!Platform.isTV || !url) return;
@@ -49,15 +49,15 @@ export function YoutubeSignIn({
     let active = true;
     const timer = setTimeout(
       () =>
-        void youtube_sign_in_poll(api).then(
+        void poll_youtube_sign_in(api).then(
           (next) => active && onChange(next),
           (failure: unknown) => {
             if (!active) return;
             setError(message(failure));
-            onChange({ ...account, sign_in: null });
+            onChange({ ...account, signIn: null });
           },
         ),
-      Math.max(2, pending.interval_seconds) * 1000,
+      Math.max(2, pending.intervalSeconds) * 1000,
     );
     return () => {
       active = false;
@@ -68,7 +68,7 @@ export function YoutubeSignIn({
     setBusy(true);
     setError("");
     try {
-      onChange(await youtube_sign_in(api));
+      onChange(await start_youtube_sign_in(api));
     } catch (failure) {
       setError(message(failure));
     } finally {
@@ -123,8 +123,8 @@ export function YoutubeSignIn({
           <Button
             title="Cancel"
             action={() =>
-              void youtube_cancel_sign_in(api).then(
-                () => onChange({ ...account, sign_in: null }),
+              void cancel_youtube_sign_in(api).then(
+                () => onChange({ ...account, signIn: null }),
                 (failure: unknown) => setError(message(failure)),
               )
             }

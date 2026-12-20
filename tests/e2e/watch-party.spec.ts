@@ -5,32 +5,32 @@ import { layoutFixture } from "./support/layout-fixture";
 test("the watch party button shows who is watching and saves only changes", async ({ page }) => {
   await layoutFixture(page);
   const identity: Identity = {
-    account_id: "layout-account",
-    profile_id: "layout-profile",
-    profile_name: "Layout review",
-    session_id: "layout-session",
-    permissions_version: "1",
+    accountId: "layout-account",
+    profileId: "layout-profile",
+    profileName: "Layout review",
+    sessionId: "layout-session",
+    permissionsVersion: "1",
     admin: true,
     adult: false,
     child: false,
     pin: false,
-    settings_approved: true,
-    settings_until: new Date(Date.now() + 3_600_000).toISOString(),
-    device_settings: "open",
+    settingsApproved: true,
+    settingsUntil: new Date(Date.now() + 3_600_000).toISOString(),
+    deviceSettings: "open",
     shared: false,
-    age_limit: null,
+    ageLimit: null,
     party: [],
-    unlock_minutes: 15,
+    unlockMinutes: 15,
     unlocked: false,
     csrf: "layout-csrf",
-    server_time: new Date().toISOString(),
+    serverTime: new Date().toISOString(),
   };
-  await page.route("**/api/v1/auth/me", (route) => route.fulfill({ json: identity }));
-  await page.route("**/api/v1/auth/session/viewers", async (route) => {
+  await page.route("**/api/v1/me", (route) => route.fulfill({ json: identity }));
+  await page.route("**/api/v1/sessions/viewers", async (route) => {
     if (route.request().method() === "GET")
       return route.fulfill({ json: [{ id: "child", name: "Mia", child: true, avatar: null }] });
     identity.party = route.request().postDataJSON().accounts;
-    identity.age_limit = identity.party.length ? 12 : null;
+    identity.ageLimit = identity.party.length ? 12 : null;
     await route.fulfill({ json: identity });
   });
   await page.goto("/");

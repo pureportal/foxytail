@@ -17,19 +17,23 @@ use utoipa::ToSchema;
 use uuid::Uuid;
 
 #[derive(Clone, Deserialize, Serialize, ToSchema)]
+#[schema(rename_all = "camelCase")]
 #[serde(deny_unknown_fields)]
 #[schema(as=TelevisionExpectedEpisode)]
 pub struct ExpectedEpisode {
     pub season: Option<u32>,
     pub number: Option<u32>,
     pub absolute_number: Option<u32>,
+    #[schema(max_length = 300)]
     pub title: Option<String>,
     pub air_date: Option<NaiveDate>,
 }
 #[derive(Deserialize, Serialize, ToSchema)]
+#[schema(rename_all = "camelCase")]
 #[serde(deny_unknown_fields)]
 pub struct ExpectedCatalog {
     pub revision: i64,
+    #[schema(max_items = 10000)]
     pub episodes: Vec<ExpectedEpisode>,
 }
 
@@ -75,7 +79,17 @@ pub fn validate(episodes: &[ExpectedEpisode]) -> Result<()> {
     Ok(())
 }
 
-#[utoipa::path(get,path="/api/v1/television/series/{id}/expected",operation_id="television_expected",tag="television",params(("id"=Uuid,Path)),responses((status=200,body=ExpectedCatalog),(status="default",body=crate::api::models::Error)),security(("bearer"=[]),("cookie"=[])))]
+#[utoipa::path(
+    get,
+    path = "/series/{id}/expected",
+    operation_id = "get_expected_episodes",
+    tag = "series",
+    summary = "Get a series' expected episodes",
+    description = "Returns which seasons and episodes the library should have for a series, to spot missing ones.",
+    params(("id"=Uuid,Path)),
+    responses((status = 200, description = "OK", body = ExpectedCatalog)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "library"})))
+)]
 pub async fn inspect(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -92,13 +106,24 @@ pub async fn inspect(
     )
 }
 
-#[utoipa::path(put,path="/api/v1/television/series/{id}/expected",operation_id="television_set_expected",tag="television",params(("id"=Uuid,Path)),request_body=ExpectedCatalog,responses((status=204),(status="default",body=crate::api::models::Error)),security(("bearer"=[]),("cookie"=[],"csrf"=[])))]
+#[utoipa::path(
+    put,
+    path = "/series/{id}/expected",
+    operation_id = "update_expected_episodes",
+    tag = "series",
+    summary = "Change a series' expected episodes",
+    description = "Sets which seasons and episodes the library should have for a series.",
+    params(("id"=Uuid,Path)),
+    request_body=ExpectedCatalog,
+    responses((status = 200, description = "OK", body = ExpectedCatalog)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "library"})))
+)]
 pub async fn update(
     State(state): State<AppState>,
     headers: HeaderMap,
     Path(id): Path<Uuid>,
     Json(input): Json<ExpectedCatalog>,
-) -> ApiResult<StatusCode> {
+) -> ApiResult<Json<ExpectedCatalog>> {
     let identity = auth::authenticate(&state, &headers).await?;
     identity.require_admin()?;
     let series = super::catalog::authorize(&state, &identity, id).await?;
@@ -119,5 +144,5 @@ pub async fn update(
         .await
         .map_err(|_| ApiError(StatusCode::CONFLICT, "conflicting_expected_catalog"))?;
     tx.commit().await?;
-    Ok(StatusCode::NO_CONTENT)
+    inspect(State(state), headers, Path(id)).await
 }

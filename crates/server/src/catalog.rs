@@ -9,7 +9,7 @@ use axum::{
     extract::{Path, State},
     http::{HeaderMap, StatusCode},
 };
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use uuid::Uuid;
 pub(crate) mod availability;
@@ -80,7 +80,17 @@ pub async fn authorize_item(state: &AppState, identity: &Identity, id: Uuid) -> 
         .await?
         .ok_or(ApiError(StatusCode::NOT_FOUND, "unavailable"))
 }
-#[utoipa::path(post, path = "/api/v1/libraries/{id}/scan", operation_id = "catalog_scan", tag = "catalog", params(("id" = Uuid, Path)), responses((status = 200, body = crate::api::models::JobId), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [], "csrf" = [])))]
+#[utoipa::path(
+    post,
+    path = "/libraries/{id}/scan",
+    operation_id = "scan_library",
+    tag = "libraries",
+    summary = "Scan a library",
+    description = "Looks for new, changed and removed files in a library's folders.",
+    params(("id" = Uuid, Path)),
+    responses((status = 200, description = "OK", body = crate::api::models::JobId)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "library", "synonyms": ["rescan", "refresh library", "find new files"]})))
+)]
 pub async fn scan(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -105,7 +115,17 @@ pub async fn scan(
     .await?;
     crate::api::response(json!({"job_id":job}))
 }
-#[utoipa::path(get, path = "/api/v1/items/{id}", operation_id = "catalog_item", tag = "catalog", params(("id" = Uuid, Path)), responses((status = 200, body = crate::api::models::Item), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [])))]
+#[utoipa::path(
+    get,
+    path = "/items/{id}",
+    operation_id = "get_item",
+    tag = "items",
+    summary = "Get a title",
+    description = "Returns one library item, such as a movie, episode, track or book, with its metadata, artwork, watch progress and files.",
+    params(("id" = Uuid, Path)),
+    responses((status = 200, description = "OK", body = crate::api::models::Item)),
+    extensions(("x-pureportal" = json!({"mcp": "tool", "area": "library", "synonyms": ["details", "movie", "episode", "track", "book"]})))
+)]
 pub async fn item(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -115,18 +135,32 @@ pub async fn item(
     crate::api::response(authorize_item(&state, &identity, id).await?)
 }
 #[derive(Deserialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct MetadataEdit {
+    #[schema(max_length = 300)]
     title: String,
     metadata: Value,
+    #[schema(schema_with = crate::api::labels)]
     locked_fields: Vec<String>,
 }
-#[utoipa::path(patch, path = "/api/v1/items/{id}", operation_id = "catalog_edit_item", tag = "catalog", request_body = MetadataEdit, params(("id" = Uuid, Path)), responses((status = 204), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [], "csrf" = [])))]
+#[utoipa::path(
+    patch,
+    path = "/items/{id}",
+    operation_id = "update_item",
+    tag = "items",
+    summary = "Edit a title's metadata",
+    description = "Changes metadata fields of a library item, such as title, year or overview. Edited fields keep their value until reset with `delete_metadata_override`.",
+    params(("id" = Uuid, Path)),
+    request_body = MetadataEdit,
+    responses((status = 200, description = "OK", body = crate::api::models::Item)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "library", "synonyms": ["rename", "correct", "fix metadata"]})))
+)]
 pub async fn edit_item(
     State(state): State<AppState>,
     headers: HeaderMap,
     Path(id): Path<Uuid>,
     Json(input): Json<MetadataEdit>,
-) -> ApiResult<StatusCode> {
+) -> ApiResult<Json<crate::api::models::Item>> {
     let identity = auth::authenticate(&state, &headers).await?;
     identity.require_admin()?;
     let item = authorize_item(&state, &identity, id).await?;
@@ -181,14 +215,24 @@ pub async fn edit_item(
     .await
     .map_err(|_| ApiError(StatusCode::INTERNAL_SERVER_ERROR, "metadata_update_failed"))?;
     tx.commit().await?;
-    Ok(StatusCode::NO_CONTENT)
+    crate::api::response(authorize_item(&state, &identity, id).await?)
 }
-#[utoipa::path(put, path = "/api/v1/items/{id}/favorite", operation_id = "catalog_favorite", tag = "catalog", params(("id" = Uuid, Path)), responses((status = 204), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [], "csrf" = [])))]
+#[utoipa::path(
+    put,
+    path = "/items/{id}/favorite",
+    operation_id = "add_favorite",
+    tag = "items",
+    summary = "Mark a title as favorite",
+    description = "Adds a library item to the caller's favorites.",
+    params(("id" = Uuid, Path)),
+    responses((status = 200, description = "OK", body = crate::catalog::Favorite)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "library", "synonyms": ["like", "star", "heart"]})))
+)]
 pub async fn favorite(
     State(state): State<AppState>,
     headers: HeaderMap,
     Path(id): Path<Uuid>,
-) -> ApiResult<StatusCode> {
+) -> ApiResult<Json<Favorite>> {
     let identity = auth::authenticate(&state, &headers).await?;
     authorize_item(&state, &identity, id).await?;
     sqlx::query("INSERT INTO favorites VALUES($1,$2) ON CONFLICT DO NOTHING")
@@ -196,9 +240,19 @@ pub async fn favorite(
         .bind(id)
         .execute(&state.db)
         .await?;
-    Ok(StatusCode::NO_CONTENT)
+    Ok(Json(Favorite { item_id: id }))
 }
-#[utoipa::path(delete, path = "/api/v1/items/{id}/favorite", operation_id = "catalog_unfavorite", tag = "catalog", params(("id" = Uuid, Path)), responses((status = 204), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [], "csrf" = [])))]
+#[utoipa::path(
+    delete,
+    path = "/items/{id}/favorite",
+    operation_id = "remove_favorite",
+    tag = "items",
+    summary = "Remove a title from favorites",
+    description = "Removes a library item from the caller's favorites.",
+    params(("id" = Uuid, Path)),
+    responses((status = 204, description = "No Content")),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "library", "synonyms": ["unlike", "unstar"]})))
+)]
 pub async fn unfavorite(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -212,19 +266,37 @@ pub async fn unfavorite(
         .await?;
     Ok(StatusCode::NO_CONTENT)
 }
-#[derive(Deserialize, utoipa::ToSchema)]
+#[derive(Deserialize, Serialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct Watched {
     watched: bool,
 }
-#[utoipa::path(put, path = "/api/v1/items/{id}/watched", operation_id = "catalog_watched", tag = "catalog", request_body = Watched, params(("id" = Uuid, Path)), responses((status = 204), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [], "csrf" = [])))]
+
+#[derive(Serialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
+pub struct Favorite {
+    pub item_id: Uuid,
+}
+#[utoipa::path(
+    put,
+    path = "/items/{id}/watched",
+    operation_id = "mark_watched",
+    tag = "items",
+    summary = "Mark a title watched or unwatched",
+    description = "Sets whether the caller has watched, heard or read a library item, which also clears or completes its progress.",
+    params(("id" = Uuid, Path)),
+    request_body = Watched,
+    responses((status = 200, description = "OK", body = crate::catalog::Watched)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "library", "synonyms": ["seen", "unseen", "finished", "played"]})))
+)]
 pub async fn watched(
     State(state): State<AppState>,
     headers: HeaderMap,
     Path(id): Path<Uuid>,
     Json(input): Json<Watched>,
-) -> ApiResult<StatusCode> {
+) -> ApiResult<Json<Watched>> {
     let identity = auth::authenticate(&state, &headers).await?;
     authorize_item(&state, &identity, id).await?;
     sqlx::query("INSERT INTO progress(profile_id,item_id,watched) VALUES($1,$2,$3) ON CONFLICT(profile_id,item_id) DO UPDATE SET watched=$3,revision=progress.revision+1,updated_at=now()").bind(identity.profile_id).bind(id).bind(input.watched).execute(&state.db).await?;
-    Ok(StatusCode::NO_CONTENT)
+    Ok(Json(input))
 }

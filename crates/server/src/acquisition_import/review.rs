@@ -14,6 +14,7 @@ use serde_json::Value;
 use uuid::Uuid;
 
 #[derive(Deserialize, Serialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct ReviewFile {
     pub file_index: u32,
     pub path: String,
@@ -26,6 +27,7 @@ pub struct ReviewFile {
 }
 
 #[derive(Deserialize, Serialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct NumberingHint {
     pub season: Option<u32>,
     pub episodes: Vec<u32>,
@@ -56,6 +58,7 @@ fn numbering_hint(path: &str, kind: &str, claims: &FileClaims) -> Option<Numberi
 }
 
 #[derive(Deserialize, Serialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct ReviewSubtitle {
     pub path: String,
     pub fingerprint: String,
@@ -69,6 +72,7 @@ pub enum EpisodeNumbering {
 }
 
 #[derive(Deserialize, Serialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct ImportReview {
     pub acquisition_id: Uuid,
     pub library_id: Uuid,
@@ -82,7 +86,17 @@ pub struct ImportReview {
     pub can_reinspect: bool,
 }
 
-#[utoipa::path(get, path = "/api/v1/downloads/{download_id}/import-review", operation_id = "acquisition_import_review", tag = "acquisition", params(("download_id" = Uuid, Path)), responses((status = 200, body = ImportReview), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [])))]
+#[utoipa::path(
+    get,
+    path = "/downloads/{downloadId}/import-review",
+    operation_id = "get_import_review",
+    tag = "downloads",
+    summary = "Review a finished download",
+    description = "Lists the files of a finished download that need a decision before import, with the reasons, for example an unexpected title or quality.",
+    params(("downloadId" = Uuid, Path)),
+    responses((status = 200, description = "OK", body = ImportReview)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "downloads"})))
+)]
 pub async fn inspect(
     State(state): State<AppState>,
     headers: HeaderMap,

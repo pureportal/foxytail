@@ -151,8 +151,8 @@ export function MusicMetadataEditor({
             <ol className="music-metadata-history">
               {state.history.map((entry) => (
                 <li key={entry.id}>
-                  <time dateTime={entry.changed_at}>
-                    {new Date(entry.changed_at).toLocaleString()}
+                  <time dateTime={entry.changedAt}>
+                    {new Date(entry.changedAt).toLocaleString()}
                   </time>
                   <dl>
                     {musicMetadataFields[kind]

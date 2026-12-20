@@ -43,7 +43,7 @@ function server(initial: DeviceSettings | null, rejectReports = false) {
         platform: "android_tv",
         revision: (saved?.revision ?? 0) + 1,
         settings: { ...saved?.settings, ...body!.settings },
-        buffer_limited: false,
+        bufferLimited: false,
       };
       return saved;
     },
@@ -101,7 +101,7 @@ test("playback and ambient settings round-trip between client and server shapes"
     ],
   };
   assert.deepEqual(localAmbient(deviceAmbient(ambient)), ambient);
-  assert.equal(deviceAmbient(ambient).controllers[0]!.led_count, 60);
+  assert.equal(deviceAmbient(ambient).controllers[0]!.ledCount, 60);
 });
 
 test("a new device reports every local section once", async () => {
@@ -124,11 +124,11 @@ test("remote changes replace local values and local edits are reported", async (
   await sync.sync();
   remote.change({ playback: devicePlayback(playback(0)) });
   await sync.sync();
-  assert.equal(tv.local.playback!.buffer_behind, 0);
+  assert.equal(tv.local.playback!.bufferBehind, 0);
   assert.equal(remote.reports.length, 1);
   tv.edit({ playback: devicePlayback(playback(60)) });
   await sync.sync();
-  assert.equal(remote.reports.at(-1)!.playback!.buffer_behind, 60);
+  assert.equal(remote.reports.at(-1)!.playback!.bufferBehind, 60);
 });
 
 test("buffering reported by the server reaches the device without a settings change", async () => {
@@ -136,7 +136,7 @@ test("buffering reported by the server reaches the device without a settings cha
     platform: "android_tv",
     revision: 2,
     settings: { playback: devicePlayback(playback(30)) },
-    buffer_limited: false,
+    bufferLimited: false,
   };
   const remote = server(saved);
   const tv = device({ playback: devicePlayback(playback(30)) });
@@ -144,7 +144,7 @@ test("buffering reported by the server reaches the device without a settings cha
   const states: boolean[] = [];
   sync.subscribe((state) => states.push(state.bufferLimited));
   await sync.sync();
-  saved.buffer_limited = true;
+  saved.bufferLimited = true;
   await sync.sync();
   assert.equal(sync.current?.bufferLimited, true);
   assert.deepEqual(states, [false, true]);
@@ -156,7 +156,7 @@ test("unapproved edits on a shared device are reverted to the saved settings", a
     platform: "android_tv",
     revision: 4,
     settings: { playback: devicePlayback(playback(0)) },
-    buffer_limited: false,
+    bufferLimited: false,
   };
   const remote = server(saved, true);
   const tv = device({ playback: devicePlayback(playback(0)) });
@@ -164,5 +164,5 @@ test("unapproved edits on a shared device are reverted to the saved settings", a
   await sync.sync();
   tv.edit({ playback: devicePlayback(playback(120)) });
   await sync.sync();
-  assert.equal(tv.local.playback!.buffer_behind, 0);
+  assert.equal(tv.local.playback!.bufferBehind, 0);
 });

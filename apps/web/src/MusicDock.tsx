@@ -61,7 +61,7 @@ export function MusicDock({
   const [more, setMore] = useState(() => sessionStorage.getItem(dockExpandedKey) === "true");
   const scrubber = useRef<HTMLInputElement>(null);
   const native = engine === "native";
-  const timeline = session?.plan.start_position ?? 0;
+  const timeline = session?.plan.startPosition ?? 0;
   const position = native ? (nativeState?.position ?? 0) : html.position + timeline;
   const duration = native ? (nativeState?.duration ?? 0) : (session?.plan.duration ?? 0);
   const paused = native ? (nativeState?.paused ?? true) : html.paused;
@@ -91,7 +91,7 @@ export function MusicDock({
       if (paused) sleepTimer?.resume();
       await invoke("control_player", {
         action: paused ? "play" : "pause",
-        sessionId: session?.session_id,
+        sessionId: session?.sessionId,
       });
       if (!paused) onSave();
       return;
@@ -234,21 +234,21 @@ export function MusicDock({
               {video && (
                 <>
                   <dt>Video</dt>
-                  <dd>{session.plan.video_codec}</dd>
+                  <dd>{session.plan.videoCodec}</dd>
                 </>
               )}
               <dt>Audio</dt>
-              <dd>{session.plan.audio_codec || "None"}</dd>
+              <dd>{session.plan.audioCodec || "None"}</dd>
               {nativeState?.hardware_decoder && (
                 <>
                   <dt>Decoder</dt>
                   <dd>{nativeState.hardware_decoder}</dd>
                 </>
               )}
-              {session.plan.reason_codes.length > 0 && (
+              {session.plan.reasonCodes.length > 0 && (
                 <>
                   <dt>Reason</dt>
-                  <dd>{session.plan.reason_codes.join(", ")}</dd>
+                  <dd>{session.plan.reasonCodes.join(", ")}</dd>
                 </>
               )}
             </dl>

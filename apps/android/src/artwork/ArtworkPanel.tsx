@@ -54,7 +54,7 @@ export function ArtworkPanel({
     !state.running &&
     ["queued", "running"].includes(state.selection?.scan?.state ?? "");
   const selection = state.selection;
-  const provider = selection?.providers.find((choice) => choice.integration_id === providerId);
+  const provider = selection?.providers.find((choice) => choice.integrationId === providerId);
   const localeValid = locale.length >= 2 && patternMatches(metadataLocalePattern, locale);
   const publish = async (changed: boolean) => {
     const next = model.getSnapshot().selection;
@@ -70,12 +70,11 @@ export function ArtworkPanel({
   useEffect(() => {
     if (!selection) return;
     const choice =
-      selection.providers.find(
-        (provider) => provider.integration_id === selection.integration_id,
-      ) ?? selection.providers[0];
+      selection.providers.find((provider) => provider.integrationId === selection.integrationId) ??
+      selection.providers[0];
     const reference = selection.reference ?? choice?.references[0];
     setMode(selection.mode);
-    setProviderId(choice?.integration_id ?? "");
+    setProviderId(choice?.integrationId ?? "");
     setEntity(reference?.entity ?? choice?.entities[0] ?? "");
     setReferenceId(reference?.id ?? "");
     setLocale(reference?.locale ?? "en");
@@ -89,7 +88,7 @@ export function ArtworkPanel({
           mode === "provider"
             ? {
                 mode,
-                integration_id: providerId,
+                integrationId: providerId,
                 reference: reference ?? { entity, id: referenceId.trim(), locale },
               }
             : { mode },
@@ -100,7 +99,7 @@ export function ArtworkPanel({
     run(() => {
       Keyboard.dismiss();
       return model.search({
-        integration_id: providerId,
+        integrationId: providerId,
         kind: artworkSearchKind(entity),
         query,
         locale,
@@ -111,7 +110,7 @@ export function ArtworkPanel({
   const chooseProvider = (value: string) => {
     model.resetSearch();
     setProviderId(value);
-    const choice = selection?.providers.find((provider) => provider.integration_id === value);
+    const choice = selection?.providers.find((provider) => provider.integrationId === value);
     const reference = choice?.references[0];
     setEntity(reference?.entity ?? choice?.entities[0] ?? "");
     setReferenceId(reference?.id ?? "");
@@ -146,9 +145,9 @@ export function ArtworkPanel({
               await onChange(artwork);
             }}
           />
-          {selection.artwork && selection.refreshed_at && (
+          {selection.artwork && selection.refreshedAt && (
             <View style={[styles.row, { gap: 8 }]}>
-              <Text style={styles.muted}>{artworkRefreshedLabel(selection.refreshed_at)}</Text>
+              <Text style={styles.muted}>{artworkRefreshedLabel(selection.refreshedAt)}</Text>
               {selection.refreshes && (
                 <Button
                   icon="refresh"
@@ -183,7 +182,7 @@ export function ArtworkPanel({
                   value={providerId}
                   disabled={disabled}
                   options={selection.providers.map((provider) => ({
-                    id: provider.integration_id,
+                    id: provider.integrationId,
                     label: provider.name,
                   }))}
                   change={chooseProvider}
@@ -307,11 +306,11 @@ export function ArtworkPanel({
                         />
                       </View>
                     ))}
-                    {state.page?.next_page && (
+                    {state.page?.nextPage && (
                       <Button
                         title="More artwork results"
                         disabled={disabled}
-                        action={() => void search(state.page!.next_page!)}
+                        action={() => void search(state.page!.nextPage!)}
                       />
                     )}
                   </>

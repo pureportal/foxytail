@@ -62,16 +62,16 @@ async fn expect(
 
 fn playback(buffer_behind: u32) -> Value {
     json!({
-        "autoplay_next": true,
-        "skip_intros": false,
-        "max_quality": 0,
-        "subtitle_size": 100,
-        "subtitle_position": "bottom",
-        "subtitle_style": "system",
-        "subtitle_color": "white",
-        "subtitle_font": "sans-serif",
-        "buffer_ahead": 30,
-        "buffer_behind": buffer_behind
+        "autoplayNext": true,
+        "skipIntros": false,
+        "maxQuality": 0,
+        "subtitleSize": 100,
+        "subtitlePosition": "bottom",
+        "subtitleStyle": "system",
+        "subtitleColor": "white",
+        "subtitleFont": "sans-serif",
+        "bufferAhead": 30,
+        "bufferBehind": buffer_behind
     })
 }
 
@@ -94,7 +94,7 @@ async fn administrators_and_approved_viewers_configure_paired_devices() {
         let kid = member(&state, "kid", false, true).await;
         let pin = browser::sign_in(&state, owner.0)
             .await
-            .sign(client.put(format!("{origin}/api/v1/protected/pin")))
+            .sign(client.put(format!("{origin}/api/v1/settings/protected-pin")))
             .json(&json!({"pin": PIN}))
             .send()
             .await
@@ -127,14 +127,14 @@ async fn administrators_and_approved_viewers_configure_paired_devices() {
             &origin,
             &tv,
             Method::PUT,
-            "/api/v1/auth/session/viewers",
+            "/api/v1/sessions/viewers",
             json!({"accounts": [kid.0]}),
             200,
         )
         .await;
-        assert_eq!(watching["device_settings"], "unavailable");
+        assert_eq!(watching["deviceSettings"], "unavailable");
 
-        let current = "/api/v1/device/settings";
+        let current = "/api/v1/device-settings/current";
         expect(
             &client,
             &origin,
@@ -185,7 +185,7 @@ async fn administrators_and_approved_viewers_configure_paired_devices() {
             &origin,
             &tv,
             Method::POST,
-            "/api/v1/auth/approve",
+            "/api/v1/settings-approvals",
             json!({"pin": PIN}),
             403,
         )
@@ -225,7 +225,7 @@ async fn administrators_and_approved_viewers_configure_paired_devices() {
             &owner_browser,
             Method::PUT,
             &remote,
-            json!({"offline": {"quality": "original", "wifi_only": true, "smart_downloads": true}}),
+            json!({"offline": {"quality": "original", "wifiOnly": true, "smartDownloads": true}}),
             400,
         )
         .await;
@@ -244,7 +244,7 @@ async fn administrators_and_approved_viewers_configure_paired_devices() {
                 Value::Null,
                 200
             )
-            .await["buffer_limited"],
+            .await["bufferLimited"],
             true
         );
         let changed = expect(
@@ -258,8 +258,8 @@ async fn administrators_and_approved_viewers_configure_paired_devices() {
         )
         .await;
         assert_eq!(changed["revision"], 2);
-        assert_eq!(changed["buffer_limited"], false);
-        assert_eq!(changed["settings"]["playback"]["buffer_behind"], 0);
+        assert_eq!(changed["bufferLimited"], false);
+        assert_eq!(changed["settings"]["playback"]["bufferBehind"], 0);
         assert_eq!(changed["settings"]["updates"]["automatic"], true);
         assert_eq!(
             expect(
@@ -280,12 +280,12 @@ async fn administrators_and_approved_viewers_configure_paired_devices() {
             &origin,
             &tv,
             Method::PUT,
-            "/api/v1/auth/session/viewers",
+            "/api/v1/sessions/viewers",
             json!({"accounts": [owner.0]}),
             200,
         )
         .await;
-        assert_eq!(watching["device_settings"], "locked");
+        assert_eq!(watching["deviceSettings"], "locked");
         expect(
             &client,
             &origin,
@@ -301,7 +301,7 @@ async fn administrators_and_approved_viewers_configure_paired_devices() {
             &origin,
             &tv,
             Method::POST,
-            "/api/v1/auth/approve",
+            "/api/v1/settings-approvals",
             json!({"pin": PIN}),
             200,
         )
@@ -311,13 +311,13 @@ async fn administrators_and_approved_viewers_configure_paired_devices() {
             &origin,
             &tv,
             Method::GET,
-            "/api/v1/auth/me",
+            "/api/v1/me",
             Value::Null,
             200,
         )
         .await;
-        assert_eq!(approved["device_settings"], "open");
-        assert_eq!(approved["settings_approved"], false);
+        assert_eq!(approved["deviceSettings"], "open");
+        assert_eq!(approved["settingsApproved"], false);
         let saved = expect(
             &client,
             &origin,
@@ -405,13 +405,13 @@ async fn stalls_caused_by_keep_behind_flag_the_paired_device() {
             &origin,
             &browser,
             Method::GET,
-            &format!("/api/v1/items?library_id={}", library["id"].as_str().unwrap()),
+            &format!("/api/v1/items?libraryId={}", library["id"].as_str().unwrap()),
             Value::Null,
             200,
         )
         .await;
         let item = items["items"][0]["id"].clone();
-        let current = "/api/v1/device/settings";
+        let current = "/api/v1/device-settings/current";
         let stall = |behind: u32, sequence: u32, revision: Value| {
             let (client, origin, tv, item) = (&client, &origin, &tv, &item);
             async move {
@@ -430,8 +430,8 @@ async fn stalls_caused_by_keep_behind_flag_the_paired_device() {
                     origin,
                     tv,
                     Method::POST,
-                    "/api/v1/playback/sessions",
-                    json!({"item_id": item, "capabilities": {"containers": ["mp4"], "video_codecs": ["h264"], "audio_codecs": []}}),
+                    "/api/v1/playback-sessions",
+                    json!({"itemId": item, "capabilities": {"containers": ["mp4"], "videoCodecs": ["h264"], "audioCodecs": []}}),
                     200,
                 )
                 .await;
@@ -441,15 +441,15 @@ async fn stalls_caused_by_keep_behind_flag_the_paired_device() {
                     tv,
                     Method::POST,
                     &format!(
-                        "/api/v1/playback/sessions/{}/progress",
-                        session["session_id"].as_str().unwrap()
+                        "/api/v1/playback-sessions/{}/progress",
+                        session["sessionId"].as_str().unwrap()
                     ),
-                    json!({"position": 1, "duration": 4, "sequence": sequence, "revision": revision, "telemetry": {"stalls": 1, "buffer_limited_stalls": 1}}),
+                    json!({"position": 1, "duration": 4, "sequence": sequence, "revision": revision, "telemetry": {"stalls": 1, "bufferLimitedStalls": 1}}),
                     200,
                 )
                 .await;
                 let saved = expect(client, origin, tv, Method::GET, current, Value::Null, 200).await;
-                (saved["buffer_limited"].as_bool().unwrap(), progress["revision"].clone())
+                (saved["bufferLimited"].as_bool().unwrap(), progress["revision"].clone())
             }
         };
         let (flagged, revision) = stall(0, 1, json!(0)).await;

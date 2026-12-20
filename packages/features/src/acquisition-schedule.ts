@@ -1,10 +1,5 @@
 import type { SearchMonitor } from "@foxytail/contracts";
-import {
-  ApiError,
-  request_search_monitor,
-  request_search_monitor_update,
-  type Api,
-} from "@foxytail/sdk";
+import { ApiError, get_search_monitor, update_search_monitor, type Api } from "@foxytail/sdk";
 import { blankReleaseSearch, type ReleaseSearchDraft } from "./release-policy.ts";
 
 export type AcquisitionScheduleDraft = {
@@ -21,8 +16,8 @@ function draft(monitor: SearchMonitor | null, indexer: string): AcquisitionSched
     indexer,
     search: { ...blankReleaseSearch, format: monitor?.policy.format ?? "any" },
     repeat: monitor?.enabled ?? false,
-    interval: String((monitor?.interval_seconds ?? 3600) / 60),
-    start: monitor && Date.parse(monitor.next_search_at) > Date.now() ? monitor.next_search_at : "",
+    interval: String((monitor?.intervalSeconds ?? 3600) / 60),
+    start: monitor && Date.parse(monitor.nextSearchAt) > Date.now() ? monitor.nextSearchAt : "",
     automatic: !!(monitor?.enabled && monitor.automatic),
   };
 }
@@ -103,7 +98,7 @@ export class AcquisitionSchedule {
     const generation = this.generation;
     this.publish({ loading: true });
     try {
-      const monitor = await request_search_monitor(this.api, { id: this.request });
+      const monitor = await get_search_monitor(this.api, { id: this.request });
       if (generation !== this.generation) return false;
       this.publish({
         monitor,
@@ -125,7 +120,7 @@ export class AcquisitionSchedule {
     const generation = this.generation;
     this.refreshing = true;
     try {
-      const saved = await request_search_monitor(this.api, { id: this.request });
+      const saved = await get_search_monitor(this.api, { id: this.request });
       if (
         generation !== this.generation ||
         this.snapshot.saving ||
@@ -158,14 +153,14 @@ export class AcquisitionSchedule {
       language: monitor?.language ?? null,
       format: draft.search.format,
       enabled: draft.repeat,
-      interval_seconds: Number(draft.interval) * 60,
-      next_search_at: draft.repeat && draft.start ? new Date(draft.start).toISOString() : null,
+      intervalSeconds: Number(draft.interval) * 60,
+      nextSearchAt: draft.repeat && draft.start ? new Date(draft.start).toISOString() : null,
       automatic: draft.automatic,
     };
     const generation = this.generation;
     this.publish({ saving: true });
     try {
-      const saved = await request_search_monitor_update(this.api, { id: this.request }, input);
+      const saved = await update_search_monitor(this.api, { id: this.request }, input);
       if (generation !== this.generation) return false;
       this.publish({ monitor: saved });
       return true;

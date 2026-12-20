@@ -46,9 +46,9 @@ async function connectedDevice(
       response.status() === 200 &&
       (await response.json()).status === "approved",
   );
-  const approval = await page.request.post("/api/v1/auth/device/approve", {
+  const approval = await page.request.post("/api/v1/device-pairings/approve", {
     headers: { "X-CSRF-Token": owner.csrf },
-    data: { user_code: connection.challenge().user_code, administration: false },
+    data: { userCode: connection.challenge().userCode, administration: false },
   });
   expect(approval.status()).toBe(200);
   await issued;
@@ -191,7 +191,7 @@ test("desktop retries a failed rotated credential write and clears access after 
       connection.client.getByRole("heading", { name: "Connect to server", exact: true }),
     ).toBeVisible();
     await expect.poll(() => connection.stored()).toBeNull();
-    const rejected = await connection.proxy.get(`${baseURL}/api/v1/auth/me`, {
+    const rejected = await connection.proxy.get(`${baseURL}/api/v1/me`, {
       headers: { Authorization: `Bearer ${current.access_token}` },
     });
     expect(rejected.status()).toBe(401);

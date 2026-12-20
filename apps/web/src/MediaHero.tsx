@@ -19,7 +19,7 @@ export function MediaHero({
   children: ReactNode;
 }) {
   const { theme } = useTheme();
-  const backdrop = theme.layout.backdrops && artwork?.backdrop_fingerprint;
+  const backdrop = theme.layout.backdrops && artwork?.backdropFingerprint;
   return (
     <div className={`media-hero${backdrop ? " media-hero-with-backdrop" : ""}`}>
       {backdrop && (

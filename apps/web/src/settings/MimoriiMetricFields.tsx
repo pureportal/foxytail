@@ -6,7 +6,7 @@ import {
 } from "@foxytail/features";
 
 export type MetricDefinition = { key: string; label: string; group: string };
-export type ReportingPolicy = { enabled: boolean; report_problems: boolean; metrics: string[] };
+export type ReportingPolicy = { enabled: boolean; reportProblems: boolean; metrics: string[] };
 
 export function MimoriiMetricFields({
   policy,
@@ -32,8 +32,8 @@ export function MimoriiMetricFields({
       <label className="row">
         <input
           type="checkbox"
-          checked={policy.report_problems}
-          onChange={(event) => onChange({ ...policy, report_problems: event.target.checked })}
+          checked={policy.reportProblems}
+          onChange={(event) => onChange({ ...policy, reportProblems: event.target.checked })}
         />
         Alert on problems in selected metrics
       </label>

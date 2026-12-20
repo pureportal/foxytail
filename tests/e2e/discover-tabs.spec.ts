@@ -8,37 +8,37 @@ const item = (search: URLSearchParams) => ({
   entity: "movie",
   kind: search.get("category") ?? search.get("kind"),
   title: `${search.get("category") ?? search.get("kind")} ${search.get("list") ?? "results"}`,
-  original_title: null,
+  originalTitle: null,
   creators: ["Creator"],
   format: null,
   year: 2026,
-  release_date: "2026-05-01",
+  releaseDate: "2026-05-01",
   overview: null,
   rating: null,
   votes: 0,
   poster: null,
   backdrop: null,
   genres: [],
-  original_language: "en",
-  in_library: false,
+  originalLanguage: "en",
+  inLibrary: false,
   request: null,
 });
 
 async function mockDiscover(page: Page, hold?: (search: URLSearchParams) => Promise<boolean>) {
   const browsed: URLSearchParams[] = [];
   await page.route("**/api/v1/discover/images/**", (route) => route.fulfill({ status: 404 }));
-  await page.route("**/api/v1/discover/genres?**", (route) =>
+  await page.route("**/api/v1/genres?**", (route) =>
     route.fulfill({ json: [{ id: "18", name: "Drama" }] }),
   );
-  await page.route("**/api/v1/discover?**", async (route) => {
+  await page.route("**/api/v1/featured-titles?**", async (route) => {
     const search = new URL(route.request().url()).searchParams;
     browsed.push(search);
     if (hold && (await hold(search))) {
-      await route.fulfill({ status: 409, json: { error: "book_provider_required" } });
+      await route.fulfill({ status: 409, json: { code: "book_provider_required" } });
       return;
     }
     await route.fulfill({
-      json: { integration_id: integrationId, page: 1, total_pages: 1, items: [item(search)] },
+      json: { integrationId: integrationId, page: 1, total_pages: 1, items: [item(search)] },
     });
   });
   return browsed;

@@ -14,10 +14,10 @@ await withCacheContainers(
     const original = (await docker("exec", workerName, "sha256sum", source)).split(" ")[0];
     let scanned;
     await until(async () => {
-      scanned = (await api(`/api/v1/items?section=music&library_id=${library.id}`)).items;
+      scanned = (await api(`/api/v1/items?section=music&libraryId=${library.id}`)).items;
       return scanned.length > 0;
     });
-    assert.equal((await api(`/api/v1/music/releases?library_id=${library.id}`)).items.length, 0);
+    assert.equal((await api(`/api/v1/albums?libraryId=${library.id}`)).items.length, 0);
     for (const item of scanned) {
       assert.equal(
         (
@@ -35,28 +35,30 @@ await withCacheContainers(
         204,
       );
     }
-    const release = (await api(`/api/v1/music/releases?library_id=${library.id}`)).items[0];
+    const release = (await api(`/api/v1/albums?libraryId=${library.id}`)).items[0];
     assert(release);
-    const artist = (await api(`/api/v1/music/artists?library_id=${library.id}`)).items[0];
+    const artist = (await api(`/api/v1/artists?libraryId=${library.id}`)).items[0];
     assert(artist);
-    const artistRoute = `/api/v1/music/metadata/artist/${artist.id}`;
-    const releaseRoute = `/api/v1/music/metadata/release/${release.id}`;
+    const artistRoute = `/api/v1/music-entities/${artist.id}/metadata?kind=artist`;
+    const releaseRoute = `/api/v1/music-entities/${release.id}/metadata?kind=release`;
     const initialArtist = await api(artistRoute);
     const initial = await api(releaseRoute);
-    const artistEdit = await api(artistRoute, "PUT", {
+    const artistEdit = await api(artistRoute, "PATCH", {
       revision: initialArtist.revision,
       overrides: { name: "Container canonical artist" },
     });
-    let current = await api(releaseRoute, "PUT", {
+    let current = await api(releaseRoute, "PATCH", {
       revision: initial.revision,
       overrides: { title: "Container album", label: "Edited label", edition: null, year: 1999 },
     });
     assert.equal(current.fields.title, "Container album");
     assert.equal(current.fields.edition, null);
-    const firstEdit = (await api(`${releaseRoute}/history`)).items[0].id;
+    const firstEdit = (
+      await api(`/api/v1/music-entities/${release.id}/metadata-history?kind=release`)
+    ).items[0].id;
     assert.equal(
       (
-        await request(releaseRoute, "PUT", {
+        await request(releaseRoute, "PATCH", {
           revision: initial.revision,
           overrides: { title: "Stale edit" },
         })
@@ -65,7 +67,7 @@ await withCacheContainers(
     );
     assert.equal(
       (
-        await request(releaseRoute, "PUT", {
+        await request(releaseRoute, "PATCH", {
           revision: current.revision,
           overrides: { title: null },
         })
@@ -75,29 +77,35 @@ await withCacheContainers(
     const scan = await api(`/api/v1/libraries/${library.id}/scan`, "POST");
     await until(
       async () =>
-        (await api("/api/v1/jobs")).find((job) => job.id === scan.job_id)?.state === "done",
+        (await api("/api/v1/worker-jobs")).items.find((job) => job.id === scan.jobId)?.state ===
+        "done",
     );
     assert.deepEqual(await api(releaseRoute), current);
     assert.deepEqual(await api(artistRoute), artistEdit);
-    const tracks = (await api(`/api/v1/music/releases/${release.id}/tracks`)).items;
+    const tracks = (await api(`/api/v1/albums/${release.id}/tracks`)).items;
     for (const { item } of tracks) {
       const edited = await request(`/api/v1/items/${item.id}`, "PATCH", {
         title: item.title,
         metadata: { ...item.metadata, label: "Current container source" },
-        locked_fields: [],
+        lockedFields: [],
       });
-      assert.equal(edited.status, 204);
+      assert.equal(edited.status, 200);
     }
     current = await api(releaseRoute);
     assert.equal(current.fields.label, "Edited label");
-    assert.equal(current.source_fields.label, "Current container source");
+    assert.equal(current.sourceFields.label, "Current container source");
     const { label: omitted, ...overrides } = current.overrides;
     assert.equal(omitted, "Edited label");
-    current = await api(releaseRoute, "PUT", { revision: current.revision, overrides });
+    current = await api(releaseRoute, "PATCH", { revision: current.revision, overrides });
     assert.equal(current.fields.label, "Current container source");
-    current = await api(`${releaseRoute}/history/${firstEdit}/restore`, "POST", {
-      revision: current.revision,
-    });
+    current = await api(
+      `/api/v1/music-entities/${release.id}/restore-metadata?kind=release`,
+      "POST",
+      {
+        historyId: firstEdit,
+        revision: current.revision,
+      },
+    );
     assert.deepEqual(current.overrides, {});
     assert.equal(current.fields.title, initial.fields.title);
     assert.equal(current.fields.label, "Current container source");
@@ -112,9 +120,8 @@ await withCacheContainers(
     const challenge = JSON.parse(challengeResponse.body);
     assert.equal(
       (
-        await request("/api/v1/auth/device/approve", "POST", {
-          user_code: challenge.user_code,
-          administration: false,
+        await request("/api/v1/device-pairings/approve", "POST", {
+          userCode: challenge.user_code,
         })
       ).status,
       200,
@@ -134,7 +141,7 @@ await withCacheContainers(
       (
         await request(
           releaseRoute,
-          "PUT",
+          "PATCH",
           { revision: current.revision, overrides: {} },
           viewer,
           false,
@@ -144,7 +151,10 @@ await withCacheContainers(
     );
     await db.query(`UPDATE "${schema}".libraries SET protected=true WHERE id=$1`, [library.id]);
     assert.equal((await request(releaseRoute)).status, 404);
-    assert.equal((await request(`${releaseRoute}/history`)).status, 404);
+    assert.equal(
+      (await request(`/api/v1/music-entities/${release.id}/metadata-history?kind=release`)).status,
+      404,
+    );
     assert.equal((await request(artistRoute)).status, 404);
     assert.equal((await docker("exec", workerName, "sha256sum", source)).split(" ")[0], original);
     await writeFile(

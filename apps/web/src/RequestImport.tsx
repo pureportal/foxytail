@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { holdsKind, message } from "@foxytail/features";
-import { catalog_libraries, type Api } from "@foxytail/sdk";
+import { allPages, list_libraries, type Api } from "@foxytail/sdk";
 import type { Library, MediaRequest } from "@foxytail/contracts";
 import { ImportReview } from "./ImportReview";
 import { SectionSpinner } from "./Spinner";
@@ -22,7 +22,7 @@ export function RequestImport({
   const [error, setError] = useState("");
   useEffect(() => {
     let active = true;
-    catalog_libraries(api).then(
+    allPages((query) => list_libraries(api, query)).then(
       (found) => active && setLibraries(found),
       (failure: unknown) => active && setError(message(failure)),
     );

@@ -1,7 +1,12 @@
 import { showDialog } from "../ConfirmDialog";
 import { useEffect, useState } from "react";
 import { Linking, Platform, ScrollView, View } from "react-native";
-import { youtube_configure, youtube_remove_setup, youtube_setup, type Api } from "@foxytail/sdk";
+import {
+  update_youtube_setup,
+  delete_youtube_setup,
+  get_youtube_setup,
+  type Api,
+} from "@foxytail/sdk";
 import type { YoutubeSetup } from "@foxytail/contracts";
 import { youtubeConsoleLinks } from "@foxytail/features";
 import { Button, Field, listEndPadding, useStyles } from "../controls";
@@ -97,9 +102,9 @@ function CredentialsForm({
             void run(async () => {
               try {
                 saved(
-                  await youtube_configure(api, {
-                    client_id: clientId,
-                    client_secret: clientSecret,
+                  await update_youtube_setup(api, {
+                    clientId: clientId,
+                    clientSecret: clientSecret,
                   }),
                 );
               } finally {
@@ -120,7 +125,7 @@ export function YoutubeSettings({ api, run }: { api: Api; run: Run }) {
   useEffect(() => {
     let active = true;
     void run(async () => {
-      const current = await youtube_setup(api);
+      const current = await get_youtube_setup(api);
       if (active) setSetup(current);
     });
     return () => {
@@ -136,8 +141,8 @@ export function YoutubeSettings({ api, run }: { api: Api; run: Run }) {
         style: "destructive",
         onPress: () =>
           void run(async () => {
-            await youtube_remove_setup(api);
-            setSetup(await youtube_setup(api));
+            await delete_youtube_setup(api);
+            setSetup(await get_youtube_setup(api));
           }),
       },
     ]);
@@ -148,7 +153,7 @@ export function YoutubeSettings({ api, run }: { api: Api; run: Run }) {
     >
       {setup.configured && !replacing ? (
         <>
-          <Text style={styles.muted}>{setup.client_id}</Text>
+          <Text style={styles.muted}>{setup.clientId}</Text>
           <View style={styles.row}>
             <Button title="Replace credentials" action={() => setReplacing(true)} />
             <Button title="Remove" action={remove} />

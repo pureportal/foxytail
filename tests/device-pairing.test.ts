@@ -51,9 +51,9 @@ test("cancellation is serialized and retires polling before the server acknowled
   const response = deferred<void>();
   let requests = 0;
   const api = new Api("https://media.example", null, async (url, options) => {
-    assert.equal(url, "https://media.example/api/v1/auth/device/cancel");
+    assert.equal(url, "https://media.example/api/v1/device-pairings/cancel");
     assert.equal(options.keepalive, true);
-    assert.deepEqual(JSON.parse(options.body as string), { device_code: challenge.device_code });
+    assert.deepEqual(JSON.parse(options.body as string), { deviceCode: challenge.device_code });
     requests++;
     await response.promise;
     return { ok: true, status: 204, json: async () => undefined };

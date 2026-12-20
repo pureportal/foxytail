@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import {
-  movie_metadata_automatic,
-  movie_metadata_link,
-  movie_metadata_links,
+  reset_movie_metadata_links,
+  update_movie_metadata_links,
+  get_movie_metadata_links,
   type Api,
 } from "@foxytail/sdk";
 import {
@@ -38,7 +38,7 @@ export function MovieMetadataLinks({
     setError("");
     void run(async () => {
       try {
-        const links = await movie_metadata_links(api, { id });
+        const links = await get_movie_metadata_links(api, { id });
         if (!disposed) setLinks(links);
       } catch (error) {
         if (!disposed) setError(message(error));
@@ -71,7 +71,7 @@ export function MovieMetadataLinks({
         {!links.manual && <span>Automatic matching</span>}
       </div>
       <ActionForm
-        key={`${links.manual}:${links.tmdb_id}:${links.imdb_id}`}
+        key={`${links.manual}:${links.tmdbId}:${links.imdbId}`}
         label="Save links"
         success="Saved."
         disabled={resetting}
@@ -80,7 +80,7 @@ export function MovieMetadataLinks({
             String(data.get("tmdb_id") ?? ""),
             String(data.get("imdb_id") ?? ""),
           );
-          await movie_metadata_link(api, { id }, input);
+          await update_movie_metadata_links(api, { id }, input);
           setLinks({ ...input, manual: true });
           await onRefresh();
         }}
@@ -89,7 +89,7 @@ export function MovieMetadataLinks({
           TMDB ID
           <input
             name="tmdb_id"
-            defaultValue={links.tmdb_id ?? ""}
+            defaultValue={links.tmdbId ?? ""}
             pattern={tmdbIdPattern}
             maxLength={10}
             inputMode="numeric"
@@ -100,7 +100,7 @@ export function MovieMetadataLinks({
           IMDb ID
           <input
             name="imdb_id"
-            defaultValue={links.imdb_id ?? ""}
+            defaultValue={links.imdbId ?? ""}
             pattern={imdbIdPattern}
             maxLength={12}
             placeholder="tt0133093"
@@ -117,8 +117,8 @@ export function MovieMetadataLinks({
             void run(async () => {
               setResetting(true);
               try {
-                await movie_metadata_automatic(api, { id });
-                setLinks(await movie_metadata_links(api, { id }));
+                await reset_movie_metadata_links(api, { id });
+                setLinks(await get_movie_metadata_links(api, { id }));
                 await onRefresh();
               } finally {
                 setResetting(false);

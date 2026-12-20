@@ -103,7 +103,7 @@ test("movie, series, album and artist artwork render their own assets in lists a
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   expect((await signedIn).status()).toBe(200);
   await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
-  const identity = await (await page.request.get("/api/v1/auth/me")).json();
+  const identity = await (await page.request.get("/api/v1/me")).json();
   const libraries: string[] = [];
   try {
     for (const [kind, directory] of [
@@ -123,22 +123,15 @@ test("movie, series, album and artist artwork render their own assets in lists a
       .poll(
         async () => {
           movie = (
-            await (await page.request.get(`/api/v1/movies?library_id=${libraries[0]}`)).json()
+            await (await page.request.get(`/api/v1/movies?libraryId=${libraries[0]}`)).json()
           ).items[0];
-          show = (
-            await (
-              await page.request.get(`/api/v1/television/series?library_id=${libraries[1]}`)
-            ).json()
-          ).items[0];
+          show = (await (await page.request.get(`/api/v1/series?libraryId=${libraries[1]}`)).json())
+            .items[0];
           release = (
-            await (
-              await page.request.get(`/api/v1/music/releases?library_id=${libraries[2]}`)
-            ).json()
+            await (await page.request.get(`/api/v1/albums?libraryId=${libraries[2]}`)).json()
           ).items[0];
           musician = (
-            await (
-              await page.request.get(`/api/v1/music/artists?library_id=${libraries[2]}`)
-            ).json()
+            await (await page.request.get(`/api/v1/artists?libraryId=${libraries[2]}`)).json()
           ).items[0];
           return [
             movie?.artwork?.kind,

@@ -21,7 +21,7 @@ import { FilterToggle } from "../TitleFilters";
 import { FranchiseAutoRequest } from "./FranchiseAutoRequest";
 
 const orderStorage = (api: Api, id: string) =>
-  `foxytail.watch-order.${api.identity?.profile_id}.${id}`;
+  `foxytail.watch-order.${api.identity?.profileId}.${id}`;
 
 const stateLabels: Partial<Record<PartState, string>> = {
   started: "In progress",
@@ -93,7 +93,7 @@ export function FranchisePage({
   const groups = orderedGroups(detail, order?.key ?? "release", ownedOnly);
   const next = nextPart(orderedGroups(detail, order?.key ?? "release"));
   const progress = franchiseProgress(franchise);
-  const canRequest = !identity.child && Boolean(detail.integration_id);
+  const canRequest = !identity.child && Boolean(detail.integrationId);
   const chooseOrder = (key: string) => {
     setOrderKey(key);
     localStorage.setItem(orderStorage(api, franchise.id), key);
@@ -149,7 +149,7 @@ export function FranchisePage({
                 {franchise.started ? `Continue with ${next.title}` : `Start with ${next.title}`}
               </button>
             )}
-            {identity.admin && detail.integration_id && (
+            {identity.admin && detail.integrationId && (
               <FranchiseAutoRequest api={api} detail={detail} run={run} onSaved={onRequested} />
             )}
           </div>
@@ -201,7 +201,7 @@ export function FranchisePage({
               const state = partState(part);
               const year = partYear(part);
               const meta = [
-                state === "upcoming" && part.release_date ? releaseLabel(part.release_date) : year,
+                state === "upcoming" && part.releaseDate ? releaseLabel(part.releaseDate) : year,
                 part.entity === "tv" ? "Series" : null,
                 stateLabels[state],
               ].filter(Boolean);
@@ -261,12 +261,12 @@ export function FranchisePage({
           </ol>
         </section>
       ))}
-      {requesting && detail.integration_id && (
+      {requesting && detail.integrationId && (
         <DiscoverDetails
           api={api}
           identity={identity}
           item={franchiseDiscoverItem(requesting)}
-          integration={detail.integration_id}
+          integration={detail.integrationId}
           kind={requesting.entity === "movie" ? "movie" : "series"}
           run={run}
           onClose={() => setRequesting(null)}

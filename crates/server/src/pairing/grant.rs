@@ -9,7 +9,12 @@ use crate::{
     error::{ApiError, ApiResult},
     security,
 };
-use axum::{Form, Json, extract::State, http::StatusCode};
+use axum::{
+    Form, Json,
+    extract::State,
+    http::StatusCode,
+    response::{IntoResponse, Response},
+};
 use chrono::{DateTime, Utc};
 use serde::Deserialize;
 use sqlx::{Postgres, Transaction};
@@ -23,7 +28,23 @@ pub(crate) fn oauth_error(code: &'static str) -> ApiError {
     ApiError(StatusCode::BAD_REQUEST, code)
 }
 
+pub struct OAuthFailure(ApiError);
+
+impl From<ApiError> for OAuthFailure {
+    fn from(error: ApiError) -> Self {
+        Self(error)
+    }
+}
+
+impl IntoResponse for OAuthFailure {
+    fn into_response(self) -> Response {
+        let ApiError(status, error) = self.0;
+        (status, Json(serde_json::json!({ "error": error }))).into_response()
+    }
+}
+
 #[derive(Deserialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct AuthorizationRequest {
     client_id: String,
     #[serde(default)]
@@ -32,11 +53,14 @@ pub struct AuthorizationRequest {
     device_name: Option<String>,
 }
 
-#[utoipa::path(post, path = "/oauth/device_authorization", operation_id = "device_authorization", tag = "pairing", request_body(content = AuthorizationRequest, content_type = "application/x-www-form-urlencoded"), responses((status = 200, body = DeviceAuthorization), (status = "default", body = crate::api::models::Error)), security(()))]
 pub async fn authorize(
     State(state): State<AppState>,
     Form(input): Form<AuthorizationRequest>,
-) -> ApiResult<Json<DeviceAuthorization>> {
+) -> Result<Json<DeviceAuthorization>, OAuthFailure> {
+    Ok(Json(start(&state, input).await?))
+}
+
+async fn start(state: &AppState, input: AuthorizationRequest) -> ApiResult<DeviceAuthorization> {
     let client = Client::device(&input.client_id)?;
     if input
         .scope
@@ -45,19 +69,20 @@ pub async fn authorize(
     {
         return Err(oauth_error("invalid_scope"));
     }
-    auth::throttle(&state, "pairing_start", 30).await?;
+    auth::throttle(state, "pairing_start", 30).await?;
     let mut tx = state.db.begin().await?;
     let policy = policy::lock(&mut tx).await?;
     if !policy.enabled {
         return Err(oauth_error("unauthorized_client"));
     }
     let device_name = input.device_name.as_deref().unwrap_or(client.name());
-    let authorization = start_pairing(&mut tx, &state, client, device_name, None, None).await?;
+    let authorization = start_pairing(&mut tx, state, client, device_name, None, None).await?;
     tx.commit().await?;
-    Ok(Json(authorization))
+    Ok(authorization)
 }
 
 #[derive(Deserialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct TokenRequest {
     grant_type: String,
     client_id: String,
@@ -75,11 +100,14 @@ pub struct TokenRequest {
     request_id: Option<Uuid>,
 }
 
-#[utoipa::path(post, path = "/oauth/token", operation_id = "device_token", tag = "pairing", request_body(content = TokenRequest, content_type = "application/x-www-form-urlencoded"), responses((status = 200, body = DeviceTokens), (status = "default", body = crate::api::models::Error)), security(()))]
 pub async fn token(
     State(state): State<AppState>,
     Form(input): Form<TokenRequest>,
-) -> ApiResult<Json<DeviceTokens>> {
+) -> Result<Json<DeviceTokens>, OAuthFailure> {
+    Ok(Json(issue(&state, input).await?))
+}
+
+pub(crate) async fn issue(state: &AppState, input: TokenRequest) -> ApiResult<DeviceTokens> {
     let client = Client::parse(&input.client_id)?;
     let credential = match input.grant_type.as_str() {
         DEVICE_CODE_GRANT => {
@@ -87,7 +115,7 @@ pub async fn token(
                 .device_code
                 .filter(|code| tokens::valid_token(code))
                 .ok_or_else(|| oauth_error("invalid_grant"))?;
-            exchange(&state, client, &code).await?
+            exchange(state, client, &code).await?
         }
         AUTHORIZATION_CODE_GRANT => {
             let client = Client::native(&input.client_id)?;
@@ -96,7 +124,7 @@ pub async fn token(
             else {
                 return Err(oauth_error("invalid_request"));
             };
-            authorization::redeem(&state, client, &code, &redirect_uri, &verifier).await?
+            authorization::redeem(state, client, &code, &redirect_uri, &verifier).await?
         }
         REFRESH_TOKEN_GRANT => {
             let refresh_token = input
@@ -105,29 +133,34 @@ pub async fn token(
                 .ok_or_else(|| oauth_error("invalid_grant"))?;
             let mut tx = state.db.begin().await?;
             policy::lock(&mut tx).await?;
-            tokens::rotate(&state, tx, client, &refresh_token, input.request_id).await?
+            tokens::rotate(state, tx, client, &refresh_token, input.request_id).await?
         }
         _ => return Err(oauth_error("unsupported_grant_type")),
     };
-    Ok(Json(credential.into()))
+    Ok(credential.into())
 }
 
 #[derive(Deserialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct RevocationRequest {
     token: String,
     client_id: String,
 }
 
-#[utoipa::path(post, path = "/oauth/revoke", operation_id = "token_revoke", tag = "pairing", request_body(content = RevocationRequest, content_type = "application/x-www-form-urlencoded"), responses((status = 200), (status = "default", body = crate::api::models::Error)), security(()))]
 pub async fn revoke(
     State(state): State<AppState>,
     Form(input): Form<RevocationRequest>,
-) -> ApiResult<StatusCode> {
+) -> Result<StatusCode, OAuthFailure> {
+    withdraw(&state, input).await?;
+    Ok(StatusCode::OK)
+}
+
+pub(crate) async fn withdraw(state: &AppState, input: RevocationRequest) -> ApiResult<()> {
     let client = Client::parse(&input.client_id)?;
     if !tokens::valid_token(&input.token) {
-        return Ok(StatusCode::OK);
+        return Ok(());
     }
-    auth::throttle(&state, "token_revoke", 240).await?;
+    auth::throttle(state, "token_revoke", 240).await?;
     let hash = security::digest(&input.token);
     let mut tx = state.db.begin().await?;
     let sessions: Vec<Uuid> = sqlx::query_scalar("UPDATE sessions SET revoked=true,unlocked_until=NULL WHERE client_id=$2 AND NOT revoked AND (token_hash=$1 OR id IN (SELECT session_id FROM refresh_credentials WHERE token_hash=$1)) RETURNING id")
@@ -140,7 +173,7 @@ pub async fn revoke(
         .execute(&mut *tx)
         .await?;
     tx.commit().await?;
-    Ok(StatusCode::OK)
+    Ok(())
 }
 
 #[derive(sqlx::FromRow)]

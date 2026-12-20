@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Modal } from "./Modal";
-import { metadata_policy, metadata_set_policy, type Api } from "@foxytail/sdk";
+import { get_metadata_policy, update_metadata_policy, type Api } from "@foxytail/sdk";
 import type { Library } from "@foxytail/contracts";
 import {
   chooseMetadataSource,
@@ -58,7 +58,7 @@ export function MetadataPolicy({
   const [error, setError] = useState("");
   useEffect(() => {
     let disposed = false;
-    void metadata_policy(api, { id: library.id })
+    void get_metadata_policy(api, { id: library.id })
       .then((policy) => {
         if (!disposed) {
           original.current = JSON.stringify(policy);
@@ -89,7 +89,7 @@ export function MetadataPolicy({
             if (busy) return;
             setBusy(true);
             setError("");
-            void metadata_set_policy(api, { id: library.id }, policy)
+            void update_metadata_policy(api, { id: library.id }, policy)
               .then(onClose)
               .catch(() => setError("Could not save metadata sources. Try again."))
               .finally(() => setBusy(false));

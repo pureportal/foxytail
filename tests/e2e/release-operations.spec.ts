@@ -13,14 +13,14 @@ test("manual release searches queue, cancel pending provider reads and finish af
     await enterCredentials(page);
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
-    const identity = await (await page.request.get("/api/v1/auth/me")).json();
+    const identity = await (await page.request.get("/api/v1/me")).json();
     const headers = { "X-CSRF-Token": identity.csrf };
     const created = await page.request.post("/api/v1/integrations", {
       headers,
       data: {
         kind: "newznab",
         name: "Queued indexer",
-        base_url: indexer.url,
+        baseUrl: indexer.url,
         secret: indexer.secret,
       },
     });
@@ -58,8 +58,7 @@ test("manual release searches queue, cancel pending provider reads and finish af
     await expect(
       review.getByRole("button", { name: "Search releases", exact: true }),
     ).toBeEnabled();
-    const operation = async (id: string) =>
-      (await page.request.get(`/api/v1/provider-operations/${id}`)).json();
+    const operation = async (id: string) => (await page.request.get(`/api/v1/jobs/${id}`)).json();
     await expect.poll(async () => (await operation(cancelled)).state).toBe("cancelled");
     expect((await operation(cancelled)).result).toBeNull();
     indexer.resumeSearch();

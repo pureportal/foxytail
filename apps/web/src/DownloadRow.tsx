@@ -178,8 +178,8 @@ export function SubmissionRow({
       tone={tone}
       status={submissionStatus(submission)}
     >
-      {submission.error_code && (
-        <p className="download-error">{message(new ApiError(submission.error_code, 502))}</p>
+      {submission.errorCode && (
+        <p className="download-error">{message(new ApiError(submission.errorCode, 502))}</p>
       )}
       {(submission.status === "pending_submission" || attention) && (
         <div className="download-footer">

@@ -18,7 +18,7 @@ export async function capabilities(
   const track = source?.tracks.find((track) => track.kind === "video");
   const width = Math.min(3840, Math.max(1920, track?.width ?? 3840));
   const height = Math.min(2160, Math.max(1080, track?.height ?? 2160));
-  const tenBit = /p10|p12/.test(track?.pixel_format ?? "");
+  const tenBit = /p10|p12/.test(track?.pixelFormat ?? "");
   const codecs: Record<string, string> = {
     h264: "avc1.640033",
     hevc: tenBit ? "hvc1.2.4.L153.B0" : "hvc1.1.6.L153.B0",
@@ -35,7 +35,7 @@ export async function capabilities(
       width,
       height,
       bitrate: source?.bitrate || (height > 1080 ? 20_000_000 : 4_000_000),
-      framerate: track?.frame_rate ?? 30,
+      framerate: track?.frameRate ?? 30,
     };
     if (navigator.mediaCapabilities) {
       const result = await navigator.mediaCapabilities.decodingInfo({
@@ -47,7 +47,7 @@ export async function capabilities(
     supported.push(name);
     if (
       track?.codec === name &&
-      ["smpte2084", "arib-std-b67"].includes(track.color_transfer ?? "") &&
+      ["smpte2084", "arib-std-b67"].includes(track.colorTransfer ?? "") &&
       navigator.mediaCapabilities
     ) {
       const result = await navigator.mediaCapabilities.decodingInfo({
@@ -55,7 +55,7 @@ export async function capabilities(
         video: {
           ...video,
           colorGamut: "rec2020",
-          transferFunction: track.color_transfer === "smpte2084" ? "pq" : "hlg",
+          transferFunction: track.colorTransfer === "smpte2084" ? "pq" : "hlg",
         },
       });
       hdr = result.supported && result.smooth;
@@ -76,14 +76,14 @@ export async function capabilities(
   return {
     supported: {
       containers: ["mp4", "mp3", "flac", "ogg", "wav", "webm"],
-      video_codecs: supported,
-      audio_codecs: Object.entries(audio)
+      videoCodecs: supported,
+      audioCodecs: Object.entries(audio)
         .filter(([, mime]) => media.canPlayType(mime))
         .map(([name]) => name),
       hdr,
-      max_bitrate: 0,
-      max_width: width,
-      max_height: height,
+      maxBitrate: 0,
+      maxWidth: width,
+      maxHeight: height,
     },
     ...(undecodableSource ? { conversion: "video" as const } : {}),
   };

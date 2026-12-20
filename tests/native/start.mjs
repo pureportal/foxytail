@@ -281,7 +281,7 @@ try {
       });
       await api("/api/v1/libraries", "POST", { name, roots: [{ folder: root }] });
     }
-    await api("/api/v1/protected/pin", "PUT", { password, pin });
+    await api("/api/v1/settings/protected-pin", "PUT", { password, pin });
   }
   process.stdout.write(`Native fixture ready: ${origin.origin}; schema ${schema}\n`);
   if (process.env.NATIVE_TEST_AUTO_APPROVE !== "false")
@@ -294,7 +294,7 @@ try {
         )
         .then(async ({ rows }) => {
           for (const row of rows)
-            await api("/api/v1/auth/device/approve", "POST", {
+            await api("/api/v1/device-pairings/approve", "POST", {
               user_code: row.user_code,
               administration: process.env.NATIVE_TEST_ADMINISTRATION === "true",
             });
@@ -318,7 +318,7 @@ async function protocolDevice() {
   const challenge = await api("/api/v1/auth/device/start", "POST", {
     device_name: "Native playback protocol",
   });
-  await api("/api/v1/auth/device/approve", "POST", {
+  await api("/api/v1/device-pairings/approve", "POST", {
     user_code: challenge.user_code,
     administration: false,
   });
@@ -327,7 +327,7 @@ async function protocolDevice() {
   });
   if (approved.status !== "approved" || !approved.access_token)
     throw new Error("Protocol device was not approved");
-  await api("/api/v1/protected/unlock", "POST", { pin });
+  await api("/api/v1/protected-libraries/unlock", "POST", { pin });
   let ordinary;
   let sensitive;
   let series;
@@ -335,7 +335,7 @@ async function protocolDevice() {
     const items = await api("/api/v1/items");
     ordinary = items.items.find((item) => item.title === "Synthetic Movie");
     sensitive = items.items.find((item) => item.title === "Private Fixture");
-    series = (await api("/api/v1/television/series")).items.find(
+    series = (await api("/api/v1/series")).items.find(
       (entry) => entry.title === "Synthetic Series",
     );
     if (ordinary && sensitive && series?.available_count === 4) break;
@@ -347,11 +347,11 @@ async function protocolDevice() {
     (item) => item.title === "Synthetic Track",
   );
   if (!music) throw new Error("Protocol music was not scanned");
-  await api(`/api/v1/television/series/${series.id}/expected`, "PUT", {
+  await api(`/api/v1/series/${series.id}/expected`, "PUT", {
     revision: 0,
     episodes: [{ season: 1, number: 4, title: "Native missing episode", air_date: "2100-01-01" }],
   });
-  const identity = await api("/api/v1/auth/me", "GET", undefined, approved.access_token);
+  const identity = await api("/api/v1/me", "GET", undefined, approved.access_token);
   const movies = await api(
     "/api/v1/movies?query=Synthetic%20Movie",
     "GET",
@@ -377,8 +377,8 @@ async function protocolDevice() {
 }
 
 async function prepareMusicBrowsing({ includePlaylists = true } = {}) {
-  const queue = await api("/api/v1/music/queue");
-  await api("/api/v1/music/queue", "PUT", {
+  const queue = await api("/api/v1/music-queues/current");
+  await api("/api/v1/music-queues/current", "PUT", {
     revision: queue.revision,
     items: [],
     position: 0,
@@ -388,11 +388,11 @@ async function prepareMusicBrowsing({ includePlaylists = true } = {}) {
   const catalog = await createMusicCatalog(schema, api, 260);
   if (!includePlaylists) return catalog;
   for (let index = 0; index < 260; index++)
-    await api("/api/v1/music/playlists", "POST", {
+    await api("/api/v1/playlists", "POST", {
       name: `Window Playlist ${String(index).padStart(3, "0")}`,
       definition: { kind: "manual", items: [] },
     });
-  await api("/api/v1/music/playlists", "POST", {
+  await api("/api/v1/playlists", "POST", {
     name: "Window All Tracks",
     definition: { kind: "manual", items: catalog.items.map((item) => item.id) },
   });
@@ -400,7 +400,7 @@ async function prepareMusicBrowsing({ includePlaylists = true } = {}) {
 }
 
 async function resetProtectedPin() {
-  await api("/api/v1/protected/pin", "PUT", { password, pin });
+  await api("/api/v1/settings/protected-pin", "PUT", { password, pin });
 }
 
 export {

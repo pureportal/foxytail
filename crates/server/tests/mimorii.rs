@@ -53,9 +53,9 @@ async fn enrollment_reports_persists_redacts_and_disconnects() {
     let outcome = std::panic::AssertUnwindSafe(async {
         let owner = fixture.actor("owner", true, true).await;
         let viewer = fixture.actor("viewer", false, true).await;
-        let path = "/api/v1/server/mimorii";
+        let path = "/api/v1/settings/mimorii";
         let token = format!("mim_hb_{}", "a".repeat(43));
-        let body = json!({"base_url":base,"enrollment_code":token,"policy":{"enabled":true,"report_problems":true,"metrics":media_server::mimorii::metrics::definitions().iter().map(|m|m.key).collect::<Vec<_>>()}});
+        let body = json!({"baseUrl":base,"enrollmentCode":token,"policy":{"enabled":true,"reportProblems":true,"metrics":media_server::mimorii::metrics::definitions().iter().map(|m|m.key).collect::<Vec<_>>()}});
         for method in [Method::GET, Method::PUT, Method::PATCH, Method::DELETE] {
             let input = if method == Method::PUT {
                 body.clone()
@@ -86,13 +86,13 @@ async fn enrollment_reports_persists_redacts_and_disconnects() {
             200,
         )
         .await;
-        assert_eq!(initial["base_url"], "https://mimorii.app");
+        assert_eq!(initial["baseUrl"], "https://mimorii.app");
         assert_eq!(initial["connected"], false);
         assert_eq!(initial["enabled"], false);
         assert_eq!(initial["metrics"], json!([]));
-        let paused = response_json(fixture.request(Method::PUT,path,Some(&owner.token),json!({"base_url":base,"enrollment_code":token})).await,200).await;
+        let paused = response_json(fixture.request(Method::PUT,path,Some(&owner.token),json!({"baseUrl":base,"enrollmentCode":token})).await,200).await;
         assert_eq!(paused["enabled"], false);
-        assert!(paused["last_sent_at"].is_null());
+        assert!(paused["lastSentAt"].is_null());
         assert!(reports.try_recv().is_err());
         let connected = response_json(
             fixture
@@ -102,7 +102,7 @@ async fn enrollment_reports_persists_redacts_and_disconnects() {
         )
         .await;
         assert_eq!(connected["connected"], true);
-        assert!(connected["last_sent_at"].is_string());
+        assert!(connected["lastSentAt"].is_string());
         assert!(!connected.to_string().contains(&token));
         let (received_token, report) = reports.recv().await.unwrap();
         assert_eq!(received_token, token);
@@ -158,10 +158,10 @@ async fn enrollment_reports_persists_redacts_and_disconnects() {
         .unwrap();
         reporter.abort();
         assert_eq!(failed, "mimorii_code_rejected");
-        let stopped = response_json(fixture.request(Method::PATCH,path,Some(&owner.token),json!({"enabled":false,"report_problems":false,"metrics":[]})).await,200).await;
+        let stopped = response_json(fixture.request(Method::PATCH,path,Some(&owner.token),json!({"enabled":false,"reportProblems":false,"metrics":[]})).await,200).await;
         assert_eq!(stopped["enabled"], false);
         assert_eq!(stopped["metrics"], json!([]));
-        assert_eq!(stopped["last_error"], "mimorii_code_rejected");
+        assert_eq!(stopped["lastError"], "mimorii_code_rejected");
         assert!(reports.try_recv().is_err());
         response_status.store(202, Ordering::SeqCst);
         assert_eq!(

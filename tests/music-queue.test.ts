@@ -9,25 +9,25 @@ function fixture() {
     revision: 0,
     items: ["a", "b", "c"],
     position: 0,
-    repeat_mode: "off",
+    repeatMode: "off",
     shuffle: false,
   };
   let reject = false;
   let readGate: Promise<void> | null = null;
   const writes: Queue[] = [];
   const actions: unknown[] = [];
-  let result: { queue: Queue; item_id: string | null } | null = null;
+  let result: { queue: Queue; itemId: string | null } | null = null;
   const api = new Api("https://music.example", "token", async (path, options) => {
     if (options.method === "PUT" || options.method === "POST") {
-      if (reject) return { ok: false, status: 403, json: async () => ({ error: "forbidden" }) };
+      if (reject) return { ok: false, status: 403, json: async () => ({ code: "forbidden" }) };
       const input = JSON.parse(options.body as string);
       if (input.revision !== persisted.revision)
-        return { ok: false, status: 409, json: async () => ({ error: "queue_changed" }) };
+        return { ok: false, status: 409, json: async () => ({ code: "queue_changed" }) };
       if (path.endsWith("/navigate")) {
         actions.push(input.action);
         const next = result ?? {
           queue: { ...persisted, revision: persisted.revision + 1, position: 1 },
-          item_id: persisted.items[1] ?? null,
+          itemId: persisted.items[1] ?? null,
         };
         persisted = next.queue;
         result = null;
@@ -57,8 +57,8 @@ function fixture() {
     fail: (value: boolean) => {
       reject = value;
     },
-    respond: (queue: Queue, item_id: string | null) => {
-      result = { queue, item_id };
+    respond: (queue: Queue, itemId: string | null) => {
+      result = { queue, itemId };
     },
   };
 }
@@ -80,7 +80,7 @@ test("queue navigation accepts the server result and sends the captured revision
 test("repeat and shuffle use canonical server operations and preserve the returned order", async () => {
   const { model, actions, respond } = fixture();
   await model.restore();
-  respond({ ...model.getSnapshot().queue, revision: 1, repeat_mode: "one" }, "a");
+  respond({ ...model.getSnapshot().queue, revision: 1, repeatMode: "one" }, "a");
   await model.setRepeat("one");
   respond(
     { ...model.getSnapshot().queue, revision: 2, items: ["a", "c", "b"], shuffle: true },

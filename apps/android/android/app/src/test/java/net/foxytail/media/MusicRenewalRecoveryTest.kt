@@ -18,7 +18,7 @@ class MusicRenewalRecoveryTest {
             val current = fixture.player.currentMediaItem!!.mediaId
             val upcoming = fixture.player.getMediaItemAt(1).mediaId
             fixture.beforeApi = { chain ->
-                if (chain.request().url.encodedPath == "/api/v1/playback/sessions/$upcoming/renew")
+                if (chain.request().url.encodedPath == "/api/v1/playback-sessions/$upcoming/renew")
                     throw PlaybackApiError("playback_unavailable")
             }
             controller.renewTickets()
@@ -51,7 +51,7 @@ class MusicRenewalRecoveryTest {
             fixture.await("Initial window did not fill") { fixture.player.mediaItemCount == 3 }
             val current = fixture.player.currentMediaItem!!.mediaId
             fixture.beforeApi = { chain ->
-                if (chain.request().url.encodedPath == "/api/v1/playback/sessions/$current/renew")
+                if (chain.request().url.encodedPath == "/api/v1/playback-sessions/$current/renew")
                     throw PlaybackApiError("playback_unavailable")
             }
             controller.renewTickets()
@@ -76,7 +76,7 @@ class MusicRenewalRecoveryTest {
             fixture.await("Next window did not fill") { fixture.player.mediaItemCount == 4 }
             val current = fixture.player.currentMediaItem!!.mediaId
             fixture.beforeApi = { chain ->
-                if (chain.request().url.encodedPath == "/api/v1/playback/sessions/$previous/renew")
+                if (chain.request().url.encodedPath == "/api/v1/playback-sessions/$previous/renew")
                     throw PlaybackApiError("playback_unavailable")
             }
             controller.renewTickets()
@@ -95,7 +95,7 @@ class MusicRenewalRecoveryTest {
             val controller = fixture.start()
             fixture.await("Initial window did not fill") { fixture.player.mediaItemCount == 3 }
             fixture.beforeApi = { chain ->
-                if (chain.request().url.encodedPath == "/api/v1/auth/me")
+                if (chain.request().url.encodedPath == "/api/v1/me")
                     throw PlaybackApiError("playback_session_changed")
             }
             controller.renewTickets()

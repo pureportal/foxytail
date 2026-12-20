@@ -13,7 +13,13 @@ import {
 } from "@foxytail/features";
 import { ReleaseFilters } from "./ReleaseFilters";
 import { ReleaseSchedule } from "./ReleaseSchedule";
-import { request_search_monitor, type Api } from "@foxytail/sdk";
+import {
+  allPages,
+  get_search_monitor,
+  list_integrations,
+  list_libraries,
+  type Api,
+} from "@foxytail/sdk";
 import type { Integration, Library, MediaRequest, ReleaseCandidate } from "@foxytail/contracts";
 
 export function ReleaseReview({
@@ -68,10 +74,10 @@ export function ReleaseReview({
     void run(async () => {
       try {
         const [integrations, libraries, , monitor] = await Promise.all([
-          api.request<Integration[]>("/api/v1/integrations"),
-          api.request<Library[]>("/api/v1/libraries"),
+          allPages((query) => list_integrations(api, query)),
+          allPages((query) => list_libraries(api, query)),
           catalog.refresh(),
-          request_search_monitor(api, { id: request.id }),
+          get_search_monitor(api, { id: request.id }),
         ]);
         if (generation.current !== operation) return;
         setIntegrations(integrations.filter((integration) => integration.enabled));
@@ -208,7 +214,7 @@ export function ReleaseReview({
           {submissionState.cancelling ? "Cancelling…" : "Cancel submission"}
         </button>
       )}
-      {releases.search?.next_offset != null && (
+      {releases.search?.nextOffset != null && (
         <button
           type="button"
           disabled={working}
@@ -216,7 +222,7 @@ export function ReleaseReview({
             const source = releases.search!;
             const operation = generation.current;
             void run(async () => {
-              const result = await search.more(source.id, source.next_offset!);
+              const result = await search.more(source.id, source.nextOffset!);
               if (generation.current === operation) await acceptSearch(result);
             });
           }}

@@ -151,8 +151,9 @@ async fn title_states_survive_library_replacement_and_removal() {
     let origin = format!("http://{}", listener.local_addr().unwrap());
     config.public_url = Some(origin.parse().unwrap());
     let state = media_server::connect(config, true).await.unwrap();
-    let server =
-        tokio::spawn(axum::serve(listener, media_server::router(state.clone())).into_future());
+    let server = tokio::spawn(
+        axum::serve(listener, media_server::router(state.clone()).unwrap()).into_future(),
+    );
     let outcome = std::panic::AssertUnwindSafe(async {
         let account = auth::insert_account(
             &state,
@@ -248,7 +249,7 @@ async fn title_states_survive_library_replacement_and_removal() {
             .json::<Value>()
             .await
             .unwrap();
-        assert_eq!(collections["items"][0]["entry_count"], json!(2), "{collections}");
+        assert_eq!(collections["items"][0]["entryCount"], json!(2), "{collections}");
 
         sqlx::query("UPDATE media_files SET available=false WHERE item_id=$1")
             .bind(new.movie_item).execute(&state.db).await.unwrap();

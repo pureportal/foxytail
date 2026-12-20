@@ -14,10 +14,12 @@ use uuid::Uuid;
 
 #[derive(Deserialize, utoipa::IntoParams)]
 #[serde(deny_unknown_fields)]
-#[into_params(parameter_in = Query)]
+#[into_params(rename_all = "camelCase", parameter_in = Query)]
 pub struct PlaylistQuery {
     #[serde(default)]
+    #[param(max_length = 200)]
     query: String,
+    #[param(max_length = 500)]
     cursor: Option<String>,
     limit: Option<u32>,
 }
@@ -62,7 +64,17 @@ fn literal_pattern(query: &str) -> String {
     pattern
 }
 
-#[utoipa::path(get, path = "/api/v1/music/playlists", operation_id = "music_playlists", tag = "music", params(PlaylistQuery), responses((status = 200, body = crate::api::models::PlaylistPage), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [])))]
+#[utoipa::path(
+    get,
+    path = "/playlists",
+    operation_id = "list_playlists",
+    tag = "playlists",
+    summary = "List playlists",
+    description = "Lists the caller's music playlists.",
+    params(PlaylistQuery),
+    responses((status = 200, description = "OK", body = crate::api::models::PlaylistPage)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "library", "synonyms": ["mixes", "lists"]})))
+)]
 pub async fn list(
     State(state): State<AppState>,
     headers: HeaderMap,

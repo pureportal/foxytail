@@ -41,7 +41,7 @@ for (const kind of ["series", "anime"] as const) {
       await enterCredentials(page);
       await page.getByRole("button", { name: "Sign in", exact: true }).click();
       await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
-      const identity = await (await page.request.get("/api/v1/auth/me")).json();
+      const identity = await (await page.request.get("/api/v1/me")).json();
       const headers = { "X-CSRF-Token": identity.csrf };
       const createdLibrary = await page.request.post("/api/v1/libraries", {
         headers,
@@ -54,7 +54,7 @@ for (const kind of ["series", "anime"] as const) {
         data: {
           name: title,
           kind: "sabnzbd",
-          base_url: service.url,
+          baseUrl: service.url,
           secret: service.secret,
           options: { download_path: { remote_root: "/downloads", local_root: incoming } },
         },
@@ -71,15 +71,15 @@ for (const kind of ["series", "anime"] as const) {
         provider,
         reference: { entity, id: "7002", locale: "en-US" },
         fields: { title },
-        external_ids: { [`${provider}:${entity}`]: { entity, id: "7002" } },
-        fetched_at: new Date().toISOString(),
+        externalIds: { [`${provider}:${entity}`]: { entity, id: "7002" } },
+        fetchedAt: new Date().toISOString(),
         attribution: "Fixture provider",
       };
       await db.query(
         "INSERT INTO requests(id,profile_id,kind,title,status,scope,source_metadata) VALUES($1,$2,$3,$4,'validating',$5,$6)",
         [
           requestId,
-          identity.profile_id,
+          identity.profileId,
           kind,
           title,
           absolute ? { type: "title" } : { type: "season", season: 1 },
@@ -88,7 +88,7 @@ for (const kind of ["series", "anime"] as const) {
       );
       await db.query("INSERT INTO request_interests(request_id,profile_id) VALUES($1,$2)", [
         requestId,
-        identity.profile_id,
+        identity.profileId,
       ]);
       for (const episode of episodes)
         await db.query("INSERT INTO request_episodes(request_id,season,episode) VALUES($1,$2,$3)", [
@@ -105,7 +105,7 @@ for (const kind of ["series", "anime"] as const) {
         (
           await page.request.post(action, {
             headers,
-            data: { action: "import", nzo_id: id, library_id: library },
+            data: { action: "import", nzo_id: id, libraryId: library },
           })
         ).status(),
       ).toBe(200);

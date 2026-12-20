@@ -51,7 +51,7 @@ test("deployed TLS proxy, secure cookies, scanning, scoped FLAC ranges, and canc
   const scan = await json(`/api/v1/libraries/${library.id}/scan`, { method: "POST" });
   let scanned = false;
   for (let attempt = 0; attempt < 60; attempt++) {
-    const jobs = await json("/api/v1/jobs");
+    const jobs = await json("/api/v1/worker-jobs");
     const job = jobs.find((job) => job.id === scan.job_id);
     assert.notEqual(job?.state, "failed", "The container scan failed");
     if (job?.state === "done") {
@@ -63,13 +63,13 @@ test("deployed TLS proxy, secure cookies, scanning, scoped FLAC ranges, and canc
   assert.ok(scanned, "The container worker did not finish the scan");
   let item;
   for (let attempt = 0; attempt < 60; attempt++) {
-    const result = await json(`/api/v1/items?library_id=${library.id}`);
+    const result = await json(`/api/v1/items?libraryId=${library.id}`);
     item = result.items.find((item) => item.title === "Container Track");
     if (item) break;
     await new Promise((resolve) => setTimeout(resolve, 1000));
   }
   assert.ok(item, "The container worker did not scan the real FLAC fixture");
-  const session = await json("/api/v1/playback/sessions", {
+  const session = await json("/api/v1/playback-sessions", {
     method: "POST",
     data: {
       item_id: item.id,
@@ -107,7 +107,7 @@ test("deployed TLS proxy, secure cookies, scanning, scoped FLAC ranges, and canc
     assert.equal((await request(invalid, { authenticated: false })).status, 404);
   } finally {
     assert.equal(
-      (await request(`/api/v1/playback/sessions/${session.session_id}`, { method: "DELETE" }))
+      (await request(`/api/v1/playback-sessions/${session.session_id}`, { method: "DELETE" }))
         .status,
       204,
     );

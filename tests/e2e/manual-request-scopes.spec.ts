@@ -1,5 +1,5 @@
 import { test, expect, openScreen, openRequestForm, enterCredentials } from "./fixtures";
-import type { RequestCreated } from "@foxytail/contracts";
+import type { MediaRequest } from "@foxytail/contracts";
 
 test("manual episode requests require explicit numbers and preserve their displayed scope", async ({
   page,
@@ -30,7 +30,7 @@ test("manual episode requests require explicit numbers and preserve their displa
   await form.getByRole("button", { name: "Request", exact: true }).click();
   const response = await created;
   expect(response.status()).toBe(200);
-  const series: RequestCreated = await response.json();
+  const series: MediaRequest = await response.json();
   await expect(form).toHaveCount(0);
   const card = page
     .getByRole("listitem")

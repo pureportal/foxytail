@@ -1,5 +1,5 @@
 use crate::{
-    api::models::RequestCreated,
+    api::models::RequestState,
     integrations::{
         diagnostics::Diagnostic,
         indexer::models::{IndexerCapabilities, ReleaseSearchResult},
@@ -17,6 +17,7 @@ pub enum OperationResult {
         kind: crate::artwork::models::ArtworkKind,
         id: Uuid,
     },
+    #[schema(rename_all = "camelCase")]
     DownloadQueued {
         request_id: Uuid,
         acquisition_id: Uuid,
@@ -31,14 +32,16 @@ pub enum OperationResult {
         page: SearchPage,
     },
     Request {
-        request: RequestCreated,
+        request: RequestState,
     },
     Metadata {
         patch: Patch,
     },
+    #[schema(rename_all = "camelCase")]
     MetadataRefreshed {
         item_id: Uuid,
     },
+    #[schema(rename_all = "camelCase")]
     ReleaseSearch {
         request_id: Uuid,
         search: ReleaseSearchResult,
@@ -47,25 +50,41 @@ pub enum OperationResult {
 
 #[derive(Deserialize, Serialize, utoipa::ToSchema)]
 #[serde(rename_all = "snake_case")]
-pub enum OperationState {
-    Queued,
-    Running,
-    Ready,
+pub enum JobStatus {
+    Working,
+    Completed,
     Failed,
     Cancelled,
 }
 
 #[derive(Deserialize, Serialize, utoipa::ToSchema)]
-pub struct ProviderOperation {
+#[schema(rename_all = "camelCase")]
+pub struct JobError {
+    pub code: String,
+    pub reason: String,
+    #[serde(default)]
+    pub message: String,
+}
+
+#[derive(Deserialize, Serialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
+pub struct Job {
     pub id: Uuid,
     pub operation: String,
-    pub state: OperationState,
+    pub status: JobStatus,
+    pub progress: Option<f64>,
     pub result: Option<OperationResult>,
-    pub error_code: Option<String>,
+    pub error: Option<JobError>,
+    pub created_at: DateTime<Utc>,
+    pub updated_at: DateTime<Utc>,
     pub expires_at: DateTime<Utc>,
 }
 
-#[derive(Serialize, utoipa::ToSchema)]
-pub struct OperationStarted {
-    pub id: Uuid,
+impl Job {
+    pub(crate) fn described(mut self) -> Self {
+        if let Some(error) = self.error.as_mut() {
+            error.message = crate::error::describe(&error.reason).to_owned();
+        }
+        self
+    }
 }

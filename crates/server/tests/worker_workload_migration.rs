@@ -64,7 +64,7 @@ async fn upgrade_classifies_existing_artwork_jobs_without_resetting_execution_st
             sqlx::query("INSERT INTO provider_operations(id,profile_id,session_id,integration_id,operation,payload,configuration_signature,artwork_kind,artwork_id,source_fingerprint) VALUES($1,$2,$3,$4,$5,'{}',$6,$7,$8,$9)").bind(operation_id).bind(profile).bind(session).bind(integration).bind(operation).bind("a".repeat(64)).bind(artwork.then_some("item")).bind(artwork.then_some(item)).bind(artwork.then(|| "b".repeat(64))).execute(&prior).await.unwrap();
             let id = Uuid::new_v4();
             let owner = Uuid::new_v4();
-            let payload = json!({"operation_id":operation_id,"preserved":"fixture"});
+            let payload = json!({"operationId":operation_id,"preserved":"fixture"});
             sqlx::query("INSERT INTO jobs(id,kind,payload,idempotency_key,state,attempts,lease_owner,lease_until,reschedule_requested) VALUES($1,'provider_operation',$2,$3,'running',3,$4,now()+interval '1 minute',true)").bind(id).bind(payload.clone()).bind(format!("provider_operation:{operation_id}")).bind(owner).execute(&prior).await.unwrap();
             jobs.push((id, owner, payload, expected));
         }

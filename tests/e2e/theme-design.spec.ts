@@ -26,7 +26,8 @@ async function openAdvanced(page: Page) {
 }
 function saved(page: Page) {
   return page.waitForRequest(
-    (request) => request.url().endsWith("/api/v1/profile/appearance") && request.method() === "PUT",
+    (request) =>
+      request.url().endsWith("/api/v1/settings/appearance") && request.method() === "PUT",
   );
 }
 async function fits(page: Page) {

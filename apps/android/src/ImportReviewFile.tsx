@@ -15,7 +15,7 @@ export function ImportReviewFile({
 }: {
   file: ImportReview["files"][number];
   draft: FileDraft;
-  numbering: ImportReview["episode_numbering"];
+  numbering: ImportReview["episodeNumbering"];
   busy: boolean;
   edit: (value: Partial<Omit<FileDraft, "index">>) => void;
 }) {
@@ -81,7 +81,7 @@ export function ImportReviewFile({
           ))}
         </View>
       )}
-      {file.metadata_files?.map((metadata) => (
+      {file.metadataFiles?.map((metadata) => (
         <Text key={metadata.path} style={styles.text}>
           {metadata.path}
         </Text>

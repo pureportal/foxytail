@@ -35,7 +35,7 @@ test("library scans fulfill existing requests, recover missing media and play or
     await enterCredentials(page);
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
-    const identity = await (await page.request.get("/api/v1/auth/me")).json();
+    const identity = await (await page.request.get("/api/v1/me")).json();
     const headers = { "X-CSRF-Token": identity.csrf };
     const created = await page.request.post("/api/v1/requests", {
       headers,
@@ -47,8 +47,8 @@ test("library scans fulfill existing requests, recover missing media and play or
       provider: "tmdb",
       reference: { entity: "movie", id: "987654321", locale: "en-US" },
       fields: { title },
-      external_ids: { "tmdb:movie": { entity: "movie", id: "987654321" } },
-      fetched_at: new Date().toISOString(),
+      externalIds: { "tmdb:movie": { entity: "movie", id: "987654321" } },
+      fetchedAt: new Date().toISOString(),
       attribution: "Catalog test",
     };
     await db.query("UPDATE requests SET source_metadata=$2 WHERE id=$1", [request, patch]);

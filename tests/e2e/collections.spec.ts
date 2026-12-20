@@ -45,7 +45,7 @@ test("saved canonical series and music releases open their actual catalog views"
             (
               await (
                 await page.request.get(
-                  `/api/v1/collections/choices?library_id=${library.id}&kind=${kind}`,
+                  `/api/v1/collections/choices?libraryId=${library.id}&kind=${kind}`,
                 )
               ).json()
             ).items.some(
@@ -93,7 +93,7 @@ async function login(page: import("@playwright/test").Page) {
   await enterCredentials(page);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
-  return (await page.request.get("/api/v1/auth/me")).json();
+  return (await page.request.get("/api/v1/me")).json();
 }
 test("collections edit ordered entries, resume actual playback, and persist watchlists", async ({
   page,
@@ -120,7 +120,7 @@ test("collections edit ordered entries, resume actual playback, and persist watc
           (
             await (
               await page.request.get(
-                `/api/v1/collections/choices?library_id=${library.id}&kind=movie`,
+                `/api/v1/collections/choices?libraryId=${library.id}&kind=movie`,
               )
             ).json()
           ).items.length,
@@ -143,7 +143,7 @@ test("collections edit ordered entries, resume actual playback, and persist watc
     await expect(saved.getByRole("heading", { name: "Night", exact: true })).toBeVisible();
     await saved.getByRole("button", { name: "Done", exact: true }).click();
     const collection = (
-      await (await page.request.get(`/api/v1/collections?library_id=${library.id}`)).json()
+      await (await page.request.get(`/api/v1/collections?libraryId=${library.id}`)).json()
     ).items[0];
     expect(collection.name).toBe("Night");
     const openNight = saved.getByRole("button", { name: "Night 2 items", exact: true });
@@ -217,7 +217,7 @@ test("protected collections clear when the library is locked", async ({ page }) 
   try {
     expect(
       (
-        await page.request.put("/api/v1/protected/pin", {
+        await page.request.put("/api/v1/settings/protected-pin", {
           headers: { "X-CSRF-Token": identity.csrf },
           data: { pin: "123456" },
         })
@@ -229,9 +229,9 @@ test("protected collections clear when the library is locked", async ({ page }) 
     await expect(page.getByRole("button", { name: "Hide protected libraries" })).toBeVisible();
     const libraries = (await (await page.request.get("/api/v1/libraries")).json()) as {
       id: string;
-      parent_id?: string | null;
+      parentId?: string | null;
     }[];
-    const privateLibrary = libraries.find((entry) => entry.parent_id === parent.id)!;
+    const privateLibrary = libraries.find((entry) => entry.parentId === parent.id)!;
     library = privateLibrary;
     await expect
       .poll(
@@ -239,7 +239,7 @@ test("protected collections clear when the library is locked", async ({ page }) 
           (
             await (
               await page.request.get(
-                `/api/v1/collections/choices?library_id=${privateLibrary.id}&kind=adult`,
+                `/api/v1/collections/choices?libraryId=${privateLibrary.id}&kind=adult`,
               )
             ).json()
           ).items.length,
@@ -258,7 +258,7 @@ test("protected collections clear when the library is locked", async ({ page }) 
       if (new URL(request.url()).pathname === "/api/v1/items") catalogReadsWhileHiding++;
     };
     page.on("request", countCatalogRead);
-    await page.route("**/api/v1/protected/lock", (route) =>
+    await page.route("**/api/v1/protected-libraries/lock", (route) =>
       route.fulfill({
         status: 503,
         contentType: "application/json",
@@ -272,7 +272,7 @@ test("protected collections clear when the library is locked", async ({ page }) 
     await page.waitForTimeout(350);
     expect(catalogReadsWhileHiding).toBe(0);
     page.off("request", countCatalogRead);
-    await page.unroute("**/api/v1/protected/lock");
+    await page.unroute("**/api/v1/protected-libraries/lock");
     await page.getByRole("button", { name: "Retry hide", exact: true }).click();
     await expect(saved).toBeVisible();
     await expect(saved).not.toContainText("Private saved library (Private)");

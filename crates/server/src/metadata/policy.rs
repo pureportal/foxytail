@@ -38,10 +38,26 @@ impl Source {
     }
 }
 
+fn field_sources() -> utoipa::openapi::Object {
+    use utoipa::openapi::schema::{AdditionalProperties, ArrayBuilder, ObjectBuilder};
+    ObjectBuilder::new()
+        .additional_properties(Some(AdditionalProperties::RefOr(
+            ArrayBuilder::new()
+                .items(utoipa::openapi::Ref::from_schema_name("Source"))
+                .max_items(Some(5))
+                .into(),
+        )))
+        .max_properties(Some(64))
+        .build()
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 #[serde(deny_unknown_fields)]
 pub struct Policy {
+    #[schema(max_items = 5)]
     pub order: Vec<Source>,
+    #[schema(schema_with = field_sources)]
     pub fields: BTreeMap<String, Vec<Source>>,
 }
 
@@ -134,7 +150,17 @@ async fn authorized(state: &AppState, identity: &auth::Identity, id: Uuid) -> Ap
         .map_err(|_| ApiError(StatusCode::INTERNAL_SERVER_ERROR, "invalid_metadata_policy"))
 }
 
-#[utoipa::path(get, path = "/api/v1/libraries/{id}/metadata-policy", operation_id = "metadata_policy", tag = "metadata", params(("id" = Uuid, Path)), responses((status = 200, body = Policy), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [])))]
+#[utoipa::path(
+    get,
+    path = "/libraries/{id}/metadata-policy",
+    operation_id = "get_metadata_policy",
+    tag = "metadata",
+    summary = "Get a library's metadata sources",
+    description = "Returns which providers a library takes each metadata field from, in order.",
+    params(("id" = Uuid, Path)),
+    responses((status = 200, description = "OK", body = Policy)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "library"})))
+)]
 pub async fn inspect(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -144,13 +170,24 @@ pub async fn inspect(
     Ok(Json(authorized(&state, &identity, id).await?))
 }
 
-#[utoipa::path(put, path = "/api/v1/libraries/{id}/metadata-policy", operation_id = "metadata_set_policy", tag = "metadata", params(("id" = Uuid, Path)), request_body = Policy, responses((status = 204), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [], "csrf" = [])))]
+#[utoipa::path(
+    put,
+    path = "/libraries/{id}/metadata-policy",
+    operation_id = "update_metadata_policy",
+    tag = "metadata",
+    summary = "Change a library's metadata sources",
+    description = "Sets which providers a library takes each metadata field from, in order. Administrators with approved settings access only.",
+    params(("id" = Uuid, Path)),
+    request_body = Policy,
+    responses((status = 200, description = "OK", body = Policy)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "library"})))
+)]
 pub async fn update(
     State(state): State<AppState>,
     headers: HeaderMap,
     Path(id): Path<Uuid>,
     Json(policy): Json<Policy>,
-) -> ApiResult<StatusCode> {
+) -> ApiResult<Json<Policy>> {
     let identity = auth::authenticate(&state, &headers).await?;
     identity.require_settings()?;
     authorized(&state, &identity, id).await?;
@@ -175,7 +212,7 @@ pub async fn update(
         .await?;
     }
     tx.commit().await?;
-    Ok(StatusCode::NO_CONTENT)
+    inspect(State(state), headers, Path(id)).await
 }
 
 #[cfg(test)]

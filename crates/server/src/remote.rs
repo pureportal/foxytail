@@ -4,10 +4,11 @@ use crate::{
 };
 use axum::{
     Json,
-    extract::{Path, State},
+    extract::{Path, Query, State},
     http::{Extensions, HeaderMap, StatusCode},
 };
 use models::{ReceiverPresence, RemoteCommand, RemoteCommands, RemoteReceiver};
+use pureportal_api::cursor::Page;
 use serde_json::{Value, json};
 use std::{
     net::IpAddr,
@@ -22,12 +23,23 @@ const RECEIVE_WINDOW: Duration = Duration::from_secs(15);
 const RECEIVE_INTERVAL: Duration = Duration::from_millis(500);
 const AVAILABLE_RECEIVER: &str = "r.last_seen>clock_timestamp()-interval '40 seconds' AND s.device AND NOT s.revoked AND NOT s.locked AND s.expires_at>clock_timestamp() AND s.id<>$1 AND ($3 OR s.account_id=$2 OR EXISTS(SELECT 1 FROM shared_device_viewers v WHERE v.session_id=s.id AND v.account_id=$2))";
 
-#[utoipa::path(get, path = "/api/v1/remote/receivers", operation_id = "remote_receivers", tag = "remote", responses((status = 200, body = Vec<RemoteReceiver>), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [])))]
+#[utoipa::path(
+    get,
+    path = "/remote-receivers",
+    operation_id = "list_playback_devices",
+    tag = "remote",
+    summary = "List devices that can play",
+    description = "Lists the household's TVs, phones and computers that are open and can be controlled remotely right now. Use one with `control_playback`.",
+    params(crate::api::Pagination),
+    responses((status = 200, description = "OK", body = Page<RemoteReceiver>)),
+    extensions(("x-pureportal" = json!({"mcp": "tool", "area": "playback", "synonyms": ["tv", "cast", "devices", "players", "where to play"]})))
+)]
 pub async fn receivers(
     State(state): State<AppState>,
     headers: HeaderMap,
     extensions: Extensions,
-) -> ApiResult<Json<Vec<RemoteReceiver>>> {
+    Query(page): Query<crate::api::Pagination>,
+) -> ApiResult<Json<Page<RemoteReceiver>>> {
     let identity = auth::authenticate(&state, &headers).await?;
     let caller = network::client_address(&headers, &extensions);
     let query = format!(
@@ -50,20 +62,31 @@ pub async fn receivers(
         })
         .collect();
     receivers.sort_by_cached_key(|receiver| (!receiver.local, receiver.name.to_lowercase()));
-    Ok(Json(receivers))
+    Ok(Json(page.apply(receivers, |receiver| receiver.id)?))
 }
 
-#[utoipa::path(post, path = "/api/v1/remote/receivers/{id}/commands", operation_id = "remote_send", tag = "remote", params(("id" = Uuid, Path)), request_body = RemoteCommand, responses((status = 204), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [], "csrf" = [])))]
+#[utoipa::path(
+    post,
+    path = "/remote-receivers/{id}/commands",
+    operation_id = "control_playback",
+    tag = "remote",
+    summary = "Play or control playback on a device",
+    description = "Sends a command to a device from `list_playback_devices`: play a title from the library, pause, resume, seek or stop. Find titles with `search_library`.",
+    params(("id" = Uuid, Path)),
+    request_body = RemoteCommand,
+    responses((status = 200, description = "OK", body = RemoteCommand)),
+    extensions(("x-pureportal" = json!({"mcp": "tool", "area": "playback", "synonyms": ["play", "cast", "pause", "stop", "seek", "put on"]})))
+)]
 pub async fn send(
     State(state): State<AppState>,
     headers: HeaderMap,
     Path(id): Path<Uuid>,
     Json(command): Json<RemoteCommand>,
-) -> ApiResult<StatusCode> {
+) -> ApiResult<Json<RemoteCommand>> {
     let identity = auth::authenticate(&state, &headers).await?;
     command.validate()?;
     auth::throttle(&state, &format!("remote_send:{}", identity.session_id), 60).await?;
-    let command = serde_json::to_value(&command)
+    let payload = serde_json::to_value(&command)
         .map_err(|_| ApiError(StatusCode::BAD_REQUEST, "invalid_remote_command"))?;
     let mut tx = state.db.begin().await?;
     sqlx::query(
@@ -80,7 +103,7 @@ pub async fn send(
         .bind(identity.account_id)
         .bind(identity.admin)
         .bind(id)
-        .bind(command)
+        .bind(payload)
         .execute(&mut *tx)
         .await?
         .rows_affected();
@@ -88,10 +111,20 @@ pub async fn send(
         return Err(ApiError(StatusCode::NOT_FOUND, "receiver_unavailable"));
     }
     tx.commit().await?;
-    Ok(StatusCode::NO_CONTENT)
+    Ok(Json(command))
 }
 
-#[utoipa::path(post, path = "/api/v1/remote/receiver", operation_id = "remote_receive", tag = "remote", request_body = ReceiverPresence, responses((status = 200, body = RemoteCommands), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [], "csrf" = [])))]
+#[utoipa::path(
+    post,
+    path = "/remote-receivers",
+    operation_id = "receive_remote_commands",
+    tag = "remote",
+    summary = "Wait for remote commands",
+    description = "Announces the calling device as a remote playback receiver and returns the commands sent to it.",
+    request_body = ReceiverPresence,
+    responses((status = 200, description = "OK", body = RemoteCommands)),
+    extensions(("x-pureportal" = json!({"mcp": "excluded", "area": "playback", "reason": "Called by the playing device itself"})))
+)]
 pub async fn receive(
     State(state): State<AppState>,
     headers: HeaderMap,

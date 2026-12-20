@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { catalog_create_library, storage_disks, type Api } from "@foxytail/sdk";
+import { allPages, create_library, list_disks, type Api } from "@foxytail/sdk";
 import type { StorageDisk } from "@foxytail/contracts";
 import { diskLabel } from "@foxytail/features";
 import { ActionForm } from "../ActionForm";
@@ -11,7 +11,7 @@ export function useStorageDisks(api: Api) {
   const [error, setError] = useState("");
   useEffect(() => {
     let active = true;
-    storage_disks(api).then(
+    allPages((query) => list_disks(api, query)).then(
       (found) => active && setDisks(found),
       () => active && setError("Disks could not be read. Check the server and try again."),
     );
@@ -68,7 +68,7 @@ export function LibraryForm({ api, onSaved }: { api: Api; onSaved: () => Promise
       label="Add library"
       success="Library added. Scanning…"
       action={async (data) => {
-        await catalog_create_library(api, {
+        await create_library(api, {
           name: String(data.get("name")),
           roots: rows.map((row) => ({
             disk: String(data.get(`disk-${row}`)),

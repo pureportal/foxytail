@@ -2,20 +2,32 @@ use super::{ACCESS, AGE_ALLOWED, ITEM_VALUE};
 use crate::{AppState, auth, error::ApiResult};
 use axum::{
     Json,
-    extract::{Path, State},
+    extract::{Path, Query, State},
     http::{HeaderMap, StatusCode},
 };
 use chrono::{DateTime, Utc};
+use pureportal_api::cursor::Page;
 use serde_json::Value;
 use uuid::Uuid;
 
 const ROW_LIMIT: i64 = 16;
 
-#[utoipa::path(get, path = "/api/v1/continue-watching", operation_id = "catalog_continue_watching", tag = "catalog", responses((status = 200, body = Vec<crate::api::models::Item>), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [])))]
+#[utoipa::path(
+    get,
+    path = "/continue-watching-items",
+    operation_id = "list_continue_watching",
+    tag = "items",
+    summary = "List titles in progress",
+    description = "Lists the titles the caller started but has not finished, most recent first.",
+    params(crate::api::Pagination),
+    responses((status = 200, description = "OK", body = Page<crate::api::models::Item>)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "library", "synonyms": ["resume", "keep watching", "unfinished"]})))
+)]
 pub async fn list(
     State(state): State<AppState>,
     headers: HeaderMap,
-) -> ApiResult<Json<Vec<crate::api::models::Item>>> {
+    Query(page): Query<crate::api::Pagination>,
+) -> ApiResult<Json<Page<crate::api::models::Item>>> {
     let identity = auth::authenticate(&state, &headers).await?;
     let started = format!(
         "SELECT p.updated_at,{ITEM_VALUE} FROM items i JOIN libraries l ON l.id=i.library_id JOIN progress p ON p.item_id=i.id AND p.profile_id=$2 WHERE {ACCESS} AND {AGE_ALLOWED} AND l.available AND i.kind<>'music' AND p.position>0 AND NOT p.watched AND EXISTS(SELECT 1 FROM media_files f WHERE f.item_id=i.id AND f.available) AND NOT EXISTS(SELECT 1 FROM tv_episode_items m WHERE m.item_id=i.id) AND NOT EXISTS(SELECT 1 FROM continue_watching_dismissed_items d WHERE d.profile_id=$2 AND d.item_id=i.id AND d.dismissed_at>=p.updated_at) ORDER BY p.updated_at DESC,i.id LIMIT $4"
@@ -48,12 +60,25 @@ pub async fn list(
     }
     entries.sort_by_key(|(played, _)| std::cmp::Reverse(*played));
     entries.truncate(ROW_LIMIT as usize);
-    crate::api::response(Value::Array(
+    let Json(items) = crate::api::response(Value::Array(
         entries.into_iter().map(|(_, item)| item).collect(),
+    ))?;
+    Ok(Json(
+        page.apply(items, |item: &crate::api::models::Item| item.id)?,
     ))
 }
 
-#[utoipa::path(delete, path = "/api/v1/continue-watching/{id}", operation_id = "catalog_dismiss_continue_watching", tag = "catalog", params(("id" = Uuid, Path)), responses((status = 204), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [], "csrf" = [])))]
+#[utoipa::path(
+    delete,
+    path = "/continue-watching-items/{id}",
+    operation_id = "dismiss_continue_watching",
+    tag = "items",
+    summary = "Hide a title from continue watching",
+    description = "Removes a library item from the caller's titles in progress without changing whether it was watched.",
+    params(("id" = Uuid, Path)),
+    responses((status = 204, description = "No Content")),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "library", "synonyms": ["hide", "remove from resume"]})))
+)]
 pub async fn dismiss(
     State(state): State<AppState>,
     headers: HeaderMap,

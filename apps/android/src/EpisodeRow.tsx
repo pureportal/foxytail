@@ -46,13 +46,13 @@ export function EpisodeRow({
   const item =
     episode.versions.find((entry) => entry.id === version) ??
     episode.versions.find((entry) => entry.available !== false);
-  const title = episode.display_title ?? episode.title ?? `Episode ${episode.display_number}`;
+  const title = episode.displayTitle ?? episode.title ?? `Episode ${episode.displayNumber}`;
   const season =
-    absolute || episode.display_season == null
+    absolute || episode.displaySeason == null
       ? null
-      : episode.display_season === 0
+      : episode.displaySeason === 0
         ? "Special"
-        : `Season ${episode.display_season}`;
+        : `Season ${episode.displaySeason}`;
   const duration = Number(item?.metadata.duration ?? item?.duration);
   const minutes =
     Number.isFinite(duration) && duration > 0 ? Math.max(1, Math.round(duration / 60)) : null;
@@ -67,7 +67,7 @@ export function EpisodeRow({
   const meta = [
     season && !seasonSelected ? season : null,
     minutes ? `${minutes} min` : null,
-    episode.air_date ?? null,
+    episode.airDate ?? null,
     episode.available ? null : "Unavailable",
     resume ? "Resume" : null,
   ].filter(Boolean);
@@ -85,7 +85,7 @@ export function EpisodeRow({
       <View style={{ flexDirection: "row", alignItems: "center", gap: 8, paddingRight: 8 }}>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={`${resume ? "Resume" : "Play"} ${season ? `${season}, ` : ""}episode ${episode.display_number}${episode.title || episode.display_title ? `, ${title}` : ""}`}
+          accessibilityLabel={`${resume ? "Resume" : "Play"} ${season ? `${season}, ` : ""}episode ${episode.displayNumber}${episode.title || episode.displayTitle ? `, ${title}` : ""}`}
           accessibilityState={{ disabled: !playable }}
           accessibilityActions={[{ name: "longpress", label: "More actions" }]}
           onAccessibilityAction={(event) => {
@@ -111,7 +111,7 @@ export function EpisodeRow({
           })}
         >
           <Text style={[textStyles.section, { color: palette.muted, minWidth: 34 }]}>
-            {String(episode.display_number).padStart(2, "0")}
+            {String(episode.displayNumber).padStart(2, "0")}
           </Text>
           <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
             <Text numberOfLines={1} style={[textStyles.label, { color: palette.text }]}>

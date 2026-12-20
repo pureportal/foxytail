@@ -15,6 +15,7 @@ pub enum FranchiseKind {
 }
 
 #[derive(Serialize, Deserialize, ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct FranchiseSummary {
     pub id: String,
     pub kind: FranchiseKind,
@@ -30,6 +31,7 @@ pub struct FranchiseSummary {
 }
 
 #[derive(Serialize, Deserialize, ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct FranchisePart {
     pub key: String,
     pub entity: String,
@@ -45,12 +47,14 @@ pub struct FranchisePart {
 }
 
 #[derive(Serialize, Deserialize, ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct WatchOrderGroup {
     pub label: Option<String>,
     pub parts: Vec<String>,
 }
 
 #[derive(Serialize, Deserialize, ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct WatchOrder {
     pub key: String,
     pub label: String,
@@ -58,6 +62,7 @@ pub struct WatchOrder {
 }
 
 #[derive(Serialize, Deserialize, ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct FranchiseLink {
     pub id: String,
     pub kind: FranchiseKind,
@@ -65,6 +70,7 @@ pub struct FranchiseLink {
 }
 
 #[derive(Serialize, Deserialize, ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct FranchiseAutoRequest {
     pub enabled: bool,
     pub requested: u32,
@@ -73,6 +79,7 @@ pub struct FranchiseAutoRequest {
 }
 
 #[derive(Serialize, Deserialize, ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct FranchiseDetail {
     pub franchise: FranchiseSummary,
     pub overview: Option<String>,
@@ -84,10 +91,11 @@ pub struct FranchiseDetail {
 }
 
 #[derive(Deserialize, utoipa::IntoParams)]
-#[into_params(parameter_in = Query)]
+#[into_params(rename_all = "camelCase", parameter_in = Query)]
 pub struct FranchiseQuery {
     pub movie_id: Option<Uuid>,
     pub series_id: Option<Uuid>,
     #[serde(default)]
+    #[param(max_length = 200)]
     pub query: String,
 }

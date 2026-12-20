@@ -102,15 +102,18 @@ export async function discoverFixture(page: Page) {
           : art.poster;
     return route.fulfill({ json: { data_url: set[index] } });
   });
-  await page.route("**/api/v1/discover/genres?**", (route) =>
+  await page.route("**/api/v1/genres?**", (route) =>
     route.fulfill({
-      json: [
-        { id: "18", name: "Drama" },
-        { id: "35", name: "Comedy" },
-      ],
+      json: {
+        items: [
+          { id: "18", name: "Drama" },
+          { id: "35", name: "Comedy" },
+        ],
+        nextCursor: null,
+      },
     }),
   );
-  await page.route("**/api/v1/discover/details?**", (route) =>
+  await page.route("**/api/v1/title-details?**", (route) =>
     route.fulfill({
       json: {
         overview:
@@ -125,7 +128,7 @@ export async function discoverFixture(page: Page) {
       },
     }),
   );
-  await page.route("**/api/v1/discover?**", (route) => {
+  await page.route("**/api/v1/featured-titles?**", (route) => {
     const search = new URL(route.request().url()).searchParams;
     browsed.push(search);
     const kind = search.get("kind") ?? "movie";
@@ -162,11 +165,11 @@ export async function discoverFixture(page: Page) {
                   : "tv",
         kind: set === "books" ? category : set === "movie" ? kind : set,
         title,
-        original_title: null,
+        originalTitle: null,
         creators: creator ? [creator] : [],
         format: set === "music" ? (index % 4 === 3 ? "EP" : "Album") : null,
         year,
-        release_date: `${year}-05-01`,
+        releaseDate: `${year}-05-01`,
         overview:
           set === "music"
             ? null
@@ -190,13 +193,18 @@ export async function discoverFixture(page: Page) {
               ? `anilist-banner-${art}.jpg`
               : null,
         genres: [],
-        original_language: "en",
-        in_library: index === 2,
+        originalLanguage: "en",
+        inLibrary: index === 2,
         request: index === 4 ? { id: "request", status: "monitoring" } : null,
       };
     });
     return route.fulfill({
-      json: { integration_id: integrationId, items, page: 1, total_pages: 3 },
+      json: {
+        integrationId,
+        items,
+        nextCursor:
+          search.get("cursor") === "3" ? null : String(Number(search.get("cursor") ?? 1) + 1),
+      },
     });
   });
   return { unhandled, browsed };

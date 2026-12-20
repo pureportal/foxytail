@@ -1,14 +1,21 @@
-import type { Item, VideoQueue as Queue, VideoQueuePlayback } from "@foxytail/contracts";
-import type { Api } from "@foxytail/sdk";
+import type { VideoQueue as Queue, VideoQueuePlayback } from "@foxytail/contracts";
+import {
+  attach_video_queue,
+  claim_video_queue,
+  get_item,
+  get_video_queue,
+  navigate_video_queue,
+  set_video_queue,
+  type Api,
+} from "@foxytail/sdk";
 
 export type VideoQueuePlayer = { lease: string; queue: string; generation: number };
 export type VideoQueueStart = {
-  start_episode_id: string;
+  startEpisodeId: string;
   order?: "aired" | "absolute";
-  order_id?: string;
+  orderId?: string;
 };
 type Snapshot = { queue: Queue | null; busy: boolean };
-const route = "/api/v1/television/queue";
 
 export class VideoQueue {
   private state: Snapshot = { queue: null, busy: false };
@@ -57,7 +64,7 @@ export class VideoQueue {
   }
   restore() {
     return this.serialize(async (generation) => {
-      const queue = await this.api.request<Queue>(route);
+      const queue = await get_video_queue(this.api);
       if (generation === this.generation) this.publish({ queue });
     });
   }
@@ -66,36 +73,34 @@ export class VideoQueue {
       throw new Error("Playback changed. Play the queue again.");
     const queue = this.state.queue;
     if (!queue || queue.id !== player.queue) throw new Error("Refresh the episode queue.");
-    return { queue_id: player.queue, lease_id: player.lease, revision: queue.revision };
+    return { queueId: player.queue, leaseId: player.lease, revision: queue.revision };
   }
   private async item(playback: VideoQueuePlayback, generation: number) {
     if (generation !== this.generation) return null;
     this.publish({ queue: playback.queue });
-    if (!playback.item_id) return null;
-    const item = await this.api.request<Item>(
-      `/api/v1/items/${encodeURIComponent(playback.item_id)}`,
-    );
+    if (!playback.itemId) return null;
+    const item = await get_item(this.api, { id: playback.itemId });
     if (generation !== this.generation) return null;
-    if (!this.player || this.player.lease !== playback.lease_id)
-      this.player = { lease: playback.lease_id, queue: playback.queue.id!, generation };
+    if (!this.player || this.player.lease !== playback.leaseId)
+      this.player = { lease: playback.leaseId, queue: playback.queue.id!, generation };
     return { item: { ...item, position: item.watched ? 0 : item.position }, player: this.player };
   }
   start(series?: string, from?: VideoQueueStart) {
     this.stop();
     return this.serialize(async (generation) => {
-      let queue = await this.api.request<Queue>(route);
+      let queue = await get_video_queue(this.api);
       if (generation !== this.generation) return null;
       if (series)
-        queue = await this.api.request<Queue>(route, "PUT", {
+        queue = await set_video_queue(this.api, {
           revision: queue.revision,
-          series_id: series,
+          seriesId: series,
           ...from,
         });
       if (generation !== this.generation) return null;
       this.publish({ queue });
       if (!queue.id || queue.status === "complete" || queue.status === "blocked") return null;
-      const playback = await this.api.request<VideoQueuePlayback>(`${route}/claim`, "POST", {
-        queue_id: queue.id,
+      const playback = await claim_video_queue(this.api, {
+        queueId: queue.id,
         revision: queue.revision,
       });
       return this.item(playback, generation);
@@ -103,9 +108,9 @@ export class VideoQueue {
   }
   attach(player: VideoQueuePlayer, session: string) {
     return this.serialize(async (generation) => {
-      const queue = await this.api.request<Queue>(`${route}/attach`, "POST", {
+      const queue = await attach_video_queue(this.api, {
         control: this.assertPlayer(player),
-        playback_session_id: session,
+        playbackSessionId: session,
       });
       this.assertPlayer(player);
       if (generation === this.generation) this.publish({ queue });
@@ -113,7 +118,7 @@ export class VideoQueue {
   }
   advance(player: VideoQueuePlayer, direction: 1 | -1, completed = false) {
     return this.serialize(async (generation) => {
-      const playback = await this.api.request<VideoQueuePlayback>(`${route}/navigate`, "POST", {
+      const playback = await navigate_video_queue(this.api, {
         control: this.assertPlayer(player),
         direction,
         completed,

@@ -34,6 +34,13 @@ use serde::{Deserialize, Serialize};
 use serde_json::json;
 use uuid::Uuid;
 
+#[derive(Deserialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
+#[serde(deny_unknown_fields)]
+pub struct ReleaseChoice {
+    pub release_id: Uuid,
+}
+
 pub(crate) async fn inspect_capabilities(
     state: &AppState,
     integration: &Integration,
@@ -42,15 +49,22 @@ pub(crate) async fn inspect_capabilities(
     transport::capabilities(state, integration, fresh).await
 }
 
-#[utoipa::path(post, path = "/api/v1/integrations/{id}/capabilities", operation_id = "indexer_capabilities", tag = "acquisition", params(("id" = Uuid, Path)), responses((status = 202, body = crate::provider_operations::models::OperationStarted), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [], "csrf" = [])))]
+#[utoipa::path(
+    post,
+    path = "/integrations/{id}/check-capabilities",
+    operation_id = "check_indexer_capabilities",
+    tag = "integrations",
+    summary = "Check what an indexer supports",
+    description = "Asks a Newznab indexer which categories and searches it supports. Returns a job whose result lists them.",
+    params(("id" = Uuid, Path)),
+    responses((status = 202, description = "Accepted", body = crate::provider_operations::models::Job)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "server", "openWorld": true})))
+)]
 pub async fn capabilities(
     State(state): State<AppState>,
     headers: HeaderMap,
     Path(id): Path<Uuid>,
-) -> ApiResult<(
-    StatusCode,
-    Json<crate::provider_operations::models::OperationStarted>,
-)> {
+) -> ApiResult<crate::provider_operations::Accepted> {
     super::diagnostics::enqueue(&state, &headers, id, "capabilities").await
 }
 
@@ -73,6 +87,7 @@ async fn request(
 }
 
 #[derive(Deserialize, Serialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 #[serde(deny_unknown_fields)]
 pub struct ReleaseSearchInput {
     pub indexer_id: Uuid,
@@ -81,6 +96,7 @@ pub struct ReleaseSearchInput {
     #[serde(default)]
     pub format: ReleaseFormat,
     #[serde(default)]
+    #[schema(max_length = 200)]
     pub query: Option<String>,
 }
 
@@ -126,16 +142,24 @@ async fn manual_policy(
     Ok(policy)
 }
 
-#[utoipa::path(post, path = "/api/v1/requests/{id}/release-search", operation_id = "request_release_search", tag = "acquisition", params(("id" = Uuid, Path)), request_body = ReleaseSearchInput, responses((status = 202, body = crate::provider_operations::models::OperationStarted), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [], "csrf" = [])))]
+#[utoipa::path(
+    post,
+    path = "/requests/{id}/find-releases",
+    operation_id = "find_releases",
+    tag = "releases",
+    summary = "Search indexers for releases",
+    description = "Searches the indexers for releases of a request. Returns a job; then list the results with `list_releases` and download one with `download_release`. The server also does this on its own while it monitors a request.",
+    params(("id" = Uuid, Path)),
+    request_body = ReleaseSearchInput,
+    responses((status = 202, description = "Accepted", body = crate::provider_operations::models::Job)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "downloads", "synonyms": ["search releases", "find downloads", "manual search"], "openWorld": true})))
+)]
 pub async fn search(
     State(state): State<AppState>,
     headers: HeaderMap,
     Path(id): Path<Uuid>,
     Json(input): Json<ReleaseSearchInput>,
-) -> ApiResult<(
-    StatusCode,
-    Json<crate::provider_operations::models::OperationStarted>,
-)> {
+) -> ApiResult<crate::provider_operations::Accepted> {
     let identity = auth::authenticate(&state, &headers).await?;
     identity.require_admin()?;
     let policy = manual_policy(&state, id, &input).await?;
@@ -153,13 +177,11 @@ pub async fn search(
         Some(crate::provider_operations::Target::Request(id)),
     )
     .await?;
-    Ok((
-        StatusCode::ACCEPTED,
-        Json(crate::provider_operations::models::OperationStarted { id }),
-    ))
+    Ok(crate::provider_operations::accepted(id, "release_search"))
 }
 
 #[derive(Clone, Deserialize, Serialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 #[serde(deny_unknown_fields)]
 pub struct SelectRelease {
     pub library_id: Uuid,
@@ -167,15 +189,24 @@ pub struct SelectRelease {
     pub folder_id: Option<Uuid>,
 }
 
-#[utoipa::path(post, path = "/api/v1/requests/{id}/releases/{release_id}/submit", operation_id = "request_release_submit", tag = "acquisition", params(("id" = Uuid, Path), ("release_id" = Uuid, Path)), responses((status = 202, body = crate::provider_operations::models::OperationStarted), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [], "csrf" = [])))]
+#[utoipa::path(
+    post,
+    path = "/requests/{id}/download-release",
+    operation_id = "download_release",
+    tag = "releases",
+    summary = "Download a release",
+    description = "Sends a release from `list_releases` to the download client for a request. Returns a job. Administrators only.",
+    params(("id" = Uuid, Path, description = "Request ID")),
+    request_body = crate::integrations::indexer::ReleaseChoice,
+    responses((status = 202, description = "Accepted", body = crate::provider_operations::models::Job)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "downloads", "synonyms": ["grab", "pick release", "start download"], "openWorld": true})))
+)]
 pub async fn submit(
     State(state): State<AppState>,
     headers: HeaderMap,
-    Path((id, release_id)): Path<(Uuid, Uuid)>,
-) -> ApiResult<(
-    StatusCode,
-    Json<crate::provider_operations::models::OperationStarted>,
-)> {
+    Path(id): Path<Uuid>,
+    Json(ReleaseChoice { release_id }): Json<ReleaseChoice>,
+) -> ApiResult<crate::provider_operations::Accepted> {
     let identity = auth::authenticate(&state, &headers).await?;
     let (kind, protected) = request(&state, &identity, id).await?;
     let mut tx = state.db.begin().await?;
@@ -207,9 +238,9 @@ pub async fn submit(
         Some(crate::provider_operations::Target::Request(id)),
     )
     .await?;
-    Ok((
-        StatusCode::ACCEPTED,
-        Json(crate::provider_operations::models::OperationStarted { id: operation }),
+    Ok(crate::provider_operations::accepted(
+        operation,
+        "release_submit",
     ))
 }
 

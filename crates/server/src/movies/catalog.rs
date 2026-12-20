@@ -75,44 +75,52 @@ impl MovieSort {
 }
 #[derive(Deserialize, utoipa::IntoParams)]
 #[serde(deny_unknown_fields)]
-#[into_params(parameter_in=Query)]
+#[into_params(rename_all = "camelCase", parameter_in=Query)]
 pub struct MovieQuery {
     #[serde(default)]
+    #[param(max_length = 200)]
     pub query: String,
     pub library_id: Option<Uuid>,
     pub cursor: Option<Uuid>,
     pub limit: Option<u32>,
+    #[param(inline)]
     pub sort: Option<MovieSort>,
+    #[param(inline)]
     pub order: Option<SortOrder>,
     #[serde(default, deserialize_with = "catalog::filters::selection")]
     #[param(value_type = String)]
+    #[param(max_length = 500)]
     pub genres: Vec<String>,
     #[serde(default, deserialize_with = "catalog::filters::selection")]
     #[param(value_type = String)]
+    #[param(max_length = 500)]
     pub tags: Vec<String>,
     #[serde(default, deserialize_with = "catalog::filters::related::selection")]
     #[param(value_type = String)]
+    #[param(max_length = 200)]
     pub related: Option<catalog::filters::related::RelatedFilter>,
     pub year_min: Option<i32>,
     pub year_max: Option<i32>,
+    #[param(inline)]
     pub status: Option<catalog::filters::WatchStatus>,
     #[serde(default)]
     pub available: bool,
     pub resolution: Option<i16>,
     #[serde(default, deserialize_with = "catalog::filters::refinement")]
     #[param(value_type = String)]
+    #[param(max_length = 200)]
     pub refine: Option<catalog::filters::Refinement>,
     pub category: Option<catalog::filters::category::TitleCategory>,
 }
 #[derive(Deserialize, utoipa::IntoParams)]
 #[serde(deny_unknown_fields)]
-#[into_params(parameter_in=Query)]
+#[into_params(rename_all = "camelCase", parameter_in=Query)]
 pub struct FacetQuery {
     pub library_id: Option<Uuid>,
 }
 #[derive(Deserialize, utoipa::IntoParams)]
 #[serde(deny_unknown_fields)]
-#[into_params(parameter_in=Query)]
+#[into_params(rename_all = "camelCase", parameter_in=Query)]
 pub struct VersionQuery {
     pub edition_id: Option<Uuid>,
     #[serde(default)]
@@ -120,7 +128,8 @@ pub struct VersionQuery {
     pub cursor: Option<Uuid>,
     pub limit: Option<u32>,
 }
-#[derive(Deserialize, utoipa::ToSchema)]
+#[derive(Deserialize, utoipa::ToSchema, serde::Serialize)]
+#[schema(rename_all = "camelCase")]
 #[serde(deny_unknown_fields)]
 pub struct EditionPreference {
     pub edition_id: Option<Uuid>,
@@ -172,7 +181,17 @@ pub(crate) async fn authorize(state: &AppState, identity: &Identity, id: Uuid) -
         .ok_or(ApiError(StatusCode::NOT_FOUND, "unavailable"))
 }
 
-#[utoipa::path(get,path="/api/v1/movies",operation_id="movies_list",tag="movies",params(MovieQuery),responses((status=200,body=MoviePage),(status="default",body=crate::api::models::Error)),security(("bearer"=[]),("cookie"=[])))]
+#[utoipa::path(
+    get,
+    path = "/movies",
+    operation_id = "list_movies",
+    tag = "movies",
+    summary = "List movies",
+    description = "Lists the library's movies with filters for genre, year, rating, watch state and more, sorted as asked. For a free-text search across all media use `search_library`.",
+    params(MovieQuery),
+    responses((status = 200, description = "OK", body = MoviePage)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "library", "synonyms": ["films", "cinema"]})))
+)]
 pub async fn list(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -289,7 +308,17 @@ pub async fn list(
     )
 }
 
-#[utoipa::path(get,path="/api/v1/movies/facets",operation_id="movies_facets",tag="movies",params(FacetQuery),responses((status=200,body=MovieFacets),(status="default",body=crate::api::models::Error)),security(("bearer"=[]),("cookie"=[])))]
+#[utoipa::path(
+    get,
+    path = "/movies/facets",
+    operation_id = "get_movie_facets",
+    tag = "movies",
+    summary = "Get movie filter values",
+    description = "Returns the genres, years, ratings and other values the movie filters of `list_movies` can take, with counts.",
+    params(FacetQuery),
+    responses((status = 200, description = "OK", body = MovieFacets)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "library"})))
+)]
 pub async fn facets(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -372,7 +401,17 @@ pub(super) async fn selected_edition(
     Ok(sqlx::query_scalar("SELECT e.id FROM movie_editions e WHERE e.movie_id=$1 AND EXISTS(SELECT 1 FROM movie_items m WHERE m.edition_id=e.id) ORDER BY EXISTS(SELECT 1 FROM movie_preferences v WHERE v.profile_id=$2 AND v.movie_id=$1 AND v.edition_id=e.id) DESC,(SELECT max(p.updated_at) FROM movie_items m JOIN progress p ON p.item_id=m.item_id AND p.profile_id=$2 WHERE m.edition_id=e.id) DESC NULLS LAST,(e.name IS NULL) DESC,e.name,e.id LIMIT 1").bind(movie).bind(identity.profile_id).fetch_optional(&state.db).await?)
 }
 
-#[utoipa::path(get,path="/api/v1/movies/{id}",operation_id="movies_detail",tag="movies",params(("id"=Uuid,Path)),responses((status=200,body=MovieDetail),(status="default",body=crate::api::models::Error)),security(("bearer"=[]),("cookie"=[])))]
+#[utoipa::path(
+    get,
+    path = "/movies/{id}",
+    operation_id = "get_movie",
+    tag = "movies",
+    summary = "Get a movie",
+    description = "Returns a movie with its metadata, cast, editions, files and the caller's progress.",
+    params(("id"=Uuid,Path)),
+    responses((status = 200, description = "OK", body = MovieDetail)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "library", "synonyms": ["film"]})))
+)]
 pub async fn detail(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -474,7 +513,17 @@ pub(super) fn version(row: FileRow) -> ApiResult<MovieVersion> {
     })
 }
 
-#[utoipa::path(get,path="/api/v1/movies/{id}/versions",operation_id="movies_versions",tag="movies",params(("id"=Uuid,Path),VersionQuery),responses((status=200,body=MovieVersionPage),(status="default",body=crate::api::models::Error)),security(("bearer"=[]),("cookie"=[])))]
+#[utoipa::path(
+    get,
+    path = "/movies/{id}/versions",
+    operation_id = "list_movie_versions",
+    tag = "movies",
+    summary = "List a movie's versions",
+    description = "Lists the files and editions of a movie, such as 4K and HD copies or a director's cut.",
+    params(("id"=Uuid,Path),VersionQuery),
+    responses((status = 200, description = "OK", body = MovieVersionPage)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "library"})))
+)]
 pub async fn versions(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -532,13 +581,24 @@ pub async fn versions(
     }))
 }
 
-#[utoipa::path(put,path="/api/v1/movies/{id}/edition",operation_id="movies_select_edition",tag="movies",params(("id"=Uuid,Path)),request_body=EditionPreference,responses((status=204),(status="default",body=crate::api::models::Error)),security(("bearer"=[]),("cookie"=[],"csrf"=[])))]
+#[utoipa::path(
+    put,
+    path = "/movies/{id}/edition",
+    operation_id = "select_movie_edition",
+    tag = "movies",
+    summary = "Choose a movie edition",
+    description = "Sets which edition of a movie the caller plays by default.",
+    params(("id"=Uuid,Path)),
+    request_body=EditionPreference,
+    responses((status = 200, description = "OK", body = EditionPreference)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "library"})))
+)]
 pub async fn select_edition(
     State(state): State<AppState>,
     headers: HeaderMap,
     Path(id): Path<Uuid>,
     Json(input): Json<EditionPreference>,
-) -> ApiResult<StatusCode> {
+) -> ApiResult<Json<EditionPreference>> {
     let identity = auth::authenticate(&state, &headers).await?;
     let mut tx = state.db.begin().await?;
     let identity =
@@ -569,5 +629,5 @@ pub async fn select_edition(
             .await?;
     }
     tx.commit().await?;
-    Ok(StatusCode::NO_CONTENT)
+    Ok(Json(input))
 }

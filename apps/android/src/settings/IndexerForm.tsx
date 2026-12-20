@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { ScrollView } from "react-native";
-import type { Api } from "@foxytail/sdk";
+import { create_integration, update_integration, type Api } from "@foxytail/sdk";
 import type { Integration } from "@foxytail/contracts";
 import { integrationUrl } from "@foxytail/features";
 import { Button, Field, useStyles } from "../controls";
@@ -21,7 +21,7 @@ export function IndexerForm({
 }) {
   const styles = useStyles();
   const [name, setName] = useState(integration?.name ?? "");
-  const [url, setUrl] = useState(integration?.base_url ?? "");
+  const [url, setUrl] = useState(integration?.baseUrl ?? "");
   const [secret, setSecret] = useState("");
   const [busy, setBusy] = useState(false);
   const ready = Boolean(name.trim() && url.trim() && (integration || secret));
@@ -29,20 +29,14 @@ export function IndexerForm({
     setBusy(true);
     void run(async () => {
       try {
-        const base_url = integrationUrl(url);
+        const baseUrl = integrationUrl(url);
         if (integration)
-          await api.request(`/api/v1/integrations/${integration.id}`, "PUT", {
-            name,
-            base_url,
-            ...(secret ? { secret } : {}),
-          });
-        else
-          await api.request("/api/v1/integrations", "POST", {
-            kind: "newznab",
-            name,
-            base_url,
-            secret,
-          });
+          await update_integration(
+            api,
+            { id: integration.id },
+            { name, baseUrl, ...(secret ? { secret } : {}) },
+          );
+        else await create_integration(api, { kind: "newznab", name, baseUrl, secret });
         await refresh();
         close();
       } finally {

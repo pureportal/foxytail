@@ -52,6 +52,7 @@ pub fn genre_condition(metadata: &str, parameter: &str, refinement: &str) -> Str
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Deserialize, Serialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 #[serde(deny_unknown_fields)]
 pub struct Refinement {
     #[serde(default)]

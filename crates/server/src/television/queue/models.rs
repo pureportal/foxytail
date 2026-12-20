@@ -12,6 +12,7 @@ pub enum VideoQueueStatus {
     Complete,
 }
 #[derive(Serialize, Deserialize, ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct VideoQueueEntry {
     pub episode_id: Uuid,
     pub item_id: Option<Uuid>,
@@ -22,6 +23,7 @@ pub struct VideoQueueEntry {
     pub air_date: Option<chrono::NaiveDate>,
 }
 #[derive(Serialize, Deserialize, ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct VideoQueue {
     pub id: Option<Uuid>,
     pub revision: i64,
@@ -34,6 +36,7 @@ pub struct VideoQueue {
     pub next: Option<VideoQueueEntry>,
 }
 #[derive(Deserialize, ToSchema)]
+#[schema(rename_all = "camelCase")]
 #[serde(deny_unknown_fields)]
 pub struct VideoQueueInput {
     pub revision: i64,
@@ -44,6 +47,7 @@ pub struct VideoQueueInput {
     pub start_episode_id: Option<Uuid>,
 }
 #[derive(Deserialize, ToSchema)]
+#[schema(rename_all = "camelCase")]
 #[serde(deny_unknown_fields)]
 pub struct VideoQueueControl {
     pub queue_id: Uuid,
@@ -51,24 +55,28 @@ pub struct VideoQueueControl {
     pub lease_id: Uuid,
 }
 #[derive(Deserialize, ToSchema)]
+#[schema(rename_all = "camelCase")]
 #[serde(deny_unknown_fields)]
 pub struct VideoQueueClaim {
     pub queue_id: Uuid,
     pub revision: i64,
 }
 #[derive(Serialize, Deserialize, ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct VideoQueuePlayback {
     pub queue: VideoQueue,
     pub lease_id: Uuid,
     pub item_id: Option<Uuid>,
 }
 #[derive(Deserialize, ToSchema)]
+#[schema(rename_all = "camelCase")]
 #[serde(deny_unknown_fields)]
 pub struct VideoQueueAttachment {
     pub control: VideoQueueControl,
     pub playback_session_id: Uuid,
 }
 #[derive(Deserialize, ToSchema)]
+#[schema(rename_all = "camelCase")]
 #[serde(deny_unknown_fields)]
 pub struct VideoQueueAdvance {
     pub control: VideoQueueControl,

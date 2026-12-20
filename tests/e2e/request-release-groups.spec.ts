@@ -6,7 +6,7 @@ import { mkdir, rename } from "node:fs/promises";
 import { promisify } from "node:util";
 import path from "node:path";
 import pg from "pg";
-import type { ProviderOperation } from "@foxytail/contracts";
+import type { Job } from "@foxytail/contracts";
 import { sectionFolder } from "../support/library-sections";
 
 test("album requests require one complete edition and recover playable catalog tracks", async ({
@@ -73,12 +73,12 @@ test("album requests require one complete edition and recover playable catalog t
     await enterCredentials(page);
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
-    const identity = await (await page.request.get("/api/v1/auth/me")).json();
+    const identity = await (await page.request.get("/api/v1/me")).json();
     const headers = { "X-CSRF-Token": identity.csrf };
     const integration = (
       await db.query(
         `INSERT INTO ${schema}.integrations(id,kind,name,base_url,encrypted_secret,options) VALUES(gen_random_uuid(),'musicbrainz','Catalog album fixture','https://musicbrainz.org','unused controlled cache',$1) RETURNING id`,
-        [{ cache_ttl_seconds: 3600, contact: "fixture@example.invalid" }],
+        [{ cacheTtlSeconds: 3600, contact: "fixture@example.invalid" }],
       )
     ).rows[0].id;
     const reference = { entity: "release-group", id: group, locale: "en" };
@@ -91,8 +91,8 @@ test("album requests require one complete edition and recover playable catalog t
           provider: "musicbrainz",
           reference,
           fields: { title },
-          external_ids: { "musicbrainz:release-group": { entity: "release-group", id: group } },
-          fetched_at: new Date().toISOString(),
+          externalIds: { "musicbrainz:release-group": { entity: "release-group", id: group } },
+          fetchedAt: new Date().toISOString(),
           attribution: "MusicBrainz",
         },
         await providerCacheSignature(db, schema, integration),
@@ -106,16 +106,18 @@ test("album requests require one complete edition and recover playable catalog t
     const library = (await libraryResponse.json()).id;
     const created = await page.request.post("/api/v1/requests/from-provider", {
       headers,
-      data: { integration_id: integration, reference, kind: "music" },
+      data: { integrationId: integration, reference, kind: "music" },
     });
     expect(created.status()).toBe(202);
     const operation = (await created.json()).id;
-    const resolution = async (): Promise<ProviderOperation> => {
-      const response = await page.request.get(`/api/v1/provider-operations/${operation}`);
+    const resolution = async (): Promise<Job> => {
+      const response = await page.request.get(`/api/v1/jobs/${operation}`);
       expect(response.status()).toBe(200);
       return response.json();
     };
-    await expect.poll(async () => (await resolution()).state, { timeout: 30000 }).toBe("ready");
+    await expect
+      .poll(async () => (await resolution()).status, { timeout: 30000 })
+      .toBe("completed");
     const resolved = await resolution();
     if (resolved.result?.type !== "request")
       throw new Error("Request resolution returned no request");

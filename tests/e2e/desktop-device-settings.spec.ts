@@ -76,13 +76,13 @@ test("Windows reports its device settings and applies changes made by an adminis
   );
   const client = connection.client;
   try {
-    const approved = await page.request.post("/api/v1/auth/device/approve", {
+    const approved = await page.request.post("/api/v1/device-pairings/approve", {
       headers,
-      data: { user_code: connection.challenge().user_code, administration: false },
+      data: { userCode: connection.challenge().userCode, administration: false },
     });
     expect(approved.ok()).toBeTruthy();
-    await expect.poll(() => connection.identity()?.session_id).toBeTruthy();
-    const route = `/api/v1/devices/${connection.identity().session_id}/settings`;
+    await expect.poll(() => connection.identity()?.sessionId).toBeTruthy();
+    const route = `/api/v1/devices/${connection.identity().sessionId}/settings`;
     await expect
       .poll(async () => {
         const response = await page.request.get(route);
@@ -95,8 +95,8 @@ test("Windows reports its device settings and applies changes made by an adminis
     const updated = await page.request.put(route, {
       headers,
       data: {
-        playback: { ...saved.settings.playback, buffer_behind: 0, max_quality: 720 },
-        offline: { ...saved.settings.offline, smart_downloads: false },
+        playback: { ...saved.settings.playback, bufferBehind: 0, maxQuality: 720 },
+        offline: { ...saved.settings.offline, smartDownloads: false },
       },
     });
     expect(updated.ok()).toBeTruthy();
@@ -116,7 +116,7 @@ test("Windows reports its device settings and applies changes made by an adminis
       .toMatchObject({
         bufferBehind: 0,
         maxQuality: 720,
-        offline: { smart_downloads: false },
+        offline: { smartDownloads: false },
       });
 
     await openScreen(client, "Settings");
@@ -130,7 +130,7 @@ test("Windows reports its device settings and applies changes made by an adminis
     await playback.getByRole("combobox", { name: "Keep behind", exact: true }).selectOption("60");
     await expect
       .poll(async () => (await (await page.request.get(route)).json()).settings.playback)
-      .toMatchObject({ buffer_behind: 60, max_quality: 720 });
+      .toMatchObject({ bufferBehind: 60, maxQuality: 720 });
   } finally {
     await connection.close();
   }
@@ -153,9 +153,9 @@ test("a shared Windows device opens its settings only after an administrator app
   );
   const client = connection.client;
   try {
-    const approved = await page.request.post("/api/v1/auth/device/approve", {
+    const approved = await page.request.post("/api/v1/device-pairings/approve", {
       headers: { "X-CSRF-Token": identity.csrf },
-      data: { user_code: connection.challenge().user_code, viewers: [identity.account_id] },
+      data: { userCode: connection.challenge().userCode, viewers: [identity.accountId] },
     });
     expect(approved.ok()).toBeTruthy();
     await client.getByRole("button", { name: "e2e-admin", exact: true }).click();

@@ -61,7 +61,7 @@ try {
   const deadline = Date.now() + 30000;
   while (!release?.artwork) {
     assert(Date.now() < deadline, "Native artwork fixture was not indexed");
-    release = (await api(`/api/v1/music/releases?library_id=${music.id}`)).items[0];
+    release = (await api(`/api/v1/albums?libraryId=${music.id}`)).items[0];
     if (!release?.artwork) await new Promise((resolve) => setTimeout(resolve, 200));
   }
   const original = release.artwork.fingerprint;
@@ -130,7 +130,7 @@ try {
       );
       const deadline = Date.now() + 30000;
       while (true) {
-        const selection = await api(`/api/v1/artwork/release/${release.id}/selection`);
+        const selection = await api(`/api/v1/artworks/${release.id}/selection?kind=release`);
         if (
           selection.mode === mode &&
           (mode === "none"

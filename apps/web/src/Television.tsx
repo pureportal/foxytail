@@ -172,7 +172,7 @@ export function Television({
     if (current) void run(() => model.select(current.series.id));
   }, [model, run]);
   const dropping = useUploadDrop(
-    selectedSeries ? { type: "series", series_id: selectedSeries } : null,
+    selectedSeries ? { type: "series", seriesId: selectedSeries } : null,
     selectedTitle ?? "",
     reloadSeries,
   );
@@ -185,7 +185,7 @@ export function Television({
   }, [selectedTitle]);
   const details = state.selected?.details;
   const overview = seriesOverview(state.selected?.metadata) || (details?.overview ?? "");
-  const firstAired = Number(details?.release_date?.slice(0, 4)) || null;
+  const firstAired = Number(details?.releaseDate?.slice(0, 4)) || null;
   useEffect(() => {
     const selected = model.getSnapshot();
     if (selected.selected && playback.queue?.series?.id === selected.selected.series.id)
@@ -236,14 +236,14 @@ export function Television({
               {state.selected.series.title}
             </h1>
             <TitleFacts details={details} year={firstAired} genres={state.selected.series.genres}>
-              {state.selected.series.episode_count > 0 && (
-                <span>{state.selected.series.episode_count} episodes</span>
+              {state.selected.series.episodeCount > 0 && (
+                <span>{state.selected.series.episodeCount} episodes</span>
               )}
-              {state.selected.series.watched_count > 0 && (
-                <span>{state.selected.series.watched_count} watched</span>
+              {state.selected.series.watchedCount > 0 && (
+                <span>{state.selected.series.watchedCount} watched</span>
               )}
-              {state.selected.series.available_count < state.selected.series.episode_count && (
-                <span>{state.selected.series.available_count} available</span>
+              {state.selected.series.availableCount < state.selected.series.episodeCount && (
+                <span>{state.selected.series.availableCount} available</span>
               )}
             </TitleFacts>
             <TitleTagline details={details} />
@@ -254,14 +254,14 @@ export function Television({
               title={{ kind: "series", id: state.selected.series.id }}
               onError={(error) => void run(() => Promise.reject(error))}
             />
-            {state.selected.series.available_count === 0 && (
+            {state.selected.series.availableCount === 0 && (
               <p className="media-availability">Not on disk</p>
             )}
             <div className="media-playback">
               <button
                 className="primary button-with-icon"
                 disabled={
-                  state.loading || playback.busy || state.selected.series.available_count === 0
+                  state.loading || playback.busy || state.selected.series.availableCount === 0
                 }
                 onClick={() => void run(() => playNext(state.selected!.series.id))}
               >
@@ -272,10 +272,10 @@ export function Television({
                 type="series"
                 favorite={state.selected.series.favorite}
                 watched={
-                  state.selected.series.episode_count > 0 &&
-                  state.selected.series.watched_count === state.selected.series.episode_count
+                  state.selected.series.episodeCount > 0 &&
+                  state.selected.series.watchedCount === state.selected.series.episodeCount
                 }
-                started={state.selected.series.watched_count > 0}
+                started={state.selected.series.watchedCount > 0}
                 disabled={state.loading}
                 onFavorite={(favorite) =>
                   void run(() => model.setFavorite(state.selected!.series.id, favorite))
@@ -305,7 +305,7 @@ export function Television({
                 {playback.queue.reason === "episode_unavailable" && (
                   <p role="status">
                     Episode{" "}
-                    {playback.queue.current?.number ?? playback.queue.current?.absolute_number} is
+                    {playback.queue.current?.number ?? playback.queue.current?.absoluteNumber} is
                     unavailable.
                   </p>
                 )}
@@ -333,7 +333,7 @@ export function Television({
             playFrom={(episode) =>
               void run(() =>
                 playNext(state.selected!.series.id, {
-                  start_episode_id: episode.id,
+                  startEpisodeId: episode.id,
                   ...(state.order === "aired" || state.order === "absolute"
                     ? { order: state.order }
                     : { order_id: state.order }),
@@ -346,7 +346,7 @@ export function Television({
           <TitleFranchises
             api={api}
             run={run}
-            filter={{ series_id: state.selected.series.id }}
+            filter={{ seriesId: state.selected.series.id }}
             onOpen={openFranchise}
           />
           <TitleAbout
@@ -523,13 +523,9 @@ export function Television({
                   ratings={series.ratings}
                   icon="series"
                   disabled={false}
-                  watched={
-                    series.episode_count > 0 && series.watched_count === series.episode_count
-                  }
-                  progress={
-                    series.episode_count > 0 ? series.watched_count / series.episode_count : 0
-                  }
-                  unavailable={series.available_count === 0}
+                  watched={series.episodeCount > 0 && series.watchedCount === series.episodeCount}
+                  progress={series.episodeCount > 0 ? series.watchedCount / series.episodeCount : 0}
+                  unavailable={series.availableCount === 0}
                   onOpen={() => {
                     setReview(null);
                     onRoute({ detail: series.id, search: route.search });
@@ -538,12 +534,12 @@ export function Television({
                     seriesActions({
                       admin,
                       run,
-                      available: series.available_count > 0,
+                      available: series.availableCount > 0,
                       state: {
                         favorite: series.favorite,
                         watched:
-                          series.episode_count > 0 && series.watched_count === series.episode_count,
-                        started: series.watched_count > 0,
+                          series.episodeCount > 0 && series.watchedCount === series.episodeCount,
+                        started: series.watchedCount > 0,
                         setFavorite: (favorite) => model.setFavorite(series.id, favorite),
                         setWatched: (watched) => model.setWatched(series.id, watched),
                       },
@@ -662,11 +658,11 @@ export function Television({
                       return value.split(",").map(Number);
                     };
                     await model.assign(review.item.id, {
-                      series_id: series || null,
-                      series_title: series ? null : title,
+                      seriesId: series || null,
+                      seriesTitle: series ? null : title,
                       season: season === "" ? null : Number(season),
-                      episode_numbers: numbers(episodes),
-                      absolute_episode_numbers: numbers(absolute),
+                      episodeNumbers: numbers(episodes),
+                      absoluteEpisodeNumbers: numbers(absolute),
                     });
                     setReview(null);
                   });
@@ -683,7 +679,7 @@ export function Television({
                     {state.series
                       .filter(
                         (series) =>
-                          series.library_id === review.item.library_id &&
+                          series.libraryId === review.item.libraryId &&
                           series.kind === review.item.kind,
                       )
                       .map((series) => (

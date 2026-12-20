@@ -16,6 +16,7 @@ const owner = "00000000-0000-4000-8000-000000000001";
 const other = "00000000-0000-4000-8000-000000000002";
 const policy: Policy = { enabled: true, revision: 1, approvers: { mode: "all" } };
 const accounts = [{ id: owner, username: "Owner", adult: true, admin: true }];
+const accountPage = { items: accounts, nextCursor: null };
 
 function deferred<T>() {
   let resolve!: (value: T) => void;
@@ -37,8 +38,8 @@ function fixture(handler?: (call: Call) => Promise<unknown>) {
     calls.push(call);
     const value = handler
       ? await handler(call)
-      : call.path.endsWith("/accounts")
-        ? accounts
+      : call.path.startsWith("/api/v1/accounts")
+        ? accountPage
         : policy;
     return { ok: true, status: 200, json: async () => structuredClone(value) };
   });
@@ -49,14 +50,14 @@ function fixture(handler?: (call: Call) => Promise<unknown>) {
 function entry(id: string): Entry {
   return {
     id,
-    pairing_id: owner,
+    pairingId: owner,
     event: "started",
-    device_name: "TV",
-    account_name: null,
-    profile_name: null,
-    actor_name: null,
-    actor_profile_name: null,
-    occurred_at: "2026-10-17T12:00:00Z",
+    deviceName: "TV",
+    accountName: null,
+    profileName: null,
+    actorName: null,
+    actorProfileName: null,
+    occurredAt: "2026-10-17T12:00:00Z",
   };
 }
 
@@ -67,12 +68,12 @@ test("pairing policy distinguishes restrictions from reordered or broadened acco
   );
   const selected: Policy = {
     ...policy,
-    approvers: { mode: "selected", account_ids: [owner, other] },
+    approvers: { mode: "selected", accountIds: [owner, other] },
   };
   assert.equal(
     pairingPolicyChanged(selected, {
       ...selected,
-      approvers: { mode: "selected", account_ids: [other, owner] },
+      approvers: { mode: "selected", accountIds: [other, owner] },
     }),
     false,
   );
@@ -80,7 +81,7 @@ test("pairing policy distinguishes restrictions from reordered or broadened acco
   assert.equal(
     pairingPolicyConsequence(selected, {
       ...selected,
-      approvers: { mode: "selected", account_ids: [owner] },
+      approvers: { mode: "selected", accountIds: [owner] },
     }),
     "Cancel pending approvals for accounts outside this list?",
   );
@@ -124,15 +125,15 @@ test("clearing the scope retires a late confirmation and permits a fresh load", 
 test("saving holds concurrent actions and preserves the reviewed account list", async () => {
   const confirmation = deferred<boolean>();
   const { model, calls } = fixture(async (call) =>
-    call.path.endsWith("/accounts")
-      ? accounts
+    call.path.startsWith("/api/v1/accounts")
+      ? accountPage
       : call.method === "PUT"
         ? { ...(call.body as Policy), revision: 2 }
         : policy,
   );
   await model.refresh();
   const ids = [owner];
-  const draft = { enabled: true, approvers: { mode: "selected" as const, account_ids: ids } };
+  const draft = { enabled: true, approvers: { mode: "selected" as const, accountIds: ids } };
   const saving = model.save(draft, () => confirmation.promise);
   ids.push(other);
   assert.equal(await model.save({ ...policy, enabled: false }, async () => true), false);
@@ -143,7 +144,7 @@ test("saving holds concurrent actions and preserves the reviewed account list", 
   assert.deepEqual(writes[0]!.body, {
     enabled: true,
     revision: 1,
-    approvers: { mode: "selected", account_ids: [owner] },
+    approvers: { mode: "selected", accountIds: [owner] },
   });
   assert.equal(model.getSnapshot().policy?.revision, 2);
 });
@@ -151,7 +152,7 @@ test("saving holds concurrent actions and preserves the reviewed account list", 
 test("a stale save retains the server snapshot and reports a refresh requirement", async () => {
   const { model } = fixture(async (call) => {
     if (call.method === "PUT") throw new ApiError("pairing_policy_changed", 409);
-    return call.path.endsWith("/accounts") ? accounts : policy;
+    return call.path.startsWith("/api/v1/accounts") ? accountPage : policy;
   });
   await model.refresh();
   await assert.rejects(
@@ -164,11 +165,11 @@ test("a stale save retains the server snapshot and reports a refresh requirement
 
 test("history is lazy, paged and removed when its scope is cleared", async () => {
   const { model, calls } = fixture(async (call) => {
-    if (call.path.includes("pairing-history"))
+    if (call.path.includes("pairing-events"))
       return call.path.includes("cursor=")
-        ? { items: [entry("1")], next_cursor: null }
-        : { items: [entry("2")], next_cursor: "2" };
-    return call.path.endsWith("/accounts") ? accounts : policy;
+        ? { items: [entry("1")], nextCursor: null }
+        : { items: [entry("2")], nextCursor: "2" };
+    return call.path.startsWith("/api/v1/accounts") ? accountPage : policy;
   });
   await model.refresh();
   await model.showHistory(true);
@@ -178,7 +179,7 @@ test("history is lazy, paged and removed when its scope is cleared", async () =>
     ["2", "1"],
   );
   assert.equal(model.getSnapshot().nextCursor, null);
-  assert.equal(calls.filter((call) => call.path.includes("pairing-history")).length, 2);
+  assert.equal(calls.filter((call) => call.path.includes("pairing-events")).length, 2);
   model.clear();
   assert.deepEqual(model.getSnapshot().history, []);
   assert.equal(model.getSnapshot().historyVisible, false);
@@ -188,8 +189,8 @@ test("a retired load cannot replace a newer policy snapshot", async () => {
   const old = deferred<Policy>();
   let reads = 0;
   const { model } = fixture(async (call) =>
-    call.path.endsWith("/accounts")
-      ? accounts
+    call.path.startsWith("/api/v1/accounts")
+      ? accountPage
       : ++reads === 1
         ? old.promise
         : { ...policy, revision: 2 },

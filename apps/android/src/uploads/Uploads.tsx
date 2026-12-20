@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { View } from "react-native";
-import type { DiscoverItem, DiscoverPage, Identity, UploadTarget } from "@foxytail/contracts";
+import type { DiscoverItem, Identity, UploadTarget } from "@foxytail/contracts";
 import {
   UploadQueue,
   formatBytes,
@@ -10,7 +10,7 @@ import {
   type UploadEntry,
   type UploadFile,
 } from "@foxytail/features";
-import { ApiError, type Api } from "@foxytail/sdk";
+import { ApiError, discover_titles, type Api } from "@foxytail/sdk";
 import { Button, Field, IconButton, useStyles } from "../controls";
 import { ProgressBar } from "../ProgressBar";
 import { SettingsApproval } from "../SettingsApproval";
@@ -40,7 +40,7 @@ const isBook = (kind: Kind): kind is BookKind =>
 function uploadTarget(kind: VideoKind, item: DiscoverItem): UploadTarget {
   return {
     type: "title",
-    tmdb_id: item.id,
+    tmdbId: item.id,
     protected: kind === "adult" || kind === "hentai",
     kind:
       item.entity === "movie"
@@ -197,10 +197,7 @@ function TitlePicker({
     if (!text) return;
     let active = true;
     const timer = setTimeout(() => {
-      api
-        .request<DiscoverPage>(
-          `/api/v1/discover?${new URLSearchParams({ kind, page: "1", query: text })}`,
-        )
+      discover_titles(api, { kind, query: text })
         .then((page) => {
           if (!active) return;
           setError("");

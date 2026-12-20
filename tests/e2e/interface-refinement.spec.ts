@@ -52,17 +52,17 @@ for (const width of [1440, 390, 320]) {
     const episodes: TelevisionEpisode[] = ["The Arrival", "A Long Way Home", "The Crossing"].map(
       (title, index) => ({
         id: `episode-${index}`,
-        occurrence_id: `occurrence-${index}`,
-        series_id: "design-series",
+        occurrenceId: `occurrence-${index}`,
+        seriesId: "design-series",
         title,
         number: index + 1,
-        display_number: index + 1,
-        display_season: 1,
-        metadata_provenance: {},
+        displayNumber: index + 1,
+        displaySeason: 1,
+        metadataProvenance: {},
         available: index !== 2,
         watched: false,
-        release_pending: false,
-        air_date: `2026-01-${String(index + 10).padStart(2, "0")}`,
+        releasePending: false,
+        airDate: `2026-01-${String(index + 10).padStart(2, "0")}`,
         versions:
           index === 2
             ? []
@@ -71,7 +71,7 @@ for (const width of [1440, 390, 320]) {
                   id: `item-${index}`,
                   title,
                   kind: "series",
-                  library_id: "films",
+                  libraryId: "films",
                   protected: false,
                   metadata: {},
                 },
@@ -83,10 +83,10 @@ for (const width of [1440, 390, 320]) {
       id: "alternate",
       title: "Extended version",
     });
-    await page.route("**/api/v1/television/series/design-series/episodes?*", (route) =>
-      route.fulfill({ json: { items: episodes, next_cursor: null } }),
+    await page.route("**/api/v1/series/design-series/episodes?*", (route) =>
+      route.fulfill({ json: { items: episodes, nextCursor: null } }),
     );
-    await page.route("**/api/v1/television/episodes/*/watched", async (route) => {
+    await page.route("**/api/v1/episodes/*/watched", async (route) => {
       const episode = episodes.find((episode) =>
         route.request().url().includes(`/${episode.id}/`),
       )!;

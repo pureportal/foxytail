@@ -62,11 +62,11 @@ test("quality settings choose versions per category and rank release features", 
     .check();
   await panel.getByRole("button", { name: "Save", exact: true }).click();
   await expect(panel.getByRole("status")).toHaveText("Saved");
-  const saved = await (await page.request.get("/api/v1/wanted")).json();
+  const saved = await (await page.request.get("/api/v1/settings/wanted")).json();
   expect(saved.settings.versions.series).toEqual({
     wanted: 720,
     fallback: 480,
-    fallback_after_hours: 24,
+    fallbackAfterHours: 24,
   });
   expect(saved.settings.versions.movies.wanted).toBe(2160);
   expect(saved.settings.upgrades).toBe(true);

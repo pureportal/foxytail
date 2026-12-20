@@ -46,18 +46,30 @@ pub(crate) fn after(order: &[Ranked], indexer: Uuid) -> Option<Uuid> {
         .map(|entry| entry.id)
 }
 
-#[derive(Deserialize, utoipa::ToSchema)]
+#[derive(Deserialize, utoipa::ToSchema, serde::Serialize)]
+#[schema(rename_all = "camelCase")]
 #[serde(deny_unknown_fields)]
 pub struct IndexerPriorityInput {
+    #[schema(max_items = 256)]
     pub indexer_ids: Vec<Uuid>,
 }
 
-#[utoipa::path(put, path = "/api/v1/indexer-priority", operation_id = "indexer_priority_update", tag = "integrations", request_body = IndexerPriorityInput, responses((status = 204), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [], "csrf" = [])))]
+#[utoipa::path(
+    put,
+    path = "/settings/indexer-priority",
+    operation_id = "update_indexer_priority",
+    tag = "settings",
+    summary = "Order the indexers",
+    description = "Sets the order in which indexers are searched and preferred. Administrators with approved settings access only.",
+    request_body = IndexerPriorityInput,
+    responses((status = 200, description = "OK", body = IndexerPriorityInput)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "downloads", "synonyms": ["indexer order", "preference"]})))
+)]
 pub async fn update(
     State(state): State<AppState>,
     headers: HeaderMap,
     Json(input): Json<IndexerPriorityInput>,
-) -> ApiResult<StatusCode> {
+) -> ApiResult<Json<IndexerPriorityInput>> {
     auth::authenticate(&state, &headers)
         .await?
         .require_settings()?;
@@ -81,7 +93,7 @@ pub async fn update(
         .execute(&mut *tx)
         .await?;
     tx.commit().await?;
-    Ok(StatusCode::NO_CONTENT)
+    Ok(Json(input))
 }
 
 #[cfg(test)]

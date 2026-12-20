@@ -16,28 +16,23 @@ test("top rated series are auto requested above a minimum median rating", async 
   await page.setViewportSize({ width: 1440, height: 900 });
   await discoverFixture(page);
   const saved: { path: string; body: unknown }[] = [];
-  await page.route("**/api/v1/auto-requests/**", async (route) => {
+  let rule: unknown = null;
+  await page.route("**/api/v1/auto-request-rules**", async (route) => {
     const url = new URL(route.request().url());
-    const body = route.request().postDataJSON() as {
-      enabled: boolean;
-      top: number;
-      minimum_rating: number | null;
-    };
-    saved.push({ path: url.pathname, body });
-    await route.fulfill({
-      json: [
-        {
-          kind: "series",
-          list: "top_rated",
-          enabled: body.enabled,
-          top: body.top,
-          minimum_rating: body.minimum_rating,
-          requested: 0,
-          last_run_at: null,
-          last_error: null,
-        },
-      ],
-    });
+    if (route.request().method() === "POST") {
+      const body = route.request().postDataJSON() as {
+        kind: string;
+        list: string;
+        enabled: boolean;
+        top: number;
+        minimumRating: number | null;
+      };
+      saved.push({ path: url.pathname, body });
+      rule = { ...body, requested: 0, lastRunAt: null, lastError: null };
+      await route.fulfill({ json: rule });
+      return;
+    }
+    await route.fulfill({ json: { items: rule ? [rule] : [], nextCursor: null } });
   });
   await page.goto("/discover?kind=series");
   const row = page.getByRole("region", { name: "Top rated", exact: true });
@@ -57,8 +52,8 @@ test("top rated series are auto requested above a minimum median rating", async 
   await expect(dialog).toHaveCount(0);
   expect(saved).toEqual([
     {
-      path: "/api/v1/auto-requests/series/top_rated",
-      body: { enabled: true, top: 5, minimum_rating: 7.5 },
+      path: "/api/v1/auto-request-rules",
+      body: { kind: "series", list: "top_rated", enabled: true, top: 5, minimumRating: 7.5 },
     },
   ]);
   await expect(row.getByRole("button", { name: "Auto request", exact: true })).toHaveAttribute(
@@ -96,36 +91,44 @@ test("the server keeps list rules with ratings and works through franchises", as
     await enterCredentials(page);
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
-    const { csrf } = await (await page.request.get("/api/v1/auth/me")).json();
+    const { csrf } = await (await page.request.get("/api/v1/me")).json();
     const put = (path: string, data: unknown) =>
       page.request.put(path, { headers: { "X-CSRF-Token": csrf }, data });
-    const rules = await put("/api/v1/auto-requests/series/top_rated", {
+    const save = (data: unknown) =>
+      page.request.post("/api/v1/auto-request-rules", { headers: { "X-CSRF-Token": csrf }, data });
+    const rule = await save({
+      kind: "series",
+      list: "top_rated",
       enabled: true,
       top: 5,
-      minimum_rating: 7.5,
+      minimumRating: 7.5,
     });
-    expect(rules.status()).toBe(200);
-    expect(await rules.json()).toEqual([
+    expect(rule.status()).toBe(200);
+    expect(await rule.json()).toEqual(
       expect.objectContaining({
         kind: "series",
         list: "top_rated",
         enabled: true,
         top: 5,
-        minimum_rating: 7.5,
+        minimumRating: 7.5,
       }),
-    ]);
-    const invalid = await put("/api/v1/auto-requests/anime/new", {
+    );
+    const invalid = await save({
+      kind: "anime",
+      list: "new",
       enabled: true,
       top: 10,
-      minimum_rating: 11,
+      minimumRating: 11,
     });
     expect(invalid.status()).toBe(400);
     expect(
       (
-        await put("/api/v1/auto-requests/anime_movie/upcoming", {
+        await save({
+          kind: "anime_movie",
+          list: "upcoming",
           enabled: false,
           top: 10,
-          minimum_rating: null,
+          minimumRating: null,
         })
       ).status(),
     ).toBe(200);

@@ -1,12 +1,20 @@
 import type { components } from "@foxytail/contracts";
-import { ApiError, type Api } from "@foxytail/sdk";
+import {
+  allPages,
+  ApiError,
+  get_pairing_policy,
+  list_accounts,
+  list_pairing_events,
+  update_pairing_policy,
+  type Api,
+} from "@foxytail/sdk";
 
 type Policy = components["schemas"]["PairingPolicy"];
-type History = components["schemas"]["PairingHistory"];
+type PairingEvent = components["schemas"]["PairingEvent"];
 type Account = components["schemas"]["Account"];
 export type PairingPolicyDraft = Omit<Policy, "revision">;
 
-export const pairingEventLabels: Record<History["items"][number]["event"], string> = {
+export const pairingEventLabels: Record<PairingEvent["event"], string> = {
   started: "Requested",
   approved: "Approved",
   denied: "Denied",
@@ -19,17 +27,17 @@ export function pairingPolicyChanged(current: Policy, draft: PairingPolicyDraft)
   if (current.enabled !== draft.enabled || current.approvers.mode !== draft.approvers.mode)
     return true;
   if (current.approvers.mode === "all" || draft.approvers.mode === "all") return false;
-  const accounts = new Set(draft.approvers.account_ids);
+  const accounts = new Set(draft.approvers.accountIds);
   return (
-    current.approvers.account_ids.length !== accounts.size ||
-    current.approvers.account_ids.some((account) => !accounts.has(account))
+    current.approvers.accountIds.length !== accounts.size ||
+    current.approvers.accountIds.some((account) => !accounts.has(account))
   );
 }
 
 interface Snapshot {
   policy: Policy | null;
   accounts: readonly Account[];
-  history: History["items"];
+  history: PairingEvent[];
   nextCursor: string | null;
   loading: boolean;
   saving: boolean;
@@ -55,10 +63,10 @@ export function pairingPolicyConsequence(
   if (!current.enabled) return null;
   if (!draft.enabled) return "Stop new pairing and cancel pending device codes?";
   if (draft.approvers.mode === "all") return null;
-  const selected = new Set(draft.approvers.account_ids);
+  const selected = new Set(draft.approvers.accountIds);
   if (
     current.approvers.mode === "all" ||
-    current.approvers.account_ids.some((account) => !selected.has(account))
+    current.approvers.accountIds.some((account) => !selected.has(account))
   )
     return "Cancel pending approvals for accounts outside this list?";
   return null;
@@ -105,8 +113,8 @@ export class PairingAdministration {
     this.publish({ loading: true, historyLoading: false });
     try {
       const [policy, accounts] = await Promise.all([
-        api.request<Policy>("/api/v1/server/pairing-policy"),
-        api.request<Account[]>("/api/v1/accounts"),
+        get_pairing_policy(api),
+        allPages((query) => list_accounts(api, query)),
       ]);
       if (generation !== this.generation) return;
       this.publish({ policy, accounts });
@@ -127,12 +135,12 @@ export class PairingAdministration {
     const approvers =
       draft.approvers.mode === "all"
         ? { mode: "all" as const }
-        : { mode: "selected" as const, account_ids: [...draft.approvers.account_ids] };
+        : { mode: "selected" as const, accountIds: [...draft.approvers.accountIds] };
     if (
       approvers.mode === "selected" &&
-      (!approvers.account_ids.length ||
-        approvers.account_ids.length > 256 ||
-        new Set(approvers.account_ids).size !== approvers.account_ids.length)
+      (!approvers.accountIds.length ||
+        approvers.accountIds.length > 256 ||
+        new Set(approvers.accountIds).size !== approvers.accountIds.length)
     )
       throw new ApiError("invalid_pairing_accounts", 400);
     const change = { enabled: draft.enabled, approvers };
@@ -143,7 +151,7 @@ export class PairingAdministration {
       const consequence = pairingPolicyConsequence(current, change);
       if (consequence && !(await confirm(consequence))) return false;
       if (generation !== this.generation) return false;
-      const policy = await this.api.request<Policy>("/api/v1/server/pairing-policy", "PUT", {
+      const policy = await update_pairing_policy(this.api, {
         ...change,
         revision: current.revision,
       });
@@ -171,13 +179,11 @@ export class PairingAdministration {
     const generation = this.generation;
     this.publish({ historyLoading: true });
     try {
-      const page = await this.api.request<History>(
-        `/api/v1/server/pairing-history${cursor === null ? "" : `?cursor=${encodeURIComponent(cursor)}`}`,
-      );
+      const page = await list_pairing_events(this.api, cursor === null ? {} : { cursor });
       if (generation !== this.generation) return;
       this.publish({
         history: append ? [...this.snapshot.history, ...page.items] : page.items,
-        nextCursor: page.next_cursor,
+        nextCursor: page.nextCursor,
       });
     } catch (error) {
       if (generation === this.generation) throw error;

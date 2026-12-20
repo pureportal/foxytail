@@ -20,10 +20,10 @@ function resolution(width?: number | null, height?: number | null) {
 
 function streamFacts({ record, output, encoding, telemetry }: ActiveStream) {
   const lead =
-    encoding?.state === "building" && encoding.encoded_until != null
-      ? encoding.encoded_until - record.position
+    encoding?.state === "building" && encoding.encodedUntil != null
+      ? encoding.encodedUntil - record.position
       : null;
-  const dropped = record.frames ? record.dropped_frames / record.frames : null;
+  const dropped = record.frames ? record.droppedFrames / record.frames : null;
   const facts: [string, string | null][] = [
     ["Player", deviceClientLabel(telemetry?.player)],
     ["Picture", resolution(telemetry?.width, telemetry?.height)],
@@ -31,7 +31,7 @@ function streamFacts({ record, output, encoding, telemetry }: ActiveStream) {
       "Output",
       record.mode === "direct"
         ? null
-        : [resolution(output.width, output.height), formatBitrate(output.video_bitrate)]
+        : [resolution(output.width, output.height), formatBitrate(output.videoBitrate)]
             .filter(Boolean)
             .join(" · "),
     ],
@@ -51,17 +51,14 @@ function streamFacts({ record, output, encoding, telemetry }: ActiveStream) {
     ],
     ["Bandwidth", telemetry?.bandwidth != null ? formatBitrate(telemetry.bandwidth) : null],
     ["Stream", telemetry?.bitrate != null ? formatBitrate(telemetry.bitrate) : null],
-    [
-      "Buffer",
-      telemetry?.buffer_seconds != null ? `${telemetry.buffer_seconds.toFixed(1)} s` : null,
-    ],
+    ["Buffer", telemetry?.bufferMs != null ? `${(telemetry.bufferMs / 1000).toFixed(1)} s` : null],
     [
       "Request latency",
-      telemetry?.latency_ms != null ? `${Math.round(telemetry.latency_ms)} ms` : null,
+      telemetry?.latencyMs != null ? `${Math.round(telemetry.latencyMs)} ms` : null,
     ],
     [
       "Startup",
-      telemetry?.startup_ms != null ? `${(telemetry.startup_ms / 1000).toFixed(1)} s` : null,
+      telemetry?.startupMs != null ? `${(telemetry.startupMs / 1000).toFixed(1)} s` : null,
     ],
     [
       "Decoder",
@@ -72,11 +69,14 @@ function streamFacts({ record, output, encoding, telemetry }: ActiveStream) {
           : null,
     ],
     ["Device CPU", telemetry?.cpu != null ? `${Math.round(telemetry.cpu * 100)}%` : null],
-    ["Waiting", record.stalls ? `${record.stalls}× · ${record.stall_seconds.toFixed(1)} s` : null],
+    [
+      "Waiting",
+      record.stalls ? `${record.stalls}× · ${(record.stallMs / 1000).toFixed(1)} s` : null,
+    ],
     [
       "Dropped frames",
-      dropped != null && record.dropped_frames
-        ? `${record.dropped_frames} (${(dropped * 100).toFixed(1)}%)`
+      dropped != null && record.droppedFrames
+        ? `${record.droppedFrames} (${(dropped * 100).toFixed(1)}%)`
         : null,
     ],
   ];
@@ -95,7 +95,7 @@ export function ActivityStream({ stream, server }: { stream: ActiveStream; serve
     <View
       focusable={Platform.isTV}
       accessible
-      accessibilityLabel={`${record.title}, ${state}, ${record.viewers.join(", ")} on ${record.device_name}`}
+      accessibilityLabel={`${record.title}, ${state}, ${record.viewers.join(", ")} on ${record.deviceName}`}
       onFocus={() => setFocused(true)}
       onBlur={() => setFocused(false)}
       style={[
@@ -119,7 +119,7 @@ export function ActivityStream({ stream, server }: { stream: ActiveStream; serve
         <Icon name="users" size={16} color={palette.muted} />
         <Text style={styles.muted}>{record.viewers.join(", ")}</Text>
         <Icon name="devices" size={16} color={palette.muted} />
-        <Text style={styles.muted}>{record.device_name}</Text>
+        <Text style={styles.muted}>{record.deviceName}</Text>
       </View>
       <View style={[styles.row, { gap: 8, flexWrap: "nowrap" }]}>
         <View style={{ flex: 1 }}>

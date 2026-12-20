@@ -23,7 +23,7 @@ test("an account's saved auto-approval policy advances its requests to monitorin
   );
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   expect((await login).status()).toBe(200);
-  const identity: Identity = await (await page.request.get("/api/v1/auth/me")).json();
+  const identity: Identity = await (await page.request.get("/api/v1/me")).json();
   const account = await createAccount(page, identity.csrf, {
     name: "Auto-approved requests",
   });
@@ -46,14 +46,14 @@ test("an account's saved auto-approval policy advances its requests to monitorin
   await expect(automatic).toBeChecked();
   await expect(panel.getByRole("button", { name: "Save policy", exact: true })).toBeDisabled();
   const policy: RequestPolicy = await (await page.request.get(route)).json();
-  expect(policy.auto_approve).toBe(true);
-  expect(policy.daily_limit).toBeNull();
+  expect(policy.autoApprove).toBe(true);
+  expect(policy.dailyLimit).toBeNull();
   expect(
     (
       (await (
-        await page.request.get(`/api/v1/profiles/${identity.profile_id}/request-policy`)
+        await page.request.get(`/api/v1/profiles/${identity.profileId}/request-policy`)
       ).json()) as RequestPolicy
-    ).auto_approve,
+    ).autoApprove,
   ).toBe(false);
   await panel.screenshot({ path: "test-results/request-approval-policy-mobile.png" });
   await switchAccount(page, account);

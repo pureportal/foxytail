@@ -27,7 +27,8 @@ impl Caller {
         if let Some((cookie, csrf)) = token.split_once('|') {
             request = request
                 .header("cookie", cookie)
-                .header("x-csrf-token", csrf);
+                .header("x-csrf-token", csrf)
+                .header("Origin", &self.origin);
         } else if !token.is_empty() {
             request = request.bearer_auth(token);
         }
@@ -99,23 +100,20 @@ async fn accounts_switch_with_pins_approve_settings_and_restrict_children() {
         let signed_in = browser::sign_in(&state, owner).await;
         let browser = format!("{}|{}", signed_in.cookie, signed_in.csrf);
         let identity = caller
-            .expect(&browser, Method::GET, "/api/v1/auth/me", Value::Null, 200)
+            .expect(&browser, Method::GET, "/api/v1/me", Value::Null, 200)
             .await;
         assert_eq!(
-            identity["settings_approved"], true,
+            identity["settingsApproved"], true,
             "A fresh account sign-in approves settings"
         );
-        assert_eq!(identity["profile_name"], "Andreas");
-        assert_eq!(
-            profile.to_string(),
-            identity["profile_id"].as_str().unwrap()
-        );
+        assert_eq!(identity["profileName"], "Andreas");
+        assert_eq!(profile.to_string(), identity["profileId"].as_str().unwrap());
 
         let tv = caller.pair(&signed_in).await;
         let tv_identity = caller
-            .expect(&tv, Method::GET, "/api/v1/auth/me", Value::Null, 200)
+            .expect(&tv, Method::GET, "/api/v1/me", Value::Null, 200)
             .await;
-        assert_eq!(tv_identity["settings_approved"], false);
+        assert_eq!(tv_identity["settingsApproved"], false);
         assert_eq!(tv_identity["admin"], false);
         let library = json!({"name":"Kids","roots":[{"folder":directory.path().join("kids")}]});
         tokio::fs::create_dir_all(directory.path().join("kids"))
@@ -124,7 +122,7 @@ async fn accounts_switch_with_pins_approve_settings_and_restrict_children() {
         let denied = caller
             .expect(&tv, Method::POST, "/api/v1/libraries", library.clone(), 403)
             .await;
-        assert_eq!(denied["error"], "administrator_required");
+        assert_eq!(denied["reason"], "administrator_required");
         let kids = caller
             .expect(&browser, Method::POST, "/api/v1/libraries", library, 200)
             .await["id"]
@@ -133,29 +131,17 @@ async fn accounts_switch_with_pins_approve_settings_and_restrict_children() {
             .to_owned();
 
         caller
-            .expect(
-                &tv,
-                Method::POST,
-                "/api/v1/auth/session/lock",
-                Value::Null,
-                204,
-            )
+            .expect(&tv, Method::POST, "/api/v1/sessions/lock", Value::Null, 204)
             .await;
         let locked = caller
-            .expect(&tv, Method::GET, "/api/v1/auth/me", Value::Null, 403)
+            .expect(&tv, Method::GET, "/api/v1/me", Value::Null, 403)
             .await;
-        assert_eq!(locked["error"], "session_locked");
+        assert_eq!(locked["reason"], "session_locked");
         let resumed = caller
-            .expect(
-                &tv,
-                Method::POST,
-                "/api/v1/auth/session/resume",
-                json!({}),
-                200,
-            )
+            .expect(&tv, Method::POST, "/api/v1/sessions/resume", json!({}), 200)
             .await;
         assert_eq!(
-            resumed["settings_approved"], false,
+            resumed["settingsApproved"], false,
             "Locking ends settings approval"
         );
 
@@ -163,45 +149,33 @@ async fn accounts_switch_with_pins_approve_settings_and_restrict_children() {
             .expect(
                 &browser,
                 Method::PUT,
-                "/api/v1/protected/pin",
+                "/api/v1/settings/protected-pin",
                 json!({"pin":"4711"}),
                 204,
             )
             .await;
         caller
-            .expect(
-                &tv,
-                Method::POST,
-                "/api/v1/auth/session/lock",
-                Value::Null,
-                204,
-            )
+            .expect(&tv, Method::POST, "/api/v1/sessions/lock", Value::Null, 204)
             .await;
         let required = caller
-            .expect(
-                &tv,
-                Method::POST,
-                "/api/v1/auth/session/resume",
-                json!({}),
-                403,
-            )
+            .expect(&tv, Method::POST, "/api/v1/sessions/resume", json!({}), 403)
             .await;
-        assert_eq!(required["error"], "pin_required");
+        assert_eq!(required["reason"], "pin_required");
         let wrong = caller
             .expect(
                 &tv,
                 Method::POST,
-                "/api/v1/auth/session/resume",
+                "/api/v1/sessions/resume",
                 json!({"pin":"1234"}),
                 403,
             )
             .await;
-        assert_eq!(wrong["error"], "invalid_pin");
+        assert_eq!(wrong["reason"], "invalid_pin");
         caller
             .expect(
                 &tv,
                 Method::POST,
-                "/api/v1/auth/session/resume",
+                "/api/v1/sessions/resume",
                 json!({"pin":"4711"}),
                 200,
             )
@@ -210,19 +184,13 @@ async fn accounts_switch_with_pins_approve_settings_and_restrict_children() {
             .expect(
                 &browser,
                 Method::POST,
-                "/api/v1/auth/approve",
+                "/api/v1/settings-approvals",
                 json!({"pin":"4711"}),
                 403,
             )
             .await;
         caller
-            .expect(
-                &tv,
-                Method::POST,
-                "/api/v1/auth/session/lock",
-                Value::Null,
-                204,
-            )
+            .expect(&tv, Method::POST, "/api/v1/sessions/lock", Value::Null, 204)
             .await;
         caller
             .expect(
@@ -230,7 +198,7 @@ async fn accounts_switch_with_pins_approve_settings_and_restrict_children() {
                 Method::DELETE,
                 &format!(
                     "/api/v1/devices/{}",
-                    tv_identity["session_id"].as_str().unwrap()
+                    tv_identity["sessionId"].as_str().unwrap()
                 ),
                 Value::Null,
                 204,
@@ -240,7 +208,7 @@ async fn accounts_switch_with_pins_approve_settings_and_restrict_children() {
             .expect(
                 &tv,
                 Method::POST,
-                "/api/v1/auth/session/resume",
+                "/api/v1/sessions/resume",
                 json!({"pin":"4711"}),
                 401,
             )
@@ -260,7 +228,7 @@ async fn accounts_switch_with_pins_approve_settings_and_restrict_children() {
                 &browser,
                 Method::POST,
                 "/api/v1/accounts",
-                json!({"name":"Mila","adult":false,"child":true,"birth_year":2016}),
+                json!({"name":"Mila","adult":false,"child":true,"birthYear":2016}),
                 200,
             )
             .await["id"]
@@ -272,7 +240,7 @@ async fn accounts_switch_with_pins_approve_settings_and_restrict_children() {
                 &browser,
                 Method::PUT,
                 &format!("/api/v1/libraries/{kids}/grants"),
-                json!({"account_id":child,"allow":true}),
+                json!({"accountId":child,"allow":true}),
                 204,
             )
             .await;
@@ -300,14 +268,8 @@ async fn accounts_switch_with_pins_approve_settings_and_restrict_children() {
         let child_session = caller.pair(&signed_in).await;
         assert_eq!(
             caller
-                .expect(
-                    &child_session,
-                    Method::GET,
-                    "/api/v1/auth/me",
-                    Value::Null,
-                    200
-                )
-                .await["account_id"],
+                .expect(&child_session, Method::GET, "/api/v1/me", Value::Null, 200)
+                .await["accountId"],
             owner.to_string(),
             "Pairing belongs to the approving account"
         );
@@ -331,7 +293,7 @@ async fn accounts_switch_with_pins_approve_settings_and_restrict_children() {
             .expect(
                 &child_browser,
                 Method::GET,
-                "/api/v1/discover?kind=movie",
+                "/api/v1/featured-titles?kind=movie",
                 Value::Null,
                 403,
             )
@@ -349,7 +311,7 @@ async fn accounts_switch_with_pins_approve_settings_and_restrict_children() {
             .expect(
                 &child_browser,
                 Method::GET,
-                &format!("/api/v1/items?library_id={kids}"),
+                &format!("/api/v1/items?libraryId={kids}"),
                 Value::Null,
                 200,
             )
@@ -375,16 +337,10 @@ async fn accounts_switch_with_pins_approve_settings_and_restrict_children() {
             )
             .await;
         let promoted = caller
-            .expect(
-                &child_browser,
-                Method::GET,
-                "/api/v1/auth/me",
-                Value::Null,
-                200,
-            )
+            .expect(&child_browser, Method::GET, "/api/v1/me", Value::Null, 200)
             .await;
         assert_eq!(promoted["child"], false);
-        assert_eq!(promoted["profile_name"], "Mila S.");
+        assert_eq!(promoted["profileName"], "Mila S.");
         caller
             .expect(
                 &browser,
@@ -408,19 +364,19 @@ async fn accounts_switch_with_pins_approve_settings_and_restrict_children() {
             .expect(
                 &browser,
                 Method::PATCH,
-                "/api/v1/auth/me",
-                json!({"unlock_minutes":5,"name":"Andi"}),
+                "/api/v1/me",
+                json!({"unlockMinutes":5,"name":"Andi"}),
                 200,
             )
             .await;
-        assert_eq!(preferences["unlock_minutes"], 5);
-        assert_eq!(preferences["profile_name"], "Andi");
+        assert_eq!(preferences["unlockMinutes"], 5);
+        assert_eq!(preferences["profileName"], "Andi");
         caller
             .expect(
                 &browser,
                 Method::PATCH,
-                "/api/v1/auth/me",
-                json!({"unlock_minutes":7}),
+                "/api/v1/me",
+                json!({"unlockMinutes":7}),
                 400,
             )
             .await;
@@ -428,7 +384,7 @@ async fn accounts_switch_with_pins_approve_settings_and_restrict_children() {
             .expect(
                 &browser,
                 Method::PUT,
-                "/api/v1/protected/pin",
+                "/api/v1/settings/protected-pin",
                 json!({"pin":"2580"}),
                 204,
             )
@@ -437,13 +393,13 @@ async fn accounts_switch_with_pins_approve_settings_and_restrict_children() {
             .expect(
                 &browser,
                 Method::POST,
-                "/api/v1/protected/unlock",
+                "/api/v1/protected-libraries/unlock",
                 json!({"pin":"2580"}),
                 200,
             )
             .await;
         let until =
-            chrono::DateTime::parse_from_rfc3339(unlocked["expires_at"].as_str().unwrap()).unwrap();
+            chrono::DateTime::parse_from_rfc3339(unlocked["expiresAt"].as_str().unwrap()).unwrap();
         let remaining = until
             .signed_duration_since(chrono::Utc::now())
             .num_seconds();

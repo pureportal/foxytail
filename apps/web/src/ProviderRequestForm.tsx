@@ -50,7 +50,7 @@ export function ProviderRequestForm({
     configured.find((entry) => entry.id === provider)?.id ?? configured[0]?.id ?? "";
   function input(page: number) {
     return {
-      integration_id: selectedProvider,
+      integrationId: selectedProvider,
       query,
       kind,
       locale,
@@ -68,7 +68,7 @@ export function ProviderRequestForm({
             ? { type: scope, episode: Number(episode) }
             : { type: "title" };
     const result = await model.request({
-      integration_id: selectedProvider,
+      integrationId: selectedProvider,
       reference: hit.reference,
       kind: hit.kind,
       scope: selected,
@@ -270,8 +270,8 @@ export function ProviderRequestForm({
                   {hit.title}
                   {hit.year ? ` (${hit.year})` : ""}
                 </h3>
-                {hit.original_title && hit.original_title !== hit.title && (
-                  <span>{hit.original_title}</span>
+                {hit.originalTitle && hit.originalTitle !== hit.title && (
+                  <span>{hit.originalTitle}</span>
                 )}
                 {(hit.artist ?? hit.author) && <span>{hit.artist ?? hit.author}</span>}
                 {hit.disambiguation && <p>{hit.disambiguation}</p>}
@@ -284,10 +284,10 @@ export function ProviderRequestForm({
               </li>
             ))}
           </ul>
-          {snapshot.page.next_page && (
+          {snapshot.page.nextPage && (
             <button
               disabled={busy}
-              onClick={() => void run(() => model.search(input(snapshot.page!.next_page!)))}
+              onClick={() => void run(() => model.search(input(snapshot.page!.nextPage!)))}
             >
               Next titles
             </button>

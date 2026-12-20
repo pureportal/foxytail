@@ -1,9 +1,9 @@
 import type { ArtworkKind, ArtworkRef, components } from "@foxytail/contracts";
 import {
   ApiError,
-  artwork_candidates,
-  artwork_choose_image,
-  artwork_remove_image,
+  get_artwork_candidates,
+  choose_artwork,
+  delete_artwork,
   type Api,
 } from "@foxytail/sdk";
 
@@ -12,7 +12,7 @@ export type ArtworkCandidate = components["schemas"]["ArtworkCandidate"];
 export type ArtworkCandidates = components["schemas"]["ArtworkCandidates"];
 type Selection = components["schemas"]["ArtworkSelection"];
 export type ArtworkSource = {
-  integration_id: string;
+  integrationId: string;
   reference: { entity: string; id: string; locale: string };
 };
 
@@ -22,10 +22,10 @@ export function artworkGallerySource(selection: Selection | null): ArtworkSource
   for (const provider of selection?.providers ?? []) {
     if (provider.provider !== "tmdb") continue;
     const reference =
-      (selection?.mode === "provider" && selection.integration_id === provider.integration_id
+      (selection?.mode === "provider" && selection.integrationId === provider.integrationId
         ? selection.reference
         : null) ?? provider.references[0];
-    if (reference) return { integration_id: provider.integration_id, reference };
+    if (reference) return { integrationId: provider.integrationId, reference };
   }
   return null;
 }
@@ -36,13 +36,14 @@ export function loadArtworkCandidates(
   id: string,
   source: ArtworkSource,
 ) {
-  return artwork_candidates(
+  return get_artwork_candidates(
     api,
-    { kind, id },
+    { id },
     {
-      integration_id: source.integration_id,
+      kind,
+      integrationId: source.integrationId,
       entity: source.reference.entity,
-      provider_id: source.reference.id,
+      providerId: source.reference.id,
     },
   );
 }
@@ -55,7 +56,7 @@ export function chooseArtworkImage(
   source: ArtworkSource,
   file: string,
 ) {
-  return artwork_choose_image(api, { kind, id, variant }, { ...source, file });
+  return choose_artwork(api, { id }, { ...source, variant, file }, { kind });
 }
 
 export function uploadArtworkImage(
@@ -68,13 +69,15 @@ export function uploadArtworkImage(
   if (!file.type.startsWith("image/") || file.size === 0 || file.size > artworkUploadLimit)
     throw new ApiError("invalid_artwork_image", 400);
   return api.sendBytes<ArtworkRef>(
-    `/api/v1/artwork/${encodeURIComponent(kind)}/${encodeURIComponent(id)}/images/${variant}/upload`,
+    `/api/v1/artworks/${encodeURIComponent(id)}/upload?${new URLSearchParams({ kind, variant })}`,
     file,
+    undefined,
+    "POST",
   );
 }
 
 export function removeArtworkImage(api: Api, kind: ArtworkKind, id: string) {
-  return artwork_remove_image(api, { kind, id, variant: "backdrop" });
+  return delete_artwork(api, { id, variant: "backdrop" }, { kind });
 }
 
 export function candidateLanguages(candidates: readonly ArtworkCandidate[], preferred: string) {

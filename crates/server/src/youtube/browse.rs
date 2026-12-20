@@ -21,6 +21,7 @@ use axum::{
     http::{HeaderMap, StatusCode},
 };
 use futures_util::{StreamExt, TryStreamExt, stream};
+use pureportal_api::cursor::Page;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -76,7 +77,17 @@ async fn popular(
     catalog::cards(state, session, records).await
 }
 
-#[utoipa::path(get, path = "/api/v1/youtube/home", operation_id = "youtube_home", tag = "youtube", params(YoutubeHomeQuery), responses((status = 200, body = YoutubeHome), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [])))]
+#[utoipa::path(
+    get,
+    path = "/youtube-videos/home",
+    operation_id = "get_youtube_home",
+    tag = "youtube",
+    summary = "Get YouTube's start page",
+    description = "Returns recommended, trending and continue-watching YouTube videos for the caller.",
+    params(YoutubeHomeQuery),
+    responses((status = 200, description = "OK", body = YoutubeHome)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "youtube", "openWorld": true})))
+)]
 pub async fn home(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -91,11 +102,22 @@ pub async fn home(
     }))
 }
 
-#[utoipa::path(get, path = "/api/v1/youtube/feed", operation_id = "youtube_feed", tag = "youtube", responses((status = 200, body = Vec<YoutubeVideo>), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [])))]
+#[utoipa::path(
+    get,
+    path = "/youtube-videos/feed",
+    operation_id = "list_youtube_feed",
+    tag = "youtube",
+    summary = "List new videos from subscriptions",
+    description = "Lists the newest videos of the YouTube channels the caller subscribes to, newest first.",
+    params(crate::api::Pagination),
+    responses((status = 200, description = "OK", body = Page<YoutubeVideo>)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "youtube", "openWorld": true})))
+)]
 pub async fn feed(
     State(state): State<AppState>,
     headers: HeaderMap,
-) -> ApiResult<Json<Vec<YoutubeVideo>>> {
+    Query(page): Query<crate::api::Pagination>,
+) -> ApiResult<Json<Page<YoutubeVideo>>> {
     let identity = auth::authenticate(&state, &headers).await?;
     let session = session::open(&state, &identity).await?;
     let channels = catalog::subscriptions(&state, &session, "relevance", 2).await?;
@@ -124,19 +146,34 @@ pub async fn feed(
         .take(FEED_SIZE)
         .map(|entry| entry.video_id)
         .collect();
-    Ok(Json(catalog::videos(&state, &session, &ids).await?))
+    Ok(Json(page.apply(
+        catalog::videos(&state, &session, &ids).await?,
+        |video| video.id.clone(),
+    )?))
 }
 
-#[utoipa::path(get, path = "/api/v1/youtube/subscriptions", operation_id = "youtube_subscriptions", tag = "youtube", responses((status = 200, body = Vec<YoutubeChannel>), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [])))]
+#[utoipa::path(
+    get,
+    path = "/youtube-subscriptions",
+    operation_id = "list_youtube_subscriptions",
+    tag = "youtube",
+    summary = "List subscribed YouTube channels",
+    description = "Lists the YouTube channels the caller subscribes to.",
+    params(crate::api::Pagination),
+    responses((status = 200, description = "OK", body = Page<YoutubeChannel>)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "youtube", "openWorld": true})))
+)]
 pub async fn subscriptions(
     State(state): State<AppState>,
     headers: HeaderMap,
-) -> ApiResult<Json<Vec<YoutubeChannel>>> {
+    Query(page): Query<crate::api::Pagination>,
+) -> ApiResult<Json<Page<YoutubeChannel>>> {
     let identity = auth::authenticate(&state, &headers).await?;
     let session = session::open(&state, &identity).await?;
-    Ok(Json(
+    Ok(Json(page.apply(
         catalog::subscriptions(&state, &session, "alphabetical", 10).await?,
-    ))
+        |channel| channel.id.clone(),
+    )?))
 }
 
 async fn own_playlists(state: &AppState, session: &Session) -> ApiResult<Vec<YoutubePlaylist>> {
@@ -174,7 +211,16 @@ fn playlist_items(body: &Value) -> Vec<YoutubePlaylist> {
         .unwrap_or_default()
 }
 
-#[utoipa::path(get, path = "/api/v1/youtube/library", operation_id = "youtube_library", tag = "youtube", responses((status = 200, body = YoutubeLibrary), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [])))]
+#[utoipa::path(
+    get,
+    path = "/youtube-videos/library",
+    operation_id = "get_youtube_library",
+    tag = "youtube",
+    summary = "Get the caller's YouTube library",
+    description = "Returns the caller's YouTube playlists, liked videos and watch-later list.",
+    responses((status = 200, description = "OK", body = YoutubeLibrary)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "youtube", "openWorld": true})))
+)]
 pub async fn library(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -190,15 +236,29 @@ pub async fn library(
     }))
 }
 
-#[utoipa::path(get, path = "/api/v1/youtube/history", operation_id = "youtube_history", tag = "youtube", responses((status = 200, body = Vec<YoutubeVideo>), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [])))]
+#[utoipa::path(
+    get,
+    path = "/youtube-videos/history",
+    operation_id = "list_youtube_history",
+    tag = "youtube",
+    summary = "List watched YouTube videos",
+    description = "Lists the YouTube videos the caller watched on this server, most recent first.",
+    params(crate::api::Pagination),
+    responses((status = 200, description = "OK", body = Page<YoutubeVideo>)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "youtube"})))
+)]
 pub async fn history(
     State(state): State<AppState>,
     headers: HeaderMap,
-) -> ApiResult<Json<Vec<YoutubeVideo>>> {
+    Query(page): Query<crate::api::Pagination>,
+) -> ApiResult<Json<Page<YoutubeVideo>>> {
     let identity = auth::authenticate(&state, &headers).await?;
     let session = session::open(&state, &identity).await?;
     let watched = progress_ids(&state, &session, false, 200).await?;
-    Ok(Json(catalog::videos(&state, &session, &watched).await?))
+    Ok(Json(page.apply(
+        catalog::videos(&state, &session, &watched).await?,
+        |video| video.id.clone(),
+    )?))
 }
 
 async fn playlist_details(
@@ -226,7 +286,17 @@ async fn playlist_details(
     Ok(playlist)
 }
 
-#[utoipa::path(get, path = "/api/v1/youtube/playlists/{id}", operation_id = "youtube_playlist", tag = "youtube", params(("id" = String, Path), YoutubePageQuery), responses((status = 200, body = YoutubePlaylistPage), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [])))]
+#[utoipa::path(
+    get,
+    path = "/youtube-playlists/{id}",
+    operation_id = "get_youtube_playlist",
+    tag = "youtube",
+    summary = "Get a YouTube playlist",
+    description = "Returns a YouTube playlist with its videos. Pass `nextCursor` from a previous result as `cursor` for more videos.",
+    params(("id" = String, Path, max_length = 100, description = "YouTube playlist ID"), YoutubePageQuery),
+    responses((status = 200, description = "OK", body = YoutubePlaylistPage)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "youtube", "openWorld": true})))
+)]
 pub async fn playlist(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -234,14 +304,14 @@ pub async fn playlist(
     Query(query): Query<YoutubePageQuery>,
 ) -> ApiResult<Json<YoutubePlaylistPage>> {
     let identity = auth::authenticate(&state, &headers).await?;
-    let page = catalog::page(query.page.as_deref())?;
+    let page = catalog::page(query.cursor.as_deref())?;
     let session = session::open(&state, &identity).await?;
     if id == LIKED_PLAYLIST {
         let (records, next) = catalog::liked(&state, &session, page).await?;
         return Ok(Json(YoutubePlaylistPage {
             playlist: None,
             items: catalog::cards(&state, &session, records).await?,
-            next,
+            next_cursor: next,
         }));
     }
     let id = catalog::playlist_id(&id)?;
@@ -255,7 +325,7 @@ pub async fn playlist(
     Ok(Json(YoutubePlaylistPage {
         playlist: Some(playlist),
         items: catalog::videos(&state, &session, &ids).await?,
-        next: entries.next,
+        next_cursor: entries.next,
     }))
 }
 
@@ -365,7 +435,17 @@ async fn public_playlists(
     Ok(playlists)
 }
 
-#[utoipa::path(get, path = "/api/v1/youtube/search", operation_id = "youtube_search", tag = "youtube", params(YoutubeSearchQuery), responses((status = 200, body = YoutubeSearchResults), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [])))]
+#[utoipa::path(
+    get,
+    path = "/youtube-videos/search",
+    operation_id = "find_youtube_videos",
+    tag = "youtube",
+    summary = "Search YouTube",
+    description = "Searches YouTube for videos, channels and playlists. Pass `nextCursor` from a previous result as `cursor` for more.",
+    params(YoutubeSearchQuery),
+    responses((status = 200, description = "OK", body = YoutubeSearchResults)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "youtube", "openWorld": true})))
+)]
 pub async fn search(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -373,14 +453,14 @@ pub async fn search(
 ) -> ApiResult<Json<YoutubeSearchResults>> {
     let identity = auth::authenticate(&state, &headers).await?;
     let text = search_query(&query.q)?;
-    let page = catalog::page(query.page.as_deref())?;
+    let page = catalog::page(query.cursor.as_deref())?;
     let session = session::open(&state, &identity).await?;
     let found = found(&state, &session, text, page).await?;
     Ok(Json(YoutubeSearchResults {
         channels: catalog::channels(&state, &session, &found.channels).await?,
         playlists: public_playlists(&state, &session, &found.playlists).await?,
         videos: catalog::videos(&state, &session, &found.videos).await?,
-        next: found.next,
+        next_cursor: found.next,
     }))
 }
 
@@ -397,7 +477,7 @@ pub(super) async fn channel_playlists(
     if let Some(cached) = cache::get::<StoredPlaylists>(state, &key).await? {
         return Ok(YoutubePlaylists {
             items: cached.items,
-            next: cached.next,
+            next_cursor: cached.next,
         });
     }
     let mut query = vec![
@@ -416,7 +496,7 @@ pub(super) async fn channel_playlists(
     cache::put(state, &key, &stored, HOUR).await?;
     Ok(YoutubePlaylists {
         items: stored.items,
-        next: stored.next,
+        next_cursor: stored.next,
     })
 }
 
@@ -436,6 +516,6 @@ pub(super) async fn uploads_page(
         .collect();
     Ok(YoutubeVideoPage {
         items: catalog::videos(state, session, &ids).await?,
-        next: entries.next,
+        next_cursor: entries.next,
     })
 }

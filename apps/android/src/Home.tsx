@@ -1,6 +1,12 @@
 import { useEffect, useState, type ReactElement } from "react";
 import { FlatList, Pressable, ScrollView, ToastAndroid, View, Platform } from "react-native";
-import { watchlist_save, type Api } from "@foxytail/sdk";
+import {
+  add_favorite,
+  mark_watched,
+  remove_favorite,
+  save_watchlist_entry,
+  type Api,
+} from "@foxytail/sdk";
 import type { Book, Identity, Item, RequestSummary } from "@foxytail/contracts";
 import {
   cachedHome,
@@ -279,9 +285,9 @@ function applyChoice(api: Api, item: Item, target: TitleTarget | null, choice: T
     return choice.kind === "favorite"
       ? setTitleFavorite(api, title, choice.value)
       : setTitleWatched(api, title, choice.value);
-  return choice.kind === "favorite"
-    ? api.request(`/api/v1/items/${item.id}/favorite`, choice.value ? "PUT" : "DELETE")
-    : api.request(`/api/v1/items/${item.id}/watched`, "PUT", { watched: choice.value });
+  if (choice.kind === "watched")
+    return mark_watched(api, { id: item.id }, { watched: choice.value });
+  return choice.value ? add_favorite(api, { id: item.id }) : remove_favorite(api, { id: item.id });
 }
 
 export function Home({
@@ -372,7 +378,7 @@ export function Home({
               action: () =>
                 change(async () => {
                   const saved = !item.watchlisted;
-                  await watchlist_save(api, { target: watchTarget, saved });
+                  await save_watchlist_entry(api, { target: watchTarget, saved });
                   ToastAndroid.show(
                     saved ? "Added to watchlist" : "Removed from watchlist",
                     ToastAndroid.SHORT,
@@ -391,7 +397,7 @@ export function Home({
         api={api}
         artwork={item.artwork}
         icon={itemPosterIcon(item)}
-        title={item.parent_title ?? item.title}
+        title={item.parentTitle ?? item.title}
         meta={itemMeta(item)}
         watched={target?.type === "movie" && item.watched === true}
         unavailable={target?.type !== "release" && item.available === false}
@@ -484,7 +490,7 @@ export function Home({
             run={run}
             anchor={anchors.row("continue")}
             play={(item) =>
-              void run(() => (item.series_id ? playSeries(item.series_id) : play(item)))
+              void run(() => (item.seriesId ? playSeries(item.seriesId) : play(item)))
             }
           />
           {content && content.reading.length > 0 && (

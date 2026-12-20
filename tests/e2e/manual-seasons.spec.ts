@@ -14,7 +14,7 @@ test("manual seasons retain their expected episodes through partial imports and 
   await enterCredentials(page);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
-  const identity = await (await page.request.get("/api/v1/auth/me")).json();
+  const identity = await (await page.request.get("/api/v1/me")).json();
   const headers = { "X-CSRF-Token": identity.csrf };
   const title = `Manual season ${randomUUID()}`;
   const data = path.resolve("data", process.env.MEDIA_DB_SCHEMA!);
@@ -104,7 +104,7 @@ test("manual seasons retain their expected episodes through partial imports and 
         data: {
           name: `${title} ${number}`,
           kind: "sabnzbd",
-          base_url: service.url,
+          baseUrl: service.url,
           secret: service.secret,
           options: { download_path: { remote_root: "/downloads", local_root: incoming } },
         },
@@ -119,7 +119,7 @@ test("manual seasons retain their expected episodes through partial imports and 
       );
       const imported = await page.request.post(`/api/v1/integrations/${integration}/action`, {
         headers,
-        data: { action: "import", nzo_id: acquisition, library_id: library },
+        data: { action: "import", nzo_id: acquisition, libraryId: library },
       });
       expect(imported.status()).toBe(200);
       const detail = async () => (await page.request.get(`/api/v1/requests/${request}`)).json();

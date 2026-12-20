@@ -153,7 +153,7 @@ function SelectedPlaylist({
             <Icon name="refresh" />
           </button>
           <button
-            disabled={busy || loading || !selected.items.length || selected.has_more || queueBusy}
+            disabled={busy || loading || !selected.items.length || selected.hasMore || queueBusy}
             onClick={() => void run(() => play(selected.items.map((track) => track.id)))}
           >
             Play playlist
@@ -188,16 +188,14 @@ function SelectedPlaylist({
           />
         </Modal>
       )}
-      {selected.has_more && (
-        <p role="status">Add rules to reduce this playlist to 10,000 tracks.</p>
-      )}
+      {selected.hasMore && <p role="status">Add rules to reduce this playlist to 10,000 tracks.</p>}
       {!selected.items.length && <p role="status">No tracks</p>}
       <ul className="rows" aria-label="Playlist tracks">
         {selected.items.slice(offset, offset + 50).map((track, index) => (
           <li key={track.id}>
             <span>{track.title}</span>
             <button
-              disabled={queueBusy || selected.has_more}
+              disabled={queueBusy || selected.hasMore}
               aria-label={`Play ${track.title}`}
               onClick={() =>
                 void run(() =>

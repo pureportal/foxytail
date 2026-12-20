@@ -38,7 +38,7 @@ async function signIn(page: Page) {
     cookies = await page.context().cookies();
   }
   if (!seeded) {
-    const identity: Identity = await (await page.request.get("/api/v1/auth/me")).json();
+    const identity: Identity = await (await page.request.get("/api/v1/me")).json();
     const libraries: Library[] = await (await page.request.get("/api/v1/libraries")).json();
     for (const [name, kind, folder] of [
       ["Movies", "movie", "movies"],
@@ -250,15 +250,15 @@ test.describe.serial("Modernized interface", () => {
     await navigate(page, "Settings");
     await showAdvancedSettings(page);
     await openSettingsPage(page, "Libraries");
-    const identity: Identity = await (await page.request.get("/api/v1/auth/me")).json();
+    const identity: Identity = await (await page.request.get("/api/v1/me")).json();
     const libraries: Library[] = await (await page.request.get("/api/v1/libraries")).json();
     const movies = libraries.find((library) => library.name === "Movies")!;
     const route = `/api/v1/libraries/${movies.id}/scan-schedule`;
     const schedule = await (await page.request.get(route)).json();
-    if (schedule.interval_seconds !== 86400) {
+    if (schedule.intervalSeconds !== 86400) {
       const reset = await page.request.put(route, {
         headers: { "X-CSRF-Token": identity.csrf },
-        data: { revision: schedule.revision, interval_seconds: 86400 },
+        data: { revision: schedule.revision, intervalSeconds: 86400 },
       });
       expect(reset.ok()).toBeTruthy();
     }
@@ -346,7 +346,7 @@ test.describe.serial("Modernized interface", () => {
     page,
   }, testInfo) => {
     await signIn(page);
-    const identity: Identity = await (await page.request.get("/api/v1/auth/me")).json();
+    const identity: Identity = await (await page.request.get("/api/v1/me")).json();
     const root = path.resolve("data", process.env.MEDIA_DB_SCHEMA!, `interface-${randomUUID()}`);
     const folder = sectionFolder(root, "movie");
     await mkdir(folder, { recursive: true });
@@ -367,12 +367,12 @@ test.describe.serial("Modernized interface", () => {
     await expect
       .poll(
         async () =>
-          (await (await page.request.get(`/api/v1/items?library_id=${library.id}`)).json()).items
+          (await (await page.request.get(`/api/v1/items?libraryId=${library.id}`)).json()).items
             .length,
         { timeout: 20000 },
       )
       .toBe(1);
-    const item = (await (await page.request.get(`/api/v1/items?library_id=${library.id}`)).json())
+    const item = (await (await page.request.get(`/api/v1/items?libraryId=${library.id}`)).json())
       .items[0];
     await page.setViewportSize({ width: 390, height: 844 });
     await page.emulateMedia({ reducedMotion: "reduce" });

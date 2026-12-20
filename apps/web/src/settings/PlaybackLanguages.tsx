@@ -9,11 +9,7 @@ import {
   subtitleModes,
   type LanguageCategory,
 } from "@foxytail/features";
-import {
-  profile_playback_languages,
-  profile_playback_languages_update,
-  type Api,
-} from "@foxytail/sdk";
+import { get_playback_languages, update_playback_languages, type Api } from "@foxytail/sdk";
 import { Icon } from "../Icon";
 
 function LanguageList({
@@ -78,7 +74,7 @@ function CategoryLanguages({
   languages: LanguageDefaults;
   onChange: (languages: LanguageDefaults) => void;
 }) {
-  const subtitlesShown = subtitleLanguagesApply(languages.subtitle_mode);
+  const subtitlesShown = subtitleLanguagesApply(languages.subtitleMode);
   return (
     <fieldset className="playback-languages">
       <legend>{languageCategoryNames[category]}</legend>
@@ -86,17 +82,17 @@ function CategoryLanguages({
         label="Audio"
         addLabel="Add audio language"
         emptyName="Original"
-        languages={languages.audio_languages}
-        onChange={(audio_languages) => onChange({ ...languages, audio_languages })}
+        languages={languages.audioLanguages}
+        onChange={(audio_languages) => onChange({ ...languages, audioLanguages: audio_languages })}
       />
       <label>
         Subtitles
         <select
-          value={languages.subtitle_mode}
+          value={languages.subtitleMode}
           onChange={(event) =>
             onChange({
               ...languages,
-              subtitle_mode: event.target.value as LanguageDefaults["subtitle_mode"],
+              subtitleMode: event.target.value as LanguageDefaults["subtitleMode"],
             })
           }
         >
@@ -113,15 +109,17 @@ function CategoryLanguages({
             label="Subtitle languages"
             addLabel="Add subtitle language"
             emptyName="Same as audio"
-            languages={languages.subtitle_languages}
-            onChange={(subtitle_languages) => onChange({ ...languages, subtitle_languages })}
+            languages={languages.subtitleLanguages}
+            onChange={(subtitle_languages) =>
+              onChange({ ...languages, subtitleLanguages: subtitle_languages })
+            }
           />
           <label className="playback-settings-toggle">
             <input
               type="checkbox"
-              checked={languages.hearing_impaired}
+              checked={languages.hearingImpaired}
               onChange={(event) =>
-                onChange({ ...languages, hearing_impaired: event.target.checked })
+                onChange({ ...languages, hearingImpaired: event.target.checked })
               }
             />
             Prefer SDH
@@ -143,7 +141,7 @@ export function PlaybackLanguagesSettings({
   const loadFailed = useEffectEvent(onError);
   useEffect(() => {
     let active = true;
-    profile_playback_languages(api).then((loaded) => {
+    get_playback_languages(api).then((loaded) => {
       if (active) setLanguages(loaded);
     }, loadFailed);
     return () => {
@@ -163,7 +161,7 @@ export function PlaybackLanguagesSettings({
             onChange={(changed) => {
               const next = { ...languages, [category]: changed };
               setLanguages(next);
-              profile_playback_languages_update(api, next).catch(onError);
+              update_playback_languages(api, next).catch(onError);
             }}
           />
         ))}

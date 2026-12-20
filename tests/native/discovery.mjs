@@ -215,7 +215,7 @@ try {
       assert.deepEqual(requests, [], "Selecting a discovery hint must not contact the candidate");
       await command(["shell", "run-as", application, "touch", "files/discovery-connect"]);
       const review = JSON.parse(await waitForMarker("discovery-review.json"));
-      await api("/api/v1/auth/device/approve", "POST", {
+      await api("/api/v1/device-pairings/approve", "POST", {
         user_code: review.userCode,
         administration: false,
       });

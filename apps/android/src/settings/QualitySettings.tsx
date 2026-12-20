@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { ScrollView, View } from "react-native";
-import { wanted, wanted_update, type Api } from "@foxytail/sdk";
+import { get_wanted_settings, update_wanted_settings, type Api } from "@foxytail/sdk";
 import type { ReleasePreferences, Wanted, WantedSettings } from "@foxytail/contracts";
 import {
   parseWordList,
@@ -45,7 +45,7 @@ export function QualitySettings({
     );
   }, []);
   useEffect(() => {
-    void run(async () => accept(await wanted(api)));
+    void run(async () => accept(await get_wanted_settings(api)));
   }, [api, run, accept]);
   if (!draft || !lists || !stored) return null;
   const preferences: ReleasePreferences = {
@@ -62,7 +62,7 @@ export function QualitySettings({
     setBusy(true);
     void run(async () => {
       try {
-        accept(await wanted_update(api, { settings: next, revision: stored.revision }));
+        accept(await update_wanted_settings(api, { settings: next, revision: stored.revision }));
         setSaved(true);
       } finally {
         setBusy(false);

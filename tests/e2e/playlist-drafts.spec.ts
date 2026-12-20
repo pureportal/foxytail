@@ -22,9 +22,9 @@ async function openPlaylists(page: Page) {
     await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
     cookies = await page.context().cookies();
   }
-  const identity: Identity = await (await page.request.get("/api/v1/auth/me")).json();
+  const identity: Identity = await (await page.request.get("/api/v1/me")).json();
   const name = `Draft playlist ${randomUUID().slice(0, 8)}`;
-  const response = await page.request.post("/api/v1/music/playlists", {
+  const response = await page.request.post("/api/v1/playlists", {
     headers: { "X-CSRF-Token": identity.csrf },
     data: {
       name,
@@ -136,7 +136,7 @@ test("playlist rule drafts protect dismissal while reverted edits close directly
   await page.keyboard.press("Escape");
   await discard.click();
   await expect(dialog).toHaveCount(0);
-  const saved = await (await page.request.get(`/api/v1/music/playlists/${id}`)).json();
+  const saved = await (await page.request.get(`/api/v1/playlists/${id}`)).json();
   expect(saved.name).toBe(name);
   expect(saved.rules.conditions).toEqual([{ field: "title", contains: "Track" }]);
   expect(saved.revision).toBe(1);
@@ -155,10 +155,10 @@ test("failed playlist saves retain rules and a real retry prevents duplicate wri
   const savedName = `Retried playlist ${randomUUID().slice(0, 8)}`;
   await form.getByLabel("Playlist name", { exact: true }).fill(savedName);
   await form.getByLabel("Contains", { exact: true }).fill("Second");
-  const routePattern = `**/api/v1/music/playlists/${id}`;
+  const routePattern = `**/api/v1/playlists/${id}`;
   await page.route(routePattern, async (route) => {
     if (route.request().method() === "PUT")
-      await route.fulfill({ status: 503, json: { error: "service_unavailable" } });
+      await route.fulfill({ status: 503, json: { code: "service_unavailable" } });
     else await route.continue();
   });
   await form.getByRole("button", { name: "Save playlist", exact: true }).click();
@@ -197,7 +197,7 @@ test("failed playlist saves retain rules and a real retry prevents duplicate wri
     await expect(dialog).toHaveCount(0);
     await expect(panel.getByRole("heading", { name: savedName, exact: true })).toBeVisible();
     expect(writes).toBe(1);
-    const saved = await (await page.request.get(`/api/v1/music/playlists/${id}`)).json();
+    const saved = await (await page.request.get(`/api/v1/playlists/${id}`)).json();
     expect(saved.name).toBe(savedName);
     expect(saved.rules.conditions).toEqual([{ field: "title", contains: "Second" }]);
     expect(saved.revision).toBe(2);

@@ -58,7 +58,7 @@ function CollectionCard({
         </span>
         <strong>{collection.name}</strong>
         <span>
-          {collection.entry_count} {collection.entry_count === 1 ? "item" : "items"}
+          {collection.entryCount} {collection.entryCount === 1 ? "item" : "items"}
         </span>
       </button>
       {context.menu}
@@ -94,7 +94,7 @@ export function Collections({
   const selected = mode === "collections" ? state.selected : null;
   const entries = state.entries;
   const kinds: ChoiceKind[] = selected
-    ? collectionChoiceKinds(state.libraries.find((library) => library.id === selected.library_id))
+    ? collectionChoiceKinds(state.libraries.find((library) => library.id === selected.libraryId))
     : ["movie", "series"];
   return (
     <section className="collections-page" aria-label="Saved library" aria-busy={state.loading}>
@@ -305,7 +305,7 @@ export function Collections({
                             label: "Remove from collection",
                             icon: "close",
                             onSelect: () =>
-                              void run(() => model.edit({ type: "remove", entry_id: entry.id })),
+                              void run(() => model.edit({ type: "remove", entryId: entry.id })),
                           },
                         ]
                   }
@@ -320,8 +320,8 @@ export function Collections({
                           void run(() =>
                             model.edit({
                               type: "move",
-                              entry_id: entry.id,
-                              before_id: entries[index - 1]!.id,
+                              entryId: entry.id,
+                              beforeId: entries[index - 1]!.id,
                             }),
                           )
                         }
@@ -336,8 +336,8 @@ export function Collections({
                           void run(() =>
                             model.edit({
                               type: "move",
-                              entry_id: entries[index + 1]!.id,
-                              before_id: entry.id,
+                              entryId: entries[index + 1]!.id,
+                              beforeId: entry.id,
                             }),
                           )
                         }
@@ -349,7 +349,7 @@ export function Collections({
                         aria-label={`Remove ${entry.choice.title}`}
                         disabled={disabled}
                         onClick={() =>
-                          void run(() => model.edit({ type: "remove", entry_id: entry.id }))
+                          void run(() => model.edit({ type: "remove", entryId: entry.id }))
                         }
                       >
                         <Icon name="close" />

@@ -275,7 +275,7 @@ export function TelevisionEditor({
                   {history?.items.map((entry) => (
                     <Button
                       key={entry.id}
-                      title={`Restore ${new Date(entry.changed_at).toLocaleString()}`}
+                      title={`Restore ${new Date(entry.changedAt).toLocaleString()}`}
                       disabled={state.loading}
                       action={() =>
                         showDialog(
@@ -302,7 +302,7 @@ export function TelevisionEditor({
                       }
                     />
                   ))}
-                  {history?.next_cursor && (
+                  {history?.nextCursor && (
                     <Button
                       title="More history"
                       disabled={state.loading}
@@ -311,7 +311,7 @@ export function TelevisionEditor({
                           const generation = epoch.current;
                           const page = await model.history(
                             draft.kind === "order" ? draft.id : null,
-                            history.next_cursor!,
+                            history.nextCursor!,
                           );
                           if (generation === epoch.current)
                             setHistory({ ...page, items: [...history.items, ...page.items] });
@@ -351,15 +351,15 @@ export function TelevisionEditor({
           <View style={styles.item}>
             <Text style={styles.text}>
               {entry.number == null
-                ? `Episode ${"absolute_number" in entry ? entry.absolute_number : ""}`
+                ? `Episode ${"absoluteNumber" in entry ? entry.absoluteNumber : ""}`
                 : `S${entry.season} E${entry.number}`}
               {entry.title ? ` · ${entry.title}` : ""}
             </Text>
-            {"episode_ids" in entry && (
-              <Text style={styles.text}>{entry.episode_ids.length} library episodes</Text>
+            {"episodeIds" in entry && (
+              <Text style={styles.text}>{entry.episodeIds.length} library episodes</Text>
             )}
-            {"air_date" in entry && entry.air_date && (
-              <Text style={styles.text}>{entry.air_date}</Text>
+            {"airDate" in entry && entry.airDate && (
+              <Text style={styles.text}>{entry.airDate}</Text>
             )}
             <Button
               title="Edit"
@@ -368,12 +368,12 @@ export function TelevisionEditor({
                 setSeason(entry.season?.toString() ?? "");
                 setNumber(entry.number?.toString() ?? "");
                 setTitle(entry.title ?? "");
-                if ("episode_ids" in entry) {
-                  setMembers(entry.episode_ids);
+                if ("episodeIds" in entry) {
+                  setMembers(entry.episodeIds);
                   setSpecial(entry.special);
                 } else {
-                  setAbsolute(entry.absolute_number?.toString() ?? "");
-                  setDate(entry.air_date ?? "");
+                  setAbsolute(entry.absoluteNumber?.toString() ?? "");
+                  setDate(entry.airDate ?? "");
                 }
               }}
             />

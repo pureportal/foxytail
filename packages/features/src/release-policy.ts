@@ -69,7 +69,7 @@ export const blankReleaseSearch: ReleaseSearchDraft = { resolution: "", format: 
 
 export function releaseSearchInput(indexer: string, draft: ReleaseSearchDraft) {
   return {
-    indexer_id: indexer,
+    indexerId: indexer,
     resolution: draft.resolution ? Number(draft.resolution) : null,
     format: draft.format,
     query: draft.query.trim() || null,

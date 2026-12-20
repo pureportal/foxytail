@@ -357,9 +357,9 @@ export function Movies({
                 action={() =>
                   void run(async () => {
                     await model.match(review.item.id, {
-                      movie_id: movie,
+                      movieId: movie,
                       edition: extra ? null : edition.trim() || null,
-                      extra_type: extra || null,
+                      extraType: extra || null,
                     });
                     setReview(null);
                   })
@@ -389,7 +389,7 @@ export function Movies({
             title={row.movie.title}
             meta={[row.movie.year, row.movie.genres[0]].filter(Boolean).join(" · ") || undefined}
             watched={row.movie.watched}
-            unavailable={row.movie.available_count === 0}
+            unavailable={row.movie.availableCount === 0}
             columns={columns}
             open={() => openMovie(row.movie.id)}
             {...memory.focusProps(row.movie.id)}
@@ -400,7 +400,7 @@ export function Movies({
               movieActions({
                 admin,
                 run,
-                available: row.movie.available_count > 0,
+                available: row.movie.availableCount > 0,
                 state: {
                   favorite: row.movie.favorite,
                   watched: row.movie.watched,
@@ -416,16 +416,16 @@ export function Movies({
                 play: () =>
                   void run(() =>
                     play(row.movie.id, {
-                      edition_id: null,
-                      file_id: null,
-                      expected_fingerprint: null,
+                      editionId: null,
+                      fileId: null,
+                      expectedFingerprint: null,
                       resume: true,
-                      start_at: null,
+                      startPosition: null,
                     }),
                   ),
                 editArtwork: () => setArtworkMovie(row.movie),
                 deleteFiles:
-                  row.movie.version_count > 0
+                  row.movie.versionCount > 0
                     ? () =>
                         showDialog(
                           "Delete files?",
@@ -456,7 +456,7 @@ export function Movies({
                 setExtra("");
                 setChoices([]);
                 void run(async () =>
-                  setChoices(await model.movieChoices(row.review.item.library_id)),
+                  setChoices(await model.movieChoices(row.review.item.libraryId)),
                 );
               }}
             />

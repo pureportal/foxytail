@@ -29,14 +29,14 @@ fn query(search: &str, cursor: Option<&str>) -> String {
 async fn all_provider_and_stored_pages_are_reachable_with_stable_bounded_navigation() {
     support::run(|fixture|async move {
         let first=fixture.search().await;
-        assert_eq!(first["state"],"ready","{first}");
+        assert_eq!(first["status"],"completed","{first}");
         let search=first["result"]["search"]["id"].as_str().unwrap();
-        let mut offset=first["result"]["search"]["next_offset"].as_u64();
+        let mut offset=first["result"]["search"]["nextOffset"].as_u64();
         while let Some(value)=offset {
             let result=fixture.operation(fixture.next(search,value as u32).await).await;
-            assert_eq!(result["state"],"ready","{result}");
+            assert_eq!(result["status"],"completed","{result}");
             assert!(result["result"]["search"]["candidates"].as_array().unwrap().len()<=100);
-            offset=result["result"]["search"]["next_offset"].as_u64();
+            offset=result["result"]["search"]["nextOffset"].as_u64();
             assert_eq!(fixture.next(search,value as u32).await.status(),409);
         }
         assert_eq!(*fixture.provider.offsets.lock().await,vec![0,100,200,300,400,500,600]);
@@ -56,7 +56,7 @@ async fn all_provider_and_stored_pages_are_reachable_with_stable_bounded_navigat
         assert_eq!(first["items"].as_array().unwrap().len(),50);
         assert_eq!(first["search"]["loaded"],608);
         assert_eq!(first["search"]["total"],607);
-        assert!(first["search"]["next_offset"].is_null());
+        assert!(first["search"]["nextOffset"].is_null());
         let deleted=first["items"][49]["id"].as_str().unwrap().parse::<Uuid>().unwrap();
         sqlx::query("DELETE FROM release_candidates WHERE id=$1").bind(deleted).execute(&fixture.state.db).await.unwrap();
         let inserted=Uuid::new_v4();
@@ -74,7 +74,7 @@ async fn all_provider_and_stored_pages_are_reachable_with_stable_bounded_navigat
                 if let Some(last)=previous { assert!(last>order,"Release ranking changed across pages"); }
                 previous=Some(order);
             }
-            let Some(cursor)=page["next_cursor"].as_str() else {break;};
+            let Some(cursor)=page["nextCursor"].as_str() else {break;};
             page=fixture.page(&query(search,Some(cursor))).await;
             assert!(page["items"].as_array().unwrap().len()<=50);
         }
@@ -85,7 +85,7 @@ async fn all_provider_and_stored_pages_are_reachable_with_stable_bounded_navigat
         let mut found=false;
         loop {
             found|=fresh["items"].as_array().unwrap().iter().any(|row|row["id"]==inserted.to_string());
-            let Some(cursor)=fresh["next_cursor"].as_str() else {break;};
+            let Some(cursor)=fresh["nextCursor"].as_str() else {break;};
             fresh=fixture.page(&query(search,Some(cursor))).await;
         }
         assert!(found);
@@ -99,7 +99,7 @@ async fn release_cursors_and_continuations_recheck_session_permissions_request_a
         let result=fixture.search().await;
         let search=result["result"]["search"]["id"].as_str().unwrap();
         let page=fixture.page(&query(search,None)).await;
-        let cursor=page["next_cursor"].as_str().unwrap();
+        let cursor=page["nextCursor"].as_str().unwrap();
         let path=format!("/api/v1/requests/{}/releases{}",fixture.request,query(search,Some(cursor)));
         assert_eq!(fixture.client.get(format!("{}{path}",fixture.origin)).bearer_auth(&fixture.second).send().await.unwrap().status(),400);
         for suffix in ["?limit=0".to_owned(),"?limit=101".to_owned(),query(&Uuid::new_v4().to_string(),Some(cursor)),query(search,Some("tampered")),"?unknown=value".to_owned()] {
@@ -116,7 +116,7 @@ async fn release_cursors_and_continuations_recheck_session_permissions_request_a
         sqlx::query("UPDATE integrations SET options=options||'{\"revision\":1}'::jsonb WHERE id=$1").bind(fixture.indexer).execute(&fixture.state.db).await.unwrap();
         assert_eq!(fixture.next(search,100).await.status(),409);
         sqlx::query("UPDATE release_searches SET created_at=clock_timestamp()-interval '25 hours' WHERE id=$1").bind(search.parse::<Uuid>().unwrap()).execute(&fixture.state.db).await.unwrap();
-        assert!(fixture.page(&query(search,None)).await["search"]["next_offset"].is_null());
+        assert!(fixture.page(&query(search,None)).await["search"]["nextOffset"].is_null());
         assert_eq!(fixture.next(search,100).await.status(),409);
         sqlx::query("UPDATE requests SET protected=true WHERE id=$1").bind(fixture.request).execute(&fixture.state.db).await.unwrap();
         assert_eq!(fixture.call(Method::GET,&format!("/requests/{}/releases",fixture.request),Value::Null).await.status(),404);
@@ -134,16 +134,16 @@ async fn continuation_publication_is_atomic_cancelable_and_rejects_wrong_offsets
         assert_eq!(b.status(),202);
         let b:Value=b.json().await.unwrap();
         let a=fixture.operation(a).await;
-        assert_eq!(a["state"],"ready","{a}");
+        assert_eq!(a["status"],"completed","{a}");
         fixture.work(b["id"].as_str().unwrap()).await;
-        let b:Value=fixture.call(Method::GET,&format!("/provider-operations/{}",b["id"].as_str().unwrap()),Value::Null).await.json().await.unwrap();
-        assert_eq!(b["state"],"failed","{b}");
-        assert_eq!(b["error_code"],"release_search_changed");
+        let b:Value=fixture.call(Method::GET,&format!("/jobs/{}",b["id"].as_str().unwrap()),Value::Null).await.json().await.unwrap();
+        assert_eq!(b["status"],"failed","{b}");
+        assert_eq!(b["error"]["reason"],"release_search_changed");
         assert_eq!(*fixture.provider.offsets.lock().await,vec![0,100]);
         *fixture.provider.mode.write().await="wrong-offset".into();
         let wrong=fixture.operation(fixture.next(search,200).await).await;
-        assert_eq!(wrong["state"],"failed","{wrong}");
-        assert_eq!(wrong["error_code"],"invalid_indexer_response");
+        assert_eq!(wrong["status"],"failed","{wrong}");
+        assert_eq!(wrong["error"]["reason"],"invalid_indexer_response");
         assert_eq!(fixture.page(&query(search,None)).await["search"]["loaded"],200);
         *fixture.provider.mode.write().await="paused".into();
         let started:Value=fixture.next(search,200).await.json().await.unwrap();
@@ -152,11 +152,11 @@ async fn continuation_publication_is_atomic_cancelable_and_rejects_wrong_offsets
         let state=fixture.state.clone();
         let worker=tokio::spawn(async move {job_dispatch::run_next(&state).await.unwrap()});
         tokio::time::timeout(Duration::from_secs(15),fixture.provider.entered.notified()).await.unwrap();
-        assert_eq!(fixture.call(Method::DELETE,&format!("/provider-operations/{operation}"),Value::Null).await.status(),204);
+        assert_eq!(fixture.call(Method::DELETE,&format!("/jobs/{operation}"),Value::Null).await.status(),204);
         fixture.provider.resume.notify_one();
         assert!(worker.await.unwrap());
         let page=fixture.page(&query(search,None)).await;
         assert_eq!(page["search"]["loaded"],200);
-        assert_eq!(page["search"]["next_offset"],200);
+        assert_eq!(page["search"]["nextOffset"],200);
     }).await;
 }

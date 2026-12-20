@@ -136,8 +136,9 @@ async fn book_libraries_index_formats_series_pages_and_reading_progress() {
     let origin = format!("http://{}", listener.local_addr().unwrap());
     config.public_url = Some(origin.parse().unwrap());
     let state = media_server::connect(config, true).await.unwrap();
-    let server =
-        tokio::spawn(axum::serve(listener, media_server::router(state.clone())).into_future());
+    let server = tokio::spawn(
+        axum::serve(listener, media_server::router(state.clone()).unwrap()).into_future(),
+    );
     let outcome = std::panic::AssertUnwindSafe(async {
         let owner = session(&state, "book-owner", true).await;
         let viewer = session(&state, "book-viewer", false).await;
@@ -257,7 +258,7 @@ async fn book_libraries_index_formats_series_pages_and_reading_progress() {
         assert!(first["artwork"]["fingerprint"].is_string());
 
         let paged = value(&origin, &owner, "/api/v1/books?sort=title&limit=2").await;
-        let cursor = paged["next_cursor"].as_str().unwrap();
+        let cursor = paged["nextCursor"].as_str().unwrap();
         let rest = value(&origin, &owner, &format!("/api/v1/books?sort=title&limit=10&cursor={cursor}")).await;
         assert_eq!(rest["items"].as_array().unwrap().len(), 3);
 
@@ -269,10 +270,10 @@ async fn book_libraries_index_formats_series_pages_and_reading_progress() {
             .map(|book| book["volume"].as_f64().unwrap())
             .collect();
         assert_eq!(volumes, [1.0, 2.0]);
-        let series = value(&origin, &owner, "/api/v1/books/series?category=manga").await;
+        let series = value(&origin, &owner, "/api/v1/book-series?category=manga").await;
         assert_eq!(series["items"][0]["name"], "Akira");
         assert_eq!(series["items"][0]["volumes"], 2);
-        assert_eq!(series["items"][0]["first_id"], first["id"]);
+        assert_eq!(series["items"][0]["firstId"], first["id"]);
         let facets = value(&origin, &owner, "/api/v1/books/facets").await;
         assert_eq!(
             facets["categories"],
@@ -292,9 +293,9 @@ async fn book_libraries_index_formats_series_pages_and_reading_progress() {
         assert_eq!(detail["files"][1]["language"], "en");
         assert_eq!(detail["files"][2]["format"], "pdf");
         assert_eq!(detail["files"][2]["pages"], 412);
-        assert_eq!(detail["right_to_left"], false);
+        assert_eq!(detail["rightToLeft"], false);
         let file = detail["files"][1]["id"].as_str().unwrap();
-        let text = value(&origin, &owner, &format!("/api/v1/books/{id}/files/{file}/text")).await;
+        let text = value(&origin, &owner, &format!("/api/v1/books/{id}/text?file={file}")).await;
         assert_eq!(text["sections"][0]["blocks"][0]["text"], "Arrakis.");
         let route = format!("/api/v1/books/{id}/files/{file}");
         let whole = request(&origin, &owner, Method::GET, &route, Value::Null).await;
@@ -318,7 +319,7 @@ async fn book_libraries_index_formats_series_pages_and_reading_progress() {
         assert_eq!(download.bytes().await.unwrap().len(), size);
 
         let comic = value(&origin, &owner, &format!("/api/v1/books/{}", first["id"].as_str().unwrap())).await;
-        assert_eq!(comic["right_to_left"], true);
+        assert_eq!(comic["rightToLeft"], true);
         assert_eq!(comic["files"][0]["reader"], "pages");
         assert_eq!(comic["files"][0]["pages"], 3);
         assert_eq!(comic["volumes"].as_array().unwrap().len(), 2);
@@ -352,22 +353,22 @@ async fn book_libraries_index_formats_series_pages_and_reading_progress() {
             &owner,
             Method::PUT,
             &format!("/api/v1/books/{id}/progress"),
-            json!({"file_id":file,"locator":"epubcfi(/6/2!/4/2)","fraction":0.25,"finished":false}),
+            json!({"fileId":file,"locator":"epubcfi(/6/2!/4/2)","fraction":0.25,"finished":false}),
         )
         .await;
         assert_eq!(saved.status(), 200);
         let reading = value(&origin, &owner, "/api/v1/books?status=in_progress&sort=recent").await;
         assert_eq!(reading["items"].as_array().unwrap().len(), 1);
         assert_eq!(reading["items"][0]["progress"]["fraction"], 0.25);
-        assert_eq!(reading["items"][0]["progress"]["file_id"], file);
+        assert_eq!(reading["items"][0]["progress"]["fileId"], file);
         let finished = request(&origin, &owner, Method::PUT, &format!("/api/v1/books/{id}/progress"), json!({"locator":"","fraction":1.0,"finished":true}))
             .await
             .json::<Value>()
             .await
             .unwrap();
-        assert_eq!(finished["file_id"], file);
+        assert_eq!(finished["fileId"], file);
         assert_eq!(
-            request(&origin, &owner, Method::PUT, &format!("/api/v1/books/{id}/progress"), json!({"file_id":comic["files"][0]["id"],"locator":"","fraction":0.5,"finished":false}))
+            request(&origin, &owner, Method::PUT, &format!("/api/v1/books/{id}/progress"), json!({"fileId":comic["files"][0]["id"],"locator":"","fraction":0.5,"finished":false}))
                 .await
                 .status(),
             404
@@ -444,7 +445,7 @@ async fn book_libraries_index_formats_series_pages_and_reading_progress() {
             )
             .await;
             assert_eq!(refused.status(), 400);
-            assert_eq!(refused.json::<Value>().await.unwrap()["error"], "invalid_request_languages");
+            assert_eq!(refused.json::<Value>().await.unwrap()["reason"], "invalid_request_languages");
         }
     })
     .catch_unwind()

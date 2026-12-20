@@ -1,5 +1,5 @@
 import type { RequestScope } from "@foxytail/contracts";
-import { ApiError, requests_create, type Api } from "@foxytail/sdk";
+import { ApiError, create_request, type Api } from "@foxytail/sdk";
 import { message } from "./api-errors.ts";
 import { isBookKind } from "./books.ts";
 
@@ -180,12 +180,12 @@ export class ManualRequestDraft {
       title: this.state.title.trim(),
       kind: this.state.kind,
       scope: this.state.scope,
-      ...(this.state.scope.type === "season" ? { episode_numbers: this.state.episodeNumbers } : {}),
+      ...(this.state.scope.type === "season" ? { episodeNumbers: this.state.episodeNumbers } : {}),
       ...(isBookKind(this.state.kind) ? { languages: this.state.languages } : {}),
     };
     this.publish({ busy: true, error: null });
     try {
-      await requests_create(api, input);
+      await create_request(api, input);
       if (generation !== this.generation) return false;
       this.publish({ title: "" });
       return true;

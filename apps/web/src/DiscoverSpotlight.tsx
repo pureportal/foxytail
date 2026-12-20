@@ -157,7 +157,7 @@ export function DiscoverSpotlight({
           <motion.div className="discover-spotlight-copy" variants={copyMotion}>
             <h2>{item.title}</h2>
             <p className="discover-spotlight-meta">
-              {item.in_library && (
+              {item.inLibrary && (
                 <span className="discover-spotlight-owned">
                   <Icon name="check" />
                   In library

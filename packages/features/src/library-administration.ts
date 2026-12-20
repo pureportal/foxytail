@@ -1,8 +1,8 @@
 import type { Library } from "@foxytail/contracts";
-import { catalog_scan, type Api } from "@foxytail/sdk";
+import { scan_library, type Api } from "@foxytail/sdk";
 
 export function librarySections(libraries: Library[], library: Library) {
-  return [library, ...libraries.filter((entry) => entry.parent_id === library.id)];
+  return [library, ...libraries.filter((entry) => entry.parentId === library.id)];
 }
 
 export function libraryItemsLabel(sections: Library[]) {
@@ -12,5 +12,5 @@ export function libraryItemsLabel(sections: Library[]) {
 
 export async function startLibraryScan(api: Api, libraries: Library[], library: Library) {
   for (const section of librarySections(libraries, library))
-    await catalog_scan(api, { id: section.id });
+    await scan_library(api, { id: section.id });
 }

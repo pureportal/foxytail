@@ -19,22 +19,22 @@ async fn account_sessions_carry_the_household_context_and_end_with_the_kit_sessi
         let owner = fixture.actor("session-owner", true, true).await;
         let me = response_json(
             fixture
-                .browser_request(Method::GET, "/api/v1/auth/me", &owner, Value::Null)
+                .browser_request(Method::GET, "/api/v1/me", &owner, Value::Null)
                 .await,
             200,
         )
         .await;
-        assert_eq!(me["session_id"], json!(owner.browser.session_id));
-        assert_eq!(me["account_id"], json!(owner.account));
+        assert_eq!(me["sessionId"], json!(owner.browser.session_id));
+        assert_eq!(me["accountId"], json!(owner.account));
         assert_eq!(me["admin"], true);
         let again = response_json(
             fixture
-                .browser_request(Method::GET, "/api/v1/auth/me", &owner, Value::Null)
+                .browser_request(Method::GET, "/api/v1/me", &owner, Value::Null)
                 .await,
             200,
         )
         .await;
-        assert_eq!(again["session_id"], me["session_id"]);
+        assert_eq!(again["sessionId"], me["sessionId"]);
         let forged = fixture
             .client
             .post(format!("{}/api/v1/auth/api-tokens", fixture.origin))
@@ -43,7 +43,7 @@ async fn account_sessions_carry_the_household_context_and_end_with_the_kit_sessi
             .send()
             .await
             .unwrap();
-        assert_eq!(response_json(forged, 403).await["error"], "csrf_rejected");
+        assert_eq!(response_json(forged, 403).await["reason"], "csrf_rejected");
         let foreign = fixture
             .client
             .post(format!("{}/api/v1/auth/api-tokens", fixture.origin))
@@ -72,14 +72,14 @@ async fn account_sessions_carry_the_household_context_and_end_with_the_kit_sessi
                 fixture
                     .request(
                         Method::GET,
-                        "/api/v1/auth/me",
+                        "/api/v1/me",
                         created["token"].as_str(),
                         Value::Null
                     )
                     .await,
                 200
             )
-            .await["account_id"],
+            .await["accountId"],
             json!(owner.account)
         );
         let bearer = fixture
@@ -91,7 +91,7 @@ async fn account_sessions_carry_the_household_context_and_end_with_the_kit_sessi
             )
             .await;
         assert_eq!(
-            response_json(bearer, 403).await["error"],
+            response_json(bearer, 403).await["reason"],
             "account_session_required"
         );
         let stale = browser::sign_in_minutes_ago(&fixture.state, owner.account, 11).await;
@@ -105,13 +105,17 @@ async fn account_sessions_carry_the_household_context_and_end_with_the_kit_sessi
                 "/api/v1/auth/api-tokens",
                 json!({"name":"Scripts"}),
             ),
-            (Method::PUT, "/api/v1/protected/pin", json!({"pin":"2468"})),
+            (
+                Method::PUT,
+                "/api/v1/settings/protected-pin",
+                json!({"pin":"2468"}),
+            ),
         ] {
             let response = fixture
                 .browser_request(method, path, &stale_actor, body)
                 .await;
             assert_eq!(
-                response_json(response, 403).await["error"],
+                response_json(response, 403).await["reason"],
                 "step_up_required"
             );
         }
@@ -119,7 +123,7 @@ async fn account_sessions_carry_the_household_context_and_end_with_the_kit_sessi
             fixture
                 .browser_request(
                     Method::PUT,
-                    "/api/v1/protected/pin",
+                    "/api/v1/settings/protected-pin",
                     &owner,
                     json!({"pin":"2468"})
                 )
@@ -140,14 +144,14 @@ async fn account_sessions_carry_the_household_context_and_end_with_the_kit_sessi
         assert!(signed_out.status().is_success());
         assert_eq!(
             fixture
-                .browser_request(Method::GET, "/api/v1/auth/me", &owner, Value::Null)
+                .browser_request(Method::GET, "/api/v1/me", &owner, Value::Null)
                 .await
                 .status(),
             401
         );
         assert_eq!(
             fixture
-                .browser_request(Method::GET, "/api/v1/auth/me", &stale_actor, Value::Null)
+                .browser_request(Method::GET, "/api/v1/me", &stale_actor, Value::Null)
                 .await
                 .status(),
             200
@@ -169,7 +173,7 @@ async fn account_sessions_carry_the_household_context_and_end_with_the_kit_sessi
             fixture
                 .request(
                     Method::GET,
-                    "/api/v1/auth/me",
+                    "/api/v1/me",
                     created["token"].as_str(),
                     Value::Null
                 )
@@ -199,7 +203,7 @@ async fn device_listing_excludes_account_sessions_and_unusable_grants() {
         let challenge = response_json(fixture.claim(&invitation).await, 200).await;
         assert_eq!(fixture.approve(&owner, &challenge).await.status(), 200);
         let credentials = response_json(fixture.poll(&challenge).await, 200).await;
-        let paired: Uuid = credentials["session_id"].as_str().unwrap().parse().unwrap();
+        let paired: Uuid = credentials["sessionId"].as_str().unwrap().parse().unwrap();
         sqlx::query("UPDATE sessions SET access_expires_at=clock_timestamp()-interval '1 second' WHERE id=$1")
             .bind(paired).execute(&fixture.state.db).await.unwrap();
         sqlx::query("UPDATE sessions SET last_seen=clock_timestamp()-interval '1 hour' WHERE id=$1")
@@ -208,7 +212,7 @@ async fn device_listing_excludes_account_sessions_and_unusable_grants() {
         let devices = response_json(response, 200).await;
         assert_eq!(devices.as_array().unwrap().len(), 2);
         assert_eq!(devices[0]["id"], json!(owner.session));
-        assert_eq!(devices[0]["user_agent"], AGENT);
+        assert_eq!(devices[0]["userAgent"], AGENT);
         assert!(devices.as_array().unwrap().iter().any(|entry| entry["id"] == json!(paired)));
         assert!(!devices.as_array().unwrap().iter().any(|entry| entry["id"] == json!(owner.browser.session_id)));
         let updated: bool = sqlx::query_scalar("SELECT last_seen>clock_timestamp()-interval '10 seconds' FROM sessions WHERE id=$1")
@@ -219,9 +223,9 @@ async fn device_listing_excludes_account_sessions_and_unusable_grants() {
         let devices = response_json(fixture.request(Method::GET, "/api/v1/devices", Some(&owner.token), Value::Null).await, 200).await;
         assert_eq!(devices.as_array().unwrap().len(), 1);
         fixture.request(Method::DELETE, &format!("/api/v1/devices/{}", foreign.session), Some(&owner.token), Value::Null).await;
-        assert_eq!(fixture.request(Method::GET, "/api/v1/auth/me", Some(&foreign.token), Value::Null).await.status(), 200);
+        assert_eq!(fixture.request(Method::GET, "/api/v1/me", Some(&foreign.token), Value::Null).await.status(), 200);
         fixture.request(Method::DELETE, &format!("/api/v1/devices/{}", owner.browser.session_id), Some(&owner.token), Value::Null).await;
-        assert_eq!(fixture.browser_request(Method::GET, "/api/v1/auth/me", &owner, Value::Null).await.status(), 200);
+        assert_eq!(fixture.browser_request(Method::GET, "/api/v1/me", &owner, Value::Null).await.status(), 200);
     }).catch_unwind().await;
     fixture.finish(outcome).await;
 }

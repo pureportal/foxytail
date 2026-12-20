@@ -1,5 +1,5 @@
 import type { RemoteCommand, RemoteReceiver } from "@foxytail/contracts";
-import { remote_receive, remote_receivers, type Api } from "@foxytail/sdk";
+import { allPages, receive_remote_commands, list_playback_devices, type Api } from "@foxytail/sdk";
 
 const receiverRetryMillis = 5000;
 const receiverRefreshMillis = 5000;
@@ -19,7 +19,7 @@ export function receiveRemoteCommands(
     while (active) {
       let commands: RemoteCommand[];
       try {
-        ({ commands } = await remote_receive(api, { name }));
+        ({ commands } = await receive_remote_commands(api, { name }));
       } catch (error) {
         if (!active) return;
         fail(error);
@@ -46,7 +46,7 @@ export function watchRemoteReceivers(
   let timer: ReturnType<typeof setTimeout> | undefined;
   const refresh = async () => {
     try {
-      const receivers = await remote_receivers(api);
+      const receivers = await allPages((query) => list_playback_devices(api, query));
       if (active) update(receivers);
     } catch (error) {
       if (active) fail(error);

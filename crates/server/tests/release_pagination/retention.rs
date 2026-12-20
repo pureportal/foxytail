@@ -35,7 +35,7 @@ async fn count(state: &AppState, search: Uuid) -> i64 {
 }
 
 fn search_id(result: &Value) -> Uuid {
-    assert_eq!(result["state"], "ready", "{result}");
+    assert_eq!(result["status"], "completed", "{result}");
     result["result"]["search"]["id"]
         .as_str()
         .unwrap()
@@ -94,7 +94,7 @@ async fn retention_drains_bounded_batches_preserving_recent_results_and_acquisit
         let retained: Vec<Uuid> = sqlx::query_scalar("SELECT id FROM release_candidates WHERE search_id=$1 ORDER BY id")
             .bind(old_search).fetch_all(&fixture.state.db).await.unwrap();
         assert_eq!(retained, candidates);
-        let page = fixture.page(&format!("?search_id={fresh}&limit=50")).await;
+        let page = fixture.page(&format!("?searchId={fresh}&limit=50")).await;
         assert_eq!(page["items"].as_array().unwrap().len(), 50);
         assert_eq!(page["search"]["loaded"], 100);
         let mut longer = fixture.state.clone();
@@ -136,7 +136,7 @@ async fn retention_defers_active_operations_and_skips_locked_candidates_before_r
         let cancelled = fixture
             .call(
                 reqwest::Method::DELETE,
-                &format!("/provider-operations/{}", pending["id"].as_str().unwrap()),
+                &format!("/jobs/{}", pending["id"].as_str().unwrap()),
                 Value::Null,
             )
             .await;

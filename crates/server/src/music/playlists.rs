@@ -16,7 +16,6 @@ use utoipa::ToSchema;
 use uuid::Uuid;
 pub mod browse;
 pub mod rules;
-pub use browse::list;
 use rules::SmartPlaylistRules;
 
 #[derive(Clone, Copy, Debug, Deserialize, Serialize, ToSchema, PartialEq)]
@@ -29,18 +28,26 @@ pub enum PlaylistKind {
 #[derive(Deserialize, ToSchema)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum PlaylistDefinition {
-    Manual { items: Vec<Uuid> },
-    Smart { rules: SmartPlaylistRules },
+    Manual {
+        #[schema(max_items = 10000)]
+        items: Vec<Uuid>,
+    },
+    Smart {
+        rules: SmartPlaylistRules,
+    },
 }
 
 #[derive(Deserialize, ToSchema)]
+#[schema(rename_all = "camelCase")]
 #[serde(deny_unknown_fields)]
 pub struct PlaylistInput {
+    #[schema(max_length = 120)]
     name: String,
     definition: PlaylistDefinition,
 }
 
 #[derive(Deserialize, ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct PlaylistUpdate {
     revision: i64,
     #[serde(flatten)]
@@ -81,13 +88,23 @@ impl PlaylistInput {
     }
 }
 
-#[utoipa::path(post, path = "/api/v1/music/playlists", operation_id = "music_create_playlist", tag = "music", request_body = PlaylistInput, responses((status = 200, body = crate::api::models::Id), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [], "csrf" = [])))]
+#[utoipa::path(
+    post,
+    path = "/playlists",
+    operation_id = "create_playlist",
+    tag = "playlists",
+    summary = "Create a playlist",
+    description = "Creates a music playlist, optionally with tracks or smart rules.",
+    request_body = PlaylistInput,
+    responses((status = 201, description = "Created", body = crate::api::models::Id)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "library", "synonyms": ["new playlist", "mix"]})))
+)]
 pub async fn create(
     State(state): State<AppState>,
     headers: HeaderMap,
     entitlements: pureportal_billing::Entitlements,
     Json(mut input): Json<PlaylistInput>,
-) -> ApiResult<Json<crate::api::models::Id>> {
+) -> ApiResult<axum::response::Response> {
     let identity = auth::authenticate(&state, &headers).await?;
     input.validate()?;
     if input.rules().is_some() {
@@ -109,10 +126,23 @@ pub async fn create(
         save_items(&mut tx, id, items).await?;
     }
     tx.commit().await?;
-    crate::api::response(json!({"id":id}))
+    Ok(crate::api::created(
+        format!("/api/v1/playlists/{id}"),
+        crate::api::models::Id { id },
+    ))
 }
 
-#[utoipa::path(get, path = "/api/v1/music/playlists/{id}", operation_id = "music_playlist", tag = "music", params(("id" = Uuid, Path)), responses((status = 200, body = crate::api::models::Playlist), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [])))]
+#[utoipa::path(
+    get,
+    path = "/playlists/{id}",
+    operation_id = "get_playlist",
+    tag = "playlists",
+    summary = "Get a playlist",
+    description = "Returns a playlist with its tracks.",
+    params(("id" = Uuid, Path)),
+    responses((status = 200, description = "OK", body = crate::api::models::Playlist)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "library"})))
+)]
 pub async fn get(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -163,14 +193,25 @@ async fn save_items(
     Ok(())
 }
 
-#[utoipa::path(put, path = "/api/v1/music/playlists/{id}", operation_id = "music_update_playlist", tag = "music", request_body = PlaylistUpdate, params(("id" = Uuid, Path)), responses((status = 204), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [], "csrf" = [])))]
+#[utoipa::path(
+    patch,
+    path = "/playlists/{id}",
+    operation_id = "update_playlist",
+    tag = "playlists",
+    summary = "Change a playlist",
+    description = "Renames a playlist or changes its tracks or rules. Send the `revision` from `get_playlist`; a changed playlist answers with a conflict.",
+    params(("id" = Uuid, Path)),
+    request_body = PlaylistUpdate,
+    responses((status = 200, description = "OK", body = crate::api::models::Playlist)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "library", "synonyms": ["add songs", "remove songs", "rename playlist"]})))
+)]
 pub async fn update(
     State(state): State<AppState>,
     headers: HeaderMap,
     entitlements: pureportal_billing::Entitlements,
     Path(id): Path<Uuid>,
     Json(mut input): Json<PlaylistUpdate>,
-) -> ApiResult<StatusCode> {
+) -> ApiResult<Json<crate::api::models::Playlist>> {
     let identity = auth::authenticate(&state, &headers).await?;
     input.input.validate()?;
     if input.input.rules().is_some() {
@@ -203,16 +244,26 @@ pub async fn update(
         save_items(&mut tx, id, items).await?;
     }
     tx.commit().await?;
-    Ok(StatusCode::NO_CONTENT)
+    get(State(state), headers, entitlements, Path(id)).await
 }
 
 #[derive(Deserialize, utoipa::IntoParams)]
-#[into_params(parameter_in=Query)]
+#[into_params(rename_all = "camelCase", parameter_in=Query)]
 pub struct PlaylistRevision {
     revision: i64,
 }
 
-#[utoipa::path(delete, path = "/api/v1/music/playlists/{id}", operation_id = "music_delete_playlist", tag = "music", params(("id" = Uuid, Path), PlaylistRevision), responses((status = 204), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [], "csrf" = [])))]
+#[utoipa::path(
+    delete,
+    path = "/playlists/{id}",
+    operation_id = "delete_playlist",
+    tag = "playlists",
+    summary = "Delete a playlist",
+    description = "Deletes a playlist. The tracks stay in the library.",
+    params(("id" = Uuid, Path), PlaylistRevision),
+    responses((status = 204, description = "No Content")),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "library", "confirm": true})))
+)]
 pub async fn delete(
     State(state): State<AppState>,
     headers: HeaderMap,

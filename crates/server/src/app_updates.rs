@@ -21,6 +21,7 @@ use utoipa::ToSchema;
 const REPOSITORY_API: &str = "https://api.github.com/repos/pureportal/foxytail";
 
 #[derive(Clone, Serialize, Deserialize, ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct AndroidUpdate {
     pub version: String,
     pub version_code: u32,
@@ -106,7 +107,6 @@ impl ReleaseSource {
     }
 }
 
-#[utoipa::path(get, path = "/api/v1/app-updates/android/{variant}", operation_id = "androidAppUpdate", params(("variant" = String, Path)), responses((status = 200, body = Option<AndroidUpdate>), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [])))]
 pub async fn latest(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -124,7 +124,6 @@ pub async fn latest(
     ))
 }
 
-#[utoipa::path(get, path = "/api/v1/app-updates/android/{variant}/{version}/apk", operation_id = "downloadAndroidAppUpdate", params(("variant" = String, Path), ("version" = String, Path)), responses((status = 200, content_type = "application/vnd.android.package-archive", body = Vec<u8>), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [])))]
 pub async fn download(
     State(state): State<AppState>,
     headers: HeaderMap,

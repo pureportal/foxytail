@@ -11,7 +11,7 @@ use crate::{
 use anyhow::Result;
 use axum::{
     Json,
-    extract::{Path, State},
+    extract::{Path, Query, State},
     http::{HeaderMap, StatusCode},
 };
 use serde::{Deserialize, Serialize};
@@ -24,6 +24,7 @@ const BATCH: i64 = 10;
 const RETRY_HOURS: i32 = 24;
 
 #[derive(Serialize, Deserialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 #[serde(deny_unknown_fields)]
 pub struct ArtworkRefreshPolicy {
     pub interval_days: i32,
@@ -31,6 +32,7 @@ pub struct ArtworkRefreshPolicy {
 }
 
 #[derive(Serialize, Deserialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct ArtworkRefreshStatus {
     pub policy: ArtworkRefreshPolicy,
     pub refreshing: i64,
@@ -110,7 +112,16 @@ async fn schedule(connection: &mut sqlx::PgConnection) -> ApiResult<()> {
     Ok(())
 }
 
-#[utoipa::path(get, path = "/api/v1/server/artwork-refresh", operation_id = "artwork_refresh_status", tag = "metadata", responses((status = 200, body = ArtworkRefreshStatus), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [])))]
+#[utoipa::path(
+    get,
+    path = "/settings/artwork-refresh",
+    operation_id = "get_artwork_refresh",
+    tag = "artwork",
+    summary = "Get automatic artwork refresh",
+    description = "Returns how often the server refreshes artwork and the progress of a running refresh.",
+    responses((status = 200, description = "OK", body = ArtworkRefreshStatus)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "server"})))
+)]
 pub async fn inspect(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -121,7 +132,17 @@ pub async fn inspect(
     Ok(Json(status(&state).await?))
 }
 
-#[utoipa::path(put, path = "/api/v1/server/artwork-refresh", operation_id = "artwork_refresh_update", tag = "metadata", request_body = ArtworkRefreshPolicy, responses((status = 200, body = ArtworkRefreshStatus), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [], "csrf" = [])))]
+#[utoipa::path(
+    put,
+    path = "/settings/artwork-refresh",
+    operation_id = "update_artwork_refresh",
+    tag = "artwork",
+    summary = "Change automatic artwork refresh",
+    description = "Sets how often the server refreshes artwork. Administrators with approved settings access only.",
+    request_body = ArtworkRefreshPolicy,
+    responses((status = 200, description = "OK", body = ArtworkRefreshStatus)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "server"})))
+)]
 pub async fn update(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -154,7 +175,16 @@ pub async fn update(
     Ok(Json(status(&state).await?))
 }
 
-#[utoipa::path(post, path = "/api/v1/server/artwork-refresh", operation_id = "artwork_refresh_all", tag = "metadata", responses((status = 200, body = ArtworkRefreshStatus), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [], "csrf" = [])))]
+#[utoipa::path(
+    post,
+    path = "/artworks/refresh-all",
+    operation_id = "refresh_all_artwork",
+    tag = "artwork",
+    summary = "Refresh all artwork",
+    description = "Downloads every title's posters and backdrops again. Administrators only.",
+    responses((status = 200, description = "OK", body = ArtworkRefreshStatus)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "server", "openWorld": true})))
+)]
 pub async fn refresh_all(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -176,12 +206,24 @@ pub async fn refresh_all(
     Ok(Json(status(&state).await?))
 }
 
-#[utoipa::path(post, path = "/api/v1/artwork/{kind}/{id}/refresh", operation_id = "artwork_refresh_one", tag = "metadata", params(("kind" = ArtworkKind, Path), ("id" = Uuid, Path)), responses((status = 204), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [], "csrf" = [])))]
+#[utoipa::path(
+    post,
+    path = "/artworks/{id}/refresh",
+    operation_id = "refresh_artwork",
+    tag = "artwork",
+    summary = "Refresh a title's artwork",
+    description = "Downloads a title's posters and backdrops again from its providers.",
+    params(("id" = Uuid, Path, description = "ID of the movie, series, season, album or artist"), crate::artwork::models::ArtworkTarget),
+    responses((status = 200, description = "OK", body = crate::artwork::models::ArtworkSelection)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "library", "openWorld": true})))
+)]
 pub async fn refresh_one(
     State(state): State<AppState>,
     headers: HeaderMap,
-    Path((kind, id)): Path<(ArtworkKind, Uuid)>,
-) -> ApiResult<StatusCode> {
+    Path(id): Path<Uuid>,
+    Query(artwork): Query<super::models::ArtworkTarget>,
+) -> ApiResult<Json<super::models::ArtworkSelection>> {
+    let kind = artwork.kind;
     let identity = auth::authenticate(&state, &headers).await?;
     identity.require_admin()?;
     let target = Target { kind, id };
@@ -202,5 +244,6 @@ pub async fn refresh_one(
         format!("artwork:{}:{}", kind.value(), id),
     )
     .await?;
-    Ok(StatusCode::NO_CONTENT)
+    drop(connection);
+    super::selection::inspect(State(state), headers, Path(id), Query(artwork)).await
 }

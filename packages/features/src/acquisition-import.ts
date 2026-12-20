@@ -1,5 +1,5 @@
 import type { EpisodeCoordinates, ImportReview } from "@foxytail/contracts";
-import { acquisition_import_review, downloads_action, type Api } from "@foxytail/sdk";
+import { get_import_review, control_download, type Api } from "@foxytail/sdk";
 
 export type ImportFileDraft = {
   index: number;
@@ -48,29 +48,29 @@ export class AcquisitionImport {
     const generation = ++this.generation;
     this.publish({ review: null, files: [], confirmed: false, busy: true });
     try {
-      const review = await acquisition_import_review(this.api, {
-        download_id: this.download,
+      const review = await get_import_review(this.api, {
+        downloadId: this.download,
       });
       if (generation !== this.generation) return null;
       this.publish({
         review,
         files: review.files.map((file) => {
-          const numbering = file.numbering_hint ?? file.claims;
+          const numbering = file.numberingHint ?? file.claims;
           return {
-            index: file.file_index,
+            index: file.fileIndex,
             selected: true,
             season: String(
               numbering.season ?? ("season" in review.scope ? review.scope.season : ""),
             ),
-            episodes: (review.episode_numbering === "absolute"
-              ? numbering.absolute_episodes
+            episodes: (review.episodeNumbering === "absolute"
+              ? numbering.absoluteEpisodes
               : numbering.episodes
             ).join(","),
             members:
-              review.episode_numbering === "season" &&
-              file.episode_members &&
-              new Set(file.episode_members.map((member) => member.season)).size > 1
-                ? file.episode_members.map((member) => ({ ...member, selected: true }))
+              review.episodeNumbering === "season" &&
+              file.episodeMembers &&
+              new Set(file.episodeMembers.map((member) => member.season)).size > 1
+                ? file.episodeMembers.map((member) => ({ ...member, selected: true }))
                 : null,
           };
         }),
@@ -99,11 +99,11 @@ export class AcquisitionImport {
   }
 
   async reinspect() {
-    if (this.snapshot.busy || !this.snapshot.review?.can_reinspect) return false;
+    if (this.snapshot.busy || !this.snapshot.review?.canReinspect) return false;
     const generation = this.generation;
     this.publish({ busy: true });
     try {
-      await downloads_action(this.api, { action: "reinspect", download_id: this.download });
+      await control_download(this.api, { action: "reinspect", downloadId: this.download });
       if (generation !== this.generation) return false;
       this.publish({ review: null, files: [], confirmed: false });
       return true;
@@ -123,7 +123,7 @@ export class AcquisitionImport {
     if (!selected.length) throw new Error("Select at least one file to import.");
     const coverage = new Set<string>();
     const choices = selected.map((file) => {
-      if (!review.episode_numbering) return { file_index: file.index, season: null, episodes: [] };
+      if (!review.episodeNumbering) return { fileIndex: file.index, season: null, episodes: [] };
       if (file.members) {
         const members = file.members
           .filter((member) => member.selected)
@@ -134,9 +134,9 @@ export class AcquisitionImport {
           if (coverage.has(key)) throw new Error("Select each episode only once.");
           coverage.add(key);
         }
-        return { file_index: file.index, season: null, episodes: [], members };
+        return { fileIndex: file.index, season: null, episodes: [], members };
       }
-      const season = review.episode_numbering === "season" ? Number(file.season) : null;
+      const season = review.episodeNumbering === "season" ? Number(file.season) : null;
       if (season != null && (!/^\d{1,4}$/.test(file.season) || season > 1000))
         throw new Error("Enter a season from 0 to 1,000.");
       if (!/^[1-9][0-9]{0,4}(\s*,\s*[1-9][0-9]{0,4})*$/.test(file.episodes.trim()))
@@ -148,17 +148,17 @@ export class AcquisitionImport {
         if (coverage.has(key)) throw new Error("Select each episode only once.");
         coverage.add(key);
       }
-      return { file_index: file.index, season, episodes };
+      return { fileIndex: file.index, season, episodes };
     });
     const generation = this.generation;
     this.publish({ busy: true });
     try {
-      await downloads_action(this.api, {
+      await control_download(this.api, {
         action: "import",
-        download_id: this.download,
+        downloadId: this.download,
         confirmation: {
-          manifest_hash: review.manifest_hash,
-          identity_confirmed: true,
+          manifestHash: review.manifestHash,
+          identityConfirmed: true,
           files: choices,
         },
       });

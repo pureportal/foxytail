@@ -2,7 +2,7 @@ import type { Lyrics, PlaybackSession } from "@foxytail/contracts";
 import { playback_lyrics, type Api } from "@foxytail/sdk";
 import { message } from "./api-errors.ts";
 
-export type LyricsSession = Pick<PlaybackSession, "session_id" | "file_id" | "source_fingerprint">;
+export type LyricsSession = Pick<PlaybackSession, "sessionId" | "fileId" | "sourceFingerprint">;
 type State = {
   visible: boolean;
   loading: boolean;
@@ -20,8 +20,8 @@ const empty = (): State => ({
 
 function validate(lyrics: Lyrics, source: LyricsSession) {
   if (
-    lyrics.file_id !== source.file_id ||
-    lyrics.source_fingerprint !== source.source_fingerprint ||
+    lyrics.file_id !== source.fileId ||
+    lyrics.source_fingerprint !== source.sourceFingerprint ||
     !/^[a-f0-9]{64}$/.test(lyrics.fingerprint) ||
     typeof lyrics.timed !== "boolean" ||
     !Array.isArray(lyrics.lines) ||
@@ -94,9 +94,9 @@ export class LyricsView {
       return;
     }
     if (
-      this.source?.session_id === source?.session_id &&
-      this.source?.file_id === source?.file_id &&
-      this.source?.source_fingerprint === source?.source_fingerprint
+      this.source?.sessionId === source?.sessionId &&
+      this.source?.fileId === source?.fileId &&
+      this.source?.sourceFingerprint === source?.sourceFingerprint
     )
       return;
     const visible = this.state.visible && source !== null;
@@ -120,7 +120,7 @@ export class LyricsView {
     const generation = ++this.generation;
     this.publish({ visible: true, loading: true, loaded: false, lyrics: null, error: null });
     try {
-      const lyrics = await playback_lyrics(this.api, { id: source.session_id });
+      const lyrics = await playback_lyrics(this.api, { id: source.sessionId });
       if (generation !== this.generation) return;
       if (lyrics) validate(lyrics, source);
       this.publish({ lyrics, loaded: true });

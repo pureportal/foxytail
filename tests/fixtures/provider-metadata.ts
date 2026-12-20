@@ -30,7 +30,7 @@ export async function providerMetadataWorkflow(page: Page) {
     await page.getByLabel("Password", { exact: true }).fill(process.env.E2E_ADMIN_PASSWORD!);
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
-    const identity = await (await page.request.get("/api/v1/auth/me")).json();
+    const identity = await (await page.request.get("/api/v1/me")).json();
     const headers = { "X-CSRF-Token": identity.csrf };
     await mkdir(folder, { recursive: true });
     await copyFile(
@@ -44,7 +44,7 @@ export async function providerMetadataWorkflow(page: Page) {
     expect(created.status()).toBe(200);
     ownedLibrary = (await created.json()).id;
     const items = async () =>
-      (await (await page.request.get(`/api/v1/items?library_id=${ownedLibrary}`)).json()).items;
+      (await (await page.request.get(`/api/v1/items?libraryId=${ownedLibrary}`)).json()).items;
     await expect.poll(async () => (await items()).length, { timeout: 30000 }).toBe(1);
     const item = (await items())[0].id;
     const library = ownedLibrary!;

@@ -78,7 +78,7 @@ export function ReleaseCandidateRow({
   const pack = packLabel(assessment.traits);
   const upgrade = assessment.upgrade;
   const breakdown = assessment.breakdown ?? [];
-  const comparable = upgrade && (upgrade.changes.length > 0 || upgrade.bitrate_percent != null);
+  const comparable = upgrade && (upgrade.changes.length > 0 || upgrade.bitratePercent != null);
   const facts = [
     pack &&
       `${pack}${assessment.coverage ? ` · ${assessment.coverage.missing} of ${assessment.coverage.episodes} missing` : ""}`,
@@ -104,7 +104,7 @@ export function ReleaseCandidateRow({
         <Text style={[styles.text, { flexShrink: 1 }]}>{release.title}</Text>
       </View>
       <Text style={styles.muted}>{facts.join(" · ")}</Text>
-      {problems.length > 0 && (!assessment.eligible || assessment.review_required) && (
+      {problems.length > 0 && (!assessment.eligible || assessment.reviewRequired) && (
         <Text style={[styles.text, !assessment.eligible && { color: palette.danger }]}>
           {problems.map(releaseReasonText).join(" · ")}
         </Text>
@@ -150,8 +150,8 @@ export function ReleaseCandidateRow({
               label: scoreLabel(line.code),
               value: signedPoints(line.points),
             })),
-            ...(upgrade.bitrate_percent != null
-              ? [{ key: "bitrate", label: "Bitrate", value: `${upgrade.bitrate_percent}%` }]
+            ...(upgrade.bitratePercent != null
+              ? [{ key: "bitrate", label: "Bitrate", value: `${upgrade.bitratePercent}%` }]
               : []),
           ]}
         />

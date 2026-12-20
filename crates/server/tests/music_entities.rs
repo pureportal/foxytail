@@ -25,7 +25,7 @@ async fn entity_overrides_survive_scans_and_undo_follows_current_source_without_
         let catalog = catalog(&fixture, &actor).await;
         let artist = edit(&fixture, &actor, "artist", catalog.artist, 0, json!({"name":"  Canonical artist  "})).await;
         assert_eq!(artist["fields"]["name"], "Canonical artist");
-        let release = edit(&fixture, &actor, "release", catalog.release, 0, json!({"title":"Album correction","edition":null,"catalog_number":"CAT-42","label":"Edited label","year":1999})).await;
+        let release = edit(&fixture, &actor, "release", catalog.release, 0, json!({"title":"Album correction","edition":null,"catalogNumber":"CAT-42","label":"Edited label","year":1999})).await;
         assert_eq!(release["revision"], 1);
         assert!(release["fields"]["edition"].is_null());
         media_server::jobs::scan_library(&fixture.state, catalog.library).await.unwrap();
@@ -40,23 +40,23 @@ async fn entity_overrides_survive_scans_and_undo_follows_current_source_without_
         let current = inspect(&fixture, &actor, "release", catalog.release).await;
         assert_eq!(current["revision"], 2);
         assert_eq!(current["fields"]["title"], "Album correction");
-        assert_eq!(current["source_fields"]["title"], "New tag album");
+        assert_eq!(current["sourceFields"]["title"], "New tag album");
         let current_artist = inspect(&fixture, &actor, "artist", catalog.artist).await;
-        assert_eq!(current_artist["source_fields"]["name"], "New source artist");
+        assert_eq!(current_artist["sourceFields"]["name"], "New source artist");
         assert_eq!(current_artist["fields"]["name"], "Canonical artist");
         let reset = edit(&fixture, &actor, "release", catalog.release, 2, json!({"title":"Album correction"})).await;
         assert_eq!(reset["fields"]["label"], "New tag label");
         assert_eq!(reset["fields"]["edition"], "Updated edition");
-        let history = response_json(fixture.request(Method::GET, &format!("/api/v1/music/metadata/release/{}/history", catalog.release), Some(&actor.token), Value::Null).await, 200).await;
+        let history = response_json(fixture.request(Method::GET, &format!("/api/v1/music-entities/{}/metadata-history?kind=release", catalog.release), Some(&actor.token), Value::Null).await, 200).await;
         assert_eq!(history["items"].as_array().unwrap().len(), 2);
         let first = history["items"][1]["id"].as_i64().unwrap();
-        let restored = response_json(fixture.request(Method::POST, &format!("/api/v1/music/metadata/release/{}/history/{first}/restore", catalog.release), Some(&actor.token), json!({"revision":3})).await, 200).await;
+        let restored = response_json(fixture.request(Method::POST, &format!("/api/v1/music-entities/{}/restore-metadata?kind=release", catalog.release), Some(&actor.token), json!({"historyId":first,"revision":3})).await, 200).await;
         assert_eq!(restored["overrides"], json!({}));
         assert_eq!(restored["fields"]["title"], "New tag album");
         assert_eq!(restored["fields"]["label"], "New tag label");
         let reset_artist = edit(&fixture, &actor, "artist", catalog.artist, 2, json!({})).await;
         assert_eq!(reset_artist["fields"]["name"], "New source artist");
-        let album = response_json(fixture.request(Method::GET, &format!("/api/v1/music/releases/{}", catalog.release), Some(&actor.token), Value::Null).await, 200).await;
+        let album = response_json(fixture.request(Method::GET, &format!("/api/v1/albums/{}", catalog.release), Some(&actor.token), Value::Null).await, 200).await;
         assert_eq!(album["release"]["title"], "New tag album");
         assert_eq!(media_server::jobs::fingerprint(&catalog.file).await.unwrap(), catalog.fingerprint);
     }).catch_unwind().await;
@@ -70,7 +70,10 @@ async fn edits_validate_fields_reject_stale_revisions_and_paginate_entity_scoped
     let outcome = std::panic::AssertUnwindSafe(async {
         let actor = fixture.actor("editor", true, true).await;
         let catalog = catalog(&fixture, &actor).await;
-        let route = format!("/api/v1/music/metadata/release/{}", catalog.release);
+        let route = format!(
+            "/api/v1/music-entities/{}/metadata?kind=release",
+            catalog.release
+        );
         for overrides in [
             json!({"title":null}),
             json!({"title":" "}),
@@ -80,7 +83,7 @@ async fn edits_validate_fields_reject_stale_revisions_and_paginate_entity_scoped
             json!({"year":10000}),
             json!({"year":2026.5}),
             json!({"year":"2026"}),
-            json!({"group_id":Uuid::new_v4()}),
+            json!({"groupId":Uuid::new_v4()}),
             json!([]),
         ] {
             assert_eq!(
@@ -135,7 +138,7 @@ async fn edits_validate_fields_reject_stale_revisions_and_paginate_entity_scoped
         )
         .await;
         assert_eq!(page["items"].as_array().unwrap().len(), 50);
-        let cursor = page["next_cursor"].as_i64().unwrap();
+        let cursor = page["nextCursor"].as_i64().unwrap();
         let older = response_json(
             fixture
                 .request(
@@ -149,18 +152,18 @@ async fn edits_validate_fields_reject_stale_revisions_and_paginate_entity_scoped
         )
         .await;
         assert_eq!(older["items"].as_array().unwrap().len(), 5);
-        assert!(older["next_cursor"].is_null());
+        assert!(older["nextCursor"].is_null());
         let history = page["items"][0]["id"].as_i64().unwrap();
         assert_eq!(
             fixture
                 .request(
                     Method::POST,
                     &format!(
-                        "/api/v1/music/metadata/artist/{}/history/{history}/restore",
+                        "/api/v1/music-entities/{}/restore-metadata?kind=artist",
                         catalog.artist
                     ),
                     Some(&actor.token),
-                    json!({"revision":0})
+                    json!({"historyId":history,"revision":0})
                 )
                 .await
                 .status(),
@@ -209,7 +212,10 @@ async fn edits_validate_fields_reject_stale_revisions_and_paginate_entity_scoped
             fixture
                 .request(
                     Method::GET,
-                    &format!("/api/v1/music/metadata/release/{}", Uuid::new_v4()),
+                    &format!(
+                        "/api/v1/music-entities/{}/metadata?kind=release",
+                        Uuid::new_v4()
+                    ),
                     Some(&actor.token),
                     Value::Null
                 )
@@ -242,7 +248,7 @@ async fn delayed_edits_recheck_current_administration_session_and_library_before
     let outcome = std::panic::AssertUnwindSafe(async {
         let owner = fixture.actor("owner", true, true).await;
         let catalog = catalog(&fixture, &owner).await;
-        let route = format!("/api/v1/music/metadata/artist/{}", catalog.artist);
+        let route = format!("/api/v1/music-entities/{}/metadata?kind=artist", catalog.artist);
         for (index, change) in ["administration", "revoked", "expired", "protected", "unavailable"].into_iter().enumerate() {
             let actor = fixture.actor(&format!("editor{index}"), true, true).await;
             let mut hold = fixture.state.db.begin().await.unwrap();

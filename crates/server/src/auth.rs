@@ -5,17 +5,20 @@ use crate::{
 };
 use axum::{
     Json,
-    extract::{Request, State},
+    extract::{Query, Request, State},
     http::{HeaderMap, StatusCode, header},
     middleware::Next,
     response::{IntoResponse, Response},
 };
 use chrono::{DateTime, Utc};
+use pureportal_api::cursor::Page;
 use pureportal_auth::{ClientInfo, password};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use sqlx::FromRow;
 use uuid::Uuid;
+
+const ACCOUNT_ROWS: &str = "SELECT jsonb_build_object('id',a.id,'email',u.email,'name',p.name,'sign_in',EXISTS(SELECT 1 FROM auth_passwords m WHERE m.user_id=a.id) OR EXISTS(SELECT 1 FROM auth_passkeys m WHERE m.user_id=a.id) OR EXISTS(SELECT 1 FROM auth_identities m WHERE m.user_id=a.id),'admin',a.admin,'adult',a.adult,'child',a.child,'pin',a.pin_hash IS NOT NULL,'birth_year',a.birth_year,'rating_offset',a.rating_offset,'allowed_age',CASE WHEN a.child THEN allowed_rating(a.birth_year,a.rating_offset) END,'avatar',avatar_data_url(p.avatar)) FROM accounts a JOIN users u ON u.id=a.id JOIN profiles p ON p.account_id=a.id WHERE ($1::uuid IS NULL OR a.id=$1) ORDER BY lower(p.name),a.id";
 
 pub mod access;
 pub mod accounts;
@@ -43,6 +46,7 @@ pub enum DeviceSettingsAccess {
 }
 
 #[derive(Clone, FromRow, Serialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct Identity {
     pub session_id: Uuid,
     pub account_id: Uuid,
@@ -143,6 +147,17 @@ fn account_cookie(headers: &HeaderMap) -> bool {
 
 pub async fn authenticate(state: &AppState, headers: &HeaderMap) -> ApiResult<Identity> {
     authenticate_session(state, headers, false).await
+}
+
+impl axum::extract::FromRequestParts<AppState> for Identity {
+    type Rejection = ApiError;
+
+    async fn from_request_parts(
+        parts: &mut axum::http::request::Parts,
+        state: &AppState,
+    ) -> ApiResult<Self> {
+        authenticate(state, &parts.headers).await
+    }
 }
 
 async fn authenticate_session(
@@ -327,12 +342,31 @@ pub(crate) async fn insert_session(
     Ok((token, session))
 }
 
-#[utoipa::path(get, path = "/api/v1/auth/me", operation_id = "auth_me", tag = "auth", responses((status = 200, body = crate::auth::Identity), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [])))]
+#[utoipa::path(
+    get,
+    path = "/me",
+    operation_id = "get_me",
+    tag = "me",
+    summary = "Get the caller",
+    description = "Returns the signed-in account and profile with its permissions, such as administrator, adult and protected-content access.",
+    responses((status = 200, description = "OK", body = crate::auth::Identity)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "household", "synonyms": ["who am i", "my profile", "account"]})))
+)]
 pub async fn me(State(state): State<AppState>, headers: HeaderMap) -> ApiResult<Json<Identity>> {
     Ok(Json(authenticate(&state, &headers).await?))
 }
 
-#[utoipa::path(post, path = "/api/v1/accounts", operation_id = "auth_create_account", tag = "auth", request_body = AccountInput, responses((status = 200, body = crate::api::models::Id), (status = "default", body = crate::api::models::Error)), security(("cookie" = [], "csrf" = [])))]
+#[utoipa::path(
+    post,
+    path = "/accounts",
+    operation_id = "create_account",
+    tag = "accounts",
+    summary = "Create an account",
+    description = "Adds an account to the household.",
+    request_body = AccountInput,
+    responses((status = 200, description = "OK", body = crate::api::models::Id)),
+    extensions(("x-pureportal" = json!({"mcp": "excluded", "area": "household", "reason": "Accounts are created by a person in the app"})))
+)]
 pub async fn create_account(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -343,14 +377,36 @@ pub async fn create_account(
     crate::api::response(json!({"id":id}))
 }
 
-#[utoipa::path(get, path = "/api/v1/accounts", operation_id = "auth_accounts", tag = "auth", responses((status = 200, body = Vec<crate::api::models::Account>), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [])))]
+#[utoipa::path(
+    get,
+    path = "/accounts",
+    operation_id = "list_accounts",
+    tag = "accounts",
+    summary = "List household accounts",
+    description = "Lists the household's accounts with their roles and profiles. Administrators only.",
+    params(crate::api::Pagination),
+    responses((status = 200, description = "OK", body = Page<crate::api::models::Account>)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "household", "synonyms": ["users", "people", "family"]})))
+)]
 pub async fn accounts(
     State(state): State<AppState>,
     headers: HeaderMap,
-) -> ApiResult<Json<Vec<crate::api::models::Account>>> {
+    Query(page): Query<crate::api::Pagination>,
+) -> ApiResult<Json<Page<crate::api::models::Account>>> {
     authenticate(&state, &headers).await?.require_admin()?;
-    let accounts:Vec<Value>=sqlx::query_scalar("SELECT jsonb_build_object('id',a.id,'email',u.email,'name',p.name,'sign_in',EXISTS(SELECT 1 FROM auth_passwords m WHERE m.user_id=a.id) OR EXISTS(SELECT 1 FROM auth_passkeys m WHERE m.user_id=a.id) OR EXISTS(SELECT 1 FROM auth_identities m WHERE m.user_id=a.id),'admin',a.admin,'adult',a.adult,'child',a.child,'pin',a.pin_hash IS NOT NULL,'birth_year',a.birth_year,'rating_offset',a.rating_offset,'allowed_age',CASE WHEN a.child THEN allowed_rating(a.birth_year,a.rating_offset) END,'avatar',avatar_data_url(p.avatar)) FROM accounts a JOIN users u ON u.id=a.id JOIN profiles p ON p.account_id=a.id ORDER BY lower(p.name),a.id").fetch_all(&state.db).await?;
-    crate::api::response(json!(accounts))
+    let items = account_list(&state.db, None).await?;
+    Ok(Json(page.apply(items, |account| account.id)?))
+}
+
+pub(crate) async fn account_list(
+    db: &sqlx::PgPool,
+    only: Option<Uuid>,
+) -> ApiResult<Vec<crate::api::models::Account>> {
+    let accounts: Vec<Value> = sqlx::query_scalar(ACCOUNT_ROWS)
+        .bind(only)
+        .fetch_all(db)
+        .await?;
+    crate::api::response(json!(accounts)).map(|Json(accounts)| accounts)
 }
 
 pub(crate) fn valid_pin(pin: &str) -> bool {
@@ -373,17 +429,40 @@ pub(crate) async fn pin_matches(pin: &str, hash: Option<&str>) -> bool {
 }
 
 #[derive(Deserialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 #[serde(deny_unknown_fields)]
 pub struct PinInput {
+    #[schema(max_length = 12)]
     pin: String,
 }
 
-#[utoipa::path(put, path = "/api/v1/protected/pin", operation_id = "auth_set_pin", tag = "auth", request_body = PinInput, responses((status = 204), (status = "default", body = crate::api::models::Error)), security(("cookie" = [], "csrf" = [])))]
+#[derive(Serialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
+pub struct PinState {
+    pub pin_set: bool,
+}
+
+#[derive(Serialize, utoipa::ToSchema)]
+pub struct Lock {
+    pub locked: bool,
+}
+
+#[utoipa::path(
+    put,
+    path = "/settings/protected-pin",
+    operation_id = "set_protected_pin",
+    tag = "protected-content",
+    summary = "Set the protected-content PIN",
+    description = "Sets the caller's PIN for protected content.",
+    request_body = PinInput,
+    responses((status = 200, description = "OK", body = crate::auth::PinState)),
+    extensions(("x-pureportal" = json!({"mcp": "excluded", "area": "household", "reason": "PINs are managed by a person in the app"})))
+)]
 pub async fn set_pin(
     State(state): State<AppState>,
     headers: HeaderMap,
     Json(input): Json<PinInput>,
-) -> ApiResult<StatusCode> {
+) -> ApiResult<Json<PinState>> {
     let identity = authenticate(&state, &headers).await?;
     identity.require_personal()?;
     identity.require_step_up()?;
@@ -409,10 +488,20 @@ pub async fn set_pin(
     sqlx::query("UPDATE playback_sessions ps SET cancelled=true FROM sessions s WHERE s.id=ps.session_id AND s.account_id=$1 AND ps.file_id IN (SELECT f.id FROM media_files f JOIN items i ON i.id=f.item_id JOIN libraries l ON l.id=i.library_id WHERE l.protected)")
         .bind(identity.account_id).execute(&mut *tx).await?;
     tx.commit().await?;
-    Ok(StatusCode::NO_CONTENT)
+    Ok(Json(PinState { pin_set: true }))
 }
 
-#[utoipa::path(post, path = "/api/v1/protected/unlock", operation_id = "auth_unlock", tag = "auth", request_body = PinInput, responses((status = 200, body = crate::api::models::Expiry), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [], "csrf" = [])))]
+#[utoipa::path(
+    post,
+    path = "/protected-libraries/unlock",
+    operation_id = "unlock_protected_content",
+    tag = "protected-content",
+    summary = "Unlock protected content",
+    description = "Shows protected content on this device for a while after checking the PIN.",
+    request_body = PinInput,
+    responses((status = 200, description = "OK", body = crate::api::models::Expiry)),
+    extensions(("x-pureportal" = json!({"mcp": "excluded", "area": "household", "reason": "Unlocking takes the person's PIN"})))
+)]
 pub async fn unlock(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -437,8 +526,17 @@ pub async fn unlock(
     crate::api::response(json!({"expires_at":expiry}))
 }
 
-#[utoipa::path(post, path = "/api/v1/protected/lock", operation_id = "auth_lock", tag = "auth", responses((status = 204), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [], "csrf" = [])))]
-pub async fn lock(State(state): State<AppState>, headers: HeaderMap) -> ApiResult<StatusCode> {
+#[utoipa::path(
+    post,
+    path = "/protected-libraries/lock",
+    operation_id = "lock_protected_content",
+    tag = "protected-content",
+    summary = "Lock protected content",
+    description = "Hides protected content on this device again.",
+    responses((status = 200, description = "OK", body = crate::auth::Lock)),
+    extensions(("x-pureportal" = json!({"mcp": "excluded", "area": "household", "reason": "Changes the caller's own device session"})))
+)]
+pub async fn lock(State(state): State<AppState>, headers: HeaderMap) -> ApiResult<Json<Lock>> {
     let identity = authenticate(&state, &headers).await?;
     let mut tx = state.db.begin().await?;
     sqlx::query("UPDATE sessions SET unlocked_until=NULL WHERE id=$1")
@@ -447,5 +545,5 @@ pub async fn lock(State(state): State<AppState>, headers: HeaderMap) -> ApiResul
         .await?;
     sqlx::query("UPDATE playback_sessions SET cancelled=true WHERE session_id=$1 AND file_id IN (SELECT f.id FROM media_files f JOIN items i ON i.id=f.item_id JOIN libraries l ON l.id=i.library_id WHERE l.protected)").bind(identity.session_id).execute(&mut *tx).await?;
     tx.commit().await?;
-    Ok(StatusCode::NO_CONTENT)
+    Ok(Json(Lock { locked: true }))
 }

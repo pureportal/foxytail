@@ -18,7 +18,7 @@ export function Activation({
       <section className="connection-card">
         <h1>Pair device</h1>
         <p className="server-address">{api.origin || window.location.origin}</p>
-        <p className="activation-account">{identity.profile_name}</p>
+        <p className="activation-account">{identity.profileName}</p>
         <DeviceApproval api={api} identity={identity} run={run} initialCode={initialCode} />
       </section>
     </main>

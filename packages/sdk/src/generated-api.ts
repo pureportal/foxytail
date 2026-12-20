@@ -1,279 +1,586 @@
 import type { operations } from "@foxytail/contracts";
 import type { Api, RequestOptions } from "./index.ts";
 
-export function acquisition_import_review(
+export function add_favorite(
   api: Api,
-  parameters: operations["acquisition_import_review"]["parameters"]["path"],
+  parameters: operations["add_favorite"]["parameters"]["path"],
   options?: RequestOptions,
-): Promise<
-  operations["acquisition_import_review"]["responses"][200]["content"]["application/json"]
-> {
-  const route = "/api/v1/downloads/{download_id}/import-review".replace(
-    "{download_id}",
-    encodeURIComponent(String(parameters["download_id"])),
+): Promise<operations["add_favorite"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/items/{id}/favorite".replace(
+    "{id}",
+    encodeURIComponent(String(parameters["id"])),
   );
-  return api.request<
-    operations["acquisition_import_review"]["responses"][200]["content"]["application/json"]
-  >(route, "GET", undefined, options);
-}
-
-export function activity_history(
-  api: Api,
-  query?: operations["activity_history"]["parameters"]["query"],
-  options?: RequestOptions,
-): Promise<operations["activity_history"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/activity/history";
-  const search = new URLSearchParams();
-  for (const [name, value] of Object.entries(query ?? {})) {
-    if (value !== undefined && value !== null) search.set(name, String(value));
-  }
-  return api.request<
-    operations["activity_history"]["responses"][200]["content"]["application/json"]
-  >(search.size ? `${route}?${search}` : route, "GET", undefined, options);
-}
-
-export function activity_streams(
-  api: Api,
-  options?: RequestOptions,
-): Promise<operations["activity_streams"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/activity/streams";
-  return api.request<
-    operations["activity_streams"]["responses"][200]["content"]["application/json"]
-  >(route, "GET", undefined, options);
-}
-
-export function ai_autopilot(
-  api: Api,
-  body: NonNullable<operations["ai_autopilot"]["requestBody"]>["content"]["application/json"],
-  options?: RequestOptions,
-): Promise<void> {
-  const route = "/api/v1/ai/autopilot";
-  return api.request<void>(route, "PUT", body, options);
-}
-
-export function ai_history(
-  api: Api,
-  query?: operations["ai_history"]["parameters"]["query"],
-  options?: RequestOptions,
-): Promise<operations["ai_history"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/ai/history";
-  const search = new URLSearchParams();
-  for (const [name, value] of Object.entries(query ?? {})) {
-    if (value !== undefined && value !== null) search.set(name, String(value));
-  }
-  return api.request<operations["ai_history"]["responses"][200]["content"]["application/json"]>(
-    search.size ? `${route}?${search}` : route,
-    "GET",
-    undefined,
-    options,
-  );
-}
-
-export function ai_overview(
-  api: Api,
-  options?: RequestOptions,
-): Promise<operations["ai_overview"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/ai";
-  return api.request<operations["ai_overview"]["responses"][200]["content"]["application/json"]>(
+  return api.request<operations["add_favorite"]["responses"][200]["content"]["application/json"]>(
     route,
-    "GET",
+    "PUT",
     undefined,
     options,
   );
 }
 
-export function androidAppUpdate(
+export function add_library_folder(
   api: Api,
-  parameters: operations["androidAppUpdate"]["parameters"]["path"],
+  parameters: operations["add_library_folder"]["parameters"]["path"],
+  body: NonNullable<operations["add_library_folder"]["requestBody"]>["content"]["application/json"],
   options?: RequestOptions,
-): Promise<operations["androidAppUpdate"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/app-updates/android/{variant}".replace(
-    "{variant}",
-    encodeURIComponent(String(parameters["variant"])),
+): Promise<operations["add_library_folder"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/libraries/{id}/folders".replace(
+    "{id}",
+    encodeURIComponent(String(parameters["id"])),
   );
   return api.request<
-    operations["androidAppUpdate"]["responses"][200]["content"]["application/json"]
-  >(route, "GET", undefined, options);
+    operations["add_library_folder"]["responses"][200]["content"]["application/json"]
+  >(route, "POST", body, options);
 }
 
-export function artwork_candidates(
+export function approve_device_pairing(
   api: Api,
-  parameters: operations["artwork_candidates"]["parameters"]["path"],
-  query: operations["artwork_candidates"]["parameters"]["query"],
-  options?: RequestOptions,
-): Promise<operations["artwork_candidates"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/artwork/{kind}/{id}/images"
-    .replace("{kind}", encodeURIComponent(String(parameters["kind"])))
-    .replace("{id}", encodeURIComponent(String(parameters["id"])));
-  const search = new URLSearchParams();
-  for (const [name, value] of Object.entries(query ?? {})) {
-    if (value !== undefined && value !== null) search.set(name, String(value));
-  }
-  return api.request<
-    operations["artwork_candidates"]["responses"][200]["content"]["application/json"]
-  >(search.size ? `${route}?${search}` : route, "GET", undefined, options);
-}
-
-export function artwork_choose_image(
-  api: Api,
-  parameters: operations["artwork_choose_image"]["parameters"]["path"],
   body: NonNullable<
-    operations["artwork_choose_image"]["requestBody"]
+    operations["approve_device_pairing"]["requestBody"]
   >["content"]["application/json"],
   options?: RequestOptions,
-): Promise<operations["artwork_choose_image"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/artwork/{kind}/{id}/images/{variant}"
-    .replace("{kind}", encodeURIComponent(String(parameters["kind"])))
-    .replace("{id}", encodeURIComponent(String(parameters["id"])))
-    .replace("{variant}", encodeURIComponent(String(parameters["variant"])));
+): Promise<operations["approve_device_pairing"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/device-pairings/approve";
   return api.request<
-    operations["artwork_choose_image"]["responses"][200]["content"]["application/json"]
-  >(route, "PUT", body, options);
+    operations["approve_device_pairing"]["responses"][200]["content"]["application/json"]
+  >(route, "POST", body, options);
 }
 
-export function artwork_refresh_all(
+export function approve_request(
   api: Api,
+  parameters: operations["approve_request"]["parameters"]["path"],
   options?: RequestOptions,
-): Promise<operations["artwork_refresh_all"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/server/artwork-refresh";
+): Promise<operations["approve_request"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/requests/{id}/approve".replace(
+    "{id}",
+    encodeURIComponent(String(parameters["id"])),
+  );
   return api.request<
-    operations["artwork_refresh_all"]["responses"][200]["content"]["application/json"]
+    operations["approve_request"]["responses"][200]["content"]["application/json"]
   >(route, "POST", undefined, options);
 }
 
-export function artwork_refresh_one(
+export function approve_settings(
   api: Api,
-  parameters: operations["artwork_refresh_one"]["parameters"]["path"],
+  body: NonNullable<operations["approve_settings"]["requestBody"]>["content"]["application/json"],
   options?: RequestOptions,
-): Promise<void> {
-  const route = "/api/v1/artwork/{kind}/{id}/refresh"
-    .replace("{kind}", encodeURIComponent(String(parameters["kind"])))
-    .replace("{id}", encodeURIComponent(String(parameters["id"])));
-  return api.request<void>(route, "POST", undefined, options);
-}
-
-export function artwork_refresh_status(
-  api: Api,
-  options?: RequestOptions,
-): Promise<operations["artwork_refresh_status"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/server/artwork-refresh";
+): Promise<operations["approve_settings"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/settings-approvals";
   return api.request<
-    operations["artwork_refresh_status"]["responses"][200]["content"]["application/json"]
-  >(route, "GET", undefined, options);
+    operations["approve_settings"]["responses"][200]["content"]["application/json"]
+  >(route, "POST", body, options);
 }
 
-export function artwork_refresh_update(
+export function ask_about_book(
   api: Api,
-  body: NonNullable<
-    operations["artwork_refresh_update"]["requestBody"]
-  >["content"]["application/json"],
+  parameters: operations["ask_about_book"]["parameters"]["path"],
+  body: NonNullable<operations["ask_about_book"]["requestBody"]>["content"]["application/json"],
   options?: RequestOptions,
-): Promise<operations["artwork_refresh_update"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/server/artwork-refresh";
-  return api.request<
-    operations["artwork_refresh_update"]["responses"][200]["content"]["application/json"]
-  >(route, "PUT", body, options);
-}
-
-export function artwork_remove_image(
-  api: Api,
-  parameters: operations["artwork_remove_image"]["parameters"]["path"],
-  options?: RequestOptions,
-): Promise<operations["artwork_remove_image"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/artwork/{kind}/{id}/images/{variant}"
-    .replace("{kind}", encodeURIComponent(String(parameters["kind"])))
-    .replace("{id}", encodeURIComponent(String(parameters["id"])))
-    .replace("{variant}", encodeURIComponent(String(parameters["variant"])));
-  return api.request<
-    operations["artwork_remove_image"]["responses"][200]["content"]["application/json"]
-  >(route, "DELETE", undefined, options);
-}
-
-export function artwork_select(
-  api: Api,
-  parameters: operations["artwork_select"]["parameters"]["path"],
-  body: NonNullable<operations["artwork_select"]["requestBody"]>["content"]["application/json"],
-  options?: RequestOptions,
-): Promise<operations["artwork_select"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/artwork/{kind}/{id}/selection"
-    .replace("{kind}", encodeURIComponent(String(parameters["kind"])))
-    .replace("{id}", encodeURIComponent(String(parameters["id"])));
-  return api.request<operations["artwork_select"]["responses"][200]["content"]["application/json"]>(
+): Promise<operations["ask_about_book"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/books/{id}/questions".replace(
+    "{id}",
+    encodeURIComponent(String(parameters["id"])),
+  );
+  return api.request<operations["ask_about_book"]["responses"][200]["content"]["application/json"]>(
     route,
-    "PUT",
+    "POST",
     body,
     options,
   );
 }
 
-export function artwork_selection(
-  api: Api,
-  parameters: operations["artwork_selection"]["parameters"]["path"],
-  options?: RequestOptions,
-): Promise<operations["artwork_selection"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/artwork/{kind}/{id}/selection"
-    .replace("{kind}", encodeURIComponent(String(parameters["kind"])))
-    .replace("{id}", encodeURIComponent(String(parameters["id"])));
-  return api.request<
-    operations["artwork_selection"]["responses"][200]["content"]["application/json"]
-  >(route, "GET", undefined, options);
-}
-
-export function auth_accounts(
-  api: Api,
-  options?: RequestOptions,
-): Promise<operations["auth_accounts"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/accounts";
-  return api.request<operations["auth_accounts"]["responses"][200]["content"]["application/json"]>(
-    route,
-    "GET",
-    undefined,
-    options,
-  );
-}
-
-export function auth_approve_settings(
+export function ask_for_recommendations(
   api: Api,
   body: NonNullable<
-    operations["auth_approve_settings"]["requestBody"]
+    operations["ask_for_recommendations"]["requestBody"]
   >["content"]["application/json"],
   options?: RequestOptions,
-): Promise<operations["auth_approve_settings"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/auth/approve";
+): Promise<operations["ask_for_recommendations"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/recommendations";
   return api.request<
-    operations["auth_approve_settings"]["responses"][200]["content"]["application/json"]
+    operations["ask_for_recommendations"]["responses"][200]["content"]["application/json"]
   >(route, "POST", body, options);
 }
 
-export function auth_avatar(
+export function attach_video_queue(
   api: Api,
+  body: NonNullable<operations["attach_video_queue"]["requestBody"]>["content"]["application/json"],
   options?: RequestOptions,
-): Promise<operations["auth_avatar"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/auth/me/avatar";
-  return api.request<operations["auth_avatar"]["responses"][200]["content"]["application/json"]>(
+): Promise<operations["attach_video_queue"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/video-queues/attach";
+  return api.request<
+    operations["attach_video_queue"]["responses"][200]["content"]["application/json"]
+  >(route, "POST", body, options);
+}
+
+export function cancel_device_invitation(
+  api: Api,
+  parameters: operations["cancel_device_invitation"]["parameters"]["path"],
+  options?: RequestOptions,
+): Promise<void> {
+  const route = "/api/v1/device-invitations/{id}".replace(
+    "{id}",
+    encodeURIComponent(String(parameters["id"])),
+  );
+  return api.request<void>(route, "DELETE", undefined, options);
+}
+
+export function cancel_device_pairing(
+  api: Api,
+  body: NonNullable<
+    operations["cancel_device_pairing"]["requestBody"]
+  >["content"]["application/json"],
+  options?: RequestOptions,
+): Promise<operations["cancel_device_pairing"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/device-pairings/cancel";
+  return api.request<
+    operations["cancel_device_pairing"]["responses"][200]["content"]["application/json"]
+  >(route, "POST", body, options);
+}
+
+export function cancel_job(
+  api: Api,
+  parameters: operations["cancel_job"]["parameters"]["path"],
+  options?: RequestOptions,
+): Promise<void> {
+  const route = "/api/v1/jobs/{id}".replace("{id}", encodeURIComponent(String(parameters["id"])));
+  return api.request<void>(route, "DELETE", undefined, options);
+}
+
+export function cancel_release_submission(
+  api: Api,
+  parameters: operations["cancel_release_submission"]["parameters"]["path"],
+  options?: RequestOptions,
+): Promise<void> {
+  const route = "/api/v1/acquisitions/{id}/submission".replace(
+    "{id}",
+    encodeURIComponent(String(parameters["id"])),
+  );
+  return api.request<void>(route, "DELETE", undefined, options);
+}
+
+export function cancel_request(
+  api: Api,
+  parameters: operations["cancel_request"]["parameters"]["path"],
+  options?: RequestOptions,
+): Promise<operations["cancel_request"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/requests/{id}/cancel".replace(
+    "{id}",
+    encodeURIComponent(String(parameters["id"])),
+  );
+  return api.request<operations["cancel_request"]["responses"][200]["content"]["application/json"]>(
     route,
-    "GET",
+    "POST",
     undefined,
     options,
   );
 }
 
-export function auth_choose_viewers(
+export function cancel_upload(
   api: Api,
+  parameters: operations["cancel_upload"]["parameters"]["path"],
+  options?: RequestOptions,
+): Promise<void> {
+  const route = "/api/v1/uploads/{id}".replace(
+    "{id}",
+    encodeURIComponent(String(parameters["id"])),
+  );
+  return api.request<void>(route, "DELETE", undefined, options);
+}
+
+export function cancel_youtube_sign_in(api: Api, options?: RequestOptions): Promise<void> {
+  const route = "/api/v1/youtube-sign-ins/current";
+  return api.request<void>(route, "DELETE", undefined, options);
+}
+
+export function change_collection_entries(
+  api: Api,
+  parameters: operations["change_collection_entries"]["parameters"]["path"],
   body: NonNullable<
-    operations["auth_choose_viewers"]["requestBody"]
+    operations["change_collection_entries"]["requestBody"]
   >["content"]["application/json"],
   options?: RequestOptions,
-): Promise<operations["auth_choose_viewers"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/auth/session/viewers";
+): Promise<
+  operations["change_collection_entries"]["responses"][200]["content"]["application/json"]
+> {
+  const route = "/api/v1/collections/{id}/entries".replace(
+    "{id}",
+    encodeURIComponent(String(parameters["id"])),
+  );
   return api.request<
-    operations["auth_choose_viewers"]["responses"][200]["content"]["application/json"]
+    operations["change_collection_entries"]["responses"][200]["content"]["application/json"]
+  >(route, "POST", body, options);
+}
+
+export function check_indexer_capabilities(
+  api: Api,
+  parameters: operations["check_indexer_capabilities"]["parameters"]["path"],
+  options?: RequestOptions,
+): Promise<
+  operations["check_indexer_capabilities"]["responses"][202]["content"]["application/json"]
+> {
+  const route = "/api/v1/integrations/{id}/check-capabilities".replace(
+    "{id}",
+    encodeURIComponent(String(parameters["id"])),
+  );
+  return api.request<
+    operations["check_indexer_capabilities"]["responses"][202]["content"]["application/json"]
+  >(route, "POST", undefined, options);
+}
+
+export function choose_artwork(
+  api: Api,
+  parameters: operations["choose_artwork"]["parameters"]["path"],
+  body: NonNullable<operations["choose_artwork"]["requestBody"]>["content"]["application/json"],
+  query: operations["choose_artwork"]["parameters"]["query"],
+  options?: RequestOptions,
+): Promise<operations["choose_artwork"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/artworks/{id}/choose".replace(
+    "{id}",
+    encodeURIComponent(String(parameters["id"])),
+  );
+  const search = new URLSearchParams();
+  for (const [name, value] of Object.entries(query ?? {})) {
+    if (value !== undefined && value !== null) search.set(name, String(value));
+  }
+  return api.request<operations["choose_artwork"]["responses"][200]["content"]["application/json"]>(
+    search.size ? `${route}?${search}` : route,
+    "POST",
+    body,
+    options,
+  );
+}
+
+export function choose_item_languages(
+  api: Api,
+  parameters: operations["choose_item_languages"]["parameters"]["path"],
+  body: NonNullable<
+    operations["choose_item_languages"]["requestBody"]
+  >["content"]["application/json"],
+  options?: RequestOptions,
+): Promise<operations["choose_item_languages"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/items/{id}/languages".replace(
+    "{id}",
+    encodeURIComponent(String(parameters["id"])),
+  );
+  return api.request<
+    operations["choose_item_languages"]["responses"][200]["content"]["application/json"]
   >(route, "PUT", body, options);
 }
 
-export function auth_clear_account_pin(
+export function choose_session_viewers(
   api: Api,
-  parameters: operations["auth_clear_account_pin"]["parameters"]["path"],
+  body: NonNullable<
+    operations["choose_session_viewers"]["requestBody"]
+  >["content"]["application/json"],
+  options?: RequestOptions,
+): Promise<operations["choose_session_viewers"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/sessions/viewers";
+  return api.request<
+    operations["choose_session_viewers"]["responses"][200]["content"]["application/json"]
+  >(route, "PUT", body, options);
+}
+
+export function claim_device_invitation(
+  api: Api,
+  body: NonNullable<
+    operations["claim_device_invitation"]["requestBody"]
+  >["content"]["application/json"],
+  options?: RequestOptions,
+): Promise<operations["claim_device_invitation"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/device-invitations/claim";
+  return api.request<
+    operations["claim_device_invitation"]["responses"][200]["content"]["application/json"]
+  >(route, "POST", body, options);
+}
+
+export function claim_video_queue(
+  api: Api,
+  body: NonNullable<operations["claim_video_queue"]["requestBody"]>["content"]["application/json"],
+  options?: RequestOptions,
+): Promise<operations["claim_video_queue"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/video-queues/claim";
+  return api.request<
+    operations["claim_video_queue"]["responses"][200]["content"]["application/json"]
+  >(route, "POST", body, options);
+}
+
+export function complete_offline_download(
+  api: Api,
+  parameters: operations["complete_offline_download"]["parameters"]["path"],
+  options?: RequestOptions,
+): Promise<
+  operations["complete_offline_download"]["responses"][200]["content"]["application/json"]
+> {
+  const route = "/api/v1/offline-downloads/{id}/complete".replace(
+    "{id}",
+    encodeURIComponent(String(parameters["id"])),
+  );
+  return api.request<
+    operations["complete_offline_download"]["responses"][200]["content"]["application/json"]
+  >(route, "POST", undefined, options);
+}
+
+export function connect_mimorii(
+  api: Api,
+  body: NonNullable<operations["connect_mimorii"]["requestBody"]>["content"]["application/json"],
+  options?: RequestOptions,
+): Promise<operations["connect_mimorii"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/settings/mimorii";
+  return api.request<
+    operations["connect_mimorii"]["responses"][200]["content"]["application/json"]
+  >(route, "PUT", body, options);
+}
+
+export function control_download(
+  api: Api,
+  body: NonNullable<operations["control_download"]["requestBody"]>["content"]["application/json"],
+  options?: RequestOptions,
+): Promise<operations["control_download"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/downloads/control";
+  return api.request<
+    operations["control_download"]["responses"][200]["content"]["application/json"]
+  >(route, "POST", body, options);
+}
+
+export function control_playback(
+  api: Api,
+  parameters: operations["control_playback"]["parameters"]["path"],
+  body: NonNullable<operations["control_playback"]["requestBody"]>["content"]["application/json"],
+  options?: RequestOptions,
+): Promise<operations["control_playback"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/remote-receivers/{id}/commands".replace(
+    "{id}",
+    encodeURIComponent(String(parameters["id"])),
+  );
+  return api.request<
+    operations["control_playback"]["responses"][200]["content"]["application/json"]
+  >(route, "POST", body, options);
+}
+
+export function count_removed_titles(
+  api: Api,
+  options?: RequestOptions,
+): Promise<operations["count_removed_titles"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/removed-titles";
+  return api.request<
+    operations["count_removed_titles"]["responses"][200]["content"]["application/json"]
+  >(route, "GET", undefined, options);
+}
+
+export function create_account(
+  api: Api,
+  body: NonNullable<operations["create_account"]["requestBody"]>["content"]["application/json"],
+  options?: RequestOptions,
+): Promise<operations["create_account"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/accounts";
+  return api.request<operations["create_account"]["responses"][200]["content"]["application/json"]>(
+    route,
+    "POST",
+    body,
+    options,
+  );
+}
+
+export function create_collection(
+  api: Api,
+  body: NonNullable<operations["create_collection"]["requestBody"]>["content"]["application/json"],
+  options?: RequestOptions,
+): Promise<operations["create_collection"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/collections";
+  return api.request<
+    operations["create_collection"]["responses"][200]["content"]["application/json"]
+  >(route, "POST", body, options);
+}
+
+export function create_device_invitation(
+  api: Api,
+  options?: RequestOptions,
+): Promise<
+  operations["create_device_invitation"]["responses"][201]["content"]["application/json"]
+> {
+  const route = "/api/v1/device-invitations";
+  return api.request<
+    operations["create_device_invitation"]["responses"][201]["content"]["application/json"]
+  >(route, "POST", undefined, options);
+}
+
+export function create_episode_order(
+  api: Api,
+  parameters: operations["create_episode_order"]["parameters"]["path"],
+  body: NonNullable<
+    operations["create_episode_order"]["requestBody"]
+  >["content"]["application/json"],
+  options?: RequestOptions,
+): Promise<operations["create_episode_order"]["responses"][201]["content"]["application/json"]> {
+  const route = "/api/v1/series/{id}/orders".replace(
+    "{id}",
+    encodeURIComponent(String(parameters["id"])),
+  );
+  return api.request<
+    operations["create_episode_order"]["responses"][201]["content"]["application/json"]
+  >(route, "POST", body, options);
+}
+
+export function create_import(
+  api: Api,
+  body: NonNullable<operations["create_import"]["requestBody"]>["content"]["application/json"],
+  options?: RequestOptions,
+): Promise<operations["create_import"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/imports";
+  return api.request<operations["create_import"]["responses"][200]["content"]["application/json"]>(
+    route,
+    "POST",
+    body,
+    options,
+  );
+}
+
+export function create_integration(
+  api: Api,
+  body: NonNullable<operations["create_integration"]["requestBody"]>["content"]["application/json"],
+  options?: RequestOptions,
+): Promise<operations["create_integration"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/integrations";
+  return api.request<
+    operations["create_integration"]["responses"][200]["content"]["application/json"]
+  >(route, "POST", body, options);
+}
+
+export function create_library(
+  api: Api,
+  body: NonNullable<operations["create_library"]["requestBody"]>["content"]["application/json"],
+  options?: RequestOptions,
+): Promise<operations["create_library"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/libraries";
+  return api.request<operations["create_library"]["responses"][200]["content"]["application/json"]>(
+    route,
+    "POST",
+    body,
+    options,
+  );
+}
+
+export function create_offline_download(
+  api: Api,
+  body: NonNullable<
+    operations["create_offline_download"]["requestBody"]
+  >["content"]["application/json"],
+  options?: RequestOptions,
+): Promise<operations["create_offline_download"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/offline-downloads";
+  return api.request<
+    operations["create_offline_download"]["responses"][200]["content"]["application/json"]
+  >(route, "POST", body, options);
+}
+
+export function create_plan_checkout(
+  api: Api,
+  body: NonNullable<
+    operations["create_plan_checkout"]["requestBody"]
+  >["content"]["application/json"],
+  options?: RequestOptions,
+): Promise<operations["create_plan_checkout"]["responses"][201]["content"]["application/json"]> {
+  const route = "/api/v1/plan-checkouts";
+  return api.request<
+    operations["create_plan_checkout"]["responses"][201]["content"]["application/json"]
+  >(route, "POST", body, options);
+}
+
+export function create_play_purchase(
+  api: Api,
+  body: NonNullable<
+    operations["create_play_purchase"]["requestBody"]
+  >["content"]["application/json"],
+  options?: RequestOptions,
+): Promise<operations["create_play_purchase"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/play-purchases";
+  return api.request<
+    operations["create_play_purchase"]["responses"][200]["content"]["application/json"]
+  >(route, "POST", body, options);
+}
+
+export function create_playlist(
+  api: Api,
+  body: NonNullable<operations["create_playlist"]["requestBody"]>["content"]["application/json"],
+  options?: RequestOptions,
+): Promise<operations["create_playlist"]["responses"][201]["content"]["application/json"]> {
+  const route = "/api/v1/playlists";
+  return api.request<
+    operations["create_playlist"]["responses"][201]["content"]["application/json"]
+  >(route, "POST", body, options);
+}
+
+export function create_request(
+  api: Api,
+  body: NonNullable<operations["create_request"]["requestBody"]>["content"]["application/json"],
+  options?: RequestOptions,
+): Promise<operations["create_request"]["responses"][201]["content"]["application/json"]> {
+  const route = "/api/v1/requests";
+  return api.request<operations["create_request"]["responses"][201]["content"]["application/json"]>(
+    route,
+    "POST",
+    body,
+    options,
+  );
+}
+
+export function create_upload(
+  api: Api,
+  body: NonNullable<operations["create_upload"]["requestBody"]>["content"]["application/json"],
+  options?: RequestOptions,
+): Promise<operations["create_upload"]["responses"][201]["content"]["application/json"]> {
+  const route = "/api/v1/uploads";
+  return api.request<operations["create_upload"]["responses"][201]["content"]["application/json"]>(
+    route,
+    "POST",
+    body,
+    options,
+  );
+}
+
+export function decide_app_authorization(
+  api: Api,
+  body: NonNullable<
+    operations["decide_app_authorization"]["requestBody"]
+  >["content"]["application/json"],
+  options?: RequestOptions,
+): Promise<
+  operations["decide_app_authorization"]["responses"][200]["content"]["application/json"]
+> {
+  const route = "/api/v1/app-authorizations/decide";
+  return api.request<
+    operations["decide_app_authorization"]["responses"][200]["content"]["application/json"]
+  >(route, "POST", body, options);
+}
+
+export function delete_account(
+  api: Api,
+  parameters: operations["delete_account"]["parameters"]["path"],
+  options?: RequestOptions,
+): Promise<void> {
+  const route = "/api/v1/accounts/{id}".replace(
+    "{id}",
+    encodeURIComponent(String(parameters["id"])),
+  );
+  return api.request<void>(route, "DELETE", undefined, options);
+}
+
+export function delete_account_avatar(
+  api: Api,
+  parameters: operations["delete_account_avatar"]["parameters"]["path"],
+  options?: RequestOptions,
+): Promise<void> {
+  const route = "/api/v1/accounts/{id}/avatar".replace(
+    "{id}",
+    encodeURIComponent(String(parameters["id"])),
+  );
+  return api.request<void>(route, "DELETE", undefined, options);
+}
+
+export function delete_account_pin(
+  api: Api,
+  parameters: operations["delete_account_pin"]["parameters"]["path"],
   options?: RequestOptions,
 ): Promise<void> {
   const route = "/api/v1/accounts/{id}/pin".replace(
@@ -283,258 +590,30 @@ export function auth_clear_account_pin(
   return api.request<void>(route, "DELETE", undefined, options);
 }
 
-export function auth_create_account(
+export function delete_artwork(
   api: Api,
-  body: NonNullable<
-    operations["auth_create_account"]["requestBody"]
-  >["content"]["application/json"],
+  parameters: operations["delete_artwork"]["parameters"]["path"],
+  query: operations["delete_artwork"]["parameters"]["query"],
   options?: RequestOptions,
-): Promise<operations["auth_create_account"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/accounts";
-  return api.request<
-    operations["auth_create_account"]["responses"][200]["content"]["application/json"]
-  >(route, "POST", body, options);
-}
-
-export function auth_create_api_token(
-  api: Api,
-  body: NonNullable<
-    operations["auth_create_api_token"]["requestBody"]
-  >["content"]["application/json"],
-  options?: RequestOptions,
-): Promise<operations["auth_create_api_token"]["responses"][201]["content"]["application/json"]> {
-  const route = "/api/v1/auth/api-tokens";
-  return api.request<
-    operations["auth_create_api_token"]["responses"][201]["content"]["application/json"]
-  >(route, "POST", body, options);
-}
-
-export function auth_delete_account(
-  api: Api,
-  parameters: operations["auth_delete_account"]["parameters"]["path"],
-  options?: RequestOptions,
-): Promise<void> {
-  const route = "/api/v1/accounts/{id}".replace(
-    "{id}",
-    encodeURIComponent(String(parameters["id"])),
-  );
-  return api.request<void>(route, "DELETE", undefined, options);
-}
-
-export function auth_lock(api: Api, options?: RequestOptions): Promise<void> {
-  const route = "/api/v1/protected/lock";
-  return api.request<void>(route, "POST", undefined, options);
-}
-
-export function auth_lock_session(api: Api, options?: RequestOptions): Promise<void> {
-  const route = "/api/v1/auth/session/lock";
-  return api.request<void>(route, "POST", undefined, options);
-}
-
-export function auth_me(
-  api: Api,
-  options?: RequestOptions,
-): Promise<operations["auth_me"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/auth/me";
-  return api.request<operations["auth_me"]["responses"][200]["content"]["application/json"]>(
-    route,
-    "GET",
-    undefined,
-    options,
-  );
-}
-
-export function auth_remove_account_avatar(
-  api: Api,
-  parameters: operations["auth_remove_account_avatar"]["parameters"]["path"],
-  options?: RequestOptions,
-): Promise<
-  operations["auth_remove_account_avatar"]["responses"][200]["content"]["application/json"]
-> {
-  const route = "/api/v1/accounts/{id}/avatar".replace(
-    "{id}",
-    encodeURIComponent(String(parameters["id"])),
-  );
-  return api.request<
-    operations["auth_remove_account_avatar"]["responses"][200]["content"]["application/json"]
-  >(route, "DELETE", undefined, options);
-}
-
-export function auth_remove_avatar(
-  api: Api,
-  options?: RequestOptions,
-): Promise<operations["auth_remove_avatar"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/auth/me/avatar";
-  return api.request<
-    operations["auth_remove_avatar"]["responses"][200]["content"]["application/json"]
-  >(route, "DELETE", undefined, options);
-}
-
-export function auth_resume_session(
-  api: Api,
-  body: NonNullable<
-    operations["auth_resume_session"]["requestBody"]
-  >["content"]["application/json"],
-  options?: RequestOptions,
-): Promise<operations["auth_resume_session"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/auth/session/resume";
-  return api.request<
-    operations["auth_resume_session"]["responses"][200]["content"]["application/json"]
-  >(route, "POST", body, options);
-}
-
-export function auth_session_viewers(
-  api: Api,
-  options?: RequestOptions,
-): Promise<operations["auth_session_viewers"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/auth/session/viewers";
-  return api.request<
-    operations["auth_session_viewers"]["responses"][200]["content"]["application/json"]
-  >(route, "GET", undefined, options);
-}
-
-export function auth_set_pin(
-  api: Api,
-  body: NonNullable<operations["auth_set_pin"]["requestBody"]>["content"]["application/json"],
-  options?: RequestOptions,
-): Promise<void> {
-  const route = "/api/v1/protected/pin";
-  return api.request<void>(route, "PUT", body, options);
-}
-
-export function auth_unlock(
-  api: Api,
-  body: NonNullable<operations["auth_unlock"]["requestBody"]>["content"]["application/json"],
-  options?: RequestOptions,
-): Promise<operations["auth_unlock"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/protected/unlock";
-  return api.request<operations["auth_unlock"]["responses"][200]["content"]["application/json"]>(
-    route,
-    "POST",
-    body,
-    options,
-  );
-}
-
-export function auth_update_account(
-  api: Api,
-  parameters: operations["auth_update_account"]["parameters"]["path"],
-  body: NonNullable<
-    operations["auth_update_account"]["requestBody"]
-  >["content"]["application/json"],
-  options?: RequestOptions,
-): Promise<void> {
-  const route = "/api/v1/accounts/{id}".replace(
-    "{id}",
-    encodeURIComponent(String(parameters["id"])),
-  );
-  return api.request<void>(route, "PATCH", body, options);
-}
-
-export function auth_update_me(
-  api: Api,
-  body: NonNullable<operations["auth_update_me"]["requestBody"]>["content"]["application/json"],
-  options?: RequestOptions,
-): Promise<operations["auth_update_me"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/auth/me";
-  return api.request<operations["auth_update_me"]["responses"][200]["content"]["application/json"]>(
-    route,
-    "PATCH",
-    body,
-    options,
-  );
-}
-
-export function authorization_decide(
-  api: Api,
-  body: NonNullable<
-    operations["authorization_decide"]["requestBody"]
-  >["content"]["application/json"],
-  options?: RequestOptions,
-): Promise<operations["authorization_decide"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/auth/authorization";
-  return api.request<
-    operations["authorization_decide"]["responses"][200]["content"]["application/json"]
-  >(route, "POST", body, options);
-}
-
-export function authorization_review(
-  api: Api,
-  query: operations["authorization_review"]["parameters"]["query"],
-  options?: RequestOptions,
-): Promise<operations["authorization_review"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/auth/authorization";
+): Promise<operations["delete_artwork"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/artworks/{id}/images/{variant}"
+    .replace("{id}", encodeURIComponent(String(parameters["id"])))
+    .replace("{variant}", encodeURIComponent(String(parameters["variant"])));
   const search = new URLSearchParams();
   for (const [name, value] of Object.entries(query ?? {})) {
     if (value !== undefined && value !== null) search.set(name, String(value));
   }
-  return api.request<
-    operations["authorization_review"]["responses"][200]["content"]["application/json"]
-  >(search.size ? `${route}?${search}` : route, "GET", undefined, options);
-}
-
-export function auto_requests(
-  api: Api,
-  options?: RequestOptions,
-): Promise<operations["auto_requests"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/auto-requests";
-  return api.request<operations["auto_requests"]["responses"][200]["content"]["application/json"]>(
-    route,
-    "GET",
+  return api.request<operations["delete_artwork"]["responses"][200]["content"]["application/json"]>(
+    search.size ? `${route}?${search}` : route,
+    "DELETE",
     undefined,
     options,
   );
 }
 
-export function auto_requests_update(
+export function delete_book_progress(
   api: Api,
-  parameters: operations["auto_requests_update"]["parameters"]["path"],
-  body: NonNullable<
-    operations["auto_requests_update"]["requestBody"]
-  >["content"]["application/json"],
-  options?: RequestOptions,
-): Promise<operations["auto_requests_update"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/auto-requests/{kind}/{list}"
-    .replace("{kind}", encodeURIComponent(String(parameters["kind"])))
-    .replace("{list}", encodeURIComponent(String(parameters["list"])));
-  return api.request<
-    operations["auto_requests_update"]["responses"][200]["content"]["application/json"]
-  >(route, "PUT", body, options);
-}
-
-export function books_assistant_answer(
-  api: Api,
-  parameters: operations["books_assistant_answer"]["parameters"]["path"],
-  options?: RequestOptions,
-): Promise<operations["books_assistant_answer"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/books/{id}/assistant/{request}"
-    .replace("{id}", encodeURIComponent(String(parameters["id"])))
-    .replace("{request}", encodeURIComponent(String(parameters["request"])));
-  return api.request<
-    operations["books_assistant_answer"]["responses"][200]["content"]["application/json"]
-  >(route, "GET", undefined, options);
-}
-
-export function books_assistant_ask(
-  api: Api,
-  parameters: operations["books_assistant_ask"]["parameters"]["path"],
-  body: NonNullable<
-    operations["books_assistant_ask"]["requestBody"]
-  >["content"]["application/json"],
-  options?: RequestOptions,
-): Promise<operations["books_assistant_ask"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/books/{id}/assistant".replace(
-    "{id}",
-    encodeURIComponent(String(parameters["id"])),
-  );
-  return api.request<
-    operations["books_assistant_ask"]["responses"][200]["content"]["application/json"]
-  >(route, "POST", body, options);
-}
-
-export function books_clear_progress(
-  api: Api,
-  parameters: operations["books_clear_progress"]["parameters"]["path"],
+  parameters: operations["delete_book_progress"]["parameters"]["path"],
   options?: RequestOptions,
 ): Promise<void> {
   const route = "/api/v1/books/{id}/progress".replace(
@@ -544,366 +623,10 @@ export function books_clear_progress(
   return api.request<void>(route, "DELETE", undefined, options);
 }
 
-export function books_detail(
+export function delete_collection(
   api: Api,
-  parameters: operations["books_detail"]["parameters"]["path"],
-  options?: RequestOptions,
-): Promise<operations["books_detail"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/books/{id}".replace("{id}", encodeURIComponent(String(parameters["id"])));
-  return api.request<operations["books_detail"]["responses"][200]["content"]["application/json"]>(
-    route,
-    "GET",
-    undefined,
-    options,
-  );
-}
-
-export function books_facets(
-  api: Api,
-  query?: operations["books_facets"]["parameters"]["query"],
-  options?: RequestOptions,
-): Promise<operations["books_facets"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/books/facets";
-  const search = new URLSearchParams();
-  for (const [name, value] of Object.entries(query ?? {})) {
-    if (value !== undefined && value !== null) search.set(name, String(value));
-  }
-  return api.request<operations["books_facets"]["responses"][200]["content"]["application/json"]>(
-    search.size ? `${route}?${search}` : route,
-    "GET",
-    undefined,
-    options,
-  );
-}
-
-export function books_list(
-  api: Api,
-  query?: operations["books_list"]["parameters"]["query"],
-  options?: RequestOptions,
-): Promise<operations["books_list"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/books";
-  const search = new URLSearchParams();
-  for (const [name, value] of Object.entries(query ?? {})) {
-    if (value !== undefined && value !== null) search.set(name, String(value));
-  }
-  return api.request<operations["books_list"]["responses"][200]["content"]["application/json"]>(
-    search.size ? `${route}?${search}` : route,
-    "GET",
-    undefined,
-    options,
-  );
-}
-
-export function books_save_progress(
-  api: Api,
-  parameters: operations["books_save_progress"]["parameters"]["path"],
-  body: NonNullable<
-    operations["books_save_progress"]["requestBody"]
-  >["content"]["application/json"],
-  options?: RequestOptions,
-): Promise<operations["books_save_progress"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/books/{id}/progress".replace(
-    "{id}",
-    encodeURIComponent(String(parameters["id"])),
-  );
-  return api.request<
-    operations["books_save_progress"]["responses"][200]["content"]["application/json"]
-  >(route, "PUT", body, options);
-}
-
-export function books_series(
-  api: Api,
-  query?: operations["books_series"]["parameters"]["query"],
-  options?: RequestOptions,
-): Promise<operations["books_series"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/books/series";
-  const search = new URLSearchParams();
-  for (const [name, value] of Object.entries(query ?? {})) {
-    if (value !== undefined && value !== null) search.set(name, String(value));
-  }
-  return api.request<operations["books_series"]["responses"][200]["content"]["application/json"]>(
-    search.size ? `${route}?${search}` : route,
-    "GET",
-    undefined,
-    options,
-  );
-}
-
-export function books_text(
-  api: Api,
-  parameters: operations["books_text"]["parameters"]["path"],
-  options?: RequestOptions,
-): Promise<operations["books_text"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/books/{id}/files/{file}/text"
-    .replace("{id}", encodeURIComponent(String(parameters["id"])))
-    .replace("{file}", encodeURIComponent(String(parameters["file"])));
-  return api.request<operations["books_text"]["responses"][200]["content"]["application/json"]>(
-    route,
-    "GET",
-    undefined,
-    options,
-  );
-}
-
-export function catalog_add_library_root(
-  api: Api,
-  parameters: operations["catalog_add_library_root"]["parameters"]["path"],
-  body: NonNullable<
-    operations["catalog_add_library_root"]["requestBody"]
-  >["content"]["application/json"],
-  options?: RequestOptions,
-): Promise<void> {
-  const route = "/api/v1/libraries/{id}/roots".replace(
-    "{id}",
-    encodeURIComponent(String(parameters["id"])),
-  );
-  return api.request<void>(route, "POST", body, options);
-}
-
-export function catalog_continue_watching(
-  api: Api,
-  options?: RequestOptions,
-): Promise<
-  operations["catalog_continue_watching"]["responses"][200]["content"]["application/json"]
-> {
-  const route = "/api/v1/continue-watching";
-  return api.request<
-    operations["catalog_continue_watching"]["responses"][200]["content"]["application/json"]
-  >(route, "GET", undefined, options);
-}
-
-export function catalog_create_library(
-  api: Api,
-  body: NonNullable<
-    operations["catalog_create_library"]["requestBody"]
-  >["content"]["application/json"],
-  options?: RequestOptions,
-): Promise<operations["catalog_create_library"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/libraries";
-  return api.request<
-    operations["catalog_create_library"]["responses"][200]["content"]["application/json"]
-  >(route, "POST", body, options);
-}
-
-export function catalog_delete_library(
-  api: Api,
-  parameters: operations["catalog_delete_library"]["parameters"]["path"],
-  options?: RequestOptions,
-): Promise<void> {
-  const route = "/api/v1/libraries/{id}".replace(
-    "{id}",
-    encodeURIComponent(String(parameters["id"])),
-  );
-  return api.request<void>(route, "DELETE", undefined, options);
-}
-
-export function catalog_dismiss_continue_watching(
-  api: Api,
-  parameters: operations["catalog_dismiss_continue_watching"]["parameters"]["path"],
-  options?: RequestOptions,
-): Promise<void> {
-  const route = "/api/v1/continue-watching/{id}".replace(
-    "{id}",
-    encodeURIComponent(String(parameters["id"])),
-  );
-  return api.request<void>(route, "DELETE", undefined, options);
-}
-
-export function catalog_edit_item(
-  api: Api,
-  parameters: operations["catalog_edit_item"]["parameters"]["path"],
-  body: NonNullable<operations["catalog_edit_item"]["requestBody"]>["content"]["application/json"],
-  options?: RequestOptions,
-): Promise<void> {
-  const route = "/api/v1/items/{id}".replace("{id}", encodeURIComponent(String(parameters["id"])));
-  return api.request<void>(route, "PATCH", body, options);
-}
-
-export function catalog_favorite(
-  api: Api,
-  parameters: operations["catalog_favorite"]["parameters"]["path"],
-  options?: RequestOptions,
-): Promise<void> {
-  const route = "/api/v1/items/{id}/favorite".replace(
-    "{id}",
-    encodeURIComponent(String(parameters["id"])),
-  );
-  return api.request<void>(route, "PUT", undefined, options);
-}
-
-export function catalog_import(
-  api: Api,
-  parameters: operations["catalog_import"]["parameters"]["path"],
-  body: NonNullable<operations["catalog_import"]["requestBody"]>["content"]["application/json"],
-  options?: RequestOptions,
-): Promise<operations["catalog_import"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/libraries/{id}/catalog".replace(
-    "{id}",
-    encodeURIComponent(String(parameters["id"])),
-  );
-  return api.request<operations["catalog_import"]["responses"][200]["content"]["application/json"]>(
-    route,
-    "POST",
-    body,
-    options,
-  );
-}
-
-export function catalog_item(
-  api: Api,
-  parameters: operations["catalog_item"]["parameters"]["path"],
-  options?: RequestOptions,
-): Promise<operations["catalog_item"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/items/{id}".replace("{id}", encodeURIComponent(String(parameters["id"])));
-  return api.request<operations["catalog_item"]["responses"][200]["content"]["application/json"]>(
-    route,
-    "GET",
-    undefined,
-    options,
-  );
-}
-
-export function catalog_items(
-  api: Api,
-  query?: operations["catalog_items"]["parameters"]["query"],
-  options?: RequestOptions,
-): Promise<operations["catalog_items"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/items";
-  const search = new URLSearchParams();
-  for (const [name, value] of Object.entries(query ?? {})) {
-    if (value !== undefined && value !== null) search.set(name, String(value));
-  }
-  return api.request<operations["catalog_items"]["responses"][200]["content"]["application/json"]>(
-    search.size ? `${route}?${search}` : route,
-    "GET",
-    undefined,
-    options,
-  );
-}
-
-export function catalog_libraries(
-  api: Api,
-  options?: RequestOptions,
-): Promise<operations["catalog_libraries"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/libraries";
-  return api.request<
-    operations["catalog_libraries"]["responses"][200]["content"]["application/json"]
-  >(route, "GET", undefined, options);
-}
-
-export function catalog_purge_removed_titles(api: Api, options?: RequestOptions): Promise<void> {
-  const route = "/api/v1/removed-titles";
-  return api.request<void>(route, "DELETE", undefined, options);
-}
-
-export function catalog_remove_library_folder(
-  api: Api,
-  parameters: operations["catalog_remove_library_folder"]["parameters"]["path"],
-  options?: RequestOptions,
-): Promise<void> {
-  const route = "/api/v1/libraries/{id}/folders/{folder_id}"
-    .replace("{id}", encodeURIComponent(String(parameters["id"])))
-    .replace("{folder_id}", encodeURIComponent(String(parameters["folder_id"])));
-  return api.request<void>(route, "DELETE", undefined, options);
-}
-
-export function catalog_removed_titles(
-  api: Api,
-  options?: RequestOptions,
-): Promise<operations["catalog_removed_titles"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/removed-titles";
-  return api.request<
-    operations["catalog_removed_titles"]["responses"][200]["content"]["application/json"]
-  >(route, "GET", undefined, options);
-}
-
-export function catalog_scan(
-  api: Api,
-  parameters: operations["catalog_scan"]["parameters"]["path"],
-  options?: RequestOptions,
-): Promise<operations["catalog_scan"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/libraries/{id}/scan".replace(
-    "{id}",
-    encodeURIComponent(String(parameters["id"])),
-  );
-  return api.request<operations["catalog_scan"]["responses"][200]["content"]["application/json"]>(
-    route,
-    "POST",
-    undefined,
-    options,
-  );
-}
-
-export function catalog_unfavorite(
-  api: Api,
-  parameters: operations["catalog_unfavorite"]["parameters"]["path"],
-  options?: RequestOptions,
-): Promise<void> {
-  const route = "/api/v1/items/{id}/favorite".replace(
-    "{id}",
-    encodeURIComponent(String(parameters["id"])),
-  );
-  return api.request<void>(route, "DELETE", undefined, options);
-}
-
-export function catalog_update_library(
-  api: Api,
-  parameters: operations["catalog_update_library"]["parameters"]["path"],
-  body: NonNullable<
-    operations["catalog_update_library"]["requestBody"]
-  >["content"]["application/json"],
-  options?: RequestOptions,
-): Promise<void> {
-  const route = "/api/v1/libraries/{id}".replace(
-    "{id}",
-    encodeURIComponent(String(parameters["id"])),
-  );
-  return api.request<void>(route, "PATCH", body, options);
-}
-
-export function catalog_watched(
-  api: Api,
-  parameters: operations["catalog_watched"]["parameters"]["path"],
-  body: NonNullable<operations["catalog_watched"]["requestBody"]>["content"]["application/json"],
-  options?: RequestOptions,
-): Promise<void> {
-  const route = "/api/v1/items/{id}/watched".replace(
-    "{id}",
-    encodeURIComponent(String(parameters["id"])),
-  );
-  return api.request<void>(route, "PUT", body, options);
-}
-
-export function collections_choices(
-  api: Api,
-  query: operations["collections_choices"]["parameters"]["query"],
-  options?: RequestOptions,
-): Promise<operations["collections_choices"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/collections/choices";
-  const search = new URLSearchParams();
-  for (const [name, value] of Object.entries(query ?? {})) {
-    if (value !== undefined && value !== null) search.set(name, String(value));
-  }
-  return api.request<
-    operations["collections_choices"]["responses"][200]["content"]["application/json"]
-  >(search.size ? `${route}?${search}` : route, "GET", undefined, options);
-}
-
-export function collections_create(
-  api: Api,
-  body: NonNullable<operations["collections_create"]["requestBody"]>["content"]["application/json"],
-  options?: RequestOptions,
-): Promise<operations["collections_create"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/collections";
-  return api.request<
-    operations["collections_create"]["responses"][200]["content"]["application/json"]
-  >(route, "POST", body, options);
-}
-
-export function collections_delete(
-  api: Api,
-  parameters: operations["collections_delete"]["parameters"]["path"],
-  body: NonNullable<operations["collections_delete"]["requestBody"]>["content"]["application/json"],
+  parameters: operations["delete_collection"]["parameters"]["path"],
+  body: NonNullable<operations["delete_collection"]["requestBody"]>["content"]["application/json"],
   options?: RequestOptions,
 ): Promise<void> {
   const route = "/api/v1/collections/{id}".replace(
@@ -913,394 +636,21 @@ export function collections_delete(
   return api.request<void>(route, "DELETE", body, options);
 }
 
-export function collections_edit(
+export function delete_episode_order(
   api: Api,
-  parameters: operations["collections_edit"]["parameters"]["path"],
-  body: NonNullable<operations["collections_edit"]["requestBody"]>["content"]["application/json"],
-  options?: RequestOptions,
-): Promise<operations["collections_edit"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/collections/{id}/entries".replace(
-    "{id}",
-    encodeURIComponent(String(parameters["id"])),
-  );
-  return api.request<
-    operations["collections_edit"]["responses"][200]["content"]["application/json"]
-  >(route, "POST", body, options);
-}
-
-export function collections_entries(
-  api: Api,
-  parameters: operations["collections_entries"]["parameters"]["path"],
-  query?: operations["collections_entries"]["parameters"]["query"],
-  options?: RequestOptions,
-): Promise<operations["collections_entries"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/collections/{id}/entries".replace(
-    "{id}",
-    encodeURIComponent(String(parameters["id"])),
-  );
-  const search = new URLSearchParams();
-  for (const [name, value] of Object.entries(query ?? {})) {
-    if (value !== undefined && value !== null) search.set(name, String(value));
-  }
-  return api.request<
-    operations["collections_entries"]["responses"][200]["content"]["application/json"]
-  >(search.size ? `${route}?${search}` : route, "GET", undefined, options);
-}
-
-export function collections_list(
-  api: Api,
-  query?: operations["collections_list"]["parameters"]["query"],
-  options?: RequestOptions,
-): Promise<operations["collections_list"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/collections";
-  const search = new URLSearchParams();
-  for (const [name, value] of Object.entries(query ?? {})) {
-    if (value !== undefined && value !== null) search.set(name, String(value));
-  }
-  return api.request<
-    operations["collections_list"]["responses"][200]["content"]["application/json"]
-  >(search.size ? `${route}?${search}` : route, "GET", undefined, options);
-}
-
-export function collections_rename(
-  api: Api,
-  parameters: operations["collections_rename"]["parameters"]["path"],
-  body: NonNullable<operations["collections_rename"]["requestBody"]>["content"]["application/json"],
-  options?: RequestOptions,
-): Promise<operations["collections_rename"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/collections/{id}".replace(
-    "{id}",
-    encodeURIComponent(String(parameters["id"])),
-  );
-  return api.request<
-    operations["collections_rename"]["responses"][200]["content"]["application/json"]
-  >(route, "PUT", body, options);
-}
-
-export function connectionOptions(
-  api: Api,
-  options?: RequestOptions,
-): Promise<operations["connectionOptions"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/server/connection-options";
-  return api.request<
-    operations["connectionOptions"]["responses"][200]["content"]["application/json"]
-  >(route, "GET", undefined, options);
-}
-
-export function device_settings_current(
-  api: Api,
-  options?: RequestOptions,
-): Promise<operations["device_settings_current"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/device/settings";
-  return api.request<
-    operations["device_settings_current"]["responses"][200]["content"]["application/json"]
-  >(route, "GET", undefined, options);
-}
-
-export function device_settings_inspect(
-  api: Api,
-  parameters: operations["device_settings_inspect"]["parameters"]["path"],
-  options?: RequestOptions,
-): Promise<operations["device_settings_inspect"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/devices/{id}/settings".replace(
-    "{id}",
-    encodeURIComponent(String(parameters["id"])),
-  );
-  return api.request<
-    operations["device_settings_inspect"]["responses"][200]["content"]["application/json"]
-  >(route, "GET", undefined, options);
-}
-
-export function device_settings_report(
-  api: Api,
-  body: NonNullable<
-    operations["device_settings_report"]["requestBody"]
-  >["content"]["application/json"],
-  options?: RequestOptions,
-): Promise<operations["device_settings_report"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/device/settings";
-  return api.request<
-    operations["device_settings_report"]["responses"][200]["content"]["application/json"]
-  >(route, "PUT", body, options);
-}
-
-export function device_settings_update(
-  api: Api,
-  parameters: operations["device_settings_update"]["parameters"]["path"],
-  body: NonNullable<
-    operations["device_settings_update"]["requestBody"]
-  >["content"]["application/json"],
-  options?: RequestOptions,
-): Promise<operations["device_settings_update"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/devices/{id}/settings".replace(
-    "{id}",
-    encodeURIComponent(String(parameters["id"])),
-  );
-  return api.request<
-    operations["device_settings_update"]["responses"][200]["content"]["application/json"]
-  >(route, "PUT", body, options);
-}
-
-export function discover_browse(
-  api: Api,
-  query: operations["discover_browse"]["parameters"]["query"],
-  options?: RequestOptions,
-): Promise<operations["discover_browse"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/discover";
-  const search = new URLSearchParams();
-  for (const [name, value] of Object.entries(query ?? {})) {
-    if (value !== undefined && value !== null) search.set(name, String(value));
-  }
-  return api.request<
-    operations["discover_browse"]["responses"][200]["content"]["application/json"]
-  >(search.size ? `${route}?${search}` : route, "GET", undefined, options);
-}
-
-export function discover_details(
-  api: Api,
-  query: operations["discover_details"]["parameters"]["query"],
-  options?: RequestOptions,
-): Promise<operations["discover_details"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/discover/details";
-  const search = new URLSearchParams();
-  for (const [name, value] of Object.entries(query ?? {})) {
-    if (value !== undefined && value !== null) search.set(name, String(value));
-  }
-  return api.request<
-    operations["discover_details"]["responses"][200]["content"]["application/json"]
-  >(search.size ? `${route}?${search}` : route, "GET", undefined, options);
-}
-
-export function discover_genres(
-  api: Api,
-  query: operations["discover_genres"]["parameters"]["query"],
-  options?: RequestOptions,
-): Promise<operations["discover_genres"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/discover/genres";
-  const search = new URLSearchParams();
-  for (const [name, value] of Object.entries(query ?? {})) {
-    if (value !== undefined && value !== null) search.set(name, String(value));
-  }
-  return api.request<
-    operations["discover_genres"]["responses"][200]["content"]["application/json"]
-  >(search.size ? `${route}?${search}` : route, "GET", undefined, options);
-}
-
-export function discover_image(
-  api: Api,
-  parameters: operations["discover_image"]["parameters"]["path"],
-  options?: RequestOptions,
-): Promise<operations["discover_image"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/discover/images/{size}/{file}"
-    .replace("{size}", encodeURIComponent(String(parameters["size"])))
-    .replace("{file}", encodeURIComponent(String(parameters["file"])));
-  return api.request<operations["discover_image"]["responses"][200]["content"]["application/json"]>(
-    route,
-    "GET",
-    undefined,
-    options,
-  );
-}
-
-export function download_submission(
-  api: Api,
-  parameters: operations["download_submission"]["parameters"]["path"],
-  options?: RequestOptions,
-): Promise<operations["download_submission"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/acquisitions/{id}/submission".replace(
-    "{id}",
-    encodeURIComponent(String(parameters["id"])),
-  );
-  return api.request<
-    operations["download_submission"]["responses"][200]["content"]["application/json"]
-  >(route, "GET", undefined, options);
-}
-
-export function download_submission_cancel(
-  api: Api,
-  parameters: operations["download_submission_cancel"]["parameters"]["path"],
+  parameters: operations["delete_episode_order"]["parameters"]["path"],
   options?: RequestOptions,
 ): Promise<void> {
-  const route = "/api/v1/acquisitions/{id}/submission".replace(
+  const route = "/api/v1/episode-orders/{id}".replace(
     "{id}",
     encodeURIComponent(String(parameters["id"])),
   );
   return api.request<void>(route, "DELETE", undefined, options);
 }
 
-export function downloader_reconnect(api: Api, options?: RequestOptions): Promise<void> {
-  const route = "/api/v1/downloader/reconnect";
-  return api.request<void>(route, "POST", undefined, options);
-}
-
-export function downloader_settings(
+export function delete_integration(
   api: Api,
-  options?: RequestOptions,
-): Promise<operations["downloader_settings"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/downloader";
-  return api.request<
-    operations["downloader_settings"]["responses"][200]["content"]["application/json"]
-  >(route, "GET", undefined, options);
-}
-
-export function downloader_space_update(
-  api: Api,
-  body: NonNullable<
-    operations["downloader_space_update"]["requestBody"]
-  >["content"]["application/json"],
-  options?: RequestOptions,
-): Promise<void> {
-  const route = "/api/v1/downloader/space";
-  return api.request<void>(route, "PUT", body, options);
-}
-
-export function downloader_update(
-  api: Api,
-  body: NonNullable<operations["downloader_update"]["requestBody"]>["content"]["application/json"],
-  options?: RequestOptions,
-): Promise<void> {
-  const route = "/api/v1/downloader";
-  return api.request<void>(route, "PUT", body, options);
-}
-
-export function downloads_action(
-  api: Api,
-  body: NonNullable<operations["downloads_action"]["requestBody"]>["content"]["application/json"],
-  options?: RequestOptions,
-): Promise<operations["downloads_action"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/downloads/action";
-  return api.request<
-    operations["downloads_action"]["responses"][200]["content"]["application/json"]
-  >(route, "POST", body, options);
-}
-
-export function downloads_list(
-  api: Api,
-  options?: RequestOptions,
-): Promise<operations["downloads_list"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/downloads";
-  return api.request<operations["downloads_list"]["responses"][200]["content"]["application/json"]>(
-    route,
-    "GET",
-    undefined,
-    options,
-  );
-}
-
-export function franchises_auto_request(
-  api: Api,
-  parameters: operations["franchises_auto_request"]["parameters"]["path"],
-  body: NonNullable<
-    operations["franchises_auto_request"]["requestBody"]
-  >["content"]["application/json"],
-  options?: RequestOptions,
-): Promise<operations["franchises_auto_request"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/franchises/{id}/auto-request".replace(
-    "{id}",
-    encodeURIComponent(String(parameters["id"])),
-  );
-  return api.request<
-    operations["franchises_auto_request"]["responses"][200]["content"]["application/json"]
-  >(route, "PUT", body, options);
-}
-
-export function franchises_detail(
-  api: Api,
-  parameters: operations["franchises_detail"]["parameters"]["path"],
-  options?: RequestOptions,
-): Promise<operations["franchises_detail"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/franchises/{id}".replace(
-    "{id}",
-    encodeURIComponent(String(parameters["id"])),
-  );
-  return api.request<
-    operations["franchises_detail"]["responses"][200]["content"]["application/json"]
-  >(route, "GET", undefined, options);
-}
-
-export function franchises_list(
-  api: Api,
-  query?: operations["franchises_list"]["parameters"]["query"],
-  options?: RequestOptions,
-): Promise<operations["franchises_list"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/franchises";
-  const search = new URLSearchParams();
-  for (const [name, value] of Object.entries(query ?? {})) {
-    if (value !== undefined && value !== null) search.set(name, String(value));
-  }
-  return api.request<
-    operations["franchises_list"]["responses"][200]["content"]["application/json"]
-  >(search.size ? `${route}?${search}` : route, "GET", undefined, options);
-}
-
-export function imports_create(
-  api: Api,
-  body: NonNullable<operations["imports_create"]["requestBody"]>["content"]["application/json"],
-  options?: RequestOptions,
-): Promise<operations["imports_create"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/imports";
-  return api.request<operations["imports_create"]["responses"][200]["content"]["application/json"]>(
-    route,
-    "POST",
-    body,
-    options,
-  );
-}
-
-export function imports_list(
-  api: Api,
-  options?: RequestOptions,
-): Promise<operations["imports_list"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/imports";
-  return api.request<operations["imports_list"]["responses"][200]["content"]["application/json"]>(
-    route,
-    "GET",
-    undefined,
-    options,
-  );
-}
-
-export function indexer_capabilities(
-  api: Api,
-  parameters: operations["indexer_capabilities"]["parameters"]["path"],
-  options?: RequestOptions,
-): Promise<operations["indexer_capabilities"]["responses"][202]["content"]["application/json"]> {
-  const route = "/api/v1/integrations/{id}/capabilities".replace(
-    "{id}",
-    encodeURIComponent(String(parameters["id"])),
-  );
-  return api.request<
-    operations["indexer_capabilities"]["responses"][202]["content"]["application/json"]
-  >(route, "POST", undefined, options);
-}
-
-export function indexer_priority_update(
-  api: Api,
-  body: NonNullable<
-    operations["indexer_priority_update"]["requestBody"]
-  >["content"]["application/json"],
-  options?: RequestOptions,
-): Promise<void> {
-  const route = "/api/v1/indexer-priority";
-  return api.request<void>(route, "PUT", body, options);
-}
-
-export function integrations_create(
-  api: Api,
-  body: NonNullable<
-    operations["integrations_create"]["requestBody"]
-  >["content"]["application/json"],
-  options?: RequestOptions,
-): Promise<operations["integrations_create"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/integrations";
-  return api.request<
-    operations["integrations_create"]["responses"][200]["content"]["application/json"]
-  >(route, "POST", body, options);
-}
-
-export function integrations_delete(
-  api: Api,
-  parameters: operations["integrations_delete"]["parameters"]["path"],
+  parameters: operations["delete_integration"]["parameters"]["path"],
   options?: RequestOptions,
 ): Promise<void> {
   const route = "/api/v1/integrations/{id}".replace(
@@ -1310,421 +660,54 @@ export function integrations_delete(
   return api.request<void>(route, "DELETE", undefined, options);
 }
 
-export function integrations_list(
+export function delete_library(
   api: Api,
-  options?: RequestOptions,
-): Promise<operations["integrations_list"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/integrations";
-  return api.request<
-    operations["integrations_list"]["responses"][200]["content"]["application/json"]
-  >(route, "GET", undefined, options);
-}
-
-export function integrations_set_enabled(
-  api: Api,
-  parameters: operations["integrations_set_enabled"]["parameters"]["path"],
-  body: NonNullable<
-    operations["integrations_set_enabled"]["requestBody"]
-  >["content"]["application/json"],
+  parameters: operations["delete_library"]["parameters"]["path"],
   options?: RequestOptions,
 ): Promise<void> {
-  const route = "/api/v1/integrations/{id}".replace(
+  const route = "/api/v1/libraries/{id}".replace(
     "{id}",
     encodeURIComponent(String(parameters["id"])),
   );
-  return api.request<void>(route, "PATCH", body, options);
+  return api.request<void>(route, "DELETE", undefined, options);
 }
 
-export function integrations_test(
+export function delete_library_folder(
   api: Api,
-  parameters: operations["integrations_test"]["parameters"]["path"],
-  options?: RequestOptions,
-): Promise<operations["integrations_test"]["responses"][202]["content"]["application/json"]> {
-  const route = "/api/v1/integrations/{id}/test".replace(
-    "{id}",
-    encodeURIComponent(String(parameters["id"])),
-  );
-  return api.request<
-    operations["integrations_test"]["responses"][202]["content"]["application/json"]
-  >(route, "POST", undefined, options);
-}
-
-export function integrations_update(
-  api: Api,
-  parameters: operations["integrations_update"]["parameters"]["path"],
-  body: NonNullable<
-    operations["integrations_update"]["requestBody"]
-  >["content"]["application/json"],
+  parameters: operations["delete_library_folder"]["parameters"]["path"],
   options?: RequestOptions,
 ): Promise<void> {
-  const route = "/api/v1/integrations/{id}".replace(
-    "{id}",
-    encodeURIComponent(String(parameters["id"])),
-  );
-  return api.request<void>(route, "PUT", body, options);
+  const route = "/api/v1/libraries/{id}/folders/{folderId}"
+    .replace("{id}", encodeURIComponent(String(parameters["id"])))
+    .replace("{folderId}", encodeURIComponent(String(parameters["folderId"])));
+  return api.request<void>(route, "DELETE", undefined, options);
 }
 
-export function item_languages_remember(
+export function delete_metadata_override(
   api: Api,
-  parameters: operations["item_languages_remember"]["parameters"]["path"],
-  body: NonNullable<
-    operations["item_languages_remember"]["requestBody"]
-  >["content"]["application/json"],
+  parameters: operations["delete_metadata_override"]["parameters"]["path"],
   options?: RequestOptions,
 ): Promise<void> {
-  const route = "/api/v1/items/{id}/languages".replace(
-    "{id}",
-    encodeURIComponent(String(parameters["id"])),
-  );
-  return api.request<void>(route, "POST", body, options);
-}
-
-export function item_tracks(
-  api: Api,
-  parameters: operations["item_tracks"]["parameters"]["path"],
-  options?: RequestOptions,
-): Promise<operations["item_tracks"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/items/{id}/tracks".replace(
-    "{id}",
-    encodeURIComponent(String(parameters["id"])),
-  );
-  return api.request<operations["item_tracks"]["responses"][200]["content"]["application/json"]>(
-    route,
-    "GET",
-    undefined,
-    options,
-  );
-}
-
-export function jobs_list(
-  api: Api,
-  options?: RequestOptions,
-): Promise<operations["jobs_list"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/jobs";
-  return api.request<operations["jobs_list"]["responses"][200]["content"]["application/json"]>(
-    route,
-    "GET",
-    undefined,
-    options,
-  );
-}
-
-export function library_scan_schedule(
-  api: Api,
-  parameters: operations["library_scan_schedule"]["parameters"]["path"],
-  options?: RequestOptions,
-): Promise<operations["library_scan_schedule"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/libraries/{id}/scan-schedule".replace(
-    "{id}",
-    encodeURIComponent(String(parameters["id"])),
-  );
-  return api.request<
-    operations["library_scan_schedule"]["responses"][200]["content"]["application/json"]
-  >(route, "GET", undefined, options);
-}
-
-export function library_scan_schedule_update(
-  api: Api,
-  parameters: operations["library_scan_schedule_update"]["parameters"]["path"],
-  body: NonNullable<
-    operations["library_scan_schedule_update"]["requestBody"]
-  >["content"]["application/json"],
-  options?: RequestOptions,
-): Promise<
-  operations["library_scan_schedule_update"]["responses"][200]["content"]["application/json"]
-> {
-  const route = "/api/v1/libraries/{id}/scan-schedule".replace(
-    "{id}",
-    encodeURIComponent(String(parameters["id"])),
-  );
-  return api.request<
-    operations["library_scan_schedule_update"]["responses"][200]["content"]["application/json"]
-  >(route, "PUT", body, options);
-}
-
-export function metadata_credits(
-  api: Api,
-  options?: RequestOptions,
-): Promise<operations["metadata_credits"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/metadata/credits";
-  return api.request<
-    operations["metadata_credits"]["responses"][200]["content"]["application/json"]
-  >(route, "GET", undefined, options);
-}
-
-export function metadata_fetch(
-  api: Api,
-  parameters: operations["metadata_fetch"]["parameters"]["path"],
-  body: NonNullable<operations["metadata_fetch"]["requestBody"]>["content"]["application/json"],
-  options?: RequestOptions,
-): Promise<operations["metadata_fetch"]["responses"][202]["content"]["application/json"]> {
-  const route = "/api/v1/integrations/{id}/metadata".replace(
-    "{id}",
-    encodeURIComponent(String(parameters["id"])),
-  );
-  return api.request<operations["metadata_fetch"]["responses"][202]["content"]["application/json"]>(
-    route,
-    "POST",
-    body,
-    options,
-  );
-}
-
-export function metadata_history(
-  api: Api,
-  parameters: operations["metadata_history"]["parameters"]["path"],
-  options?: RequestOptions,
-): Promise<operations["metadata_history"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/items/{id}/metadata/history".replace(
-    "{id}",
-    encodeURIComponent(String(parameters["id"])),
-  );
-  return api.request<
-    operations["metadata_history"]["responses"][200]["content"]["application/json"]
-  >(route, "GET", undefined, options);
-}
-
-export function metadata_inspect(
-  api: Api,
-  parameters: operations["metadata_inspect"]["parameters"]["path"],
-  options?: RequestOptions,
-): Promise<operations["metadata_inspect"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/items/{id}/metadata".replace(
-    "{id}",
-    encodeURIComponent(String(parameters["id"])),
-  );
-  return api.request<
-    operations["metadata_inspect"]["responses"][200]["content"]["application/json"]
-  >(route, "GET", undefined, options);
-}
-
-export function metadata_policy(
-  api: Api,
-  parameters: operations["metadata_policy"]["parameters"]["path"],
-  options?: RequestOptions,
-): Promise<operations["metadata_policy"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/libraries/{id}/metadata-policy".replace(
-    "{id}",
-    encodeURIComponent(String(parameters["id"])),
-  );
-  return api.request<
-    operations["metadata_policy"]["responses"][200]["content"]["application/json"]
-  >(route, "GET", undefined, options);
-}
-
-export function metadata_providers(
-  api: Api,
-  options?: RequestOptions,
-): Promise<operations["metadata_providers"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/metadata/providers";
-  return api.request<
-    operations["metadata_providers"]["responses"][200]["content"]["application/json"]
-  >(route, "GET", undefined, options);
-}
-
-export function metadata_refresh(
-  api: Api,
-  parameters: operations["metadata_refresh"]["parameters"]["path"],
-  body: NonNullable<operations["metadata_refresh"]["requestBody"]>["content"]["application/json"],
-  options?: RequestOptions,
-): Promise<operations["metadata_refresh"]["responses"][202]["content"]["application/json"]> {
-  const route = "/api/v1/items/{id}/metadata/refresh".replace(
-    "{id}",
-    encodeURIComponent(String(parameters["id"])),
-  );
-  return api.request<
-    operations["metadata_refresh"]["responses"][202]["content"]["application/json"]
-  >(route, "POST", body, options);
-}
-
-export function metadata_reset_override(
-  api: Api,
-  parameters: operations["metadata_reset_override"]["parameters"]["path"],
-  options?: RequestOptions,
-): Promise<void> {
-  const route = "/api/v1/items/{id}/metadata/fields/{field}/override"
+  const route = "/api/v1/items/{id}/metadata-overrides/{field}"
     .replace("{id}", encodeURIComponent(String(parameters["id"])))
     .replace("{field}", encodeURIComponent(String(parameters["field"])));
   return api.request<void>(route, "DELETE", undefined, options);
 }
 
-export function metadata_restore(
+export function delete_movie_file(
   api: Api,
-  parameters: operations["metadata_restore"]["parameters"]["path"],
+  parameters: operations["delete_movie_file"]["parameters"]["path"],
   options?: RequestOptions,
 ): Promise<void> {
-  const route = "/api/v1/items/{id}/metadata/history/{history_id}/restore"
+  const route = "/api/v1/movies/{id}/files/{fileId}"
     .replace("{id}", encodeURIComponent(String(parameters["id"])))
-    .replace("{history_id}", encodeURIComponent(String(parameters["history_id"])));
-  return api.request<void>(route, "POST", undefined, options);
-}
-
-export function metadata_search_providers(
-  api: Api,
-  options?: RequestOptions,
-): Promise<
-  operations["metadata_search_providers"]["responses"][200]["content"]["application/json"]
-> {
-  const route = "/api/v1/metadata/search/providers";
-  return api.request<
-    operations["metadata_search_providers"]["responses"][200]["content"]["application/json"]
-  >(route, "GET", undefined, options);
-}
-
-export function metadata_search_start(
-  api: Api,
-  body: NonNullable<
-    operations["metadata_search_start"]["requestBody"]
-  >["content"]["application/json"],
-  options?: RequestOptions,
-): Promise<operations["metadata_search_start"]["responses"][202]["content"]["application/json"]> {
-  const route = "/api/v1/metadata/search";
-  return api.request<
-    operations["metadata_search_start"]["responses"][202]["content"]["application/json"]
-  >(route, "POST", body, options);
-}
-
-export function metadata_set_policy(
-  api: Api,
-  parameters: operations["metadata_set_policy"]["parameters"]["path"],
-  body: NonNullable<
-    operations["metadata_set_policy"]["requestBody"]
-  >["content"]["application/json"],
-  options?: RequestOptions,
-): Promise<void> {
-  const route = "/api/v1/libraries/{id}/metadata-policy".replace(
-    "{id}",
-    encodeURIComponent(String(parameters["id"])),
-  );
-  return api.request<void>(route, "PUT", body, options);
-}
-
-export function mimorii_disconnect(api: Api, options?: RequestOptions): Promise<void> {
-  const route = "/api/v1/server/mimorii";
+    .replace("{fileId}", encodeURIComponent(String(parameters["fileId"])));
   return api.request<void>(route, "DELETE", undefined, options);
 }
 
-export function mimorii_enroll(
+export function delete_movie_files(
   api: Api,
-  body: NonNullable<operations["mimorii_enroll"]["requestBody"]>["content"]["application/json"],
-  options?: RequestOptions,
-): Promise<operations["mimorii_enroll"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/server/mimorii";
-  return api.request<operations["mimorii_enroll"]["responses"][200]["content"]["application/json"]>(
-    route,
-    "PUT",
-    body,
-    options,
-  );
-}
-
-export function mimorii_preferences(
-  api: Api,
-  body: NonNullable<
-    operations["mimorii_preferences"]["requestBody"]
-  >["content"]["application/json"],
-  options?: RequestOptions,
-): Promise<operations["mimorii_preferences"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/server/mimorii";
-  return api.request<
-    operations["mimorii_preferences"]["responses"][200]["content"]["application/json"]
-  >(route, "PATCH", body, options);
-}
-
-export function mimorii_status(
-  api: Api,
-  options?: RequestOptions,
-): Promise<operations["mimorii_status"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/server/mimorii";
-  return api.request<operations["mimorii_status"]["responses"][200]["content"]["application/json"]>(
-    route,
-    "GET",
-    undefined,
-    options,
-  );
-}
-
-export function movie_languages(
-  api: Api,
-  parameters: operations["movie_languages"]["parameters"]["path"],
-  options?: RequestOptions,
-): Promise<operations["movie_languages"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/movies/{id}/languages".replace(
-    "{id}",
-    encodeURIComponent(String(parameters["id"])),
-  );
-  return api.request<
-    operations["movie_languages"]["responses"][200]["content"]["application/json"]
-  >(route, "GET", undefined, options);
-}
-
-export function movie_languages_forget(
-  api: Api,
-  parameters: operations["movie_languages_forget"]["parameters"]["path"],
-  options?: RequestOptions,
-): Promise<void> {
-  const route = "/api/v1/movies/{id}/languages".replace(
-    "{id}",
-    encodeURIComponent(String(parameters["id"])),
-  );
-  return api.request<void>(route, "DELETE", undefined, options);
-}
-
-export function movie_metadata_automatic(
-  api: Api,
-  parameters: operations["movie_metadata_automatic"]["parameters"]["path"],
-  options?: RequestOptions,
-): Promise<void> {
-  const route = "/api/v1/movies/{id}/metadata-links".replace(
-    "{id}",
-    encodeURIComponent(String(parameters["id"])),
-  );
-  return api.request<void>(route, "DELETE", undefined, options);
-}
-
-export function movie_metadata_link(
-  api: Api,
-  parameters: operations["movie_metadata_link"]["parameters"]["path"],
-  body: NonNullable<
-    operations["movie_metadata_link"]["requestBody"]
-  >["content"]["application/json"],
-  options?: RequestOptions,
-): Promise<void> {
-  const route = "/api/v1/movies/{id}/metadata-links".replace(
-    "{id}",
-    encodeURIComponent(String(parameters["id"])),
-  );
-  return api.request<void>(route, "PUT", body, options);
-}
-
-export function movie_metadata_links(
-  api: Api,
-  parameters: operations["movie_metadata_links"]["parameters"]["path"],
-  options?: RequestOptions,
-): Promise<operations["movie_metadata_links"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/movies/{id}/metadata-links".replace(
-    "{id}",
-    encodeURIComponent(String(parameters["id"])),
-  );
-  return api.request<
-    operations["movie_metadata_links"]["responses"][200]["content"]["application/json"]
-  >(route, "GET", undefined, options);
-}
-
-export function movies_delete_file(
-  api: Api,
-  parameters: operations["movies_delete_file"]["parameters"]["path"],
-  options?: RequestOptions,
-): Promise<void> {
-  const route = "/api/v1/movies/{id}/files/{file_id}"
-    .replace("{id}", encodeURIComponent(String(parameters["id"])))
-    .replace("{file_id}", encodeURIComponent(String(parameters["file_id"])));
-  return api.request<void>(route, "DELETE", undefined, options);
-}
-
-export function movies_delete_files(
-  api: Api,
-  parameters: operations["movies_delete_files"]["parameters"]["path"],
+  parameters: operations["delete_movie_files"]["parameters"]["path"],
   options?: RequestOptions,
 ): Promise<void> {
   const route = "/api/v1/movies/{id}/files".replace(
@@ -1734,204 +717,30 @@ export function movies_delete_files(
   return api.request<void>(route, "DELETE", undefined, options);
 }
 
-export function movies_detail(
-  api: Api,
-  parameters: operations["movies_detail"]["parameters"]["path"],
-  options?: RequestOptions,
-): Promise<operations["movies_detail"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/movies/{id}".replace("{id}", encodeURIComponent(String(parameters["id"])));
-  return api.request<operations["movies_detail"]["responses"][200]["content"]["application/json"]>(
-    route,
-    "GET",
-    undefined,
-    options,
-  );
+export function delete_my_avatar(api: Api, options?: RequestOptions): Promise<void> {
+  const route = "/api/v1/avatars/me";
+  return api.request<void>(route, "DELETE", undefined, options);
 }
 
-export function movies_facets(
+export function delete_offline_download(
   api: Api,
-  query?: operations["movies_facets"]["parameters"]["query"],
-  options?: RequestOptions,
-): Promise<operations["movies_facets"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/movies/facets";
-  const search = new URLSearchParams();
-  for (const [name, value] of Object.entries(query ?? {})) {
-    if (value !== undefined && value !== null) search.set(name, String(value));
-  }
-  return api.request<operations["movies_facets"]["responses"][200]["content"]["application/json"]>(
-    search.size ? `${route}?${search}` : route,
-    "GET",
-    undefined,
-    options,
-  );
-}
-
-export function movies_list(
-  api: Api,
-  query?: operations["movies_list"]["parameters"]["query"],
-  options?: RequestOptions,
-): Promise<operations["movies_list"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/movies";
-  const search = new URLSearchParams();
-  for (const [name, value] of Object.entries(query ?? {})) {
-    if (value !== undefined && value !== null) search.set(name, String(value));
-  }
-  return api.request<operations["movies_list"]["responses"][200]["content"]["application/json"]>(
-    search.size ? `${route}?${search}` : route,
-    "GET",
-    undefined,
-    options,
-  );
-}
-
-export function movies_match(
-  api: Api,
-  parameters: operations["movies_match"]["parameters"]["path"],
-  body: NonNullable<operations["movies_match"]["requestBody"]>["content"]["application/json"],
+  parameters: operations["delete_offline_download"]["parameters"]["path"],
   options?: RequestOptions,
 ): Promise<void> {
-  const route = "/api/v1/movies/items/{id}/match".replace(
+  const route = "/api/v1/offline-downloads/{id}".replace(
     "{id}",
     encodeURIComponent(String(parameters["id"])),
   );
-  return api.request<void>(route, "PUT", body, options);
+  return api.request<void>(route, "DELETE", undefined, options);
 }
 
-export function movies_playback(
+export function delete_playlist(
   api: Api,
-  parameters: operations["movies_playback"]["parameters"]["path"],
-  body: NonNullable<operations["movies_playback"]["requestBody"]>["content"]["application/json"],
-  options?: RequestOptions,
-): Promise<operations["movies_playback"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/movies/{id}/playback".replace(
-    "{id}",
-    encodeURIComponent(String(parameters["id"])),
-  );
-  return api.request<
-    operations["movies_playback"]["responses"][200]["content"]["application/json"]
-  >(route, "POST", body, options);
-}
-
-export function movies_reviews(
-  api: Api,
-  query?: operations["movies_reviews"]["parameters"]["query"],
-  options?: RequestOptions,
-): Promise<operations["movies_reviews"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/movies/reviews";
-  const search = new URLSearchParams();
-  for (const [name, value] of Object.entries(query ?? {})) {
-    if (value !== undefined && value !== null) search.set(name, String(value));
-  }
-  return api.request<operations["movies_reviews"]["responses"][200]["content"]["application/json"]>(
-    search.size ? `${route}?${search}` : route,
-    "GET",
-    undefined,
-    options,
-  );
-}
-
-export function movies_select_edition(
-  api: Api,
-  parameters: operations["movies_select_edition"]["parameters"]["path"],
-  body: NonNullable<
-    operations["movies_select_edition"]["requestBody"]
-  >["content"]["application/json"],
+  parameters: operations["delete_playlist"]["parameters"]["path"],
+  query: operations["delete_playlist"]["parameters"]["query"],
   options?: RequestOptions,
 ): Promise<void> {
-  const route = "/api/v1/movies/{id}/edition".replace(
-    "{id}",
-    encodeURIComponent(String(parameters["id"])),
-  );
-  return api.request<void>(route, "PUT", body, options);
-}
-
-export function movies_state(
-  api: Api,
-  parameters: operations["movies_state"]["parameters"]["path"],
-  body: NonNullable<operations["movies_state"]["requestBody"]>["content"]["application/json"],
-  options?: RequestOptions,
-): Promise<void> {
-  const route = "/api/v1/movies/{id}/state".replace(
-    "{id}",
-    encodeURIComponent(String(parameters["id"])),
-  );
-  return api.request<void>(route, "PUT", body, options);
-}
-
-export function movies_versions(
-  api: Api,
-  parameters: operations["movies_versions"]["parameters"]["path"],
-  query?: operations["movies_versions"]["parameters"]["query"],
-  options?: RequestOptions,
-): Promise<operations["movies_versions"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/movies/{id}/versions".replace(
-    "{id}",
-    encodeURIComponent(String(parameters["id"])),
-  );
-  const search = new URLSearchParams();
-  for (const [name, value] of Object.entries(query ?? {})) {
-    if (value !== undefined && value !== null) search.set(name, String(value));
-  }
-  return api.request<
-    operations["movies_versions"]["responses"][200]["content"]["application/json"]
-  >(search.size ? `${route}?${search}` : route, "GET", undefined, options);
-}
-
-export function music_artist(
-  api: Api,
-  parameters: operations["music_artist"]["parameters"]["path"],
-  options?: RequestOptions,
-): Promise<operations["music_artist"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/music/artists/{id}".replace(
-    "{id}",
-    encodeURIComponent(String(parameters["id"])),
-  );
-  return api.request<operations["music_artist"]["responses"][200]["content"]["application/json"]>(
-    route,
-    "GET",
-    undefined,
-    options,
-  );
-}
-
-export function music_artists(
-  api: Api,
-  query?: operations["music_artists"]["parameters"]["query"],
-  options?: RequestOptions,
-): Promise<operations["music_artists"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/music/artists";
-  const search = new URLSearchParams();
-  for (const [name, value] of Object.entries(query ?? {})) {
-    if (value !== undefined && value !== null) search.set(name, String(value));
-  }
-  return api.request<operations["music_artists"]["responses"][200]["content"]["application/json"]>(
-    search.size ? `${route}?${search}` : route,
-    "GET",
-    undefined,
-    options,
-  );
-}
-
-export function music_create_playlist(
-  api: Api,
-  body: NonNullable<
-    operations["music_create_playlist"]["requestBody"]
-  >["content"]["application/json"],
-  options?: RequestOptions,
-): Promise<operations["music_create_playlist"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/music/playlists";
-  return api.request<
-    operations["music_create_playlist"]["responses"][200]["content"]["application/json"]
-  >(route, "POST", body, options);
-}
-
-export function music_delete_playlist(
-  api: Api,
-  parameters: operations["music_delete_playlist"]["parameters"]["path"],
-  query: operations["music_delete_playlist"]["parameters"]["query"],
-  options?: RequestOptions,
-): Promise<void> {
-  const route = "/api/v1/music/playlists/{id}".replace(
+  const route = "/api/v1/playlists/{id}".replace(
     "{id}",
     encodeURIComponent(String(parameters["id"])),
   );
@@ -1947,33 +756,202 @@ export function music_delete_playlist(
   );
 }
 
-export function music_facets(
+export function delete_sign_in_provider(
   api: Api,
-  query?: operations["music_facets"]["parameters"]["query"],
+  parameters: operations["delete_sign_in_provider"]["parameters"]["path"],
   options?: RequestOptions,
-): Promise<operations["music_facets"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/music/facets";
+): Promise<void> {
+  const route = "/api/v1/sign-in-providers/{id}".replace(
+    "{id}",
+    encodeURIComponent(String(parameters["id"])),
+  );
+  return api.request<void>(route, "DELETE", undefined, options);
+}
+
+export function delete_youtube_progress(
+  api: Api,
+  parameters: operations["delete_youtube_progress"]["parameters"]["path"],
+  options?: RequestOptions,
+): Promise<void> {
+  const route = "/api/v1/youtube-videos/{id}/progress".replace(
+    "{id}",
+    encodeURIComponent(String(parameters["id"])),
+  );
+  return api.request<void>(route, "DELETE", undefined, options);
+}
+
+export function delete_youtube_setup(api: Api, options?: RequestOptions): Promise<void> {
+  const route = "/api/v1/settings/youtube";
+  return api.request<void>(route, "DELETE", undefined, options);
+}
+
+export function disconnect_mimorii(api: Api, options?: RequestOptions): Promise<void> {
+  const route = "/api/v1/settings/mimorii";
+  return api.request<void>(route, "DELETE", undefined, options);
+}
+
+export function discover_titles(
+  api: Api,
+  query: operations["discover_titles"]["parameters"]["query"],
+  options?: RequestOptions,
+): Promise<operations["discover_titles"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/featured-titles";
   const search = new URLSearchParams();
   for (const [name, value] of Object.entries(query ?? {})) {
     if (value !== undefined && value !== null) search.set(name, String(value));
   }
-  return api.request<operations["music_facets"]["responses"][200]["content"]["application/json"]>(
-    search.size ? `${route}?${search}` : route,
-    "GET",
-    undefined,
+  return api.request<
+    operations["discover_titles"]["responses"][200]["content"]["application/json"]
+  >(search.size ? `${route}?${search}` : route, "GET", undefined, options);
+}
+
+export function dismiss_continue_watching(
+  api: Api,
+  parameters: operations["dismiss_continue_watching"]["parameters"]["path"],
+  options?: RequestOptions,
+): Promise<void> {
+  const route = "/api/v1/continue-watching-items/{id}".replace(
+    "{id}",
+    encodeURIComponent(String(parameters["id"])),
+  );
+  return api.request<void>(route, "DELETE", undefined, options);
+}
+
+export function download_release(
+  api: Api,
+  parameters: operations["download_release"]["parameters"]["path"],
+  body: NonNullable<operations["download_release"]["requestBody"]>["content"]["application/json"],
+  options?: RequestOptions,
+): Promise<operations["download_release"]["responses"][202]["content"]["application/json"]> {
+  const route = "/api/v1/requests/{id}/download-release".replace(
+    "{id}",
+    encodeURIComponent(String(parameters["id"])),
+  );
+  return api.request<
+    operations["download_release"]["responses"][202]["content"]["application/json"]
+  >(route, "POST", body, options);
+}
+
+export function fetch_provider_metadata(
+  api: Api,
+  parameters: operations["fetch_provider_metadata"]["parameters"]["path"],
+  body: NonNullable<
+    operations["fetch_provider_metadata"]["requestBody"]
+  >["content"]["application/json"],
+  options?: RequestOptions,
+): Promise<operations["fetch_provider_metadata"]["responses"][202]["content"]["application/json"]> {
+  const route = "/api/v1/integrations/{id}/fetch-metadata".replace(
+    "{id}",
+    encodeURIComponent(String(parameters["id"])),
+  );
+  return api.request<
+    operations["fetch_provider_metadata"]["responses"][202]["content"]["application/json"]
+  >(route, "POST", body, options);
+}
+
+export function find_more_releases(
+  api: Api,
+  parameters: operations["find_more_releases"]["parameters"]["path"],
+  body: NonNullable<operations["find_more_releases"]["requestBody"]>["content"]["application/json"],
+  options?: RequestOptions,
+): Promise<operations["find_more_releases"]["responses"][202]["content"]["application/json"]> {
+  const route = "/api/v1/requests/{id}/find-more-releases".replace(
+    "{id}",
+    encodeURIComponent(String(parameters["id"])),
+  );
+  return api.request<
+    operations["find_more_releases"]["responses"][202]["content"]["application/json"]
+  >(route, "POST", body, options);
+}
+
+export function find_releases(
+  api: Api,
+  parameters: operations["find_releases"]["parameters"]["path"],
+  body: NonNullable<operations["find_releases"]["requestBody"]>["content"]["application/json"],
+  options?: RequestOptions,
+): Promise<operations["find_releases"]["responses"][202]["content"]["application/json"]> {
+  const route = "/api/v1/requests/{id}/find-releases".replace(
+    "{id}",
+    encodeURIComponent(String(parameters["id"])),
+  );
+  return api.request<operations["find_releases"]["responses"][202]["content"]["application/json"]>(
+    route,
+    "POST",
+    body,
     options,
   );
 }
 
-export function music_metadata(
+export function find_titles(
   api: Api,
-  parameters: operations["music_metadata"]["parameters"]["path"],
+  body: NonNullable<operations["find_titles"]["requestBody"]>["content"]["application/json"],
   options?: RequestOptions,
-): Promise<operations["music_metadata"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/music/metadata/{kind}/{id}"
-    .replace("{kind}", encodeURIComponent(String(parameters["kind"])))
-    .replace("{id}", encodeURIComponent(String(parameters["id"])));
-  return api.request<operations["music_metadata"]["responses"][200]["content"]["application/json"]>(
+): Promise<operations["find_titles"]["responses"][202]["content"]["application/json"]> {
+  const route = "/api/v1/title-searches";
+  return api.request<operations["find_titles"]["responses"][202]["content"]["application/json"]>(
+    route,
+    "POST",
+    body,
+    options,
+  );
+}
+
+export function find_youtube_videos(
+  api: Api,
+  query: operations["find_youtube_videos"]["parameters"]["query"],
+  options?: RequestOptions,
+): Promise<operations["find_youtube_videos"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/youtube-videos/search";
+  const search = new URLSearchParams();
+  for (const [name, value] of Object.entries(query ?? {})) {
+    if (value !== undefined && value !== null) search.set(name, String(value));
+  }
+  return api.request<
+    operations["find_youtube_videos"]["responses"][200]["content"]["application/json"]
+  >(search.size ? `${route}?${search}` : route, "GET", undefined, options);
+}
+
+export function forget_movie_languages(
+  api: Api,
+  parameters: operations["forget_movie_languages"]["parameters"]["path"],
+  options?: RequestOptions,
+): Promise<void> {
+  const route = "/api/v1/movies/{id}/languages".replace(
+    "{id}",
+    encodeURIComponent(String(parameters["id"])),
+  );
+  return api.request<void>(route, "DELETE", undefined, options);
+}
+
+export function forget_series_languages(
+  api: Api,
+  parameters: operations["forget_series_languages"]["parameters"]["path"],
+  options?: RequestOptions,
+): Promise<void> {
+  const route = "/api/v1/series/{id}/languages".replace(
+    "{id}",
+    encodeURIComponent(String(parameters["id"])),
+  );
+  return api.request<void>(route, "DELETE", undefined, options);
+}
+
+export function get_active_streams(
+  api: Api,
+  options?: RequestOptions,
+): Promise<operations["get_active_streams"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/streams";
+  return api.request<
+    operations["get_active_streams"]["responses"][200]["content"]["application/json"]
+  >(route, "GET", undefined, options);
+}
+
+export function get_album(
+  api: Api,
+  parameters: operations["get_album"]["parameters"]["path"],
+  options?: RequestOptions,
+): Promise<operations["get_album"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/albums/{id}".replace("{id}", encodeURIComponent(String(parameters["id"])));
+  return api.request<operations["get_album"]["responses"][200]["content"]["application/json"]>(
     route,
     "GET",
     undefined,
@@ -1981,139 +959,133 @@ export function music_metadata(
   );
 }
 
-export function music_metadata_edit(
+export function get_appearance(
   api: Api,
-  parameters: operations["music_metadata_edit"]["parameters"]["path"],
-  body: NonNullable<
-    operations["music_metadata_edit"]["requestBody"]
-  >["content"]["application/json"],
   options?: RequestOptions,
-): Promise<operations["music_metadata_edit"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/music/metadata/{kind}/{id}"
-    .replace("{kind}", encodeURIComponent(String(parameters["kind"])))
-    .replace("{id}", encodeURIComponent(String(parameters["id"])));
-  return api.request<
-    operations["music_metadata_edit"]["responses"][200]["content"]["application/json"]
-  >(route, "PUT", body, options);
+): Promise<operations["get_appearance"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/settings/appearance";
+  return api.request<operations["get_appearance"]["responses"][200]["content"]["application/json"]>(
+    route,
+    "GET",
+    undefined,
+    options,
+  );
 }
 
-export function music_metadata_history(
+export function get_artist(
   api: Api,
-  parameters: operations["music_metadata_history"]["parameters"]["path"],
-  query?: operations["music_metadata_history"]["parameters"]["query"],
+  parameters: operations["get_artist"]["parameters"]["path"],
   options?: RequestOptions,
-): Promise<operations["music_metadata_history"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/music/metadata/{kind}/{id}/history"
-    .replace("{kind}", encodeURIComponent(String(parameters["kind"])))
-    .replace("{id}", encodeURIComponent(String(parameters["id"])));
+): Promise<operations["get_artist"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/artists/{id}".replace(
+    "{id}",
+    encodeURIComponent(String(parameters["id"])),
+  );
+  return api.request<operations["get_artist"]["responses"][200]["content"]["application/json"]>(
+    route,
+    "GET",
+    undefined,
+    options,
+  );
+}
+
+export function get_artwork_candidates(
+  api: Api,
+  parameters: operations["get_artwork_candidates"]["parameters"]["path"],
+  query: operations["get_artwork_candidates"]["parameters"]["query"],
+  options?: RequestOptions,
+): Promise<operations["get_artwork_candidates"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/artworks/{id}/candidates".replace(
+    "{id}",
+    encodeURIComponent(String(parameters["id"])),
+  );
   const search = new URLSearchParams();
   for (const [name, value] of Object.entries(query ?? {})) {
     if (value !== undefined && value !== null) search.set(name, String(value));
   }
   return api.request<
-    operations["music_metadata_history"]["responses"][200]["content"]["application/json"]
+    operations["get_artwork_candidates"]["responses"][200]["content"]["application/json"]
   >(search.size ? `${route}?${search}` : route, "GET", undefined, options);
 }
 
-export function music_metadata_restore(
+export function get_artwork_refresh(
   api: Api,
-  parameters: operations["music_metadata_restore"]["parameters"]["path"],
-  body: NonNullable<
-    operations["music_metadata_restore"]["requestBody"]
-  >["content"]["application/json"],
   options?: RequestOptions,
-): Promise<operations["music_metadata_restore"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/music/metadata/{kind}/{id}/history/{history_id}/restore"
-    .replace("{kind}", encodeURIComponent(String(parameters["kind"])))
+): Promise<operations["get_artwork_refresh"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/settings/artwork-refresh";
+  return api.request<
+    operations["get_artwork_refresh"]["responses"][200]["content"]["application/json"]
+  >(route, "GET", undefined, options);
+}
+
+export function get_artwork_selection(
+  api: Api,
+  parameters: operations["get_artwork_selection"]["parameters"]["path"],
+  query: operations["get_artwork_selection"]["parameters"]["query"],
+  options?: RequestOptions,
+): Promise<operations["get_artwork_selection"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/artworks/{id}/selection".replace(
+    "{id}",
+    encodeURIComponent(String(parameters["id"])),
+  );
+  const search = new URLSearchParams();
+  for (const [name, value] of Object.entries(query ?? {})) {
+    if (value !== undefined && value !== null) search.set(name, String(value));
+  }
+  return api.request<
+    operations["get_artwork_selection"]["responses"][200]["content"]["application/json"]
+  >(search.size ? `${route}?${search}` : route, "GET", undefined, options);
+}
+
+export function get_book(
+  api: Api,
+  parameters: operations["get_book"]["parameters"]["path"],
+  options?: RequestOptions,
+): Promise<operations["get_book"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/books/{id}".replace("{id}", encodeURIComponent(String(parameters["id"])));
+  return api.request<operations["get_book"]["responses"][200]["content"]["application/json"]>(
+    route,
+    "GET",
+    undefined,
+    options,
+  );
+}
+
+export function get_book_answer(
+  api: Api,
+  parameters: operations["get_book_answer"]["parameters"]["path"],
+  options?: RequestOptions,
+): Promise<operations["get_book_answer"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/books/{id}/questions/{questionId}"
     .replace("{id}", encodeURIComponent(String(parameters["id"])))
-    .replace("{history_id}", encodeURIComponent(String(parameters["history_id"])));
+    .replace("{questionId}", encodeURIComponent(String(parameters["questionId"])));
   return api.request<
-    operations["music_metadata_restore"]["responses"][200]["content"]["application/json"]
-  >(route, "POST", body, options);
+    operations["get_book_answer"]["responses"][200]["content"]["application/json"]
+  >(route, "GET", undefined, options);
 }
 
-export function music_navigate_queue(
+export function get_book_facets(
   api: Api,
-  body: NonNullable<
-    operations["music_navigate_queue"]["requestBody"]
-  >["content"]["application/json"],
+  query?: operations["get_book_facets"]["parameters"]["query"],
   options?: RequestOptions,
-): Promise<operations["music_navigate_queue"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/music/queue/navigate";
-  return api.request<
-    operations["music_navigate_queue"]["responses"][200]["content"]["application/json"]
-  >(route, "POST", body, options);
-}
-
-export function music_playlist(
-  api: Api,
-  parameters: operations["music_playlist"]["parameters"]["path"],
-  options?: RequestOptions,
-): Promise<operations["music_playlist"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/music/playlists/{id}".replace(
-    "{id}",
-    encodeURIComponent(String(parameters["id"])),
-  );
-  return api.request<operations["music_playlist"]["responses"][200]["content"]["application/json"]>(
-    route,
-    "GET",
-    undefined,
-    options,
-  );
-}
-
-export function music_playlists(
-  api: Api,
-  query?: operations["music_playlists"]["parameters"]["query"],
-  options?: RequestOptions,
-): Promise<operations["music_playlists"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/music/playlists";
+): Promise<operations["get_book_facets"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/books/facets";
   const search = new URLSearchParams();
   for (const [name, value] of Object.entries(query ?? {})) {
     if (value !== undefined && value !== null) search.set(name, String(value));
   }
   return api.request<
-    operations["music_playlists"]["responses"][200]["content"]["application/json"]
+    operations["get_book_facets"]["responses"][200]["content"]["application/json"]
   >(search.size ? `${route}?${search}` : route, "GET", undefined, options);
 }
 
-export function music_queue(
+export function get_book_text(
   api: Api,
+  parameters: operations["get_book_text"]["parameters"]["path"],
+  query: operations["get_book_text"]["parameters"]["query"],
   options?: RequestOptions,
-): Promise<operations["music_queue"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/music/queue";
-  return api.request<operations["music_queue"]["responses"][200]["content"]["application/json"]>(
-    route,
-    "GET",
-    undefined,
-    options,
-  );
-}
-
-export function music_release(
-  api: Api,
-  parameters: operations["music_release"]["parameters"]["path"],
-  options?: RequestOptions,
-): Promise<operations["music_release"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/music/releases/{id}".replace(
-    "{id}",
-    encodeURIComponent(String(parameters["id"])),
-  );
-  return api.request<operations["music_release"]["responses"][200]["content"]["application/json"]>(
-    route,
-    "GET",
-    undefined,
-    options,
-  );
-}
-
-export function music_release_tracks(
-  api: Api,
-  parameters: operations["music_release_tracks"]["parameters"]["path"],
-  query?: operations["music_release_tracks"]["parameters"]["query"],
-  options?: RequestOptions,
-): Promise<operations["music_release_tracks"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/music/releases/{id}/tracks".replace(
+): Promise<operations["get_book_text"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/books/{id}/text".replace(
     "{id}",
     encodeURIComponent(String(parameters["id"])),
   );
@@ -2121,22 +1093,7 @@ export function music_release_tracks(
   for (const [name, value] of Object.entries(query ?? {})) {
     if (value !== undefined && value !== null) search.set(name, String(value));
   }
-  return api.request<
-    operations["music_release_tracks"]["responses"][200]["content"]["application/json"]
-  >(search.size ? `${route}?${search}` : route, "GET", undefined, options);
-}
-
-export function music_releases(
-  api: Api,
-  query?: operations["music_releases"]["parameters"]["query"],
-  options?: RequestOptions,
-): Promise<operations["music_releases"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/music/releases";
-  const search = new URLSearchParams();
-  for (const [name, value] of Object.entries(query ?? {})) {
-    if (value !== undefined && value !== null) search.set(name, String(value));
-  }
-  return api.request<operations["music_releases"]["responses"][200]["content"]["application/json"]>(
+  return api.request<operations["get_book_text"]["responses"][200]["content"]["application/json"]>(
     search.size ? `${route}?${search}` : route,
     "GET",
     undefined,
@@ -2144,128 +1101,119 @@ export function music_releases(
   );
 }
 
-export function music_set_queue(
+export function get_current_device_settings(
   api: Api,
-  body: NonNullable<operations["music_set_queue"]["requestBody"]>["content"]["application/json"],
   options?: RequestOptions,
-): Promise<operations["music_set_queue"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/music/queue";
+): Promise<
+  operations["get_current_device_settings"]["responses"][200]["content"]["application/json"]
+> {
+  const route = "/api/v1/device-settings/current";
   return api.request<
-    operations["music_set_queue"]["responses"][200]["content"]["application/json"]
-  >(route, "PUT", body, options);
-}
-
-export function music_update_playlist(
-  api: Api,
-  parameters: operations["music_update_playlist"]["parameters"]["path"],
-  body: NonNullable<
-    operations["music_update_playlist"]["requestBody"]
-  >["content"]["application/json"],
-  options?: RequestOptions,
-): Promise<void> {
-  const route = "/api/v1/music/playlists/{id}".replace(
-    "{id}",
-    encodeURIComponent(String(parameters["id"])),
-  );
-  return api.request<void>(route, "PUT", body, options);
-}
-
-export function naming_preview(
-  api: Api,
-  parameters: operations["naming_preview"]["parameters"]["path"],
-  body: NonNullable<operations["naming_preview"]["requestBody"]>["content"]["application/json"],
-  options?: RequestOptions,
-): Promise<operations["naming_preview"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/naming/{kind}/preview".replace(
-    "{kind}",
-    encodeURIComponent(String(parameters["kind"])),
-  );
-  return api.request<operations["naming_preview"]["responses"][200]["content"]["application/json"]>(
-    route,
-    "POST",
-    body,
-    options,
-  );
-}
-
-export function naming_settings(
-  api: Api,
-  options?: RequestOptions,
-): Promise<operations["naming_settings"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/naming";
-  return api.request<
-    operations["naming_settings"]["responses"][200]["content"]["application/json"]
+    operations["get_current_device_settings"]["responses"][200]["content"]["application/json"]
   >(route, "GET", undefined, options);
 }
 
-export function naming_update(
+export function get_device_invitation(
   api: Api,
-  parameters: operations["naming_update"]["parameters"]["path"],
-  body: NonNullable<operations["naming_update"]["requestBody"]>["content"]["application/json"],
+  parameters: operations["get_device_invitation"]["parameters"]["path"],
   options?: RequestOptions,
-): Promise<void> {
-  const route = "/api/v1/naming/{kind}".replace(
-    "{kind}",
-    encodeURIComponent(String(parameters["kind"])),
-  );
-  return api.request<void>(route, "PUT", body, options);
-}
-
-export function offline_complete(
-  api: Api,
-  parameters: operations["offline_complete"]["parameters"]["path"],
-  options?: RequestOptions,
-): Promise<void> {
-  const route = "/api/v1/offline/downloads/{id}/complete".replace(
+): Promise<operations["get_device_invitation"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/device-invitations/{id}".replace(
     "{id}",
     encodeURIComponent(String(parameters["id"])),
   );
-  return api.request<void>(route, "POST", undefined, options);
-}
-
-export function offline_prepare(
-  api: Api,
-  body: NonNullable<operations["offline_prepare"]["requestBody"]>["content"]["application/json"],
-  options?: RequestOptions,
-): Promise<operations["offline_prepare"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/offline/downloads";
   return api.request<
-    operations["offline_prepare"]["responses"][200]["content"]["application/json"]
-  >(route, "POST", body, options);
+    operations["get_device_invitation"]["responses"][200]["content"]["application/json"]
+  >(route, "GET", undefined, options);
 }
 
-export function offline_remove(
+export function get_device_pairing(
   api: Api,
-  parameters: operations["offline_remove"]["parameters"]["path"],
+  query: operations["get_device_pairing"]["parameters"]["query"],
   options?: RequestOptions,
-): Promise<void> {
-  const route = "/api/v1/offline/downloads/{id}".replace(
+): Promise<operations["get_device_pairing"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/device-pairings/challenge";
+  const search = new URLSearchParams();
+  for (const [name, value] of Object.entries(query ?? {})) {
+    if (value !== undefined && value !== null) search.set(name, String(value));
+  }
+  return api.request<
+    operations["get_device_pairing"]["responses"][200]["content"]["application/json"]
+  >(search.size ? `${route}?${search}` : route, "GET", undefined, options);
+}
+
+export function get_device_settings(
+  api: Api,
+  parameters: operations["get_device_settings"]["parameters"]["path"],
+  options?: RequestOptions,
+): Promise<operations["get_device_settings"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/devices/{id}/settings".replace(
     "{id}",
     encodeURIComponent(String(parameters["id"])),
   );
-  return api.request<void>(route, "DELETE", undefined, options);
+  return api.request<
+    operations["get_device_settings"]["responses"][200]["content"]["application/json"]
+  >(route, "GET", undefined, options);
 }
 
-export function offline_sync(
+export function get_download_queue(
   api: Api,
-  body: NonNullable<operations["offline_sync"]["requestBody"]>["content"]["application/json"],
   options?: RequestOptions,
-): Promise<operations["offline_sync"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/offline/sync";
-  return api.request<operations["offline_sync"]["responses"][200]["content"]["application/json"]>(
-    route,
-    "POST",
-    body,
-    options,
+): Promise<operations["get_download_queue"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/downloads";
+  return api.request<
+    operations["get_download_queue"]["responses"][200]["content"]["application/json"]
+  >(route, "GET", undefined, options);
+}
+
+export function get_downloader_settings(
+  api: Api,
+  options?: RequestOptions,
+): Promise<operations["get_downloader_settings"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/settings/downloader";
+  return api.request<
+    operations["get_downloader_settings"]["responses"][200]["content"]["application/json"]
+  >(route, "GET", undefined, options);
+}
+
+export function get_episode_order(
+  api: Api,
+  parameters: operations["get_episode_order"]["parameters"]["path"],
+  options?: RequestOptions,
+): Promise<operations["get_episode_order"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/episode-orders/{id}".replace(
+    "{id}",
+    encodeURIComponent(String(parameters["id"])),
   );
+  return api.request<
+    operations["get_episode_order"]["responses"][200]["content"]["application/json"]
+  >(route, "GET", undefined, options);
 }
 
-export function openapi(
+export function get_expected_episodes(
   api: Api,
+  parameters: operations["get_expected_episodes"]["parameters"]["path"],
   options?: RequestOptions,
-): Promise<operations["openapi"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/openapi.json";
-  return api.request<operations["openapi"]["responses"][200]["content"]["application/json"]>(
+): Promise<operations["get_expected_episodes"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/series/{id}/expected".replace(
+    "{id}",
+    encodeURIComponent(String(parameters["id"])),
+  );
+  return api.request<
+    operations["get_expected_episodes"]["responses"][200]["content"]["application/json"]
+  >(route, "GET", undefined, options);
+}
+
+export function get_franchise(
+  api: Api,
+  parameters: operations["get_franchise"]["parameters"]["path"],
+  options?: RequestOptions,
+): Promise<operations["get_franchise"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/franchises/{id}".replace(
+    "{id}",
+    encodeURIComponent(String(parameters["id"])),
+  );
+  return api.request<operations["get_franchise"]["responses"][200]["content"]["application/json"]>(
     route,
     "GET",
     undefined,
@@ -2273,142 +1221,27 @@ export function openapi(
   );
 }
 
-export function pairing_approve(
+export function get_import_review(
   api: Api,
-  body: NonNullable<operations["pairing_approve"]["requestBody"]>["content"]["application/json"],
+  parameters: operations["get_import_review"]["parameters"]["path"],
   options?: RequestOptions,
-): Promise<operations["pairing_approve"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/auth/device/approve";
-  return api.request<
-    operations["pairing_approve"]["responses"][200]["content"]["application/json"]
-  >(route, "POST", body, options);
-}
-
-export function pairing_cancel(
-  api: Api,
-  body: NonNullable<operations["pairing_cancel"]["requestBody"]>["content"]["application/json"],
-  options?: RequestOptions,
-): Promise<void> {
-  const route = "/api/v1/auth/device/cancel";
-  return api.request<void>(route, "POST", body, options);
-}
-
-export function pairing_challenge(
-  api: Api,
-  query: operations["pairing_challenge"]["parameters"]["query"],
-  options?: RequestOptions,
-): Promise<operations["pairing_challenge"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/auth/device/challenge";
-  const search = new URLSearchParams();
-  for (const [name, value] of Object.entries(query ?? {})) {
-    if (value !== undefined && value !== null) search.set(name, String(value));
-  }
-  return api.request<
-    operations["pairing_challenge"]["responses"][200]["content"]["application/json"]
-  >(search.size ? `${route}?${search}` : route, "GET", undefined, options);
-}
-
-export function pairing_configure_device(
-  api: Api,
-  parameters: operations["pairing_configure_device"]["parameters"]["path"],
-  body: NonNullable<
-    operations["pairing_configure_device"]["requestBody"]
-  >["content"]["application/json"],
-  options?: RequestOptions,
-): Promise<void> {
-  const route = "/api/v1/devices/{id}".replace(
-    "{id}",
-    encodeURIComponent(String(parameters["id"])),
+): Promise<operations["get_import_review"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/downloads/{downloadId}/import-review".replace(
+    "{downloadId}",
+    encodeURIComponent(String(parameters["downloadId"])),
   );
-  return api.request<void>(route, "PUT", body, options);
-}
-
-export function pairing_devices(
-  api: Api,
-  options?: RequestOptions,
-): Promise<operations["pairing_devices"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/devices";
   return api.request<
-    operations["pairing_devices"]["responses"][200]["content"]["application/json"]
+    operations["get_import_review"]["responses"][200]["content"]["application/json"]
   >(route, "GET", undefined, options);
 }
 
-export function pairing_history(
+export function get_item(
   api: Api,
-  query?: operations["pairing_history"]["parameters"]["query"],
+  parameters: operations["get_item"]["parameters"]["path"],
   options?: RequestOptions,
-): Promise<operations["pairing_history"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/server/pairing-history";
-  const search = new URLSearchParams();
-  for (const [name, value] of Object.entries(query ?? {})) {
-    if (value !== undefined && value !== null) search.set(name, String(value));
-  }
-  return api.request<
-    operations["pairing_history"]["responses"][200]["content"]["application/json"]
-  >(search.size ? `${route}?${search}` : route, "GET", undefined, options);
-}
-
-export function pairing_invitation_cancel(
-  api: Api,
-  parameters: operations["pairing_invitation_cancel"]["parameters"]["path"],
-  options?: RequestOptions,
-): Promise<void> {
-  const route = "/api/v1/auth/device/invitations/{id}".replace(
-    "{id}",
-    encodeURIComponent(String(parameters["id"])),
-  );
-  return api.request<void>(route, "DELETE", undefined, options);
-}
-
-export function pairing_invitation_claim(
-  api: Api,
-  body: NonNullable<
-    operations["pairing_invitation_claim"]["requestBody"]
-  >["content"]["application/json"],
-  options?: RequestOptions,
-): Promise<
-  operations["pairing_invitation_claim"]["responses"][200]["content"]["application/json"]
-> {
-  const route = "/api/v1/auth/device/invitations/claim";
-  return api.request<
-    operations["pairing_invitation_claim"]["responses"][200]["content"]["application/json"]
-  >(route, "POST", body, options);
-}
-
-export function pairing_invitation_create(
-  api: Api,
-  options?: RequestOptions,
-): Promise<
-  operations["pairing_invitation_create"]["responses"][200]["content"]["application/json"]
-> {
-  const route = "/api/v1/auth/device/invitations";
-  return api.request<
-    operations["pairing_invitation_create"]["responses"][200]["content"]["application/json"]
-  >(route, "POST", undefined, options);
-}
-
-export function pairing_invitation_review(
-  api: Api,
-  parameters: operations["pairing_invitation_review"]["parameters"]["path"],
-  options?: RequestOptions,
-): Promise<
-  operations["pairing_invitation_review"]["responses"][200]["content"]["application/json"]
-> {
-  const route = "/api/v1/auth/device/invitations/{id}".replace(
-    "{id}",
-    encodeURIComponent(String(parameters["id"])),
-  );
-  return api.request<
-    operations["pairing_invitation_review"]["responses"][200]["content"]["application/json"]
-  >(route, "GET", undefined, options);
-}
-
-export function pairing_policy(
-  api: Api,
-  options?: RequestOptions,
-): Promise<operations["pairing_policy"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/server/pairing-policy";
-  return api.request<operations["pairing_policy"]["responses"][200]["content"]["application/json"]>(
+): Promise<operations["get_item"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/items/{id}".replace("{id}", encodeURIComponent(String(parameters["id"])));
+  return api.request<operations["get_item"]["responses"][200]["content"]["application/json"]>(
     route,
     "GET",
     undefined,
@@ -2416,42 +1249,251 @@ export function pairing_policy(
   );
 }
 
-export function pairing_revoke(
+export function get_item_metadata(
   api: Api,
-  parameters: operations["pairing_revoke"]["parameters"]["path"],
+  parameters: operations["get_item_metadata"]["parameters"]["path"],
   options?: RequestOptions,
-): Promise<void> {
-  const route = "/api/v1/devices/{id}".replace(
+): Promise<operations["get_item_metadata"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/items/{id}/metadata".replace(
     "{id}",
     encodeURIComponent(String(parameters["id"])),
   );
-  return api.request<void>(route, "DELETE", undefined, options);
-}
-
-export function pairing_update_policy(
-  api: Api,
-  body: NonNullable<
-    operations["pairing_update_policy"]["requestBody"]
-  >["content"]["application/json"],
-  options?: RequestOptions,
-): Promise<operations["pairing_update_policy"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/server/pairing-policy";
   return api.request<
-    operations["pairing_update_policy"]["responses"][200]["content"]["application/json"]
-  >(route, "PUT", body, options);
+    operations["get_item_metadata"]["responses"][200]["content"]["application/json"]
+  >(route, "GET", undefined, options);
 }
 
-export function plan(
+export function get_item_tracks(
   api: Api,
-  query?: operations["plan"]["parameters"]["query"],
+  parameters: operations["get_item_tracks"]["parameters"]["path"],
   options?: RequestOptions,
-): Promise<operations["plan"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/plan";
+): Promise<operations["get_item_tracks"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/items/{id}/tracks".replace(
+    "{id}",
+    encodeURIComponent(String(parameters["id"])),
+  );
+  return api.request<
+    operations["get_item_tracks"]["responses"][200]["content"]["application/json"]
+  >(route, "GET", undefined, options);
+}
+
+export function get_job(
+  api: Api,
+  parameters: operations["get_job"]["parameters"]["path"],
+  options?: RequestOptions,
+): Promise<operations["get_job"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/jobs/{id}".replace("{id}", encodeURIComponent(String(parameters["id"])));
+  return api.request<operations["get_job"]["responses"][200]["content"]["application/json"]>(
+    route,
+    "GET",
+    undefined,
+    options,
+  );
+}
+
+export function get_me(
+  api: Api,
+  options?: RequestOptions,
+): Promise<operations["get_me"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/me";
+  return api.request<operations["get_me"]["responses"][200]["content"]["application/json"]>(
+    route,
+    "GET",
+    undefined,
+    options,
+  );
+}
+
+export function get_metadata_policy(
+  api: Api,
+  parameters: operations["get_metadata_policy"]["parameters"]["path"],
+  options?: RequestOptions,
+): Promise<operations["get_metadata_policy"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/libraries/{id}/metadata-policy".replace(
+    "{id}",
+    encodeURIComponent(String(parameters["id"])),
+  );
+  return api.request<
+    operations["get_metadata_policy"]["responses"][200]["content"]["application/json"]
+  >(route, "GET", undefined, options);
+}
+
+export function get_mimorii_connection(
+  api: Api,
+  options?: RequestOptions,
+): Promise<operations["get_mimorii_connection"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/settings/mimorii";
+  return api.request<
+    operations["get_mimorii_connection"]["responses"][200]["content"]["application/json"]
+  >(route, "GET", undefined, options);
+}
+
+export function get_movie(
+  api: Api,
+  parameters: operations["get_movie"]["parameters"]["path"],
+  options?: RequestOptions,
+): Promise<operations["get_movie"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/movies/{id}".replace("{id}", encodeURIComponent(String(parameters["id"])));
+  return api.request<operations["get_movie"]["responses"][200]["content"]["application/json"]>(
+    route,
+    "GET",
+    undefined,
+    options,
+  );
+}
+
+export function get_movie_facets(
+  api: Api,
+  query?: operations["get_movie_facets"]["parameters"]["query"],
+  options?: RequestOptions,
+): Promise<operations["get_movie_facets"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/movies/facets";
   const search = new URLSearchParams();
   for (const [name, value] of Object.entries(query ?? {})) {
     if (value !== undefined && value !== null) search.set(name, String(value));
   }
-  return api.request<operations["plan"]["responses"][200]["content"]["application/json"]>(
+  return api.request<
+    operations["get_movie_facets"]["responses"][200]["content"]["application/json"]
+  >(search.size ? `${route}?${search}` : route, "GET", undefined, options);
+}
+
+export function get_movie_languages(
+  api: Api,
+  parameters: operations["get_movie_languages"]["parameters"]["path"],
+  options?: RequestOptions,
+): Promise<operations["get_movie_languages"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/movies/{id}/languages".replace(
+    "{id}",
+    encodeURIComponent(String(parameters["id"])),
+  );
+  return api.request<
+    operations["get_movie_languages"]["responses"][200]["content"]["application/json"]
+  >(route, "GET", undefined, options);
+}
+
+export function get_movie_metadata_links(
+  api: Api,
+  parameters: operations["get_movie_metadata_links"]["parameters"]["path"],
+  options?: RequestOptions,
+): Promise<
+  operations["get_movie_metadata_links"]["responses"][200]["content"]["application/json"]
+> {
+  const route = "/api/v1/movies/{id}/metadata-links".replace(
+    "{id}",
+    encodeURIComponent(String(parameters["id"])),
+  );
+  return api.request<
+    operations["get_movie_metadata_links"]["responses"][200]["content"]["application/json"]
+  >(route, "GET", undefined, options);
+}
+
+export function get_music_facets(
+  api: Api,
+  query?: operations["get_music_facets"]["parameters"]["query"],
+  options?: RequestOptions,
+): Promise<operations["get_music_facets"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/albums/facets";
+  const search = new URLSearchParams();
+  for (const [name, value] of Object.entries(query ?? {})) {
+    if (value !== undefined && value !== null) search.set(name, String(value));
+  }
+  return api.request<
+    operations["get_music_facets"]["responses"][200]["content"]["application/json"]
+  >(search.size ? `${route}?${search}` : route, "GET", undefined, options);
+}
+
+export function get_music_metadata(
+  api: Api,
+  parameters: operations["get_music_metadata"]["parameters"]["path"],
+  query: operations["get_music_metadata"]["parameters"]["query"],
+  options?: RequestOptions,
+): Promise<operations["get_music_metadata"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/music-entities/{id}/metadata".replace(
+    "{id}",
+    encodeURIComponent(String(parameters["id"])),
+  );
+  const search = new URLSearchParams();
+  for (const [name, value] of Object.entries(query ?? {})) {
+    if (value !== undefined && value !== null) search.set(name, String(value));
+  }
+  return api.request<
+    operations["get_music_metadata"]["responses"][200]["content"]["application/json"]
+  >(search.size ? `${route}?${search}` : route, "GET", undefined, options);
+}
+
+export function get_music_queue(
+  api: Api,
+  options?: RequestOptions,
+): Promise<operations["get_music_queue"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/music-queues/current";
+  return api.request<
+    operations["get_music_queue"]["responses"][200]["content"]["application/json"]
+  >(route, "GET", undefined, options);
+}
+
+export function get_my_avatar(
+  api: Api,
+  options?: RequestOptions,
+): Promise<operations["get_my_avatar"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/avatars/me";
+  return api.request<operations["get_my_avatar"]["responses"][200]["content"]["application/json"]>(
+    route,
+    "GET",
+    undefined,
+    options,
+  );
+}
+
+export function get_naming_settings(
+  api: Api,
+  options?: RequestOptions,
+): Promise<operations["get_naming_settings"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/settings/naming";
+  return api.request<
+    operations["get_naming_settings"]["responses"][200]["content"]["application/json"]
+  >(route, "GET", undefined, options);
+}
+
+export function get_next_episode(
+  api: Api,
+  parameters: operations["get_next_episode"]["parameters"]["path"],
+  query?: operations["get_next_episode"]["parameters"]["query"],
+  options?: RequestOptions,
+): Promise<operations["get_next_episode"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/series/{id}/next".replace(
+    "{id}",
+    encodeURIComponent(String(parameters["id"])),
+  );
+  const search = new URLSearchParams();
+  for (const [name, value] of Object.entries(query ?? {})) {
+    if (value !== undefined && value !== null) search.set(name, String(value));
+  }
+  return api.request<
+    operations["get_next_episode"]["responses"][200]["content"]["application/json"]
+  >(search.size ? `${route}?${search}` : route, "GET", undefined, options);
+}
+
+export function get_pairing_policy(
+  api: Api,
+  options?: RequestOptions,
+): Promise<operations["get_pairing_policy"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/settings/pairing";
+  return api.request<
+    operations["get_pairing_policy"]["responses"][200]["content"]["application/json"]
+  >(route, "GET", undefined, options);
+}
+
+export function get_plan(
+  api: Api,
+  query?: operations["get_plan"]["parameters"]["query"],
+  options?: RequestOptions,
+): Promise<operations["get_plan"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/plans/current";
+  const search = new URLSearchParams();
+  for (const [name, value] of Object.entries(query ?? {})) {
+    if (value !== undefined && value !== null) search.set(name, String(value));
+  }
+  return api.request<operations["get_plan"]["responses"][200]["content"]["application/json"]>(
     search.size ? `${route}?${search}` : route,
     "GET",
     undefined,
@@ -2459,27 +1501,13 @@ export function plan(
   );
 }
 
-export function plan_checkout(
+export function get_plan_checkout(
   api: Api,
-  body: NonNullable<operations["plan_checkout"]["requestBody"]>["content"]["application/json"],
+  parameters: operations["get_plan_checkout"]["parameters"]["path"],
+  query?: operations["get_plan_checkout"]["parameters"]["query"],
   options?: RequestOptions,
-): Promise<operations["plan_checkout"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/plan/checkouts";
-  return api.request<operations["plan_checkout"]["responses"][200]["content"]["application/json"]>(
-    route,
-    "POST",
-    body,
-    options,
-  );
-}
-
-export function plan_checkout_progress(
-  api: Api,
-  parameters: operations["plan_checkout_progress"]["parameters"]["path"],
-  query?: operations["plan_checkout_progress"]["parameters"]["query"],
-  options?: RequestOptions,
-): Promise<operations["plan_checkout_progress"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/plan/checkouts/{id}".replace(
+): Promise<operations["get_plan_checkout"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/plan-checkouts/{id}".replace(
     "{id}",
     encodeURIComponent(String(parameters["id"])),
   );
@@ -2488,374 +1516,1058 @@ export function plan_checkout_progress(
     if (value !== undefined && value !== null) search.set(name, String(value));
   }
   return api.request<
-    operations["plan_checkout_progress"]["responses"][200]["content"]["application/json"]
+    operations["get_plan_checkout"]["responses"][200]["content"]["application/json"]
   >(search.size ? `${route}?${search}` : route, "GET", undefined, options);
 }
 
-export function plan_import_licence(
+export function get_playback_cache(
   api: Api,
-  body: NonNullable<
-    operations["plan_import_licence"]["requestBody"]
-  >["content"]["application/json"],
   options?: RequestOptions,
-): Promise<operations["plan_import_licence"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/plan/licence-file";
+): Promise<operations["get_playback_cache"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/settings/playback-cache";
   return api.request<
-    operations["plan_import_licence"]["responses"][200]["content"]["application/json"]
-  >(route, "PUT", body, options);
+    operations["get_playback_cache"]["responses"][200]["content"]["application/json"]
+  >(route, "GET", undefined, options);
 }
 
-export function plan_play_purchase_ids(
+export function get_playback_languages(
   api: Api,
-  body: NonNullable<
-    operations["plan_play_purchase_ids"]["requestBody"]
-  >["content"]["application/json"],
   options?: RequestOptions,
-): Promise<operations["plan_play_purchase_ids"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/plan/play-purchase-ids";
+): Promise<operations["get_playback_languages"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/settings/playback-languages";
   return api.request<
-    operations["plan_play_purchase_ids"]["responses"][200]["content"]["application/json"]
-  >(route, "POST", body, options);
+    operations["get_playback_languages"]["responses"][200]["content"]["application/json"]
+  >(route, "GET", undefined, options);
 }
 
-export function plan_refresh(
+export function get_playlist(
   api: Api,
-  query?: operations["plan_refresh"]["parameters"]["query"],
+  parameters: operations["get_playlist"]["parameters"]["path"],
   options?: RequestOptions,
-): Promise<operations["plan_refresh"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/plan/refresh";
-  const search = new URLSearchParams();
-  for (const [name, value] of Object.entries(query ?? {})) {
-    if (value !== undefined && value !== null) search.set(name, String(value));
-  }
-  return api.request<operations["plan_refresh"]["responses"][200]["content"]["application/json"]>(
-    search.size ? `${route}?${search}` : route,
-    "POST",
+): Promise<operations["get_playlist"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/playlists/{id}".replace(
+    "{id}",
+    encodeURIComponent(String(parameters["id"])),
+  );
+  return api.request<operations["get_playlist"]["responses"][200]["content"]["application/json"]>(
+    route,
+    "GET",
     undefined,
     options,
   );
 }
 
-export function plan_restore(
+export function get_recommendations(
   api: Api,
+  parameters: operations["get_recommendations"]["parameters"]["path"],
   options?: RequestOptions,
-): Promise<operations["plan_restore"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/plan/restore";
-  return api.request<operations["plan_restore"]["responses"][200]["content"]["application/json"]>(
-    route,
-    "POST",
-    undefined,
-    options,
-  );
-}
-
-export function playback_cache_status(
-  api: Api,
-  options?: RequestOptions,
-): Promise<operations["playback_cache_status"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/server/playback-cache";
-  return api.request<
-    operations["playback_cache_status"]["responses"][200]["content"]["application/json"]
-  >(route, "GET", undefined, options);
-}
-
-export function playback_cache_update(
-  api: Api,
-  body: NonNullable<
-    operations["playback_cache_update"]["requestBody"]
-  >["content"]["application/json"],
-  options?: RequestOptions,
-): Promise<operations["playback_cache_update"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/server/playback-cache";
-  return api.request<
-    operations["playback_cache_update"]["responses"][200]["content"]["application/json"]
-  >(route, "PUT", body, options);
-}
-
-export function playback_cancel(
-  api: Api,
-  parameters: operations["playback_cancel"]["parameters"]["path"],
-  options?: RequestOptions,
-): Promise<void> {
-  const route = "/api/v1/playback/sessions/{id}".replace(
-    "{id}",
-    encodeURIComponent(String(parameters["id"])),
-  );
-  return api.request<void>(route, "DELETE", undefined, options);
-}
-
-export function playback_create(
-  api: Api,
-  body: NonNullable<operations["playback_create"]["requestBody"]>["content"]["application/json"],
-  options?: RequestOptions,
-): Promise<operations["playback_create"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/playback/sessions";
-  return api.request<
-    operations["playback_create"]["responses"][200]["content"]["application/json"]
-  >(route, "POST", body, options);
-}
-
-export function playback_lyrics(
-  api: Api,
-  parameters: operations["playback_lyrics"]["parameters"]["path"],
-  options?: RequestOptions,
-): Promise<operations["playback_lyrics"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/playback/sessions/{id}/lyrics".replace(
-    "{id}",
-    encodeURIComponent(String(parameters["id"])),
-  );
-  return api.request<
-    operations["playback_lyrics"]["responses"][200]["content"]["application/json"]
-  >(route, "GET", undefined, options);
-}
-
-export function playback_plan(
-  api: Api,
-  body: NonNullable<operations["playback_plan"]["requestBody"]>["content"]["application/json"],
-  options?: RequestOptions,
-): Promise<operations["playback_plan"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/playback/plans";
-  return api.request<operations["playback_plan"]["responses"][200]["content"]["application/json"]>(
-    route,
-    "POST",
-    body,
-    options,
-  );
-}
-
-export function playback_progress(
-  api: Api,
-  parameters: operations["playback_progress"]["parameters"]["path"],
-  body: NonNullable<operations["playback_progress"]["requestBody"]>["content"]["application/json"],
-  options?: RequestOptions,
-): Promise<operations["playback_progress"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/playback/sessions/{id}/progress".replace(
-    "{id}",
-    encodeURIComponent(String(parameters["id"])),
-  );
-  return api.request<
-    operations["playback_progress"]["responses"][200]["content"]["application/json"]
-  >(route, "POST", body, options);
-}
-
-export function playback_renew(
-  api: Api,
-  parameters: operations["playback_renew"]["parameters"]["path"],
-  options?: RequestOptions,
-): Promise<operations["playback_renew"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/playback/sessions/{id}/renew".replace(
-    "{id}",
-    encodeURIComponent(String(parameters["id"])),
-  );
-  return api.request<operations["playback_renew"]["responses"][200]["content"]["application/json"]>(
-    route,
-    "POST",
-    undefined,
-    options,
-  );
-}
-
-export function profile_appearance(
-  api: Api,
-  options?: RequestOptions,
-): Promise<operations["profile_appearance"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/profile/appearance";
-  return api.request<
-    operations["profile_appearance"]["responses"][200]["content"]["application/json"]
-  >(route, "GET", undefined, options);
-}
-
-export function profile_appearance_update(
-  api: Api,
-  body: NonNullable<
-    operations["profile_appearance_update"]["requestBody"]
-  >["content"]["application/json"],
-  options?: RequestOptions,
-): Promise<void> {
-  const route = "/api/v1/profile/appearance";
-  return api.request<void>(route, "PUT", body, options);
-}
-
-export function profile_playback_languages(
-  api: Api,
-  options?: RequestOptions,
-): Promise<
-  operations["profile_playback_languages"]["responses"][200]["content"]["application/json"]
-> {
-  const route = "/api/v1/profile/playback-languages";
-  return api.request<
-    operations["profile_playback_languages"]["responses"][200]["content"]["application/json"]
-  >(route, "GET", undefined, options);
-}
-
-export function profile_playback_languages_update(
-  api: Api,
-  body: NonNullable<
-    operations["profile_playback_languages_update"]["requestBody"]
-  >["content"]["application/json"],
-  options?: RequestOptions,
-): Promise<void> {
-  const route = "/api/v1/profile/playback-languages";
-  return api.request<void>(route, "PUT", body, options);
-}
-
-export function provider_operation(
-  api: Api,
-  parameters: operations["provider_operation"]["parameters"]["path"],
-  options?: RequestOptions,
-): Promise<operations["provider_operation"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/provider-operations/{id}".replace(
-    "{id}",
-    encodeURIComponent(String(parameters["id"])),
-  );
-  return api.request<
-    operations["provider_operation"]["responses"][200]["content"]["application/json"]
-  >(route, "GET", undefined, options);
-}
-
-export function provider_operation_cancel(
-  api: Api,
-  parameters: operations["provider_operation_cancel"]["parameters"]["path"],
-  options?: RequestOptions,
-): Promise<void> {
-  const route = "/api/v1/provider-operations/{id}".replace(
-    "{id}",
-    encodeURIComponent(String(parameters["id"])),
-  );
-  return api.request<void>(route, "DELETE", undefined, options);
-}
-
-export function recommendations_answer(
-  api: Api,
-  parameters: operations["recommendations_answer"]["parameters"]["path"],
-  options?: RequestOptions,
-): Promise<operations["recommendations_answer"]["responses"][200]["content"]["application/json"]> {
+): Promise<operations["get_recommendations"]["responses"][200]["content"]["application/json"]> {
   const route = "/api/v1/recommendations/{id}".replace(
     "{id}",
     encodeURIComponent(String(parameters["id"])),
   );
   return api.request<
-    operations["recommendations_answer"]["responses"][200]["content"]["application/json"]
+    operations["get_recommendations"]["responses"][200]["content"]["application/json"]
   >(route, "GET", undefined, options);
 }
 
-export function recommendations_ask(
+export function get_release_submission(
   api: Api,
+  parameters: operations["get_release_submission"]["parameters"]["path"],
+  options?: RequestOptions,
+): Promise<operations["get_release_submission"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/acquisitions/{id}/submission".replace(
+    "{id}",
+    encodeURIComponent(String(parameters["id"])),
+  );
+  return api.request<
+    operations["get_release_submission"]["responses"][200]["content"]["application/json"]
+  >(route, "GET", undefined, options);
+}
+
+export function get_request(
+  api: Api,
+  parameters: operations["get_request"]["parameters"]["path"],
+  options?: RequestOptions,
+): Promise<operations["get_request"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/requests/{id}".replace(
+    "{id}",
+    encodeURIComponent(String(parameters["id"])),
+  );
+  return api.request<operations["get_request"]["responses"][200]["content"]["application/json"]>(
+    route,
+    "GET",
+    undefined,
+    options,
+  );
+}
+
+export function get_request_policy(
+  api: Api,
+  parameters: operations["get_request_policy"]["parameters"]["path"],
+  query?: operations["get_request_policy"]["parameters"]["query"],
+  options?: RequestOptions,
+): Promise<operations["get_request_policy"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/profiles/{profileId}/request-policy".replace(
+    "{profileId}",
+    encodeURIComponent(String(parameters["profileId"])),
+  );
+  const search = new URLSearchParams();
+  for (const [name, value] of Object.entries(query ?? {})) {
+    if (value !== undefined && value !== null) search.set(name, String(value));
+  }
+  return api.request<
+    operations["get_request_policy"]["responses"][200]["content"]["application/json"]
+  >(search.size ? `${route}?${search}` : route, "GET", undefined, options);
+}
+
+export function get_request_quota(
+  api: Api,
+  query?: operations["get_request_quota"]["parameters"]["query"],
+  options?: RequestOptions,
+): Promise<operations["get_request_quota"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/requests/quota";
+  const search = new URLSearchParams();
+  for (const [name, value] of Object.entries(query ?? {})) {
+    if (value !== undefined && value !== null) search.set(name, String(value));
+  }
+  return api.request<
+    operations["get_request_quota"]["responses"][200]["content"]["application/json"]
+  >(search.size ? `${route}?${search}` : route, "GET", undefined, options);
+}
+
+export function get_request_summary(
+  api: Api,
+  options?: RequestOptions,
+): Promise<operations["get_request_summary"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/requests/summary";
+  return api.request<
+    operations["get_request_summary"]["responses"][200]["content"]["application/json"]
+  >(route, "GET", undefined, options);
+}
+
+export function get_scan_schedule(
+  api: Api,
+  parameters: operations["get_scan_schedule"]["parameters"]["path"],
+  options?: RequestOptions,
+): Promise<operations["get_scan_schedule"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/libraries/{id}/scan-schedule".replace(
+    "{id}",
+    encodeURIComponent(String(parameters["id"])),
+  );
+  return api.request<
+    operations["get_scan_schedule"]["responses"][200]["content"]["application/json"]
+  >(route, "GET", undefined, options);
+}
+
+export function get_search_monitor(
+  api: Api,
+  parameters: operations["get_search_monitor"]["parameters"]["path"],
+  options?: RequestOptions,
+): Promise<operations["get_search_monitor"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/requests/{id}/search-monitor".replace(
+    "{id}",
+    encodeURIComponent(String(parameters["id"])),
+  );
+  return api.request<
+    operations["get_search_monitor"]["responses"][200]["content"]["application/json"]
+  >(route, "GET", undefined, options);
+}
+
+export function get_series(
+  api: Api,
+  parameters: operations["get_series"]["parameters"]["path"],
+  options?: RequestOptions,
+): Promise<operations["get_series"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/series/{id}".replace("{id}", encodeURIComponent(String(parameters["id"])));
+  return api.request<operations["get_series"]["responses"][200]["content"]["application/json"]>(
+    route,
+    "GET",
+    undefined,
+    options,
+  );
+}
+
+export function get_series_facets(
+  api: Api,
+  query?: operations["get_series_facets"]["parameters"]["query"],
+  options?: RequestOptions,
+): Promise<operations["get_series_facets"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/series/facets";
+  const search = new URLSearchParams();
+  for (const [name, value] of Object.entries(query ?? {})) {
+    if (value !== undefined && value !== null) search.set(name, String(value));
+  }
+  return api.request<
+    operations["get_series_facets"]["responses"][200]["content"]["application/json"]
+  >(search.size ? `${route}?${search}` : route, "GET", undefined, options);
+}
+
+export function get_series_languages(
+  api: Api,
+  parameters: operations["get_series_languages"]["parameters"]["path"],
+  options?: RequestOptions,
+): Promise<operations["get_series_languages"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/series/{id}/languages".replace(
+    "{id}",
+    encodeURIComponent(String(parameters["id"])),
+  );
+  return api.request<
+    operations["get_series_languages"]["responses"][200]["content"]["application/json"]
+  >(route, "GET", undefined, options);
+}
+
+export function get_storage_balance(
+  api: Api,
+  options?: RequestOptions,
+): Promise<operations["get_storage_balance"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/settings/storage-balance";
+  return api.request<
+    operations["get_storage_balance"]["responses"][200]["content"]["application/json"]
+  >(route, "GET", undefined, options);
+}
+
+export function get_title_details(
+  api: Api,
+  query: operations["get_title_details"]["parameters"]["query"],
+  options?: RequestOptions,
+): Promise<operations["get_title_details"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/title-details";
+  const search = new URLSearchParams();
+  for (const [name, value] of Object.entries(query ?? {})) {
+    if (value !== undefined && value !== null) search.set(name, String(value));
+  }
+  return api.request<
+    operations["get_title_details"]["responses"][200]["content"]["application/json"]
+  >(search.size ? `${route}?${search}` : route, "GET", undefined, options);
+}
+
+export function get_upload(
+  api: Api,
+  parameters: operations["get_upload"]["parameters"]["path"],
+  options?: RequestOptions,
+): Promise<operations["get_upload"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/uploads/{id}".replace(
+    "{id}",
+    encodeURIComponent(String(parameters["id"])),
+  );
+  return api.request<operations["get_upload"]["responses"][200]["content"]["application/json"]>(
+    route,
+    "GET",
+    undefined,
+    options,
+  );
+}
+
+export function get_video_queue(
+  api: Api,
+  options?: RequestOptions,
+): Promise<operations["get_video_queue"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/video-queues/current";
+  return api.request<
+    operations["get_video_queue"]["responses"][200]["content"]["application/json"]
+  >(route, "GET", undefined, options);
+}
+
+export function get_wanted_settings(
+  api: Api,
+  options?: RequestOptions,
+): Promise<operations["get_wanted_settings"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/settings/wanted";
+  return api.request<
+    operations["get_wanted_settings"]["responses"][200]["content"]["application/json"]
+  >(route, "GET", undefined, options);
+}
+
+export function get_youtube_account(
+  api: Api,
+  options?: RequestOptions,
+): Promise<operations["get_youtube_account"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/settings/youtube-account";
+  return api.request<
+    operations["get_youtube_account"]["responses"][200]["content"]["application/json"]
+  >(route, "GET", undefined, options);
+}
+
+export function get_youtube_channel(
+  api: Api,
+  parameters: operations["get_youtube_channel"]["parameters"]["path"],
+  options?: RequestOptions,
+): Promise<operations["get_youtube_channel"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/youtube-channels/{id}".replace(
+    "{id}",
+    encodeURIComponent(String(parameters["id"])),
+  );
+  return api.request<
+    operations["get_youtube_channel"]["responses"][200]["content"]["application/json"]
+  >(route, "GET", undefined, options);
+}
+
+export function get_youtube_channel_playlists(
+  api: Api,
+  parameters: operations["get_youtube_channel_playlists"]["parameters"]["path"],
+  query?: operations["get_youtube_channel_playlists"]["parameters"]["query"],
+  options?: RequestOptions,
+): Promise<
+  operations["get_youtube_channel_playlists"]["responses"][200]["content"]["application/json"]
+> {
+  const route = "/api/v1/youtube-channels/{id}/playlists".replace(
+    "{id}",
+    encodeURIComponent(String(parameters["id"])),
+  );
+  const search = new URLSearchParams();
+  for (const [name, value] of Object.entries(query ?? {})) {
+    if (value !== undefined && value !== null) search.set(name, String(value));
+  }
+  return api.request<
+    operations["get_youtube_channel_playlists"]["responses"][200]["content"]["application/json"]
+  >(search.size ? `${route}?${search}` : route, "GET", undefined, options);
+}
+
+export function get_youtube_channel_videos(
+  api: Api,
+  parameters: operations["get_youtube_channel_videos"]["parameters"]["path"],
+  query?: operations["get_youtube_channel_videos"]["parameters"]["query"],
+  options?: RequestOptions,
+): Promise<
+  operations["get_youtube_channel_videos"]["responses"][200]["content"]["application/json"]
+> {
+  const route = "/api/v1/youtube-channels/{id}/videos".replace(
+    "{id}",
+    encodeURIComponent(String(parameters["id"])),
+  );
+  const search = new URLSearchParams();
+  for (const [name, value] of Object.entries(query ?? {})) {
+    if (value !== undefined && value !== null) search.set(name, String(value));
+  }
+  return api.request<
+    operations["get_youtube_channel_videos"]["responses"][200]["content"]["application/json"]
+  >(search.size ? `${route}?${search}` : route, "GET", undefined, options);
+}
+
+export function get_youtube_home(
+  api: Api,
+  query?: operations["get_youtube_home"]["parameters"]["query"],
+  options?: RequestOptions,
+): Promise<operations["get_youtube_home"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/youtube-videos/home";
+  const search = new URLSearchParams();
+  for (const [name, value] of Object.entries(query ?? {})) {
+    if (value !== undefined && value !== null) search.set(name, String(value));
+  }
+  return api.request<
+    operations["get_youtube_home"]["responses"][200]["content"]["application/json"]
+  >(search.size ? `${route}?${search}` : route, "GET", undefined, options);
+}
+
+export function get_youtube_library(
+  api: Api,
+  options?: RequestOptions,
+): Promise<operations["get_youtube_library"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/youtube-videos/library";
+  return api.request<
+    operations["get_youtube_library"]["responses"][200]["content"]["application/json"]
+  >(route, "GET", undefined, options);
+}
+
+export function get_youtube_playlist(
+  api: Api,
+  parameters: operations["get_youtube_playlist"]["parameters"]["path"],
+  query?: operations["get_youtube_playlist"]["parameters"]["query"],
+  options?: RequestOptions,
+): Promise<operations["get_youtube_playlist"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/youtube-playlists/{id}".replace(
+    "{id}",
+    encodeURIComponent(String(parameters["id"])),
+  );
+  const search = new URLSearchParams();
+  for (const [name, value] of Object.entries(query ?? {})) {
+    if (value !== undefined && value !== null) search.set(name, String(value));
+  }
+  return api.request<
+    operations["get_youtube_playlist"]["responses"][200]["content"]["application/json"]
+  >(search.size ? `${route}?${search}` : route, "GET", undefined, options);
+}
+
+export function get_youtube_setup(
+  api: Api,
+  options?: RequestOptions,
+): Promise<operations["get_youtube_setup"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/settings/youtube";
+  return api.request<
+    operations["get_youtube_setup"]["responses"][200]["content"]["application/json"]
+  >(route, "GET", undefined, options);
+}
+
+export function get_youtube_video(
+  api: Api,
+  parameters: operations["get_youtube_video"]["parameters"]["path"],
+  options?: RequestOptions,
+): Promise<operations["get_youtube_video"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/youtube-videos/{id}".replace(
+    "{id}",
+    encodeURIComponent(String(parameters["id"])),
+  );
+  return api.request<
+    operations["get_youtube_video"]["responses"][200]["content"]["application/json"]
+  >(route, "GET", undefined, options);
+}
+
+export function import_library_catalog(
+  api: Api,
+  parameters: operations["import_library_catalog"]["parameters"]["path"],
   body: NonNullable<
-    operations["recommendations_ask"]["requestBody"]
+    operations["import_library_catalog"]["requestBody"]
   >["content"]["application/json"],
   options?: RequestOptions,
-): Promise<operations["recommendations_ask"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/recommendations";
+): Promise<operations["import_library_catalog"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/libraries/{id}/import".replace(
+    "{id}",
+    encodeURIComponent(String(parameters["id"])),
+  );
   return api.request<
-    operations["recommendations_ask"]["responses"][200]["content"]["application/json"]
+    operations["import_library_catalog"]["responses"][200]["content"]["application/json"]
   >(route, "POST", body, options);
 }
 
-export function remote_receive(
+export function import_licence(
   api: Api,
-  body: NonNullable<operations["remote_receive"]["requestBody"]>["content"]["application/json"],
+  body: NonNullable<operations["import_licence"]["requestBody"]>["content"]["application/json"],
+  query?: operations["import_licence"]["parameters"]["query"],
   options?: RequestOptions,
-): Promise<operations["remote_receive"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/remote/receiver";
-  return api.request<operations["remote_receive"]["responses"][200]["content"]["application/json"]>(
-    route,
+): Promise<operations["import_licence"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/licences/import";
+  const search = new URLSearchParams();
+  for (const [name, value] of Object.entries(query ?? {})) {
+    if (value !== undefined && value !== null) search.set(name, String(value));
+  }
+  return api.request<operations["import_licence"]["responses"][200]["content"]["application/json"]>(
+    search.size ? `${route}?${search}` : route,
     "POST",
     body,
     options,
   );
 }
 
-export function remote_receivers(
+export function list_accounts(
   api: Api,
+  query?: operations["list_accounts"]["parameters"]["query"],
   options?: RequestOptions,
-): Promise<operations["remote_receivers"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/remote/receivers";
-  return api.request<
-    operations["remote_receivers"]["responses"][200]["content"]["application/json"]
-  >(route, "GET", undefined, options);
+): Promise<operations["list_accounts"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/accounts";
+  const search = new URLSearchParams();
+  for (const [name, value] of Object.entries(query ?? {})) {
+    if (value !== undefined && value !== null) search.set(name, String(value));
+  }
+  return api.request<operations["list_accounts"]["responses"][200]["content"]["application/json"]>(
+    search.size ? `${route}?${search}` : route,
+    "GET",
+    undefined,
+    options,
+  );
 }
 
-export function remote_send(
+export function list_album_tracks(
   api: Api,
-  parameters: operations["remote_send"]["parameters"]["path"],
-  body: NonNullable<operations["remote_send"]["requestBody"]>["content"]["application/json"],
+  parameters: operations["list_album_tracks"]["parameters"]["path"],
+  query?: operations["list_album_tracks"]["parameters"]["query"],
   options?: RequestOptions,
-): Promise<void> {
-  const route = "/api/v1/remote/receivers/{id}/commands".replace(
+): Promise<operations["list_album_tracks"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/albums/{id}/tracks".replace(
     "{id}",
     encodeURIComponent(String(parameters["id"])),
   );
-  return api.request<void>(route, "POST", body, options);
-}
-
-export function request_from_provider(
-  api: Api,
-  body: NonNullable<
-    operations["request_from_provider"]["requestBody"]
-  >["content"]["application/json"],
-  options?: RequestOptions,
-): Promise<operations["request_from_provider"]["responses"][202]["content"]["application/json"]> {
-  const route = "/api/v1/requests/from-provider";
+  const search = new URLSearchParams();
+  for (const [name, value] of Object.entries(query ?? {})) {
+    if (value !== undefined && value !== null) search.set(name, String(value));
+  }
   return api.request<
-    operations["request_from_provider"]["responses"][202]["content"]["application/json"]
-  >(route, "POST", body, options);
+    operations["list_album_tracks"]["responses"][200]["content"]["application/json"]
+  >(search.size ? `${route}?${search}` : route, "GET", undefined, options);
 }
 
-export function request_release_search(
+export function list_albums(
   api: Api,
-  parameters: operations["request_release_search"]["parameters"]["path"],
-  body: NonNullable<
-    operations["request_release_search"]["requestBody"]
-  >["content"]["application/json"],
+  query?: operations["list_albums"]["parameters"]["query"],
   options?: RequestOptions,
-): Promise<operations["request_release_search"]["responses"][202]["content"]["application/json"]> {
-  const route = "/api/v1/requests/{id}/release-search".replace(
+): Promise<operations["list_albums"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/albums";
+  const search = new URLSearchParams();
+  for (const [name, value] of Object.entries(query ?? {})) {
+    if (value !== undefined && value !== null) search.set(name, String(value));
+  }
+  return api.request<operations["list_albums"]["responses"][200]["content"]["application/json"]>(
+    search.size ? `${route}?${search}` : route,
+    "GET",
+    undefined,
+    options,
+  );
+}
+
+export function list_artists(
+  api: Api,
+  query?: operations["list_artists"]["parameters"]["query"],
+  options?: RequestOptions,
+): Promise<operations["list_artists"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/artists";
+  const search = new URLSearchParams();
+  for (const [name, value] of Object.entries(query ?? {})) {
+    if (value !== undefined && value !== null) search.set(name, String(value));
+  }
+  return api.request<operations["list_artists"]["responses"][200]["content"]["application/json"]>(
+    search.size ? `${route}?${search}` : route,
+    "GET",
+    undefined,
+    options,
+  );
+}
+
+export function list_auto_request_rules(
+  api: Api,
+  query?: operations["list_auto_request_rules"]["parameters"]["query"],
+  options?: RequestOptions,
+): Promise<operations["list_auto_request_rules"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/auto-request-rules";
+  const search = new URLSearchParams();
+  for (const [name, value] of Object.entries(query ?? {})) {
+    if (value !== undefined && value !== null) search.set(name, String(value));
+  }
+  return api.request<
+    operations["list_auto_request_rules"]["responses"][200]["content"]["application/json"]
+  >(search.size ? `${route}?${search}` : route, "GET", undefined, options);
+}
+
+export function list_book_series(
+  api: Api,
+  query?: operations["list_book_series"]["parameters"]["query"],
+  options?: RequestOptions,
+): Promise<operations["list_book_series"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/book-series";
+  const search = new URLSearchParams();
+  for (const [name, value] of Object.entries(query ?? {})) {
+    if (value !== undefined && value !== null) search.set(name, String(value));
+  }
+  return api.request<
+    operations["list_book_series"]["responses"][200]["content"]["application/json"]
+  >(search.size ? `${route}?${search}` : route, "GET", undefined, options);
+}
+
+export function list_books(
+  api: Api,
+  query?: operations["list_books"]["parameters"]["query"],
+  options?: RequestOptions,
+): Promise<operations["list_books"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/books";
+  const search = new URLSearchParams();
+  for (const [name, value] of Object.entries(query ?? {})) {
+    if (value !== undefined && value !== null) search.set(name, String(value));
+  }
+  return api.request<operations["list_books"]["responses"][200]["content"]["application/json"]>(
+    search.size ? `${route}?${search}` : route,
+    "GET",
+    undefined,
+    options,
+  );
+}
+
+export function list_collection_entries(
+  api: Api,
+  parameters: operations["list_collection_entries"]["parameters"]["path"],
+  query?: operations["list_collection_entries"]["parameters"]["query"],
+  options?: RequestOptions,
+): Promise<operations["list_collection_entries"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/collections/{id}/entries".replace(
     "{id}",
     encodeURIComponent(String(parameters["id"])),
   );
+  const search = new URLSearchParams();
+  for (const [name, value] of Object.entries(query ?? {})) {
+    if (value !== undefined && value !== null) search.set(name, String(value));
+  }
   return api.request<
-    operations["request_release_search"]["responses"][202]["content"]["application/json"]
-  >(route, "POST", body, options);
+    operations["list_collection_entries"]["responses"][200]["content"]["application/json"]
+  >(search.size ? `${route}?${search}` : route, "GET", undefined, options);
 }
 
-export function request_release_search_next(
+export function list_collections(
   api: Api,
-  parameters: operations["request_release_search_next"]["parameters"]["path"],
-  body: NonNullable<
-    operations["request_release_search_next"]["requestBody"]
-  >["content"]["application/json"],
+  query?: operations["list_collections"]["parameters"]["query"],
+  options?: RequestOptions,
+): Promise<operations["list_collections"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/collections";
+  const search = new URLSearchParams();
+  for (const [name, value] of Object.entries(query ?? {})) {
+    if (value !== undefined && value !== null) search.set(name, String(value));
+  }
+  return api.request<
+    operations["list_collections"]["responses"][200]["content"]["application/json"]
+  >(search.size ? `${route}?${search}` : route, "GET", undefined, options);
+}
+
+export function list_continue_watching(
+  api: Api,
+  query?: operations["list_continue_watching"]["parameters"]["query"],
+  options?: RequestOptions,
+): Promise<operations["list_continue_watching"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/continue-watching-items";
+  const search = new URLSearchParams();
+  for (const [name, value] of Object.entries(query ?? {})) {
+    if (value !== undefined && value !== null) search.set(name, String(value));
+  }
+  return api.request<
+    operations["list_continue_watching"]["responses"][200]["content"]["application/json"]
+  >(search.size ? `${route}?${search}` : route, "GET", undefined, options);
+}
+
+export function list_devices(
+  api: Api,
+  query?: operations["list_devices"]["parameters"]["query"],
+  options?: RequestOptions,
+): Promise<operations["list_devices"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/devices";
+  const search = new URLSearchParams();
+  for (const [name, value] of Object.entries(query ?? {})) {
+    if (value !== undefined && value !== null) search.set(name, String(value));
+  }
+  return api.request<operations["list_devices"]["responses"][200]["content"]["application/json"]>(
+    search.size ? `${route}?${search}` : route,
+    "GET",
+    undefined,
+    options,
+  );
+}
+
+export function list_disk_folders(
+  api: Api,
+  query: operations["list_disk_folders"]["parameters"]["query"],
+  options?: RequestOptions,
+): Promise<operations["list_disk_folders"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/disks/folders";
+  const search = new URLSearchParams();
+  for (const [name, value] of Object.entries(query ?? {})) {
+    if (value !== undefined && value !== null) search.set(name, String(value));
+  }
+  return api.request<
+    operations["list_disk_folders"]["responses"][200]["content"]["application/json"]
+  >(search.size ? `${route}?${search}` : route, "GET", undefined, options);
+}
+
+export function list_disks(
+  api: Api,
+  query?: operations["list_disks"]["parameters"]["query"],
+  options?: RequestOptions,
+): Promise<operations["list_disks"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/disks";
+  const search = new URLSearchParams();
+  for (const [name, value] of Object.entries(query ?? {})) {
+    if (value !== undefined && value !== null) search.set(name, String(value));
+  }
+  return api.request<operations["list_disks"]["responses"][200]["content"]["application/json"]>(
+    search.size ? `${route}?${search}` : route,
+    "GET",
+    undefined,
+    options,
+  );
+}
+
+export function list_episode_order_history(
+  api: Api,
+  parameters: operations["list_episode_order_history"]["parameters"]["path"],
+  query?: operations["list_episode_order_history"]["parameters"]["query"],
   options?: RequestOptions,
 ): Promise<
-  operations["request_release_search_next"]["responses"][202]["content"]["application/json"]
+  operations["list_episode_order_history"]["responses"][200]["content"]["application/json"]
 > {
-  const route = "/api/v1/requests/{id}/release-search/{search_id}/next"
-    .replace("{id}", encodeURIComponent(String(parameters["id"])))
-    .replace("{search_id}", encodeURIComponent(String(parameters["search_id"])));
+  const route = "/api/v1/episode-orders/{id}/history".replace(
+    "{id}",
+    encodeURIComponent(String(parameters["id"])),
+  );
+  const search = new URLSearchParams();
+  for (const [name, value] of Object.entries(query ?? {})) {
+    if (value !== undefined && value !== null) search.set(name, String(value));
+  }
   return api.request<
-    operations["request_release_search_next"]["responses"][202]["content"]["application/json"]
-  >(route, "POST", body, options);
+    operations["list_episode_order_history"]["responses"][200]["content"]["application/json"]
+  >(search.size ? `${route}?${search}` : route, "GET", undefined, options);
 }
 
-export function request_release_submit(
+export function list_episode_orders(
   api: Api,
-  parameters: operations["request_release_submit"]["parameters"]["path"],
+  parameters: operations["list_episode_orders"]["parameters"]["path"],
+  query?: operations["list_episode_orders"]["parameters"]["query"],
   options?: RequestOptions,
-): Promise<operations["request_release_submit"]["responses"][202]["content"]["application/json"]> {
-  const route = "/api/v1/requests/{id}/releases/{release_id}/submit"
-    .replace("{id}", encodeURIComponent(String(parameters["id"])))
-    .replace("{release_id}", encodeURIComponent(String(parameters["release_id"])));
+): Promise<operations["list_episode_orders"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/series/{id}/orders".replace(
+    "{id}",
+    encodeURIComponent(String(parameters["id"])),
+  );
+  const search = new URLSearchParams();
+  for (const [name, value] of Object.entries(query ?? {})) {
+    if (value !== undefined && value !== null) search.set(name, String(value));
+  }
   return api.request<
-    operations["request_release_submit"]["responses"][202]["content"]["application/json"]
-  >(route, "POST", undefined, options);
+    operations["list_episode_orders"]["responses"][200]["content"]["application/json"]
+  >(search.size ? `${route}?${search}` : route, "GET", undefined, options);
 }
 
-export function request_releases(
+export function list_episodes(
   api: Api,
-  parameters: operations["request_releases"]["parameters"]["path"],
-  query?: operations["request_releases"]["parameters"]["query"],
+  parameters: operations["list_episodes"]["parameters"]["path"],
+  query?: operations["list_episodes"]["parameters"]["query"],
   options?: RequestOptions,
-): Promise<operations["request_releases"]["responses"][200]["content"]["application/json"]> {
+): Promise<operations["list_episodes"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/series/{id}/episodes".replace(
+    "{id}",
+    encodeURIComponent(String(parameters["id"])),
+  );
+  const search = new URLSearchParams();
+  for (const [name, value] of Object.entries(query ?? {})) {
+    if (value !== undefined && value !== null) search.set(name, String(value));
+  }
+  return api.request<operations["list_episodes"]["responses"][200]["content"]["application/json"]>(
+    search.size ? `${route}?${search}` : route,
+    "GET",
+    undefined,
+    options,
+  );
+}
+
+export function list_expected_episode_history(
+  api: Api,
+  parameters: operations["list_expected_episode_history"]["parameters"]["path"],
+  query?: operations["list_expected_episode_history"]["parameters"]["query"],
+  options?: RequestOptions,
+): Promise<
+  operations["list_expected_episode_history"]["responses"][200]["content"]["application/json"]
+> {
+  const route = "/api/v1/series/{id}/expected-history".replace(
+    "{id}",
+    encodeURIComponent(String(parameters["id"])),
+  );
+  const search = new URLSearchParams();
+  for (const [name, value] of Object.entries(query ?? {})) {
+    if (value !== undefined && value !== null) search.set(name, String(value));
+  }
+  return api.request<
+    operations["list_expected_episode_history"]["responses"][200]["content"]["application/json"]
+  >(search.size ? `${route}?${search}` : route, "GET", undefined, options);
+}
+
+export function list_franchises(
+  api: Api,
+  query?: operations["list_franchises"]["parameters"]["query"],
+  options?: RequestOptions,
+): Promise<operations["list_franchises"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/franchises";
+  const search = new URLSearchParams();
+  for (const [name, value] of Object.entries(query ?? {})) {
+    if (value !== undefined && value !== null) search.set(name, String(value));
+  }
+  return api.request<
+    operations["list_franchises"]["responses"][200]["content"]["application/json"]
+  >(search.size ? `${route}?${search}` : route, "GET", undefined, options);
+}
+
+export function list_genres(
+  api: Api,
+  query: operations["list_genres"]["parameters"]["query"],
+  options?: RequestOptions,
+): Promise<operations["list_genres"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/genres";
+  const search = new URLSearchParams();
+  for (const [name, value] of Object.entries(query ?? {})) {
+    if (value !== undefined && value !== null) search.set(name, String(value));
+  }
+  return api.request<operations["list_genres"]["responses"][200]["content"]["application/json"]>(
+    search.size ? `${route}?${search}` : route,
+    "GET",
+    undefined,
+    options,
+  );
+}
+
+export function list_imports(
+  api: Api,
+  query?: operations["list_imports"]["parameters"]["query"],
+  options?: RequestOptions,
+): Promise<operations["list_imports"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/imports";
+  const search = new URLSearchParams();
+  for (const [name, value] of Object.entries(query ?? {})) {
+    if (value !== undefined && value !== null) search.set(name, String(value));
+  }
+  return api.request<operations["list_imports"]["responses"][200]["content"]["application/json"]>(
+    search.size ? `${route}?${search}` : route,
+    "GET",
+    undefined,
+    options,
+  );
+}
+
+export function list_integrations(
+  api: Api,
+  query?: operations["list_integrations"]["parameters"]["query"],
+  options?: RequestOptions,
+): Promise<operations["list_integrations"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/integrations";
+  const search = new URLSearchParams();
+  for (const [name, value] of Object.entries(query ?? {})) {
+    if (value !== undefined && value !== null) search.set(name, String(value));
+  }
+  return api.request<
+    operations["list_integrations"]["responses"][200]["content"]["application/json"]
+  >(search.size ? `${route}?${search}` : route, "GET", undefined, options);
+}
+
+export function list_libraries(
+  api: Api,
+  query?: operations["list_libraries"]["parameters"]["query"],
+  options?: RequestOptions,
+): Promise<operations["list_libraries"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/libraries";
+  const search = new URLSearchParams();
+  for (const [name, value] of Object.entries(query ?? {})) {
+    if (value !== undefined && value !== null) search.set(name, String(value));
+  }
+  return api.request<operations["list_libraries"]["responses"][200]["content"]["application/json"]>(
+    search.size ? `${route}?${search}` : route,
+    "GET",
+    undefined,
+    options,
+  );
+}
+
+export function list_metadata_credits(
+  api: Api,
+  query?: operations["list_metadata_credits"]["parameters"]["query"],
+  options?: RequestOptions,
+): Promise<operations["list_metadata_credits"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/metadata-providers/credits";
+  const search = new URLSearchParams();
+  for (const [name, value] of Object.entries(query ?? {})) {
+    if (value !== undefined && value !== null) search.set(name, String(value));
+  }
+  return api.request<
+    operations["list_metadata_credits"]["responses"][200]["content"]["application/json"]
+  >(search.size ? `${route}?${search}` : route, "GET", undefined, options);
+}
+
+export function list_metadata_history(
+  api: Api,
+  parameters: operations["list_metadata_history"]["parameters"]["path"],
+  query?: operations["list_metadata_history"]["parameters"]["query"],
+  options?: RequestOptions,
+): Promise<operations["list_metadata_history"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/items/{id}/metadata-history".replace(
+    "{id}",
+    encodeURIComponent(String(parameters["id"])),
+  );
+  const search = new URLSearchParams();
+  for (const [name, value] of Object.entries(query ?? {})) {
+    if (value !== undefined && value !== null) search.set(name, String(value));
+  }
+  return api.request<
+    operations["list_metadata_history"]["responses"][200]["content"]["application/json"]
+  >(search.size ? `${route}?${search}` : route, "GET", undefined, options);
+}
+
+export function list_metadata_providers(
+  api: Api,
+  query?: operations["list_metadata_providers"]["parameters"]["query"],
+  options?: RequestOptions,
+): Promise<operations["list_metadata_providers"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/metadata-providers";
+  const search = new URLSearchParams();
+  for (const [name, value] of Object.entries(query ?? {})) {
+    if (value !== undefined && value !== null) search.set(name, String(value));
+  }
+  return api.request<
+    operations["list_metadata_providers"]["responses"][200]["content"]["application/json"]
+  >(search.size ? `${route}?${search}` : route, "GET", undefined, options);
+}
+
+export function list_movie_reviews(
+  api: Api,
+  query?: operations["list_movie_reviews"]["parameters"]["query"],
+  options?: RequestOptions,
+): Promise<operations["list_movie_reviews"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/movies/reviews";
+  const search = new URLSearchParams();
+  for (const [name, value] of Object.entries(query ?? {})) {
+    if (value !== undefined && value !== null) search.set(name, String(value));
+  }
+  return api.request<
+    operations["list_movie_reviews"]["responses"][200]["content"]["application/json"]
+  >(search.size ? `${route}?${search}` : route, "GET", undefined, options);
+}
+
+export function list_movie_versions(
+  api: Api,
+  parameters: operations["list_movie_versions"]["parameters"]["path"],
+  query?: operations["list_movie_versions"]["parameters"]["query"],
+  options?: RequestOptions,
+): Promise<operations["list_movie_versions"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/movies/{id}/versions".replace(
+    "{id}",
+    encodeURIComponent(String(parameters["id"])),
+  );
+  const search = new URLSearchParams();
+  for (const [name, value] of Object.entries(query ?? {})) {
+    if (value !== undefined && value !== null) search.set(name, String(value));
+  }
+  return api.request<
+    operations["list_movie_versions"]["responses"][200]["content"]["application/json"]
+  >(search.size ? `${route}?${search}` : route, "GET", undefined, options);
+}
+
+export function list_movies(
+  api: Api,
+  query?: operations["list_movies"]["parameters"]["query"],
+  options?: RequestOptions,
+): Promise<operations["list_movies"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/movies";
+  const search = new URLSearchParams();
+  for (const [name, value] of Object.entries(query ?? {})) {
+    if (value !== undefined && value !== null) search.set(name, String(value));
+  }
+  return api.request<operations["list_movies"]["responses"][200]["content"]["application/json"]>(
+    search.size ? `${route}?${search}` : route,
+    "GET",
+    undefined,
+    options,
+  );
+}
+
+export function list_music_metadata_history(
+  api: Api,
+  parameters: operations["list_music_metadata_history"]["parameters"]["path"],
+  query: operations["list_music_metadata_history"]["parameters"]["query"],
+  options?: RequestOptions,
+): Promise<
+  operations["list_music_metadata_history"]["responses"][200]["content"]["application/json"]
+> {
+  const route = "/api/v1/music-entities/{id}/metadata-history".replace(
+    "{id}",
+    encodeURIComponent(String(parameters["id"])),
+  );
+  const search = new URLSearchParams();
+  for (const [name, value] of Object.entries(query ?? {})) {
+    if (value !== undefined && value !== null) search.set(name, String(value));
+  }
+  return api.request<
+    operations["list_music_metadata_history"]["responses"][200]["content"]["application/json"]
+  >(search.size ? `${route}?${search}` : route, "GET", undefined, options);
+}
+
+export function list_pairing_events(
+  api: Api,
+  query?: operations["list_pairing_events"]["parameters"]["query"],
+  options?: RequestOptions,
+): Promise<operations["list_pairing_events"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/pairing-events";
+  const search = new URLSearchParams();
+  for (const [name, value] of Object.entries(query ?? {})) {
+    if (value !== undefined && value !== null) search.set(name, String(value));
+  }
+  return api.request<
+    operations["list_pairing_events"]["responses"][200]["content"]["application/json"]
+  >(search.size ? `${route}?${search}` : route, "GET", undefined, options);
+}
+
+export function list_playback_devices(
+  api: Api,
+  query?: operations["list_playback_devices"]["parameters"]["query"],
+  options?: RequestOptions,
+): Promise<operations["list_playback_devices"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/remote-receivers";
+  const search = new URLSearchParams();
+  for (const [name, value] of Object.entries(query ?? {})) {
+    if (value !== undefined && value !== null) search.set(name, String(value));
+  }
+  return api.request<
+    operations["list_playback_devices"]["responses"][200]["content"]["application/json"]
+  >(search.size ? `${route}?${search}` : route, "GET", undefined, options);
+}
+
+export function list_playlists(
+  api: Api,
+  query?: operations["list_playlists"]["parameters"]["query"],
+  options?: RequestOptions,
+): Promise<operations["list_playlists"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/playlists";
+  const search = new URLSearchParams();
+  for (const [name, value] of Object.entries(query ?? {})) {
+    if (value !== undefined && value !== null) search.set(name, String(value));
+  }
+  return api.request<operations["list_playlists"]["responses"][200]["content"]["application/json"]>(
+    search.size ? `${route}?${search}` : route,
+    "GET",
+    undefined,
+    options,
+  );
+}
+
+export function list_plays(
+  api: Api,
+  query?: operations["list_plays"]["parameters"]["query"],
+  options?: RequestOptions,
+): Promise<operations["list_plays"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/plays";
+  const search = new URLSearchParams();
+  for (const [name, value] of Object.entries(query ?? {})) {
+    if (value !== undefined && value !== null) search.set(name, String(value));
+  }
+  return api.request<operations["list_plays"]["responses"][200]["content"]["application/json"]>(
+    search.size ? `${route}?${search}` : route,
+    "GET",
+    undefined,
+    options,
+  );
+}
+
+export function list_profiles(
+  api: Api,
+  query?: operations["list_profiles"]["parameters"]["query"],
+  options?: RequestOptions,
+): Promise<operations["list_profiles"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/profiles";
+  const search = new URLSearchParams();
+  for (const [name, value] of Object.entries(query ?? {})) {
+    if (value !== undefined && value !== null) search.set(name, String(value));
+  }
+  return api.request<operations["list_profiles"]["responses"][200]["content"]["application/json"]>(
+    search.size ? `${route}?${search}` : route,
+    "GET",
+    undefined,
+    options,
+  );
+}
+
+export function list_release_searches(
+  api: Api,
+  parameters: operations["list_release_searches"]["parameters"]["path"],
+  query?: operations["list_release_searches"]["parameters"]["query"],
+  options?: RequestOptions,
+): Promise<operations["list_release_searches"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/requests/{id}/release-searches".replace(
+    "{id}",
+    encodeURIComponent(String(parameters["id"])),
+  );
+  const search = new URLSearchParams();
+  for (const [name, value] of Object.entries(query ?? {})) {
+    if (value !== undefined && value !== null) search.set(name, String(value));
+  }
+  return api.request<
+    operations["list_release_searches"]["responses"][200]["content"]["application/json"]
+  >(search.size ? `${route}?${search}` : route, "GET", undefined, options);
+}
+
+export function list_releases(
+  api: Api,
+  parameters: operations["list_releases"]["parameters"]["path"],
+  query?: operations["list_releases"]["parameters"]["query"],
+  options?: RequestOptions,
+): Promise<operations["list_releases"]["responses"][200]["content"]["application/json"]> {
   const route = "/api/v1/requests/{id}/releases".replace(
     "{id}",
     encodeURIComponent(String(parameters["id"])),
@@ -2864,143 +2576,7 @@ export function request_releases(
   for (const [name, value] of Object.entries(query ?? {})) {
     if (value !== undefined && value !== null) search.set(name, String(value));
   }
-  return api.request<
-    operations["request_releases"]["responses"][200]["content"]["application/json"]
-  >(search.size ? `${route}?${search}` : route, "GET", undefined, options);
-}
-
-export function request_search_monitor(
-  api: Api,
-  parameters: operations["request_search_monitor"]["parameters"]["path"],
-  options?: RequestOptions,
-): Promise<operations["request_search_monitor"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/requests/{id}/search-monitor".replace(
-    "{id}",
-    encodeURIComponent(String(parameters["id"])),
-  );
-  return api.request<
-    operations["request_search_monitor"]["responses"][200]["content"]["application/json"]
-  >(route, "GET", undefined, options);
-}
-
-export function request_search_monitor_update(
-  api: Api,
-  parameters: operations["request_search_monitor_update"]["parameters"]["path"],
-  body: NonNullable<
-    operations["request_search_monitor_update"]["requestBody"]
-  >["content"]["application/json"],
-  options?: RequestOptions,
-): Promise<
-  operations["request_search_monitor_update"]["responses"][200]["content"]["application/json"]
-> {
-  const route = "/api/v1/requests/{id}/search-monitor".replace(
-    "{id}",
-    encodeURIComponent(String(parameters["id"])),
-  );
-  return api.request<
-    operations["request_search_monitor_update"]["responses"][200]["content"]["application/json"]
-  >(route, "PUT", body, options);
-}
-
-export function request_searches(
-  api: Api,
-  parameters: operations["request_searches"]["parameters"]["path"],
-  options?: RequestOptions,
-): Promise<operations["request_searches"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/requests/{id}/searches".replace(
-    "{id}",
-    encodeURIComponent(String(parameters["id"])),
-  );
-  return api.request<
-    operations["request_searches"]["responses"][200]["content"]["application/json"]
-  >(route, "GET", undefined, options);
-}
-
-export function requests_create(
-  api: Api,
-  body: NonNullable<operations["requests_create"]["requestBody"]>["content"]["application/json"],
-  options?: RequestOptions,
-): Promise<operations["requests_create"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/requests";
-  return api.request<
-    operations["requests_create"]["responses"][200]["content"]["application/json"]
-  >(route, "POST", body, options);
-}
-
-export function requests_detail(
-  api: Api,
-  parameters: operations["requests_detail"]["parameters"]["path"],
-  options?: RequestOptions,
-): Promise<operations["requests_detail"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/requests/{id}".replace(
-    "{id}",
-    encodeURIComponent(String(parameters["id"])),
-  );
-  return api.request<
-    operations["requests_detail"]["responses"][200]["content"]["application/json"]
-  >(route, "GET", undefined, options);
-}
-
-export function requests_list(
-  api: Api,
-  options?: RequestOptions,
-): Promise<operations["requests_list"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/requests";
-  return api.request<operations["requests_list"]["responses"][200]["content"]["application/json"]>(
-    route,
-    "GET",
-    undefined,
-    options,
-  );
-}
-
-export function requests_policy(
-  api: Api,
-  parameters: operations["requests_policy"]["parameters"]["path"],
-  query?: operations["requests_policy"]["parameters"]["query"],
-  options?: RequestOptions,
-): Promise<operations["requests_policy"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/profiles/{id}/request-policy".replace(
-    "{id}",
-    encodeURIComponent(String(parameters["id"])),
-  );
-  const search = new URLSearchParams();
-  for (const [name, value] of Object.entries(query ?? {})) {
-    if (value !== undefined && value !== null) search.set(name, String(value));
-  }
-  return api.request<
-    operations["requests_policy"]["responses"][200]["content"]["application/json"]
-  >(search.size ? `${route}?${search}` : route, "GET", undefined, options);
-}
-
-export function requests_policy_profiles(
-  api: Api,
-  query?: operations["requests_policy_profiles"]["parameters"]["query"],
-  options?: RequestOptions,
-): Promise<
-  operations["requests_policy_profiles"]["responses"][200]["content"]["application/json"]
-> {
-  const route = "/api/v1/request-policy-profiles";
-  const search = new URLSearchParams();
-  for (const [name, value] of Object.entries(query ?? {})) {
-    if (value !== undefined && value !== null) search.set(name, String(value));
-  }
-  return api.request<
-    operations["requests_policy_profiles"]["responses"][200]["content"]["application/json"]
-  >(search.size ? `${route}?${search}` : route, "GET", undefined, options);
-}
-
-export function requests_quota(
-  api: Api,
-  query?: operations["requests_quota"]["parameters"]["query"],
-  options?: RequestOptions,
-): Promise<operations["requests_quota"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/requests/quota";
-  const search = new URLSearchParams();
-  for (const [name, value] of Object.entries(query ?? {})) {
-    if (value !== undefined && value !== null) search.set(name, String(value));
-  }
-  return api.request<operations["requests_quota"]["responses"][200]["content"]["application/json"]>(
+  return api.request<operations["list_releases"]["responses"][200]["content"]["application/json"]>(
     search.size ? `${route}?${search}` : route,
     "GET",
     undefined,
@@ -3008,699 +2584,251 @@ export function requests_quota(
   );
 }
 
-export function requests_summary(
+export function list_requests(
   api: Api,
+  query?: operations["list_requests"]["parameters"]["query"],
   options?: RequestOptions,
-): Promise<operations["requests_summary"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/requests/summary";
-  return api.request<
-    operations["requests_summary"]["responses"][200]["content"]["application/json"]
-  >(route, "GET", undefined, options);
-}
-
-export function requests_transition(
-  api: Api,
-  parameters: operations["requests_transition"]["parameters"]["path"],
-  body: NonNullable<
-    operations["requests_transition"]["requestBody"]
-  >["content"]["application/json"],
-  options?: RequestOptions,
-): Promise<void> {
-  const route = "/api/v1/requests/{id}".replace(
-    "{id}",
-    encodeURIComponent(String(parameters["id"])),
-  );
-  return api.request<void>(route, "PATCH", body, options);
-}
-
-export function requests_update_policy(
-  api: Api,
-  parameters: operations["requests_update_policy"]["parameters"]["path"],
-  body: NonNullable<
-    operations["requests_update_policy"]["requestBody"]
-  >["content"]["application/json"],
-  query?: operations["requests_update_policy"]["parameters"]["query"],
-  options?: RequestOptions,
-): Promise<operations["requests_update_policy"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/profiles/{id}/request-policy".replace(
-    "{id}",
-    encodeURIComponent(String(parameters["id"])),
-  );
+): Promise<operations["list_requests"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/requests";
   const search = new URLSearchParams();
   for (const [name, value] of Object.entries(query ?? {})) {
     if (value !== undefined && value !== null) search.set(name, String(value));
   }
-  return api.request<
-    operations["requests_update_policy"]["responses"][200]["content"]["application/json"]
-  >(search.size ? `${route}?${search}` : route, "PUT", body, options);
-}
-
-export function series_languages(
-  api: Api,
-  parameters: operations["series_languages"]["parameters"]["path"],
-  options?: RequestOptions,
-): Promise<operations["series_languages"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/television/series/{id}/languages".replace(
-    "{id}",
-    encodeURIComponent(String(parameters["id"])),
-  );
-  return api.request<
-    operations["series_languages"]["responses"][200]["content"]["application/json"]
-  >(route, "GET", undefined, options);
-}
-
-export function series_languages_forget(
-  api: Api,
-  parameters: operations["series_languages_forget"]["parameters"]["path"],
-  options?: RequestOptions,
-): Promise<void> {
-  const route = "/api/v1/television/series/{id}/languages".replace(
-    "{id}",
-    encodeURIComponent(String(parameters["id"])),
-  );
-  return api.request<void>(route, "DELETE", undefined, options);
-}
-
-export function serverCapabilities(
-  api: Api,
-  options?: RequestOptions,
-): Promise<operations["serverCapabilities"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/server/capabilities";
-  return api.request<
-    operations["serverCapabilities"]["responses"][200]["content"]["application/json"]
-  >(route, "GET", undefined, options);
-}
-
-export function sign_in_provider_remove(
-  api: Api,
-  parameters: operations["sign_in_provider_remove"]["parameters"]["path"],
-  options?: RequestOptions,
-): Promise<void> {
-  const route = "/api/v1/server/sign-in-providers/{id}".replace(
-    "{id}",
-    encodeURIComponent(String(parameters["id"])),
-  );
-  return api.request<void>(route, "DELETE", undefined, options);
-}
-
-export function sign_in_provider_save(
-  api: Api,
-  body: NonNullable<
-    operations["sign_in_provider_save"]["requestBody"]
-  >["content"]["application/json"],
-  options?: RequestOptions,
-): Promise<operations["sign_in_provider_save"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/server/sign-in-providers";
-  return api.request<
-    operations["sign_in_provider_save"]["responses"][200]["content"]["application/json"]
-  >(route, "POST", body, options);
-}
-
-export function sign_in_providers(
-  api: Api,
-  options?: RequestOptions,
-): Promise<operations["sign_in_providers"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/server/sign-in-providers";
-  return api.request<
-    operations["sign_in_providers"]["responses"][200]["content"]["application/json"]
-  >(route, "GET", undefined, options);
-}
-
-export function speech_update(
-  api: Api,
-  body: NonNullable<operations["speech_update"]["requestBody"]>["content"]["application/json"],
-  options?: RequestOptions,
-): Promise<void> {
-  const route = "/api/v1/speech";
-  return api.request<void>(route, "PUT", body, options);
-}
-
-export function speech_warmup(api: Api, options?: RequestOptions): Promise<void> {
-  const route = "/api/v1/speech/warmup";
-  return api.request<void>(route, "POST", undefined, options);
-}
-
-export function storage_balance(
-  api: Api,
-  options?: RequestOptions,
-): Promise<operations["storage_balance"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/storage-balance";
-  return api.request<
-    operations["storage_balance"]["responses"][200]["content"]["application/json"]
-  >(route, "GET", undefined, options);
-}
-
-export function storage_balance_plan(
-  api: Api,
-  options?: RequestOptions,
-): Promise<operations["storage_balance_plan"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/storage-balance/plan";
-  return api.request<
-    operations["storage_balance_plan"]["responses"][200]["content"]["application/json"]
-  >(route, "GET", undefined, options);
-}
-
-export function storage_balance_run(api: Api, options?: RequestOptions): Promise<void> {
-  const route = "/api/v1/storage-balance/run";
-  return api.request<void>(route, "POST", undefined, options);
-}
-
-export function storage_balance_stop(api: Api, options?: RequestOptions): Promise<void> {
-  const route = "/api/v1/storage-balance/stop";
-  return api.request<void>(route, "POST", undefined, options);
-}
-
-export function storage_balance_update(
-  api: Api,
-  body: NonNullable<
-    operations["storage_balance_update"]["requestBody"]
-  >["content"]["application/json"],
-  options?: RequestOptions,
-): Promise<operations["storage_balance_update"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/storage-balance";
-  return api.request<
-    operations["storage_balance_update"]["responses"][200]["content"]["application/json"]
-  >(route, "PUT", body, options);
-}
-
-export function storage_disk_folders(
-  api: Api,
-  query: operations["storage_disk_folders"]["parameters"]["query"],
-  options?: RequestOptions,
-): Promise<operations["storage_disk_folders"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/storage/disks/folders";
-  const search = new URLSearchParams();
-  for (const [name, value] of Object.entries(query ?? {})) {
-    if (value !== undefined && value !== null) search.set(name, String(value));
-  }
-  return api.request<
-    operations["storage_disk_folders"]["responses"][200]["content"]["application/json"]
-  >(search.size ? `${route}?${search}` : route, "GET", undefined, options);
-}
-
-export function storage_disks(
-  api: Api,
-  options?: RequestOptions,
-): Promise<operations["storage_disks"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/storage/disks";
-  return api.request<operations["storage_disks"]["responses"][200]["content"]["application/json"]>(
-    route,
+  return api.request<operations["list_requests"]["responses"][200]["content"]["application/json"]>(
+    search.size ? `${route}?${search}` : route,
     "GET",
     undefined,
     options,
   );
 }
 
-export function television_create_order(
+export function list_series(
   api: Api,
-  parameters: operations["television_create_order"]["parameters"]["path"],
-  body: NonNullable<
-    operations["television_create_order"]["requestBody"]
-  >["content"]["application/json"],
+  query?: operations["list_series"]["parameters"]["query"],
   options?: RequestOptions,
-): Promise<operations["television_create_order"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/television/series/{id}/orders".replace(
-    "{id}",
-    encodeURIComponent(String(parameters["id"])),
+): Promise<operations["list_series"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/series";
+  const search = new URLSearchParams();
+  for (const [name, value] of Object.entries(query ?? {})) {
+    if (value !== undefined && value !== null) search.set(name, String(value));
+  }
+  return api.request<operations["list_series"]["responses"][200]["content"]["application/json"]>(
+    search.size ? `${route}?${search}` : route,
+    "GET",
+    undefined,
+    options,
   );
-  return api.request<
-    operations["television_create_order"]["responses"][200]["content"]["application/json"]
-  >(route, "POST", body, options);
 }
 
-export function television_delete_order(
+export function list_series_reviews(
   api: Api,
-  parameters: operations["television_delete_order"]["parameters"]["path"],
+  query?: operations["list_series_reviews"]["parameters"]["query"],
   options?: RequestOptions,
-): Promise<void> {
-  const route = "/api/v1/television/orders/{id}".replace(
-    "{id}",
-    encodeURIComponent(String(parameters["id"])),
-  );
-  return api.request<void>(route, "DELETE", undefined, options);
-}
-
-export function television_detail(
-  api: Api,
-  parameters: operations["television_detail"]["parameters"]["path"],
-  options?: RequestOptions,
-): Promise<operations["television_detail"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/television/series/{id}".replace(
-    "{id}",
-    encodeURIComponent(String(parameters["id"])),
-  );
-  return api.request<
-    operations["television_detail"]["responses"][200]["content"]["application/json"]
-  >(route, "GET", undefined, options);
-}
-
-export function television_episodes(
-  api: Api,
-  parameters: operations["television_episodes"]["parameters"]["path"],
-  query?: operations["television_episodes"]["parameters"]["query"],
-  options?: RequestOptions,
-): Promise<operations["television_episodes"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/television/series/{id}/episodes".replace(
-    "{id}",
-    encodeURIComponent(String(parameters["id"])),
-  );
+): Promise<operations["list_series_reviews"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/series/reviews";
   const search = new URLSearchParams();
   for (const [name, value] of Object.entries(query ?? {})) {
     if (value !== undefined && value !== null) search.set(name, String(value));
   }
   return api.request<
-    operations["television_episodes"]["responses"][200]["content"]["application/json"]
+    operations["list_series_reviews"]["responses"][200]["content"]["application/json"]
   >(search.size ? `${route}?${search}` : route, "GET", undefined, options);
 }
 
-export function television_expected(
+export function list_session_viewers(
   api: Api,
-  parameters: operations["television_expected"]["parameters"]["path"],
+  query?: operations["list_session_viewers"]["parameters"]["query"],
   options?: RequestOptions,
-): Promise<operations["television_expected"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/television/series/{id}/expected".replace(
-    "{id}",
-    encodeURIComponent(String(parameters["id"])),
-  );
-  return api.request<
-    operations["television_expected"]["responses"][200]["content"]["application/json"]
-  >(route, "GET", undefined, options);
-}
-
-export function television_expected_history(
-  api: Api,
-  parameters: operations["television_expected_history"]["parameters"]["path"],
-  query?: operations["television_expected_history"]["parameters"]["query"],
-  options?: RequestOptions,
-): Promise<
-  operations["television_expected_history"]["responses"][200]["content"]["application/json"]
-> {
-  const route = "/api/v1/television/series/{id}/expected/history".replace(
-    "{id}",
-    encodeURIComponent(String(parameters["id"])),
-  );
+): Promise<operations["list_session_viewers"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/sessions/viewers";
   const search = new URLSearchParams();
   for (const [name, value] of Object.entries(query ?? {})) {
     if (value !== undefined && value !== null) search.set(name, String(value));
   }
   return api.request<
-    operations["television_expected_history"]["responses"][200]["content"]["application/json"]
+    operations["list_session_viewers"]["responses"][200]["content"]["application/json"]
   >(search.size ? `${route}?${search}` : route, "GET", undefined, options);
 }
 
-export function television_facets(
+export function list_sign_in_providers(
   api: Api,
-  query?: operations["television_facets"]["parameters"]["query"],
+  query?: operations["list_sign_in_providers"]["parameters"]["query"],
   options?: RequestOptions,
-): Promise<operations["television_facets"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/television/series/facets";
+): Promise<operations["list_sign_in_providers"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/sign-in-providers";
   const search = new URLSearchParams();
   for (const [name, value] of Object.entries(query ?? {})) {
     if (value !== undefined && value !== null) search.set(name, String(value));
   }
   return api.request<
-    operations["television_facets"]["responses"][200]["content"]["application/json"]
+    operations["list_sign_in_providers"]["responses"][200]["content"]["application/json"]
   >(search.size ? `${route}?${search}` : route, "GET", undefined, options);
 }
 
-export function television_match(
+export function list_title_providers(
   api: Api,
-  parameters: operations["television_match"]["parameters"]["path"],
-  body: NonNullable<operations["television_match"]["requestBody"]>["content"]["application/json"],
+  query?: operations["list_title_providers"]["parameters"]["query"],
   options?: RequestOptions,
-): Promise<void> {
-  const route = "/api/v1/television/items/{id}/match".replace(
-    "{id}",
-    encodeURIComponent(String(parameters["id"])),
-  );
-  return api.request<void>(route, "PUT", body, options);
-}
-
-export function television_next(
-  api: Api,
-  parameters: operations["television_next"]["parameters"]["path"],
-  query?: operations["television_next"]["parameters"]["query"],
-  options?: RequestOptions,
-): Promise<operations["television_next"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/television/series/{id}/next".replace(
-    "{id}",
-    encodeURIComponent(String(parameters["id"])),
-  );
+): Promise<operations["list_title_providers"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/title-providers";
   const search = new URLSearchParams();
   for (const [name, value] of Object.entries(query ?? {})) {
     if (value !== undefined && value !== null) search.set(name, String(value));
   }
   return api.request<
-    operations["television_next"]["responses"][200]["content"]["application/json"]
+    operations["list_title_providers"]["responses"][200]["content"]["application/json"]
   >(search.size ? `${route}?${search}` : route, "GET", undefined, options);
 }
 
-export function television_order(
+export function list_uploads(
   api: Api,
-  parameters: operations["television_order"]["parameters"]["path"],
+  query?: operations["list_uploads"]["parameters"]["query"],
   options?: RequestOptions,
-): Promise<operations["television_order"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/television/orders/{id}".replace(
-    "{id}",
-    encodeURIComponent(String(parameters["id"])),
-  );
-  return api.request<
-    operations["television_order"]["responses"][200]["content"]["application/json"]
-  >(route, "GET", undefined, options);
-}
-
-export function television_order_history(
-  api: Api,
-  parameters: operations["television_order_history"]["parameters"]["path"],
-  query?: operations["television_order_history"]["parameters"]["query"],
-  options?: RequestOptions,
-): Promise<
-  operations["television_order_history"]["responses"][200]["content"]["application/json"]
-> {
-  const route = "/api/v1/television/orders/{id}/history".replace(
-    "{id}",
-    encodeURIComponent(String(parameters["id"])),
-  );
-  const search = new URLSearchParams();
-  for (const [name, value] of Object.entries(query ?? {})) {
-    if (value !== undefined && value !== null) search.set(name, String(value));
-  }
-  return api.request<
-    operations["television_order_history"]["responses"][200]["content"]["application/json"]
-  >(search.size ? `${route}?${search}` : route, "GET", undefined, options);
-}
-
-export function television_order_members(
-  api: Api,
-  parameters: operations["television_order_members"]["parameters"]["path"],
-  query?: operations["television_order_members"]["parameters"]["query"],
-  options?: RequestOptions,
-): Promise<
-  operations["television_order_members"]["responses"][200]["content"]["application/json"]
-> {
-  const route = "/api/v1/television/series/{id}/order-members".replace(
-    "{id}",
-    encodeURIComponent(String(parameters["id"])),
-  );
-  const search = new URLSearchParams();
-  for (const [name, value] of Object.entries(query ?? {})) {
-    if (value !== undefined && value !== null) search.set(name, String(value));
-  }
-  return api.request<
-    operations["television_order_members"]["responses"][200]["content"]["application/json"]
-  >(search.size ? `${route}?${search}` : route, "GET", undefined, options);
-}
-
-export function television_orders(
-  api: Api,
-  parameters: operations["television_orders"]["parameters"]["path"],
-  options?: RequestOptions,
-): Promise<operations["television_orders"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/television/series/{id}/orders".replace(
-    "{id}",
-    encodeURIComponent(String(parameters["id"])),
-  );
-  return api.request<
-    operations["television_orders"]["responses"][200]["content"]["application/json"]
-  >(route, "GET", undefined, options);
-}
-
-export function television_restore_expected(
-  api: Api,
-  parameters: operations["television_restore_expected"]["parameters"]["path"],
-  body: NonNullable<
-    operations["television_restore_expected"]["requestBody"]
-  >["content"]["application/json"],
-  options?: RequestOptions,
-): Promise<void> {
-  const route = "/api/v1/television/series/{id}/expected/history/{history_id}/restore"
-    .replace("{id}", encodeURIComponent(String(parameters["id"])))
-    .replace("{history_id}", encodeURIComponent(String(parameters["history_id"])));
-  return api.request<void>(route, "POST", body, options);
-}
-
-export function television_restore_order(
-  api: Api,
-  parameters: operations["television_restore_order"]["parameters"]["path"],
-  body: NonNullable<
-    operations["television_restore_order"]["requestBody"]
-  >["content"]["application/json"],
-  options?: RequestOptions,
-): Promise<void> {
-  const route = "/api/v1/television/orders/{id}/history/{history_id}/restore"
-    .replace("{id}", encodeURIComponent(String(parameters["id"])))
-    .replace("{history_id}", encodeURIComponent(String(parameters["history_id"])));
-  return api.request<void>(route, "POST", body, options);
-}
-
-export function television_reviews(
-  api: Api,
-  query?: operations["television_reviews"]["parameters"]["query"],
-  options?: RequestOptions,
-): Promise<operations["television_reviews"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/television/reviews";
-  const search = new URLSearchParams();
-  for (const [name, value] of Object.entries(query ?? {})) {
-    if (value !== undefined && value !== null) search.set(name, String(value));
-  }
-  return api.request<
-    operations["television_reviews"]["responses"][200]["content"]["application/json"]
-  >(search.size ? `${route}?${search}` : route, "GET", undefined, options);
-}
-
-export function television_select_order(
-  api: Api,
-  parameters: operations["television_select_order"]["parameters"]["path"],
-  body: NonNullable<
-    operations["television_select_order"]["requestBody"]
-  >["content"]["application/json"],
-  options?: RequestOptions,
-): Promise<void> {
-  const route = "/api/v1/television/series/{id}/order".replace(
-    "{id}",
-    encodeURIComponent(String(parameters["id"])),
-  );
-  return api.request<void>(route, "PUT", body, options);
-}
-
-export function television_series(
-  api: Api,
-  query?: operations["television_series"]["parameters"]["query"],
-  options?: RequestOptions,
-): Promise<operations["television_series"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/television/series";
-  const search = new URLSearchParams();
-  for (const [name, value] of Object.entries(query ?? {})) {
-    if (value !== undefined && value !== null) search.set(name, String(value));
-  }
-  return api.request<
-    operations["television_series"]["responses"][200]["content"]["application/json"]
-  >(search.size ? `${route}?${search}` : route, "GET", undefined, options);
-}
-
-export function television_set_expected(
-  api: Api,
-  parameters: operations["television_set_expected"]["parameters"]["path"],
-  body: NonNullable<
-    operations["television_set_expected"]["requestBody"]
-  >["content"]["application/json"],
-  options?: RequestOptions,
-): Promise<void> {
-  const route = "/api/v1/television/series/{id}/expected".replace(
-    "{id}",
-    encodeURIComponent(String(parameters["id"])),
-  );
-  return api.request<void>(route, "PUT", body, options);
-}
-
-export function television_state(
-  api: Api,
-  parameters: operations["television_state"]["parameters"]["path"],
-  body: NonNullable<operations["television_state"]["requestBody"]>["content"]["application/json"],
-  options?: RequestOptions,
-): Promise<void> {
-  const route = "/api/v1/television/series/{id}/state".replace(
-    "{id}",
-    encodeURIComponent(String(parameters["id"])),
-  );
-  return api.request<void>(route, "PUT", body, options);
-}
-
-export function television_update_order(
-  api: Api,
-  parameters: operations["television_update_order"]["parameters"]["path"],
-  body: NonNullable<
-    operations["television_update_order"]["requestBody"]
-  >["content"]["application/json"],
-  options?: RequestOptions,
-): Promise<void> {
-  const route = "/api/v1/television/orders/{id}".replace(
-    "{id}",
-    encodeURIComponent(String(parameters["id"])),
-  );
-  return api.request<void>(route, "PUT", body, options);
-}
-
-export function television_watched(
-  api: Api,
-  parameters: operations["television_watched"]["parameters"]["path"],
-  body: NonNullable<operations["television_watched"]["requestBody"]>["content"]["application/json"],
-  options?: RequestOptions,
-): Promise<void> {
-  const route = "/api/v1/television/episodes/{id}/watched".replace(
-    "{id}",
-    encodeURIComponent(String(parameters["id"])),
-  );
-  return api.request<void>(route, "PUT", body, options);
-}
-
-export function uploads_cancel(
-  api: Api,
-  parameters: operations["uploads_cancel"]["parameters"]["path"],
-  options?: RequestOptions,
-): Promise<void> {
-  const route = "/api/v1/uploads/{id}".replace(
-    "{id}",
-    encodeURIComponent(String(parameters["id"])),
-  );
-  return api.request<void>(route, "DELETE", undefined, options);
-}
-
-export function uploads_create(
-  api: Api,
-  body: NonNullable<operations["uploads_create"]["requestBody"]>["content"]["application/json"],
-  options?: RequestOptions,
-): Promise<operations["uploads_create"]["responses"][200]["content"]["application/json"]> {
+): Promise<operations["list_uploads"]["responses"][200]["content"]["application/json"]> {
   const route = "/api/v1/uploads";
-  return api.request<operations["uploads_create"]["responses"][200]["content"]["application/json"]>(
+  const search = new URLSearchParams();
+  for (const [name, value] of Object.entries(query ?? {})) {
+    if (value !== undefined && value !== null) search.set(name, String(value));
+  }
+  return api.request<operations["list_uploads"]["responses"][200]["content"]["application/json"]>(
+    search.size ? `${route}?${search}` : route,
+    "GET",
+    undefined,
+    options,
+  );
+}
+
+export function list_watchlist(
+  api: Api,
+  query?: operations["list_watchlist"]["parameters"]["query"],
+  options?: RequestOptions,
+): Promise<operations["list_watchlist"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/watchlist-items";
+  const search = new URLSearchParams();
+  for (const [name, value] of Object.entries(query ?? {})) {
+    if (value !== undefined && value !== null) search.set(name, String(value));
+  }
+  return api.request<operations["list_watchlist"]["responses"][200]["content"]["application/json"]>(
+    search.size ? `${route}?${search}` : route,
+    "GET",
+    undefined,
+    options,
+  );
+}
+
+export function list_worker_jobs(
+  api: Api,
+  query?: operations["list_worker_jobs"]["parameters"]["query"],
+  options?: RequestOptions,
+): Promise<operations["list_worker_jobs"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/worker-jobs";
+  const search = new URLSearchParams();
+  for (const [name, value] of Object.entries(query ?? {})) {
+    if (value !== undefined && value !== null) search.set(name, String(value));
+  }
+  return api.request<
+    operations["list_worker_jobs"]["responses"][200]["content"]["application/json"]
+  >(search.size ? `${route}?${search}` : route, "GET", undefined, options);
+}
+
+export function list_youtube_feed(
+  api: Api,
+  query?: operations["list_youtube_feed"]["parameters"]["query"],
+  options?: RequestOptions,
+): Promise<operations["list_youtube_feed"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/youtube-videos/feed";
+  const search = new URLSearchParams();
+  for (const [name, value] of Object.entries(query ?? {})) {
+    if (value !== undefined && value !== null) search.set(name, String(value));
+  }
+  return api.request<
+    operations["list_youtube_feed"]["responses"][200]["content"]["application/json"]
+  >(search.size ? `${route}?${search}` : route, "GET", undefined, options);
+}
+
+export function list_youtube_history(
+  api: Api,
+  query?: operations["list_youtube_history"]["parameters"]["query"],
+  options?: RequestOptions,
+): Promise<operations["list_youtube_history"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/youtube-videos/history";
+  const search = new URLSearchParams();
+  for (const [name, value] of Object.entries(query ?? {})) {
+    if (value !== undefined && value !== null) search.set(name, String(value));
+  }
+  return api.request<
+    operations["list_youtube_history"]["responses"][200]["content"]["application/json"]
+  >(search.size ? `${route}?${search}` : route, "GET", undefined, options);
+}
+
+export function list_youtube_subscriptions(
+  api: Api,
+  query?: operations["list_youtube_subscriptions"]["parameters"]["query"],
+  options?: RequestOptions,
+): Promise<
+  operations["list_youtube_subscriptions"]["responses"][200]["content"]["application/json"]
+> {
+  const route = "/api/v1/youtube-subscriptions";
+  const search = new URLSearchParams();
+  for (const [name, value] of Object.entries(query ?? {})) {
+    if (value !== undefined && value !== null) search.set(name, String(value));
+  }
+  return api.request<
+    operations["list_youtube_subscriptions"]["responses"][200]["content"]["application/json"]
+  >(search.size ? `${route}?${search}` : route, "GET", undefined, options);
+}
+
+export function lock_protected_content(
+  api: Api,
+  options?: RequestOptions,
+): Promise<operations["lock_protected_content"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/protected-libraries/lock";
+  return api.request<
+    operations["lock_protected_content"]["responses"][200]["content"]["application/json"]
+  >(route, "POST", undefined, options);
+}
+
+export function lock_session(
+  api: Api,
+  options?: RequestOptions,
+): Promise<operations["lock_session"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/sessions/lock";
+  return api.request<operations["lock_session"]["responses"][200]["content"]["application/json"]>(
     route,
     "POST",
-    body,
-    options,
-  );
-}
-
-export function uploads_episode(
-  api: Api,
-  parameters: operations["uploads_episode"]["parameters"]["path"],
-  body: NonNullable<operations["uploads_episode"]["requestBody"]>["content"]["application/json"],
-  options?: RequestOptions,
-): Promise<operations["uploads_episode"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/uploads/{id}/episode".replace(
-    "{id}",
-    encodeURIComponent(String(parameters["id"])),
-  );
-  return api.request<
-    operations["uploads_episode"]["responses"][200]["content"]["application/json"]
-  >(route, "PUT", body, options);
-}
-
-export function uploads_inspect(
-  api: Api,
-  parameters: operations["uploads_inspect"]["parameters"]["path"],
-  options?: RequestOptions,
-): Promise<operations["uploads_inspect"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/uploads/{id}".replace(
-    "{id}",
-    encodeURIComponent(String(parameters["id"])),
-  );
-  return api.request<
-    operations["uploads_inspect"]["responses"][200]["content"]["application/json"]
-  >(route, "GET", undefined, options);
-}
-
-export function uploads_list(
-  api: Api,
-  options?: RequestOptions,
-): Promise<operations["uploads_list"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/uploads";
-  return api.request<operations["uploads_list"]["responses"][200]["content"]["application/json"]>(
-    route,
-    "GET",
     undefined,
     options,
   );
 }
 
-export function video_attach_queue(
+export function mark_episode_watched(
   api: Api,
-  body: NonNullable<operations["video_attach_queue"]["requestBody"]>["content"]["application/json"],
-  options?: RequestOptions,
-): Promise<operations["video_attach_queue"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/television/queue/attach";
-  return api.request<
-    operations["video_attach_queue"]["responses"][200]["content"]["application/json"]
-  >(route, "POST", body, options);
-}
-
-export function video_claim_queue(
-  api: Api,
-  body: NonNullable<operations["video_claim_queue"]["requestBody"]>["content"]["application/json"],
-  options?: RequestOptions,
-): Promise<operations["video_claim_queue"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/television/queue/claim";
-  return api.request<
-    operations["video_claim_queue"]["responses"][200]["content"]["application/json"]
-  >(route, "POST", body, options);
-}
-
-export function video_navigate_queue(
-  api: Api,
+  parameters: operations["mark_episode_watched"]["parameters"]["path"],
   body: NonNullable<
-    operations["video_navigate_queue"]["requestBody"]
+    operations["mark_episode_watched"]["requestBody"]
   >["content"]["application/json"],
   options?: RequestOptions,
-): Promise<operations["video_navigate_queue"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/television/queue/navigate";
-  return api.request<
-    operations["video_navigate_queue"]["responses"][200]["content"]["application/json"]
-  >(route, "POST", body, options);
-}
-
-export function video_queue(
-  api: Api,
-  options?: RequestOptions,
-): Promise<operations["video_queue"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/television/queue";
-  return api.request<operations["video_queue"]["responses"][200]["content"]["application/json"]>(
-    route,
-    "GET",
-    undefined,
-    options,
+): Promise<operations["mark_episode_watched"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/episodes/{id}/watched".replace(
+    "{id}",
+    encodeURIComponent(String(parameters["id"])),
   );
-}
-
-export function video_set_queue(
-  api: Api,
-  body: NonNullable<operations["video_set_queue"]["requestBody"]>["content"]["application/json"],
-  options?: RequestOptions,
-): Promise<operations["video_set_queue"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/television/queue";
   return api.request<
-    operations["video_set_queue"]["responses"][200]["content"]["application/json"]
+    operations["mark_episode_watched"]["responses"][200]["content"]["application/json"]
   >(route, "PUT", body, options);
 }
 
-export function wanted(
+export function mark_watched(
   api: Api,
+  parameters: operations["mark_watched"]["parameters"]["path"],
+  body: NonNullable<operations["mark_watched"]["requestBody"]>["content"]["application/json"],
   options?: RequestOptions,
-): Promise<operations["wanted"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/wanted";
-  return api.request<operations["wanted"]["responses"][200]["content"]["application/json"]>(
-    route,
-    "GET",
-    undefined,
-    options,
+): Promise<operations["mark_watched"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/items/{id}/watched".replace(
+    "{id}",
+    encodeURIComponent(String(parameters["id"])),
   );
-}
-
-export function wanted_update(
-  api: Api,
-  body: NonNullable<operations["wanted_update"]["requestBody"]>["content"]["application/json"],
-  options?: RequestOptions,
-): Promise<operations["wanted_update"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/wanted";
-  return api.request<operations["wanted_update"]["responses"][200]["content"]["application/json"]>(
+  return api.request<operations["mark_watched"]["responses"][200]["content"]["application/json"]>(
     route,
     "PUT",
     body,
@@ -3708,253 +2836,597 @@ export function wanted_update(
   );
 }
 
-export function watchlist_list(
+export function match_movie(
   api: Api,
-  query?: operations["watchlist_list"]["parameters"]["query"],
+  parameters: operations["match_movie"]["parameters"]["path"],
+  body: NonNullable<operations["match_movie"]["requestBody"]>["content"]["application/json"],
   options?: RequestOptions,
-): Promise<operations["watchlist_list"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/watchlist";
-  const search = new URLSearchParams();
-  for (const [name, value] of Object.entries(query ?? {})) {
-    if (value !== undefined && value !== null) search.set(name, String(value));
-  }
-  return api.request<operations["watchlist_list"]["responses"][200]["content"]["application/json"]>(
-    search.size ? `${route}?${search}` : route,
-    "GET",
-    undefined,
-    options,
-  );
-}
-
-export function watchlist_save(
-  api: Api,
-  body: NonNullable<operations["watchlist_save"]["requestBody"]>["content"]["application/json"],
-  options?: RequestOptions,
-): Promise<void> {
-  const route = "/api/v1/watchlist";
-  return api.request<void>(route, "PUT", body, options);
-}
-
-export function windowsAppUpdate(
-  api: Api,
-  parameters: operations["windowsAppUpdate"]["parameters"]["path"],
-  options?: RequestOptions,
-): Promise<operations["windowsAppUpdate"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/app-updates/windows/{installer}".replace(
-    "{installer}",
-    encodeURIComponent(String(parameters["installer"])),
-  );
-  return api.request<
-    operations["windowsAppUpdate"]["responses"][200]["content"]["application/json"]
-  >(route, "GET", undefined, options);
-}
-
-export function youtube_account(
-  api: Api,
-  options?: RequestOptions,
-): Promise<operations["youtube_account"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/youtube/account";
-  return api.request<
-    operations["youtube_account"]["responses"][200]["content"]["application/json"]
-  >(route, "GET", undefined, options);
-}
-
-export function youtube_cancel_sign_in(api: Api, options?: RequestOptions): Promise<void> {
-  const route = "/api/v1/youtube/sign-in";
-  return api.request<void>(route, "DELETE", undefined, options);
-}
-
-export function youtube_channel(
-  api: Api,
-  parameters: operations["youtube_channel"]["parameters"]["path"],
-  options?: RequestOptions,
-): Promise<operations["youtube_channel"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/youtube/channels/{id}".replace(
+): Promise<operations["match_movie"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/items/{id}/match-movie".replace(
     "{id}",
     encodeURIComponent(String(parameters["id"])),
   );
-  return api.request<
-    operations["youtube_channel"]["responses"][200]["content"]["application/json"]
-  >(route, "GET", undefined, options);
-}
-
-export function youtube_channel_playlists(
-  api: Api,
-  parameters: operations["youtube_channel_playlists"]["parameters"]["path"],
-  query?: operations["youtube_channel_playlists"]["parameters"]["query"],
-  options?: RequestOptions,
-): Promise<
-  operations["youtube_channel_playlists"]["responses"][200]["content"]["application/json"]
-> {
-  const route = "/api/v1/youtube/channels/{id}/playlists".replace(
-    "{id}",
-    encodeURIComponent(String(parameters["id"])),
-  );
-  const search = new URLSearchParams();
-  for (const [name, value] of Object.entries(query ?? {})) {
-    if (value !== undefined && value !== null) search.set(name, String(value));
-  }
-  return api.request<
-    operations["youtube_channel_playlists"]["responses"][200]["content"]["application/json"]
-  >(search.size ? `${route}?${search}` : route, "GET", undefined, options);
-}
-
-export function youtube_channel_videos(
-  api: Api,
-  parameters: operations["youtube_channel_videos"]["parameters"]["path"],
-  query?: operations["youtube_channel_videos"]["parameters"]["query"],
-  options?: RequestOptions,
-): Promise<operations["youtube_channel_videos"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/youtube/channels/{id}/videos".replace(
-    "{id}",
-    encodeURIComponent(String(parameters["id"])),
-  );
-  const search = new URLSearchParams();
-  for (const [name, value] of Object.entries(query ?? {})) {
-    if (value !== undefined && value !== null) search.set(name, String(value));
-  }
-  return api.request<
-    operations["youtube_channel_videos"]["responses"][200]["content"]["application/json"]
-  >(search.size ? `${route}?${search}` : route, "GET", undefined, options);
-}
-
-export function youtube_configure(
-  api: Api,
-  body: NonNullable<operations["youtube_configure"]["requestBody"]>["content"]["application/json"],
-  options?: RequestOptions,
-): Promise<operations["youtube_configure"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/youtube/setup";
-  return api.request<
-    operations["youtube_configure"]["responses"][200]["content"]["application/json"]
-  >(route, "PUT", body, options);
-}
-
-export function youtube_dismiss_progress(
-  api: Api,
-  parameters: operations["youtube_dismiss_progress"]["parameters"]["path"],
-  options?: RequestOptions,
-): Promise<void> {
-  const route = "/api/v1/youtube/videos/{id}/progress".replace(
-    "{id}",
-    encodeURIComponent(String(parameters["id"])),
-  );
-  return api.request<void>(route, "DELETE", undefined, options);
-}
-
-export function youtube_feed(
-  api: Api,
-  options?: RequestOptions,
-): Promise<operations["youtube_feed"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/youtube/feed";
-  return api.request<operations["youtube_feed"]["responses"][200]["content"]["application/json"]>(
+  return api.request<operations["match_movie"]["responses"][200]["content"]["application/json"]>(
     route,
-    "GET",
-    undefined,
+    "POST",
+    body,
     options,
   );
 }
 
-export function youtube_history(
+export function match_series(
   api: Api,
+  parameters: operations["match_series"]["parameters"]["path"],
+  body: NonNullable<operations["match_series"]["requestBody"]>["content"]["application/json"],
   options?: RequestOptions,
-): Promise<operations["youtube_history"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/youtube/history";
-  return api.request<
-    operations["youtube_history"]["responses"][200]["content"]["application/json"]
-  >(route, "GET", undefined, options);
-}
-
-export function youtube_home(
-  api: Api,
-  query?: operations["youtube_home"]["parameters"]["query"],
-  options?: RequestOptions,
-): Promise<operations["youtube_home"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/youtube/home";
-  const search = new URLSearchParams();
-  for (const [name, value] of Object.entries(query ?? {})) {
-    if (value !== undefined && value !== null) search.set(name, String(value));
-  }
-  return api.request<operations["youtube_home"]["responses"][200]["content"]["application/json"]>(
-    search.size ? `${route}?${search}` : route,
-    "GET",
-    undefined,
+): Promise<operations["match_series"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/items/{id}/match-series".replace(
+    "{id}",
+    encodeURIComponent(String(parameters["id"])),
+  );
+  return api.request<operations["match_series"]["responses"][200]["content"]["application/json"]>(
+    route,
+    "POST",
+    body,
     options,
   );
 }
 
-export function youtube_library(
+export function navigate_music_queue(
   api: Api,
-  options?: RequestOptions,
-): Promise<operations["youtube_library"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/youtube/library";
-  return api.request<
-    operations["youtube_library"]["responses"][200]["content"]["application/json"]
-  >(route, "GET", undefined, options);
-}
-
-export function youtube_playlist(
-  api: Api,
-  parameters: operations["youtube_playlist"]["parameters"]["path"],
-  query?: operations["youtube_playlist"]["parameters"]["query"],
-  options?: RequestOptions,
-): Promise<operations["youtube_playlist"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/youtube/playlists/{id}".replace(
-    "{id}",
-    encodeURIComponent(String(parameters["id"])),
-  );
-  const search = new URLSearchParams();
-  for (const [name, value] of Object.entries(query ?? {})) {
-    if (value !== undefined && value !== null) search.set(name, String(value));
-  }
-  return api.request<
-    operations["youtube_playlist"]["responses"][200]["content"]["application/json"]
-  >(search.size ? `${route}?${search}` : route, "GET", undefined, options);
-}
-
-export function youtube_rate(
-  api: Api,
-  parameters: operations["youtube_rate"]["parameters"]["path"],
-  body: NonNullable<operations["youtube_rate"]["requestBody"]>["content"]["application/json"],
-  options?: RequestOptions,
-): Promise<void> {
-  const route = "/api/v1/youtube/videos/{id}/rating".replace(
-    "{id}",
-    encodeURIComponent(String(parameters["id"])),
-  );
-  return api.request<void>(route, "PUT", body, options);
-}
-
-export function youtube_remove_setup(api: Api, options?: RequestOptions): Promise<void> {
-  const route = "/api/v1/youtube/setup";
-  return api.request<void>(route, "DELETE", undefined, options);
-}
-
-export function youtube_save_progress(
-  api: Api,
-  parameters: operations["youtube_save_progress"]["parameters"]["path"],
   body: NonNullable<
-    operations["youtube_save_progress"]["requestBody"]
+    operations["navigate_music_queue"]["requestBody"]
   >["content"]["application/json"],
   options?: RequestOptions,
-): Promise<void> {
-  const route = "/api/v1/youtube/videos/{id}/progress".replace(
+): Promise<operations["navigate_music_queue"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/music-queues/navigate";
+  return api.request<
+    operations["navigate_music_queue"]["responses"][200]["content"]["application/json"]
+  >(route, "POST", body, options);
+}
+
+export function navigate_video_queue(
+  api: Api,
+  body: NonNullable<
+    operations["navigate_video_queue"]["requestBody"]
+  >["content"]["application/json"],
+  options?: RequestOptions,
+): Promise<operations["navigate_video_queue"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/video-queues/navigate";
+  return api.request<
+    operations["navigate_video_queue"]["responses"][200]["content"]["application/json"]
+  >(route, "POST", body, options);
+}
+
+export function plan_playback(
+  api: Api,
+  body: NonNullable<operations["plan_playback"]["requestBody"]>["content"]["application/json"],
+  options?: RequestOptions,
+): Promise<operations["plan_playback"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/playback-plans";
+  return api.request<operations["plan_playback"]["responses"][200]["content"]["application/json"]>(
+    route,
+    "POST",
+    body,
+    options,
+  );
+}
+
+export function poll_youtube_sign_in(
+  api: Api,
+  options?: RequestOptions,
+): Promise<operations["poll_youtube_sign_in"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/youtube-sign-ins/poll";
+  return api.request<
+    operations["poll_youtube_sign_in"]["responses"][200]["content"]["application/json"]
+  >(route, "POST", undefined, options);
+}
+
+export function preview_naming_scheme(
+  api: Api,
+  parameters: operations["preview_naming_scheme"]["parameters"]["path"],
+  body: NonNullable<
+    operations["preview_naming_scheme"]["requestBody"]
+  >["content"]["application/json"],
+  options?: RequestOptions,
+): Promise<operations["preview_naming_scheme"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/naming-schemes/{kind}/preview".replace(
+    "{kind}",
+    encodeURIComponent(String(parameters["kind"])),
+  );
+  return api.request<
+    operations["preview_naming_scheme"]["responses"][200]["content"]["application/json"]
+  >(route, "POST", body, options);
+}
+
+export function preview_storage_balance(
+  api: Api,
+  options?: RequestOptions,
+): Promise<operations["preview_storage_balance"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/storage-balance-runs/plan";
+  return api.request<
+    operations["preview_storage_balance"]["responses"][200]["content"]["application/json"]
+  >(route, "GET", undefined, options);
+}
+
+export function purge_removed_titles(api: Api, options?: RequestOptions): Promise<void> {
+  const route = "/api/v1/removed-titles";
+  return api.request<void>(route, "DELETE", undefined, options);
+}
+
+export function rate_youtube_video(
+  api: Api,
+  parameters: operations["rate_youtube_video"]["parameters"]["path"],
+  body: NonNullable<operations["rate_youtube_video"]["requestBody"]>["content"]["application/json"],
+  options?: RequestOptions,
+): Promise<operations["rate_youtube_video"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/youtube-videos/{id}/rating".replace(
     "{id}",
     encodeURIComponent(String(parameters["id"])),
   );
-  return api.request<void>(route, "PUT", body, options);
+  return api.request<
+    operations["rate_youtube_video"]["responses"][200]["content"]["application/json"]
+  >(route, "PUT", body, options);
 }
 
-export function youtube_search(
+export function receive_remote_commands(
   api: Api,
-  query: operations["youtube_search"]["parameters"]["query"],
+  body: NonNullable<
+    operations["receive_remote_commands"]["requestBody"]
+  >["content"]["application/json"],
   options?: RequestOptions,
-): Promise<operations["youtube_search"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/youtube/search";
+): Promise<operations["receive_remote_commands"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/remote-receivers";
+  return api.request<
+    operations["receive_remote_commands"]["responses"][200]["content"]["application/json"]
+  >(route, "POST", body, options);
+}
+
+export function reconnect_download_client(
+  api: Api,
+  options?: RequestOptions,
+): Promise<
+  operations["reconnect_download_client"]["responses"][200]["content"]["application/json"]
+> {
+  const route = "/api/v1/download-clients/reconnect";
+  return api.request<
+    operations["reconnect_download_client"]["responses"][200]["content"]["application/json"]
+  >(route, "POST", undefined, options);
+}
+
+export function refresh_all_artwork(
+  api: Api,
+  options?: RequestOptions,
+): Promise<operations["refresh_all_artwork"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/artworks/refresh-all";
+  return api.request<
+    operations["refresh_all_artwork"]["responses"][200]["content"]["application/json"]
+  >(route, "POST", undefined, options);
+}
+
+export function refresh_artwork(
+  api: Api,
+  parameters: operations["refresh_artwork"]["parameters"]["path"],
+  query: operations["refresh_artwork"]["parameters"]["query"],
+  options?: RequestOptions,
+): Promise<operations["refresh_artwork"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/artworks/{id}/refresh".replace(
+    "{id}",
+    encodeURIComponent(String(parameters["id"])),
+  );
   const search = new URLSearchParams();
   for (const [name, value] of Object.entries(query ?? {})) {
     if (value !== undefined && value !== null) search.set(name, String(value));
   }
-  return api.request<operations["youtube_search"]["responses"][200]["content"]["application/json"]>(
+  return api.request<
+    operations["refresh_artwork"]["responses"][200]["content"]["application/json"]
+  >(search.size ? `${route}?${search}` : route, "POST", undefined, options);
+}
+
+export function refresh_metadata(
+  api: Api,
+  parameters: operations["refresh_metadata"]["parameters"]["path"],
+  body: NonNullable<operations["refresh_metadata"]["requestBody"]>["content"]["application/json"],
+  options?: RequestOptions,
+): Promise<operations["refresh_metadata"]["responses"][202]["content"]["application/json"]> {
+  const route = "/api/v1/items/{id}/refresh-metadata".replace(
+    "{id}",
+    encodeURIComponent(String(parameters["id"])),
+  );
+  return api.request<
+    operations["refresh_metadata"]["responses"][202]["content"]["application/json"]
+  >(route, "POST", body, options);
+}
+
+export function refresh_plan(
+  api: Api,
+  query?: operations["refresh_plan"]["parameters"]["query"],
+  options?: RequestOptions,
+): Promise<operations["refresh_plan"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/plans/refresh";
+  const search = new URLSearchParams();
+  for (const [name, value] of Object.entries(query ?? {})) {
+    if (value !== undefined && value !== null) search.set(name, String(value));
+  }
+  return api.request<operations["refresh_plan"]["responses"][200]["content"]["application/json"]>(
+    search.size ? `${route}?${search}` : route,
+    "POST",
+    undefined,
+    options,
+  );
+}
+
+export function reject_request(
+  api: Api,
+  parameters: operations["reject_request"]["parameters"]["path"],
+  body: NonNullable<operations["reject_request"]["requestBody"]>["content"]["application/json"],
+  options?: RequestOptions,
+): Promise<operations["reject_request"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/requests/{id}/reject".replace(
+    "{id}",
+    encodeURIComponent(String(parameters["id"])),
+  );
+  return api.request<operations["reject_request"]["responses"][200]["content"]["application/json"]>(
+    route,
+    "POST",
+    body,
+    options,
+  );
+}
+
+export function remove_favorite(
+  api: Api,
+  parameters: operations["remove_favorite"]["parameters"]["path"],
+  options?: RequestOptions,
+): Promise<void> {
+  const route = "/api/v1/items/{id}/favorite".replace(
+    "{id}",
+    encodeURIComponent(String(parameters["id"])),
+  );
+  return api.request<void>(route, "DELETE", undefined, options);
+}
+
+export function renew_playback_session(
+  api: Api,
+  parameters: operations["renew_playback_session"]["parameters"]["path"],
+  options?: RequestOptions,
+): Promise<operations["renew_playback_session"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/playback-sessions/{id}/renew".replace(
+    "{id}",
+    encodeURIComponent(String(parameters["id"])),
+  );
+  return api.request<
+    operations["renew_playback_session"]["responses"][200]["content"]["application/json"]
+  >(route, "POST", undefined, options);
+}
+
+export function report_device_settings(
+  api: Api,
+  body: NonNullable<
+    operations["report_device_settings"]["requestBody"]
+  >["content"]["application/json"],
+  options?: RequestOptions,
+): Promise<operations["report_device_settings"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/device-settings/current";
+  return api.request<
+    operations["report_device_settings"]["responses"][200]["content"]["application/json"]
+  >(route, "PUT", body, options);
+}
+
+export function report_playback_progress(
+  api: Api,
+  parameters: operations["report_playback_progress"]["parameters"]["path"],
+  body: NonNullable<
+    operations["report_playback_progress"]["requestBody"]
+  >["content"]["application/json"],
+  options?: RequestOptions,
+): Promise<
+  operations["report_playback_progress"]["responses"][200]["content"]["application/json"]
+> {
+  const route = "/api/v1/playback-sessions/{id}/progress".replace(
+    "{id}",
+    encodeURIComponent(String(parameters["id"])),
+  );
+  return api.request<
+    operations["report_playback_progress"]["responses"][200]["content"]["application/json"]
+  >(route, "POST", body, options);
+}
+
+export function request_title(
+  api: Api,
+  body: NonNullable<operations["request_title"]["requestBody"]>["content"]["application/json"],
+  options?: RequestOptions,
+): Promise<operations["request_title"]["responses"][202]["content"]["application/json"]> {
+  const route = "/api/v1/requests/from-provider";
+  return api.request<operations["request_title"]["responses"][202]["content"]["application/json"]>(
+    route,
+    "POST",
+    body,
+    options,
+  );
+}
+
+export function reset_movie_metadata_links(
+  api: Api,
+  parameters: operations["reset_movie_metadata_links"]["parameters"]["path"],
+  options?: RequestOptions,
+): Promise<void> {
+  const route = "/api/v1/movies/{id}/metadata-links".replace(
+    "{id}",
+    encodeURIComponent(String(parameters["id"])),
+  );
+  return api.request<void>(route, "DELETE", undefined, options);
+}
+
+export function resolve_movie_playback(
+  api: Api,
+  parameters: operations["resolve_movie_playback"]["parameters"]["path"],
+  body: NonNullable<
+    operations["resolve_movie_playback"]["requestBody"]
+  >["content"]["application/json"],
+  options?: RequestOptions,
+): Promise<operations["resolve_movie_playback"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/movies/{id}/play".replace(
+    "{id}",
+    encodeURIComponent(String(parameters["id"])),
+  );
+  return api.request<
+    operations["resolve_movie_playback"]["responses"][200]["content"]["application/json"]
+  >(route, "POST", body, options);
+}
+
+export function restore_episode_order(
+  api: Api,
+  parameters: operations["restore_episode_order"]["parameters"]["path"],
+  body: NonNullable<
+    operations["restore_episode_order"]["requestBody"]
+  >["content"]["application/json"],
+  options?: RequestOptions,
+): Promise<operations["restore_episode_order"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/episode-orders/{id}/restore".replace(
+    "{id}",
+    encodeURIComponent(String(parameters["id"])),
+  );
+  return api.request<
+    operations["restore_episode_order"]["responses"][200]["content"]["application/json"]
+  >(route, "POST", body, options);
+}
+
+export function restore_expected_episodes(
+  api: Api,
+  parameters: operations["restore_expected_episodes"]["parameters"]["path"],
+  body: NonNullable<
+    operations["restore_expected_episodes"]["requestBody"]
+  >["content"]["application/json"],
+  options?: RequestOptions,
+): Promise<
+  operations["restore_expected_episodes"]["responses"][200]["content"]["application/json"]
+> {
+  const route = "/api/v1/series/{id}/restore-expected".replace(
+    "{id}",
+    encodeURIComponent(String(parameters["id"])),
+  );
+  return api.request<
+    operations["restore_expected_episodes"]["responses"][200]["content"]["application/json"]
+  >(route, "POST", body, options);
+}
+
+export function restore_metadata(
+  api: Api,
+  parameters: operations["restore_metadata"]["parameters"]["path"],
+  body: NonNullable<operations["restore_metadata"]["requestBody"]>["content"]["application/json"],
+  options?: RequestOptions,
+): Promise<operations["restore_metadata"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/items/{id}/restore-metadata".replace(
+    "{id}",
+    encodeURIComponent(String(parameters["id"])),
+  );
+  return api.request<
+    operations["restore_metadata"]["responses"][200]["content"]["application/json"]
+  >(route, "POST", body, options);
+}
+
+export function restore_music_metadata(
+  api: Api,
+  parameters: operations["restore_music_metadata"]["parameters"]["path"],
+  body: NonNullable<
+    operations["restore_music_metadata"]["requestBody"]
+  >["content"]["application/json"],
+  query: operations["restore_music_metadata"]["parameters"]["query"],
+  options?: RequestOptions,
+): Promise<operations["restore_music_metadata"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/music-entities/{id}/restore-metadata".replace(
+    "{id}",
+    encodeURIComponent(String(parameters["id"])),
+  );
+  const search = new URLSearchParams();
+  for (const [name, value] of Object.entries(query ?? {})) {
+    if (value !== undefined && value !== null) search.set(name, String(value));
+  }
+  return api.request<
+    operations["restore_music_metadata"]["responses"][200]["content"]["application/json"]
+  >(search.size ? `${route}?${search}` : route, "POST", body, options);
+}
+
+export function restore_plan(
+  api: Api,
+  options?: RequestOptions,
+): Promise<operations["restore_plan"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/plans/restore";
+  return api.request<operations["restore_plan"]["responses"][200]["content"]["application/json"]>(
+    route,
+    "POST",
+    undefined,
+    options,
+  );
+}
+
+export function resume_session(
+  api: Api,
+  body: NonNullable<operations["resume_session"]["requestBody"]>["content"]["application/json"],
+  options?: RequestOptions,
+): Promise<operations["resume_session"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/sessions/resume";
+  return api.request<operations["resume_session"]["responses"][200]["content"]["application/json"]>(
+    route,
+    "POST",
+    body,
+    options,
+  );
+}
+
+export function retry_import(
+  api: Api,
+  parameters: operations["retry_import"]["parameters"]["path"],
+  options?: RequestOptions,
+): Promise<operations["retry_import"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/imports/{id}/retry".replace(
+    "{id}",
+    encodeURIComponent(String(parameters["id"])),
+  );
+  return api.request<operations["retry_import"]["responses"][200]["content"]["application/json"]>(
+    route,
+    "POST",
+    undefined,
+    options,
+  );
+}
+
+export function retry_request(
+  api: Api,
+  parameters: operations["retry_request"]["parameters"]["path"],
+  options?: RequestOptions,
+): Promise<operations["retry_request"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/requests/{id}/retry".replace(
+    "{id}",
+    encodeURIComponent(String(parameters["id"])),
+  );
+  return api.request<operations["retry_request"]["responses"][200]["content"]["application/json"]>(
+    route,
+    "POST",
+    undefined,
+    options,
+  );
+}
+
+export function review_app_authorization(
+  api: Api,
+  query: operations["review_app_authorization"]["parameters"]["query"],
+  options?: RequestOptions,
+): Promise<
+  operations["review_app_authorization"]["responses"][200]["content"]["application/json"]
+> {
+  const route = "/api/v1/app-authorizations/review";
+  const search = new URLSearchParams();
+  for (const [name, value] of Object.entries(query ?? {})) {
+    if (value !== undefined && value !== null) search.set(name, String(value));
+  }
+  return api.request<
+    operations["review_app_authorization"]["responses"][200]["content"]["application/json"]
+  >(search.size ? `${route}?${search}` : route, "GET", undefined, options);
+}
+
+export function save_auto_request_rule(
+  api: Api,
+  body: NonNullable<
+    operations["save_auto_request_rule"]["requestBody"]
+  >["content"]["application/json"],
+  options?: RequestOptions,
+): Promise<operations["save_auto_request_rule"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/auto-request-rules";
+  return api.request<
+    operations["save_auto_request_rule"]["responses"][200]["content"]["application/json"]
+  >(route, "POST", body, options);
+}
+
+export function save_sign_in_provider(
+  api: Api,
+  body: NonNullable<
+    operations["save_sign_in_provider"]["requestBody"]
+  >["content"]["application/json"],
+  options?: RequestOptions,
+): Promise<operations["save_sign_in_provider"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/sign-in-providers";
+  return api.request<
+    operations["save_sign_in_provider"]["responses"][200]["content"]["application/json"]
+  >(route, "POST", body, options);
+}
+
+export function save_watchlist_entry(
+  api: Api,
+  body: NonNullable<
+    operations["save_watchlist_entry"]["requestBody"]
+  >["content"]["application/json"],
+  options?: RequestOptions,
+): Promise<operations["save_watchlist_entry"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/watchlist-items";
+  return api.request<
+    operations["save_watchlist_entry"]["responses"][200]["content"]["application/json"]
+  >(route, "POST", body, options);
+}
+
+export function save_youtube_progress(
+  api: Api,
+  parameters: operations["save_youtube_progress"]["parameters"]["path"],
+  body: NonNullable<
+    operations["save_youtube_progress"]["requestBody"]
+  >["content"]["application/json"],
+  options?: RequestOptions,
+): Promise<operations["save_youtube_progress"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/youtube-videos/{id}/progress".replace(
+    "{id}",
+    encodeURIComponent(String(parameters["id"])),
+  );
+  return api.request<
+    operations["save_youtube_progress"]["responses"][200]["content"]["application/json"]
+  >(route, "PUT", body, options);
+}
+
+export function scan_library(
+  api: Api,
+  parameters: operations["scan_library"]["parameters"]["path"],
+  options?: RequestOptions,
+): Promise<operations["scan_library"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/libraries/{id}/scan".replace(
+    "{id}",
+    encodeURIComponent(String(parameters["id"])),
+  );
+  return api.request<operations["scan_library"]["responses"][200]["content"]["application/json"]>(
+    route,
+    "POST",
+    undefined,
+    options,
+  );
+}
+
+export function search_collection_choices(
+  api: Api,
+  query: operations["search_collection_choices"]["parameters"]["query"],
+  options?: RequestOptions,
+): Promise<
+  operations["search_collection_choices"]["responses"][200]["content"]["application/json"]
+> {
+  const route = "/api/v1/collections/choices";
+  const search = new URLSearchParams();
+  for (const [name, value] of Object.entries(query ?? {})) {
+    if (value !== undefined && value !== null) search.set(name, String(value));
+  }
+  return api.request<
+    operations["search_collection_choices"]["responses"][200]["content"]["application/json"]
+  >(search.size ? `${route}?${search}` : route, "GET", undefined, options);
+}
+
+export function search_library(
+  api: Api,
+  query?: operations["search_library"]["parameters"]["query"],
+  options?: RequestOptions,
+): Promise<operations["search_library"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/items";
+  const search = new URLSearchParams();
+  for (const [name, value] of Object.entries(query ?? {})) {
+    if (value !== undefined && value !== null) search.set(name, String(value));
+  }
+  return api.request<operations["search_library"]["responses"][200]["content"]["application/json"]>(
     search.size ? `${route}?${search}` : route,
     "GET",
     undefined,
@@ -3962,81 +3434,842 @@ export function youtube_search(
   );
 }
 
-export function youtube_setup(
+export function search_order_members(
+  api: Api,
+  parameters: operations["search_order_members"]["parameters"]["path"],
+  query?: operations["search_order_members"]["parameters"]["query"],
+  options?: RequestOptions,
+): Promise<operations["search_order_members"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/series/{id}/order-members".replace(
+    "{id}",
+    encodeURIComponent(String(parameters["id"])),
+  );
+  const search = new URLSearchParams();
+  for (const [name, value] of Object.entries(query ?? {})) {
+    if (value !== undefined && value !== null) search.set(name, String(value));
+  }
+  return api.request<
+    operations["search_order_members"]["responses"][200]["content"]["application/json"]
+  >(search.size ? `${route}?${search}` : route, "GET", undefined, options);
+}
+
+export function select_episode_order(
+  api: Api,
+  parameters: operations["select_episode_order"]["parameters"]["path"],
+  body: NonNullable<
+    operations["select_episode_order"]["requestBody"]
+  >["content"]["application/json"],
+  options?: RequestOptions,
+): Promise<operations["select_episode_order"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/series/{id}/order".replace(
+    "{id}",
+    encodeURIComponent(String(parameters["id"])),
+  );
+  return api.request<
+    operations["select_episode_order"]["responses"][200]["content"]["application/json"]
+  >(route, "PUT", body, options);
+}
+
+export function select_movie_edition(
+  api: Api,
+  parameters: operations["select_movie_edition"]["parameters"]["path"],
+  body: NonNullable<
+    operations["select_movie_edition"]["requestBody"]
+  >["content"]["application/json"],
+  options?: RequestOptions,
+): Promise<operations["select_movie_edition"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/movies/{id}/edition".replace(
+    "{id}",
+    encodeURIComponent(String(parameters["id"])),
+  );
+  return api.request<
+    operations["select_movie_edition"]["responses"][200]["content"]["application/json"]
+  >(route, "PUT", body, options);
+}
+
+export function set_integration_enabled(
+  api: Api,
+  parameters: operations["set_integration_enabled"]["parameters"]["path"],
+  body: NonNullable<
+    operations["set_integration_enabled"]["requestBody"]
+  >["content"]["application/json"],
+  options?: RequestOptions,
+): Promise<operations["set_integration_enabled"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/integrations/{id}/enabled".replace(
+    "{id}",
+    encodeURIComponent(String(parameters["id"])),
+  );
+  return api.request<
+    operations["set_integration_enabled"]["responses"][200]["content"]["application/json"]
+  >(route, "PUT", body, options);
+}
+
+export function set_music_queue(
+  api: Api,
+  body: NonNullable<operations["set_music_queue"]["requestBody"]>["content"]["application/json"],
+  options?: RequestOptions,
+): Promise<operations["set_music_queue"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/music-queues/current";
+  return api.request<
+    operations["set_music_queue"]["responses"][200]["content"]["application/json"]
+  >(route, "PUT", body, options);
+}
+
+export function set_protected_pin(
+  api: Api,
+  body: NonNullable<operations["set_protected_pin"]["requestBody"]>["content"]["application/json"],
+  options?: RequestOptions,
+): Promise<operations["set_protected_pin"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/settings/protected-pin";
+  return api.request<
+    operations["set_protected_pin"]["responses"][200]["content"]["application/json"]
+  >(route, "PUT", body, options);
+}
+
+export function set_upload_episode(
+  api: Api,
+  parameters: operations["set_upload_episode"]["parameters"]["path"],
+  body: NonNullable<operations["set_upload_episode"]["requestBody"]>["content"]["application/json"],
+  options?: RequestOptions,
+): Promise<operations["set_upload_episode"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/uploads/{id}/episode".replace(
+    "{id}",
+    encodeURIComponent(String(parameters["id"])),
+  );
+  return api.request<
+    operations["set_upload_episode"]["responses"][200]["content"]["application/json"]
+  >(route, "PUT", body, options);
+}
+
+export function set_video_queue(
+  api: Api,
+  body: NonNullable<operations["set_video_queue"]["requestBody"]>["content"]["application/json"],
+  options?: RequestOptions,
+): Promise<operations["set_video_queue"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/video-queues/current";
+  return api.request<
+    operations["set_video_queue"]["responses"][200]["content"]["application/json"]
+  >(route, "PUT", body, options);
+}
+
+export function sign_out_device(
+  api: Api,
+  parameters: operations["sign_out_device"]["parameters"]["path"],
+  options?: RequestOptions,
+): Promise<void> {
+  const route = "/api/v1/devices/{id}".replace(
+    "{id}",
+    encodeURIComponent(String(parameters["id"])),
+  );
+  return api.request<void>(route, "DELETE", undefined, options);
+}
+
+export function sign_out_youtube(api: Api, options?: RequestOptions): Promise<void> {
+  const route = "/api/v1/settings/youtube-account";
+  return api.request<void>(route, "DELETE", undefined, options);
+}
+
+export function start_playback_session(
+  api: Api,
+  body: NonNullable<
+    operations["start_playback_session"]["requestBody"]
+  >["content"]["application/json"],
+  options?: RequestOptions,
+): Promise<operations["start_playback_session"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/playback-sessions";
+  return api.request<
+    operations["start_playback_session"]["responses"][200]["content"]["application/json"]
+  >(route, "POST", body, options);
+}
+
+export function start_storage_balance(
   api: Api,
   options?: RequestOptions,
-): Promise<operations["youtube_setup"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/youtube/setup";
-  return api.request<operations["youtube_setup"]["responses"][200]["content"]["application/json"]>(
+): Promise<operations["start_storage_balance"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/storage-balance-runs/start";
+  return api.request<
+    operations["start_storage_balance"]["responses"][200]["content"]["application/json"]
+  >(route, "POST", undefined, options);
+}
+
+export function start_youtube_sign_in(
+  api: Api,
+  options?: RequestOptions,
+): Promise<operations["start_youtube_sign_in"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/youtube-sign-ins";
+  return api.request<
+    operations["start_youtube_sign_in"]["responses"][200]["content"]["application/json"]
+  >(route, "POST", undefined, options);
+}
+
+export function stop_playback_session(
+  api: Api,
+  parameters: operations["stop_playback_session"]["parameters"]["path"],
+  options?: RequestOptions,
+): Promise<void> {
+  const route = "/api/v1/playback-sessions/{id}".replace(
+    "{id}",
+    encodeURIComponent(String(parameters["id"])),
+  );
+  return api.request<void>(route, "DELETE", undefined, options);
+}
+
+export function stop_storage_balance(
+  api: Api,
+  options?: RequestOptions,
+): Promise<operations["stop_storage_balance"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/storage-balance-runs/stop";
+  return api.request<
+    operations["stop_storage_balance"]["responses"][200]["content"]["application/json"]
+  >(route, "POST", undefined, options);
+}
+
+export function sync_offline_downloads(
+  api: Api,
+  body: NonNullable<
+    operations["sync_offline_downloads"]["requestBody"]
+  >["content"]["application/json"],
+  options?: RequestOptions,
+): Promise<operations["sync_offline_downloads"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/offline-downloads/sync";
+  return api.request<
+    operations["sync_offline_downloads"]["responses"][200]["content"]["application/json"]
+  >(route, "POST", body, options);
+}
+
+export function test_integration(
+  api: Api,
+  parameters: operations["test_integration"]["parameters"]["path"],
+  options?: RequestOptions,
+): Promise<operations["test_integration"]["responses"][202]["content"]["application/json"]> {
+  const route = "/api/v1/integrations/{id}/test".replace(
+    "{id}",
+    encodeURIComponent(String(parameters["id"])),
+  );
+  return api.request<
+    operations["test_integration"]["responses"][202]["content"]["application/json"]
+  >(route, "POST", undefined, options);
+}
+
+export function unlock_protected_content(
+  api: Api,
+  body: NonNullable<
+    operations["unlock_protected_content"]["requestBody"]
+  >["content"]["application/json"],
+  options?: RequestOptions,
+): Promise<
+  operations["unlock_protected_content"]["responses"][200]["content"]["application/json"]
+> {
+  const route = "/api/v1/protected-libraries/unlock";
+  return api.request<
+    operations["unlock_protected_content"]["responses"][200]["content"]["application/json"]
+  >(route, "POST", body, options);
+}
+
+export function update_account(
+  api: Api,
+  parameters: operations["update_account"]["parameters"]["path"],
+  body: NonNullable<operations["update_account"]["requestBody"]>["content"]["application/json"],
+  options?: RequestOptions,
+): Promise<operations["update_account"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/accounts/{id}".replace(
+    "{id}",
+    encodeURIComponent(String(parameters["id"])),
+  );
+  return api.request<operations["update_account"]["responses"][200]["content"]["application/json"]>(
     route,
-    "GET",
-    undefined,
+    "PATCH",
+    body,
     options,
   );
 }
 
-export function youtube_sign_in(
+export function update_appearance(
   api: Api,
+  body: NonNullable<operations["update_appearance"]["requestBody"]>["content"]["application/json"],
   options?: RequestOptions,
-): Promise<operations["youtube_sign_in"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/youtube/sign-in";
+): Promise<operations["update_appearance"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/settings/appearance";
   return api.request<
-    operations["youtube_sign_in"]["responses"][200]["content"]["application/json"]
-  >(route, "POST", undefined, options);
-}
-
-export function youtube_sign_in_poll(
-  api: Api,
-  options?: RequestOptions,
-): Promise<operations["youtube_sign_in_poll"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/youtube/sign-in/poll";
-  return api.request<
-    operations["youtube_sign_in_poll"]["responses"][200]["content"]["application/json"]
-  >(route, "POST", undefined, options);
-}
-
-export function youtube_sign_out(api: Api, options?: RequestOptions): Promise<void> {
-  const route = "/api/v1/youtube/account";
-  return api.request<void>(route, "DELETE", undefined, options);
-}
-
-export function youtube_subscribe(
-  api: Api,
-  parameters: operations["youtube_subscribe"]["parameters"]["path"],
-  body: NonNullable<operations["youtube_subscribe"]["requestBody"]>["content"]["application/json"],
-  options?: RequestOptions,
-): Promise<operations["youtube_subscribe"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/youtube/channels/{id}/subscription".replace(
-    "{id}",
-    encodeURIComponent(String(parameters["id"])),
-  );
-  return api.request<
-    operations["youtube_subscribe"]["responses"][200]["content"]["application/json"]
+    operations["update_appearance"]["responses"][200]["content"]["application/json"]
   >(route, "PUT", body, options);
 }
 
-export function youtube_subscriptions(
+export function update_artwork_refresh(
   api: Api,
+  body: NonNullable<
+    operations["update_artwork_refresh"]["requestBody"]
+  >["content"]["application/json"],
   options?: RequestOptions,
-): Promise<operations["youtube_subscriptions"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/youtube/subscriptions";
+): Promise<operations["update_artwork_refresh"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/settings/artwork-refresh";
   return api.request<
-    operations["youtube_subscriptions"]["responses"][200]["content"]["application/json"]
-  >(route, "GET", undefined, options);
+    operations["update_artwork_refresh"]["responses"][200]["content"]["application/json"]
+  >(route, "PUT", body, options);
 }
 
-export function youtube_video(
+export function update_artwork_selection(
   api: Api,
-  parameters: operations["youtube_video"]["parameters"]["path"],
+  parameters: operations["update_artwork_selection"]["parameters"]["path"],
+  body: NonNullable<
+    operations["update_artwork_selection"]["requestBody"]
+  >["content"]["application/json"],
+  query: operations["update_artwork_selection"]["parameters"]["query"],
   options?: RequestOptions,
-): Promise<operations["youtube_video"]["responses"][200]["content"]["application/json"]> {
-  const route = "/api/v1/youtube/videos/{id}".replace(
+): Promise<
+  operations["update_artwork_selection"]["responses"][200]["content"]["application/json"]
+> {
+  const route = "/api/v1/artworks/{id}/selection".replace(
     "{id}",
     encodeURIComponent(String(parameters["id"])),
   );
-  return api.request<operations["youtube_video"]["responses"][200]["content"]["application/json"]>(
+  const search = new URLSearchParams();
+  for (const [name, value] of Object.entries(query ?? {})) {
+    if (value !== undefined && value !== null) search.set(name, String(value));
+  }
+  return api.request<
+    operations["update_artwork_selection"]["responses"][200]["content"]["application/json"]
+  >(search.size ? `${route}?${search}` : route, "PUT", body, options);
+}
+
+export function update_book_progress(
+  api: Api,
+  parameters: operations["update_book_progress"]["parameters"]["path"],
+  body: NonNullable<
+    operations["update_book_progress"]["requestBody"]
+  >["content"]["application/json"],
+  options?: RequestOptions,
+): Promise<operations["update_book_progress"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/books/{id}/progress".replace(
+    "{id}",
+    encodeURIComponent(String(parameters["id"])),
+  );
+  return api.request<
+    operations["update_book_progress"]["responses"][200]["content"]["application/json"]
+  >(route, "PUT", body, options);
+}
+
+export function update_collection(
+  api: Api,
+  parameters: operations["update_collection"]["parameters"]["path"],
+  body: NonNullable<operations["update_collection"]["requestBody"]>["content"]["application/json"],
+  options?: RequestOptions,
+): Promise<operations["update_collection"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/collections/{id}".replace(
+    "{id}",
+    encodeURIComponent(String(parameters["id"])),
+  );
+  return api.request<
+    operations["update_collection"]["responses"][200]["content"]["application/json"]
+  >(route, "PATCH", body, options);
+}
+
+export function update_device(
+  api: Api,
+  parameters: operations["update_device"]["parameters"]["path"],
+  body: NonNullable<operations["update_device"]["requestBody"]>["content"]["application/json"],
+  options?: RequestOptions,
+): Promise<operations["update_device"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/devices/{id}".replace(
+    "{id}",
+    encodeURIComponent(String(parameters["id"])),
+  );
+  return api.request<operations["update_device"]["responses"][200]["content"]["application/json"]>(
     route,
-    "GET",
+    "PATCH",
+    body,
+    options,
+  );
+}
+
+export function update_device_settings(
+  api: Api,
+  parameters: operations["update_device_settings"]["parameters"]["path"],
+  body: NonNullable<
+    operations["update_device_settings"]["requestBody"]
+  >["content"]["application/json"],
+  options?: RequestOptions,
+): Promise<operations["update_device_settings"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/devices/{id}/settings".replace(
+    "{id}",
+    encodeURIComponent(String(parameters["id"])),
+  );
+  return api.request<
+    operations["update_device_settings"]["responses"][200]["content"]["application/json"]
+  >(route, "PUT", body, options);
+}
+
+export function update_download_space(
+  api: Api,
+  body: NonNullable<
+    operations["update_download_space"]["requestBody"]
+  >["content"]["application/json"],
+  options?: RequestOptions,
+): Promise<operations["update_download_space"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/settings/download-space";
+  return api.request<
+    operations["update_download_space"]["responses"][200]["content"]["application/json"]
+  >(route, "PUT", body, options);
+}
+
+export function update_downloader_settings(
+  api: Api,
+  body: NonNullable<
+    operations["update_downloader_settings"]["requestBody"]
+  >["content"]["application/json"],
+  options?: RequestOptions,
+): Promise<
+  operations["update_downloader_settings"]["responses"][200]["content"]["application/json"]
+> {
+  const route = "/api/v1/settings/downloader";
+  return api.request<
+    operations["update_downloader_settings"]["responses"][200]["content"]["application/json"]
+  >(route, "PUT", body, options);
+}
+
+export function update_episode_order(
+  api: Api,
+  parameters: operations["update_episode_order"]["parameters"]["path"],
+  body: NonNullable<
+    operations["update_episode_order"]["requestBody"]
+  >["content"]["application/json"],
+  options?: RequestOptions,
+): Promise<operations["update_episode_order"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/episode-orders/{id}".replace(
+    "{id}",
+    encodeURIComponent(String(parameters["id"])),
+  );
+  return api.request<
+    operations["update_episode_order"]["responses"][200]["content"]["application/json"]
+  >(route, "PATCH", body, options);
+}
+
+export function update_expected_episodes(
+  api: Api,
+  parameters: operations["update_expected_episodes"]["parameters"]["path"],
+  body: NonNullable<
+    operations["update_expected_episodes"]["requestBody"]
+  >["content"]["application/json"],
+  options?: RequestOptions,
+): Promise<
+  operations["update_expected_episodes"]["responses"][200]["content"]["application/json"]
+> {
+  const route = "/api/v1/series/{id}/expected".replace(
+    "{id}",
+    encodeURIComponent(String(parameters["id"])),
+  );
+  return api.request<
+    operations["update_expected_episodes"]["responses"][200]["content"]["application/json"]
+  >(route, "PUT", body, options);
+}
+
+export function update_franchise_auto_request(
+  api: Api,
+  parameters: operations["update_franchise_auto_request"]["parameters"]["path"],
+  body: NonNullable<
+    operations["update_franchise_auto_request"]["requestBody"]
+  >["content"]["application/json"],
+  options?: RequestOptions,
+): Promise<
+  operations["update_franchise_auto_request"]["responses"][200]["content"]["application/json"]
+> {
+  const route = "/api/v1/franchises/{id}/auto-request".replace(
+    "{id}",
+    encodeURIComponent(String(parameters["id"])),
+  );
+  return api.request<
+    operations["update_franchise_auto_request"]["responses"][200]["content"]["application/json"]
+  >(route, "PUT", body, options);
+}
+
+export function update_indexer_priority(
+  api: Api,
+  body: NonNullable<
+    operations["update_indexer_priority"]["requestBody"]
+  >["content"]["application/json"],
+  options?: RequestOptions,
+): Promise<operations["update_indexer_priority"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/settings/indexer-priority";
+  return api.request<
+    operations["update_indexer_priority"]["responses"][200]["content"]["application/json"]
+  >(route, "PUT", body, options);
+}
+
+export function update_integration(
+  api: Api,
+  parameters: operations["update_integration"]["parameters"]["path"],
+  body: NonNullable<operations["update_integration"]["requestBody"]>["content"]["application/json"],
+  options?: RequestOptions,
+): Promise<operations["update_integration"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/integrations/{id}".replace(
+    "{id}",
+    encodeURIComponent(String(parameters["id"])),
+  );
+  return api.request<
+    operations["update_integration"]["responses"][200]["content"]["application/json"]
+  >(route, "PATCH", body, options);
+}
+
+export function update_item(
+  api: Api,
+  parameters: operations["update_item"]["parameters"]["path"],
+  body: NonNullable<operations["update_item"]["requestBody"]>["content"]["application/json"],
+  options?: RequestOptions,
+): Promise<operations["update_item"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/items/{id}".replace("{id}", encodeURIComponent(String(parameters["id"])));
+  return api.request<operations["update_item"]["responses"][200]["content"]["application/json"]>(
+    route,
+    "PATCH",
+    body,
+    options,
+  );
+}
+
+export function update_library(
+  api: Api,
+  parameters: operations["update_library"]["parameters"]["path"],
+  body: NonNullable<operations["update_library"]["requestBody"]>["content"]["application/json"],
+  options?: RequestOptions,
+): Promise<operations["update_library"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/libraries/{id}".replace(
+    "{id}",
+    encodeURIComponent(String(parameters["id"])),
+  );
+  return api.request<operations["update_library"]["responses"][200]["content"]["application/json"]>(
+    route,
+    "PATCH",
+    body,
+    options,
+  );
+}
+
+export function update_me(
+  api: Api,
+  body: NonNullable<operations["update_me"]["requestBody"]>["content"]["application/json"],
+  options?: RequestOptions,
+): Promise<operations["update_me"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/me";
+  return api.request<operations["update_me"]["responses"][200]["content"]["application/json"]>(
+    route,
+    "PATCH",
+    body,
+    options,
+  );
+}
+
+export function update_metadata_policy(
+  api: Api,
+  parameters: operations["update_metadata_policy"]["parameters"]["path"],
+  body: NonNullable<
+    operations["update_metadata_policy"]["requestBody"]
+  >["content"]["application/json"],
+  options?: RequestOptions,
+): Promise<operations["update_metadata_policy"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/libraries/{id}/metadata-policy".replace(
+    "{id}",
+    encodeURIComponent(String(parameters["id"])),
+  );
+  return api.request<
+    operations["update_metadata_policy"]["responses"][200]["content"]["application/json"]
+  >(route, "PUT", body, options);
+}
+
+export function update_mimorii_reporting(
+  api: Api,
+  body: NonNullable<
+    operations["update_mimorii_reporting"]["requestBody"]
+  >["content"]["application/json"],
+  options?: RequestOptions,
+): Promise<
+  operations["update_mimorii_reporting"]["responses"][200]["content"]["application/json"]
+> {
+  const route = "/api/v1/settings/mimorii";
+  return api.request<
+    operations["update_mimorii_reporting"]["responses"][200]["content"]["application/json"]
+  >(route, "PATCH", body, options);
+}
+
+export function update_movie_metadata_links(
+  api: Api,
+  parameters: operations["update_movie_metadata_links"]["parameters"]["path"],
+  body: NonNullable<
+    operations["update_movie_metadata_links"]["requestBody"]
+  >["content"]["application/json"],
+  options?: RequestOptions,
+): Promise<
+  operations["update_movie_metadata_links"]["responses"][200]["content"]["application/json"]
+> {
+  const route = "/api/v1/movies/{id}/metadata-links".replace(
+    "{id}",
+    encodeURIComponent(String(parameters["id"])),
+  );
+  return api.request<
+    operations["update_movie_metadata_links"]["responses"][200]["content"]["application/json"]
+  >(route, "PUT", body, options);
+}
+
+export function update_movie_state(
+  api: Api,
+  parameters: operations["update_movie_state"]["parameters"]["path"],
+  body: NonNullable<operations["update_movie_state"]["requestBody"]>["content"]["application/json"],
+  options?: RequestOptions,
+): Promise<operations["update_movie_state"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/movies/{id}/state".replace(
+    "{id}",
+    encodeURIComponent(String(parameters["id"])),
+  );
+  return api.request<
+    operations["update_movie_state"]["responses"][200]["content"]["application/json"]
+  >(route, "PUT", body, options);
+}
+
+export function update_music_metadata(
+  api: Api,
+  parameters: operations["update_music_metadata"]["parameters"]["path"],
+  body: NonNullable<
+    operations["update_music_metadata"]["requestBody"]
+  >["content"]["application/json"],
+  query: operations["update_music_metadata"]["parameters"]["query"],
+  options?: RequestOptions,
+): Promise<operations["update_music_metadata"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/music-entities/{id}/metadata".replace(
+    "{id}",
+    encodeURIComponent(String(parameters["id"])),
+  );
+  const search = new URLSearchParams();
+  for (const [name, value] of Object.entries(query ?? {})) {
+    if (value !== undefined && value !== null) search.set(name, String(value));
+  }
+  return api.request<
+    operations["update_music_metadata"]["responses"][200]["content"]["application/json"]
+  >(search.size ? `${route}?${search}` : route, "PATCH", body, options);
+}
+
+export function update_naming_scheme(
+  api: Api,
+  parameters: operations["update_naming_scheme"]["parameters"]["path"],
+  body: NonNullable<
+    operations["update_naming_scheme"]["requestBody"]
+  >["content"]["application/json"],
+  options?: RequestOptions,
+): Promise<operations["update_naming_scheme"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/naming-schemes/{kind}".replace(
+    "{kind}",
+    encodeURIComponent(String(parameters["kind"])),
+  );
+  return api.request<
+    operations["update_naming_scheme"]["responses"][200]["content"]["application/json"]
+  >(route, "PATCH", body, options);
+}
+
+export function update_pairing_policy(
+  api: Api,
+  body: NonNullable<
+    operations["update_pairing_policy"]["requestBody"]
+  >["content"]["application/json"],
+  options?: RequestOptions,
+): Promise<operations["update_pairing_policy"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/settings/pairing";
+  return api.request<
+    operations["update_pairing_policy"]["responses"][200]["content"]["application/json"]
+  >(route, "PUT", body, options);
+}
+
+export function update_playback_cache(
+  api: Api,
+  body: NonNullable<
+    operations["update_playback_cache"]["requestBody"]
+  >["content"]["application/json"],
+  options?: RequestOptions,
+): Promise<operations["update_playback_cache"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/settings/playback-cache";
+  return api.request<
+    operations["update_playback_cache"]["responses"][200]["content"]["application/json"]
+  >(route, "PUT", body, options);
+}
+
+export function update_playback_languages(
+  api: Api,
+  body: NonNullable<
+    operations["update_playback_languages"]["requestBody"]
+  >["content"]["application/json"],
+  options?: RequestOptions,
+): Promise<
+  operations["update_playback_languages"]["responses"][200]["content"]["application/json"]
+> {
+  const route = "/api/v1/settings/playback-languages";
+  return api.request<
+    operations["update_playback_languages"]["responses"][200]["content"]["application/json"]
+  >(route, "PUT", body, options);
+}
+
+export function update_playlist(
+  api: Api,
+  parameters: operations["update_playlist"]["parameters"]["path"],
+  body: NonNullable<operations["update_playlist"]["requestBody"]>["content"]["application/json"],
+  options?: RequestOptions,
+): Promise<operations["update_playlist"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/playlists/{id}".replace(
+    "{id}",
+    encodeURIComponent(String(parameters["id"])),
+  );
+  return api.request<
+    operations["update_playlist"]["responses"][200]["content"]["application/json"]
+  >(route, "PATCH", body, options);
+}
+
+export function update_request_policy(
+  api: Api,
+  parameters: operations["update_request_policy"]["parameters"]["path"],
+  body: NonNullable<
+    operations["update_request_policy"]["requestBody"]
+  >["content"]["application/json"],
+  query?: operations["update_request_policy"]["parameters"]["query"],
+  options?: RequestOptions,
+): Promise<operations["update_request_policy"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/profiles/{profileId}/request-policy".replace(
+    "{profileId}",
+    encodeURIComponent(String(parameters["profileId"])),
+  );
+  const search = new URLSearchParams();
+  for (const [name, value] of Object.entries(query ?? {})) {
+    if (value !== undefined && value !== null) search.set(name, String(value));
+  }
+  return api.request<
+    operations["update_request_policy"]["responses"][200]["content"]["application/json"]
+  >(search.size ? `${route}?${search}` : route, "PUT", body, options);
+}
+
+export function update_scan_schedule(
+  api: Api,
+  parameters: operations["update_scan_schedule"]["parameters"]["path"],
+  body: NonNullable<
+    operations["update_scan_schedule"]["requestBody"]
+  >["content"]["application/json"],
+  options?: RequestOptions,
+): Promise<operations["update_scan_schedule"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/libraries/{id}/scan-schedule".replace(
+    "{id}",
+    encodeURIComponent(String(parameters["id"])),
+  );
+  return api.request<
+    operations["update_scan_schedule"]["responses"][200]["content"]["application/json"]
+  >(route, "PUT", body, options);
+}
+
+export function update_search_monitor(
+  api: Api,
+  parameters: operations["update_search_monitor"]["parameters"]["path"],
+  body: NonNullable<
+    operations["update_search_monitor"]["requestBody"]
+  >["content"]["application/json"],
+  options?: RequestOptions,
+): Promise<operations["update_search_monitor"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/requests/{id}/search-monitor".replace(
+    "{id}",
+    encodeURIComponent(String(parameters["id"])),
+  );
+  return api.request<
+    operations["update_search_monitor"]["responses"][200]["content"]["application/json"]
+  >(route, "PUT", body, options);
+}
+
+export function update_series_state(
+  api: Api,
+  parameters: operations["update_series_state"]["parameters"]["path"],
+  body: NonNullable<
+    operations["update_series_state"]["requestBody"]
+  >["content"]["application/json"],
+  options?: RequestOptions,
+): Promise<operations["update_series_state"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/series/{id}/state".replace(
+    "{id}",
+    encodeURIComponent(String(parameters["id"])),
+  );
+  return api.request<
+    operations["update_series_state"]["responses"][200]["content"]["application/json"]
+  >(route, "PUT", body, options);
+}
+
+export function update_speech_settings(
+  api: Api,
+  body: NonNullable<
+    operations["update_speech_settings"]["requestBody"]
+  >["content"]["application/json"],
+  options?: RequestOptions,
+): Promise<operations["update_speech_settings"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/settings/speech";
+  return api.request<
+    operations["update_speech_settings"]["responses"][200]["content"]["application/json"]
+  >(route, "PUT", body, options);
+}
+
+export function update_storage_balance(
+  api: Api,
+  body: NonNullable<
+    operations["update_storage_balance"]["requestBody"]
+  >["content"]["application/json"],
+  options?: RequestOptions,
+): Promise<operations["update_storage_balance"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/settings/storage-balance";
+  return api.request<
+    operations["update_storage_balance"]["responses"][200]["content"]["application/json"]
+  >(route, "PUT", body, options);
+}
+
+export function update_wanted_settings(
+  api: Api,
+  body: NonNullable<
+    operations["update_wanted_settings"]["requestBody"]
+  >["content"]["application/json"],
+  options?: RequestOptions,
+): Promise<operations["update_wanted_settings"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/settings/wanted";
+  return api.request<
+    operations["update_wanted_settings"]["responses"][200]["content"]["application/json"]
+  >(route, "PUT", body, options);
+}
+
+export function update_youtube_setup(
+  api: Api,
+  body: NonNullable<
+    operations["update_youtube_setup"]["requestBody"]
+  >["content"]["application/json"],
+  options?: RequestOptions,
+): Promise<operations["update_youtube_setup"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/settings/youtube";
+  return api.request<
+    operations["update_youtube_setup"]["responses"][200]["content"]["application/json"]
+  >(route, "PUT", body, options);
+}
+
+export function update_youtube_subscription(
+  api: Api,
+  parameters: operations["update_youtube_subscription"]["parameters"]["path"],
+  body: NonNullable<
+    operations["update_youtube_subscription"]["requestBody"]
+  >["content"]["application/json"],
+  options?: RequestOptions,
+): Promise<
+  operations["update_youtube_subscription"]["responses"][200]["content"]["application/json"]
+> {
+  const route = "/api/v1/youtube-channels/{id}/subscription".replace(
+    "{id}",
+    encodeURIComponent(String(parameters["id"])),
+  );
+  return api.request<
+    operations["update_youtube_subscription"]["responses"][200]["content"]["application/json"]
+  >(route, "PUT", body, options);
+}
+
+export function warm_up_speech(
+  api: Api,
+  options?: RequestOptions,
+): Promise<operations["warm_up_speech"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/speech-models/warm-up";
+  return api.request<operations["warm_up_speech"]["responses"][200]["content"]["application/json"]>(
+    route,
+    "POST",
     undefined,
     options,
   );

@@ -34,12 +34,12 @@ export function DiscoverPlaceholder({ kind, item }: { kind: DiscoverKind; item: 
 async function loadPage(
   api: Api,
   search: DiscoverSearch,
-  page: number,
+  cursor: string | null,
   list: DiscoverList | null,
   onSetup: (code: string) => void,
 ) {
   try {
-    return await api.request<DiscoverPage>(discoverPagePath(search, page, list));
+    return await api.request<DiscoverPage>(discoverPagePath(search, cursor, list));
   } catch (error) {
     if (error instanceof ApiError && discoverProviderSetup(error.code, search.category)) {
       onSetup(error.code);
@@ -157,11 +157,11 @@ export function DiscoverRow({
   action?: ReactNode;
 }) {
   const [loaded, setLoaded] = useState<{ path: string; page: DiscoverPage } | null>(null);
-  const path = discoverPagePath(search, 1, list);
+  const path = discoverPagePath(search, null, list);
   useEffect(() => {
     let active = true;
     void run(async () => {
-      const next = await loadPage(api, search, 1, list, (code) => active && onSetup(code));
+      const next = await loadPage(api, search, null, list, (code) => active && onSetup(code));
       if (active && next) setLoaded({ path, page: next });
     });
     return () => {
@@ -169,10 +169,10 @@ export function DiscoverRow({
     };
   }, [api, path, run, version]);
   const page = loaded?.path === path ? loaded.page : null;
-  const visible = page?.items.filter((item) => !hideOwned || !item.in_library);
+  const visible = page?.items.filter((item) => !hideOwned || !item.inLibrary);
   const { strip, edges, page: turn } = useStripPaging(Boolean(visible?.length));
   if (visible && !visible.length) return null;
-  const choose = (item: DiscoverItem) => open(item, page!.integration_id);
+  const choose = (item: DiscoverItem) => open(item, page!.integrationId);
   return (
     <>
       {spotlight &&
@@ -257,7 +257,7 @@ export function DiscoverGrid({
 }) {
   const [loaded, setLoaded] = useState<{ path: string; pages: DiscoverPage[] } | null>(null);
   const [loading, setLoading] = useState(false);
-  const path = discoverPagePath(search, 1, list);
+  const path = discoverPagePath(search, null, list);
   const pages = loaded?.path === path ? loaded.pages : null;
   const loadedCount = pages?.length ?? 1;
   useEffect(() => {
@@ -265,13 +265,15 @@ export function DiscoverGrid({
     setLoading(true);
     void run(async () => {
       try {
-        const fresh = await Promise.all(
-          Array.from({ length: loadedCount }, (_, index) =>
-            loadPage(api, search, index + 1, list, (code) => active && onSetup(code)),
-          ),
-        );
-        const complete = fresh.filter((page): page is DiscoverPage => page !== null);
-        if (active && complete.length) setLoaded({ path, pages: complete });
+        const fresh: DiscoverPage[] = [];
+        let cursor: string | null = null;
+        do {
+          const page = await loadPage(api, search, cursor, list, (code) => active && onSetup(code));
+          if (!page) break;
+          fresh.push(page);
+          cursor = page.nextCursor ?? null;
+        } while (cursor && fresh.length < loadedCount);
+        if (active && fresh.length) setLoaded({ path, pages: fresh });
       } finally {
         if (active) setLoading(false);
       }
@@ -285,18 +287,18 @@ export function DiscoverGrid({
   const items = pages.flatMap((page) =>
     page.items
       .filter((item) => {
-        if (seen.has(item.id) || (hideOwned && item.in_library)) return false;
+        if (seen.has(item.id) || (hideOwned && item.inLibrary)) return false;
         seen.add(item.id);
         return true;
       })
-      .map((item) => ({ item, integration: page.integration_id })),
+      .map((item) => ({ item, integration: page.integrationId })),
   );
   const last = pages[pages.length - 1]!;
   const more = () => {
     setLoading(true);
     void run(async () => {
       try {
-        const next = await loadPage(api, search, last.page + 1, list, onSetup);
+        const next = await loadPage(api, search, last.nextCursor ?? null, list, onSetup);
         if (next)
           setLoaded((current) =>
             current?.path === path ? { path, pages: [...current.pages, next] } : current,
@@ -325,7 +327,7 @@ export function DiscoverGrid({
           <h2>No titles found</h2>
         </div>
       )}
-      {last.page < last.total_pages && (
+      {last.nextCursor && (
         <button type="button" className="discover-more" disabled={loading} onClick={more}>
           {loading ? "Loading…" : "More titles"}
         </button>

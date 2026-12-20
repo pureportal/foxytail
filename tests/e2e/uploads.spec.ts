@@ -23,9 +23,9 @@ test("a file dropped on a movie page is uploaded and filed as another version", 
     await enterCredentials(page);
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
-    const identity = await (await page.request.get("/api/v1/auth/me")).json();
+    const identity = await (await page.request.get("/api/v1/me")).json();
     const headers = { "X-CSRF-Token": identity.csrf };
-    const [disk] = await (await page.request.get("/api/v1/storage/disks")).json();
+    const [disk] = await (await page.request.get("/api/v1/disks")).json();
     const libraryFolder = `standard-${randomUUID()}`;
     const root = path.join(disk.path, libraryFolder);
     const created = await page.request.post("/api/v1/libraries", {
@@ -62,11 +62,11 @@ test("a file dropped on a movie page is uploaded and filed as another version", 
     await expect(card.getByText("Books › Books", { exact: true })).toBeVisible();
 
     await database.query(`UPDATE "${schema}".sessions SET settings_until=NULL WHERE id=$1`, [
-      identity.session_id,
+      identity.sessionId,
     ]);
     const locked = await page.request.post("/api/v1/uploads", {
       headers,
-      data: { name: "Locked.mp4", size: 1, target: { type: "movie", movie_id: movieId } },
+      data: { name: "Locked.mp4", size: 1, target: { type: "movie", movieId: movieId } },
     });
     expect(locked.status()).toBe(403);
     expect((await locked.json()).error).toBe("approval_required");
@@ -107,11 +107,11 @@ test("a file dropped on a movie page is uploaded and filed as another version", 
     await tray.getByRole("button", { name: "Dismiss Upload.Target.2024.WEB-DL.mp4" }).click();
     await expect(tray).toHaveCount(0);
 
-    await page.route("**/api/v1/discover?*", (route) =>
+    await page.route("**/api/v1/featured-titles?*", (route) =>
       route.fulfill({
         json: {
           page: 1,
-          next_page: null,
+          nextPage: null,
           items: [
             {
               entity: "movie",

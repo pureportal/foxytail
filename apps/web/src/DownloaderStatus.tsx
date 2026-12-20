@@ -39,8 +39,8 @@ export function DownloaderStatus({
           {settings.vpn !== "none" && (
             <span className="downloader-status-chip">
               <Icon name="lock" />
-              {settings.public_address
-                ? `${vpnNames[settings.vpn]} · ${settings.public_address}`
+              {settings.publicAddress
+                ? `${vpnNames[settings.vpn]} · ${settings.publicAddress}`
                 : vpnNames[settings.vpn]}
             </span>
           )}

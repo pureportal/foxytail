@@ -5,10 +5,11 @@ use crate::{
 };
 use axum::{
     Json,
-    extract::{Path, State},
+    extract::{Path, Query, State},
     http::{HeaderMap, StatusCode},
 };
 use chrono::{DateTime, Utc};
+use pureportal_api::cursor::Page;
 use rand::Rng;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -31,6 +32,7 @@ const CODE_ATTEMPTS: usize = 3;
 pub(crate) const POLL_INTERVAL_SECONDS: u32 = 5;
 
 #[derive(Serialize, Deserialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct DeviceAuthorization {
     pub device_code: String,
     pub user_code: String,
@@ -42,6 +44,7 @@ pub struct DeviceAuthorization {
 }
 
 #[derive(Serialize, Deserialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct DeviceReview {
     pub client_name: String,
     pub device_type: String,
@@ -131,11 +134,23 @@ pub(crate) fn require_account_session(identity: &auth::Identity) -> ApiResult<()
 }
 
 #[derive(Deserialize, utoipa::ToSchema, utoipa::IntoParams)]
-#[into_params(parameter_in = Query)]
+#[schema(rename_all = "camelCase")]
+#[into_params(rename_all = "camelCase", parameter_in = Query)]
 pub struct ChallengeQuery {
+    #[param(max_length = 128)]
     code: String,
 }
-#[utoipa::path(get, path = "/api/v1/auth/device/challenge", operation_id = "pairing_challenge", tag = "pairing", params(ChallengeQuery), responses((status = 200, body = DeviceReview), (status = "default", body = crate::api::models::Error)), security(("cookie" = [])))]
+#[utoipa::path(
+    get,
+    path = "/device-pairings/challenge",
+    operation_id = "get_device_pairing",
+    tag = "pairing",
+    summary = "Review a device pairing",
+    description = "Shows the device that asks to pair with a code shown on its screen.",
+    params(ChallengeQuery),
+    responses((status = 200, description = "OK", body = DeviceReview)),
+    extensions(("x-pureportal" = json!({"mcp": "excluded", "area": "household", "reason": "Pairing needs the person at the device"})))
+)]
 pub async fn challenge(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -181,15 +196,28 @@ pub(crate) fn validate_device_name(name: &str) -> ApiResult<()> {
 }
 
 #[derive(Deserialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 #[serde(deny_unknown_fields)]
 pub struct Approval {
+    #[schema(max_length = 16)]
     user_code: String,
     #[serde(default)]
     deny: bool,
     #[serde(default)]
+    #[schema(max_items = 32)]
     viewers: Option<Vec<Uuid>>,
 }
-#[utoipa::path(post, path = "/api/v1/auth/device/approve", operation_id = "pairing_approve", tag = "pairing", request_body = Approval, responses((status = 200, body = crate::api::models::PairingApproval), (status = "default", body = crate::api::models::Error)), security(("cookie" = [], "csrf" = [])))]
+#[utoipa::path(
+    post,
+    path = "/device-pairings/approve",
+    operation_id = "approve_device_pairing",
+    tag = "pairing",
+    summary = "Approve a device pairing",
+    description = "Signs a device in with the caller's profile after checking the code on its screen.",
+    request_body = Approval,
+    responses((status = 200, description = "OK", body = crate::api::models::PairingApproval)),
+    extensions(("x-pureportal" = json!({"mcp": "excluded", "area": "household", "reason": "Pairing needs the person at the device"})))
+)]
 pub async fn approve(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -246,15 +274,32 @@ pub async fn approve(
 }
 
 #[derive(Deserialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct Cancellation {
+    #[schema(max_length = 128)]
     device_code: String,
 }
 
-#[utoipa::path(post, path = "/api/v1/auth/device/cancel", operation_id = "pairing_cancel", tag = "pairing", request_body = Cancellation, responses((status = 204), (status = "default", body = crate::api::models::Error)), security(()))]
+#[derive(Serialize, utoipa::ToSchema)]
+pub struct PairingCancelled {
+    pub cancelled: bool,
+}
+
+#[utoipa::path(
+    post,
+    path = "/device-pairings/cancel",
+    operation_id = "cancel_device_pairing",
+    tag = "pairing",
+    summary = "Cancel a device pairing",
+    description = "Cancels a pending pairing from the device that started it.",
+    request_body = Cancellation,
+    responses((status = 200, description = "OK", body = crate::pairing::PairingCancelled)),
+    extensions(("x-pureportal" = json!({"mcp": "excluded", "area": "household", "reason": "Pairing needs the person at the device", "public": true})))
+)]
 pub async fn cancel(
     State(state): State<AppState>,
     Json(input): Json<Cancellation>,
-) -> ApiResult<StatusCode> {
+) -> ApiResult<Json<PairingCancelled>> {
     if !tokens::valid_token(&input.device_code) {
         return Err(ApiError(StatusCode::BAD_REQUEST, "invalid_device_code"));
     }
@@ -265,6 +310,7 @@ pub async fn cancel(
             .bind(security::digest(&input.device_code))
             .fetch_optional(&mut *tx)
             .await?;
+    let cancelled = issued.is_some();
     if let Some(session) = issued {
         if let Some(session) = session {
             sqlx::query("UPDATE sessions SET revoked=true,unlocked_until=NULL WHERE id=$1")
@@ -280,20 +326,44 @@ pub async fn cancel(
         .await?;
     }
     tx.commit().await?;
-    Ok(StatusCode::NO_CONTENT)
+    Ok(Json(PairingCancelled { cancelled }))
 }
 
-#[utoipa::path(get, path = "/api/v1/devices", operation_id = "pairing_devices", tag = "pairing", responses((status = 200, body = Vec<crate::api::models::Device>), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [])))]
+#[utoipa::path(
+    get,
+    path = "/devices",
+    operation_id = "list_devices",
+    tag = "devices",
+    summary = "List signed-in devices",
+    description = "Lists the TVs, phones, computers and browsers signed in to the server, with their profile and last use.",
+    params(crate::api::Pagination),
+    responses((status = 200, description = "OK", body = Page<crate::api::models::Device>)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "household", "synonyms": ["sessions", "tvs", "phones", "signed in"]})))
+)]
 pub async fn devices(
     State(state): State<AppState>,
     headers: HeaderMap,
-) -> ApiResult<Json<Vec<crate::api::models::Device>>> {
+    Query(page): Query<crate::api::Pagination>,
+) -> ApiResult<Json<Page<crate::api::models::Device>>> {
     let identity = auth::authenticate(&state, &headers).await?;
     identity.require_personal()?;
-    crate::api::response(json!(sqlx::query_scalar::<_, Value>("SELECT jsonb_build_object('id',s.id,'name',s.device_name,'expires_at',s.expires_at,'last_seen',s.last_seen,'revoked',s.revoked,'current',s.id=$2,'created_at',s.created_at,'user_agent',s.user_agent,'account_id',a.id,'profile_name',p.name,'device',s.device,'administration',s.administration AND a.admin,'shared',s.shared,'api_token',s.api_token,'viewers',CASE WHEN s.shared AND $3 THEN ARRAY(SELECT v.account_id FROM shared_device_viewers v WHERE v.session_id=s.id ORDER BY v.account_id) ELSE '{}'::uuid[] END,'settings',CASE WHEN $3 THEN ds.platform END,'buffer_limited',$3 AND ds.buffer_limited_at IS NOT NULL) FROM sessions s JOIN accounts a ON a.id=s.account_id JOIN profiles p ON p.id=s.profile_id LEFT JOIN device_settings ds ON ds.session_id=s.id WHERE s.auth_session IS NULL AND (s.account_id=$1 OR (s.device AND $3)) AND NOT s.revoked AND s.expires_at>clock_timestamp() ORDER BY (s.id=$2) DESC,s.last_seen DESC,s.id").bind(identity.account_id).bind(identity.session_id).bind(identity.admin).fetch_all(&state.db).await?))
+    let Json(items) = crate::api::response(json!(sqlx::query_scalar::<_, Value>("SELECT jsonb_build_object('id',s.id,'name',s.device_name,'expires_at',s.expires_at,'last_seen',s.last_seen,'revoked',s.revoked,'current',s.id=$2,'created_at',s.created_at,'user_agent',s.user_agent,'account_id',a.id,'profile_name',p.name,'device',s.device,'administration',s.administration AND a.admin,'shared',s.shared,'api_token',s.api_token,'viewers',CASE WHEN s.shared AND $3 THEN ARRAY(SELECT v.account_id FROM shared_device_viewers v WHERE v.session_id=s.id ORDER BY v.account_id) ELSE '{}'::uuid[] END,'settings',CASE WHEN $3 THEN ds.platform END,'buffer_limited',$3 AND ds.buffer_limited_at IS NOT NULL) FROM sessions s JOIN accounts a ON a.id=s.account_id JOIN profiles p ON p.id=s.profile_id LEFT JOIN device_settings ds ON ds.session_id=s.id WHERE s.auth_session IS NULL AND (s.account_id=$1 OR (s.device AND $3)) AND NOT s.revoked AND s.expires_at>clock_timestamp() ORDER BY (s.id=$2) DESC,s.last_seen DESC,s.id").bind(identity.account_id).bind(identity.session_id).bind(identity.admin).fetch_all(&state.db).await?))?;
+    Ok(Json(
+        page.apply(items, |device: &crate::api::models::Device| device.id)?,
+    ))
 }
 
-#[utoipa::path(delete, path = "/api/v1/devices/{id}", operation_id = "pairing_revoke", tag = "pairing", params(("id" = Uuid, Path)), responses((status = 204), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [], "csrf" = [])))]
+#[utoipa::path(
+    delete,
+    path = "/devices/{id}",
+    operation_id = "sign_out_device",
+    tag = "devices",
+    summary = "Sign out a device",
+    description = "Signs a device out of the server. It has to be paired again to be used.",
+    params(("id" = Uuid, Path)),
+    responses((status = 204, description = "No Content")),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "household", "synonyms": ["revoke", "remove device", "log out"], "confirm": true})))
+)]
 pub async fn revoke(
     State(state): State<AppState>,
     headers: HeaderMap,

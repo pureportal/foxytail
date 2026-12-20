@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { View } from "react-native";
-import { playback_cache_status, playback_cache_update, type Api } from "@foxytail/sdk";
+import { get_playback_cache, update_playback_cache, type Api } from "@foxytail/sdk";
 import type { components } from "@foxytail/contracts";
 import {
   gibibytes,
@@ -44,7 +44,7 @@ export function PlaybackCache({ api, run }: { api: Api; run: Run }) {
   useEffect(() => {
     let active = true;
     void run(async () => {
-      const next = await playback_cache_status(api);
+      const next = await get_playback_cache(api);
       if (active) apply(next);
     });
     return () => {
@@ -67,9 +67,9 @@ export function PlaybackCache({ api, run }: { api: Api; run: Run }) {
       <Text accessibilityRole="header" style={styles.section}>
         Playback cache
       </Text>
-      <Text style={styles.text}>{`Used ${gibibytes(status.used_bytes, 2)}`}</Text>
-      <Text style={styles.text}>{`Reserved ${gibibytes(status.reserved_bytes, 2)}`}</Text>
-      <Text style={styles.text}>{`Disk free ${gibibytes(status.free_bytes, 1)}`}</Text>
+      <Text style={styles.text}>{`Used ${gibibytes(status.usedBytes, 2)}`}</Text>
+      <Text style={styles.text}>{`Reserved ${gibibytes(status.reservedBytes, 2)}`}</Text>
+      <Text style={styles.text}>{`Disk free ${gibibytes(status.freeBytes, 1)}`}</Text>
       {fields.map(([key, label]) => (
         <Field
           key={key}
@@ -91,7 +91,7 @@ export function PlaybackCache({ api, run }: { api: Api; run: Run }) {
             setBusy(true);
             void run(async () => {
               try {
-                const policy = await playback_cache_update(
+                const policy = await update_playback_cache(
                   api,
                   playbackCacheInput(draft, status.policy),
                 );

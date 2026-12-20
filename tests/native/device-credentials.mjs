@@ -185,7 +185,7 @@ try {
     activeInstrumentation = { method, pending };
     if (method.startsWith("nativePlayback")) {
       const review = await waitForMarker("refresh-review.json", () => finished);
-      await api("/api/v1/auth/device/approve", "POST", {
+      await api("/api/v1/device-pairings/approve", "POST", {
         user_code: review.userCode,
         administration: false,
       });

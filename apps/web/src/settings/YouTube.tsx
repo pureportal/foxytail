@@ -1,5 +1,10 @@
 import { useEffect, useState } from "react";
-import { youtube_configure, youtube_remove_setup, youtube_setup, type Api } from "@foxytail/sdk";
+import {
+  update_youtube_setup,
+  delete_youtube_setup,
+  get_youtube_setup,
+  type Api,
+} from "@foxytail/sdk";
 import type { YoutubeSetup } from "@foxytail/contracts";
 import { youtubeConsoleLinks } from "@foxytail/features";
 import { ActionForm } from "../ActionForm";
@@ -13,9 +18,9 @@ function CredentialsForm({ api, onSaved }: { api: Api; onSaved: (setup: YoutubeS
       success="Connected."
       action={async (data) =>
         onSaved(
-          await youtube_configure(api, {
-            client_id: String(data.get("client_id") ?? ""),
-            client_secret: String(data.get("client_secret") ?? ""),
+          await update_youtube_setup(api, {
+            clientId: String(data.get("client_id") ?? ""),
+            clientSecret: String(data.get("client_secret") ?? ""),
           }),
         )
       }
@@ -57,7 +62,7 @@ export function YoutubeSettings({
   const [setup, setSetup] = useState<YoutubeSetup | null>(null);
   const [replacing, setReplacing] = useState(false);
   useEffect(() => {
-    void run(async () => setSetup(await youtube_setup(api)));
+    void run(async () => setSetup(await get_youtube_setup(api)));
   }, [api, run]);
   if (!setup) return <PageSpinner label="Loading YouTube settings" />;
   const saved = (next: YoutubeSetup) => {
@@ -69,7 +74,7 @@ export function YoutubeSettings({
       <h2>YouTube</h2>
       {setup.configured && !replacing ? (
         <>
-          <p className="muted">{setup.client_id}</p>
+          <p className="muted">{setup.clientId}</p>
           <div className="actions">
             <button type="button" onClick={() => setReplacing(true)}>
               Replace credentials
@@ -81,8 +86,8 @@ export function YoutubeSettings({
                 void run(async () => {
                   if (!(await confirm("Everyone is signed out of YouTube.", "Remove YouTube")))
                     return;
-                  await youtube_remove_setup(api);
-                  setSetup(await youtube_setup(api));
+                  await delete_youtube_setup(api);
+                  setSetup(await get_youtube_setup(api));
                 })
               }
             >

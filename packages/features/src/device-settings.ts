@@ -1,6 +1,12 @@
 import type { components } from "@foxytail/contracts";
-import { ApiError, device_settings_current, device_settings_report, type Api } from "@foxytail/sdk";
+import {
+  ApiError,
+  get_current_device_settings,
+  report_device_settings,
+  type Api,
+} from "@foxytail/sdk";
 import type { AmbientSettings } from "./ambient-light.ts";
+import type { OfflineQuality, OfflineSettings } from "./offline-library.ts";
 
 type Schemas = components["schemas"];
 export type DevicePlatform = Schemas["DevicePlatform"];
@@ -8,50 +14,89 @@ export type DeviceSettings = Schemas["DeviceSettings"];
 export type DeviceSettingsSections = Schemas["DeviceSettingsSections"];
 export type DevicePlayback = Schemas["PlaybackSettings"];
 export type DeviceAmbient = Schemas["AmbientSettings"];
+export type DeviceOffline = NonNullable<DeviceSettingsSections["offline"]>;
 export type DeviceSection = keyof DeviceSettingsSections;
+export type SubtitleFont = "sans-serif" | "serif" | "monospace";
 
 const sections: DeviceSection[] = ["playback", "offline", "ambient", "updates"];
+
+const deviceFonts: Record<SubtitleFont, DevicePlayback["subtitleFont"]> = {
+  "sans-serif": "sans_serif",
+  serif: "serif",
+  monospace: "monospace",
+};
+const localFonts: Record<DevicePlayback["subtitleFont"], SubtitleFont> = {
+  sans_serif: "sans-serif",
+  serif: "serif",
+  monospace: "monospace",
+};
+const deviceQualities: Record<OfflineQuality, DeviceOffline["quality"]> = {
+  original: "original",
+  "1080p": "full_hd",
+  "720p": "hd",
+};
+const localQualities: Record<DeviceOffline["quality"], OfflineQuality> = {
+  original: "original",
+  full_hd: "1080p",
+  hd: "720p",
+};
 
 export type LocalPlayback = {
   autoplayNext: boolean;
   skipIntros: boolean;
   maxQuality: number;
   subtitleSize: number;
-  subtitlePosition: DevicePlayback["subtitle_position"];
-  subtitleStyle: DevicePlayback["subtitle_style"];
-  subtitleColor: DevicePlayback["subtitle_color"];
-  subtitleFont: DevicePlayback["subtitle_font"];
+  subtitlePosition: DevicePlayback["subtitlePosition"];
+  subtitleStyle: DevicePlayback["subtitleStyle"];
+  subtitleColor: DevicePlayback["subtitleColor"];
+  subtitleFont: SubtitleFont;
   bufferAhead: number;
   bufferBehind: number;
 };
 
 export function devicePlayback(local: LocalPlayback): DevicePlayback {
   return {
-    autoplay_next: local.autoplayNext,
-    skip_intros: local.skipIntros,
-    max_quality: local.maxQuality,
-    subtitle_size: local.subtitleSize,
-    subtitle_position: local.subtitlePosition,
-    subtitle_style: local.subtitleStyle,
-    subtitle_color: local.subtitleColor,
-    subtitle_font: local.subtitleFont,
-    buffer_ahead: local.bufferAhead,
-    buffer_behind: local.bufferBehind,
+    autoplayNext: local.autoplayNext,
+    skipIntros: local.skipIntros,
+    maxQuality: local.maxQuality,
+    subtitleSize: local.subtitleSize,
+    subtitlePosition: local.subtitlePosition,
+    subtitleStyle: local.subtitleStyle,
+    subtitleColor: local.subtitleColor,
+    subtitleFont: deviceFonts[local.subtitleFont],
+    bufferAhead: local.bufferAhead,
+    bufferBehind: local.bufferBehind,
   };
 }
 
 export function localPlayback(device: DevicePlayback): LocalPlayback {
   return {
-    autoplayNext: device.autoplay_next,
-    skipIntros: device.skip_intros,
-    maxQuality: device.max_quality,
-    subtitleSize: device.subtitle_size,
-    subtitlePosition: device.subtitle_position,
-    subtitleStyle: device.subtitle_style,
-    subtitleColor: device.subtitle_color,
-    subtitleFont: device.subtitle_font,
-    bufferAhead: device.buffer_ahead,
-    bufferBehind: device.buffer_behind,
+    autoplayNext: device.autoplayNext,
+    skipIntros: device.skipIntros,
+    maxQuality: device.maxQuality,
+    subtitleSize: device.subtitleSize,
+    subtitlePosition: device.subtitlePosition,
+    subtitleStyle: device.subtitleStyle,
+    subtitleColor: device.subtitleColor,
+    subtitleFont: localFonts[device.subtitleFont],
+    bufferAhead: device.bufferAhead,
+    bufferBehind: device.bufferBehind,
+  };
+}
+
+export function deviceOffline(local: OfflineSettings): DeviceOffline {
+  return {
+    quality: deviceQualities[local.quality],
+    wifiOnly: local.wifi_only,
+    smartDownloads: local.smart_downloads,
+  };
+}
+
+export function localOffline(device: DeviceOffline): OfflineSettings {
+  return {
+    quality: localQualities[device.quality],
+    wifi_only: device.wifiOnly,
+    smart_downloads: device.smartDownloads,
   };
 }
 
@@ -60,12 +105,9 @@ export function deviceAmbient(local: AmbientSettings): DeviceAmbient {
     enabled: local.enabled,
     mode: local.mode,
     brightness: local.brightness,
-    smoothing_ms: local.smoothingMs,
-    black_bars: local.blackBars,
-    controllers: local.controllers.map(({ ledCount, ...controller }) => ({
-      ...controller,
-      led_count: ledCount,
-    })),
+    smoothingMs: local.smoothingMs,
+    blackBars: local.blackBars,
+    controllers: local.controllers,
   };
 }
 
@@ -74,12 +116,9 @@ export function localAmbient(device: DeviceAmbient): AmbientSettings {
     enabled: device.enabled,
     mode: device.mode,
     brightness: device.brightness,
-    smoothingMs: device.smoothing_ms,
-    blackBars: device.black_bars,
-    controllers: device.controllers.map(({ led_count, ...controller }) => ({
-      ...controller,
-      ledCount: led_count,
-    })),
+    smoothingMs: device.smoothingMs,
+    blackBars: device.blackBars,
+    controllers: device.controllers,
   };
 }
 
@@ -136,9 +175,9 @@ export class DeviceSettingsSync {
   }
 
   private async run() {
-    const remote = await device_settings_current(this.api);
+    const remote = await get_current_device_settings(this.api);
     if (remote && remote.revision !== this.revision) await this.adopt(remote);
-    else if (remote && remote.buffer_limited !== this.state?.bufferLimited) this.publish(remote);
+    else if (remote && remote.bufferLimited !== this.state?.bufferLimited) this.publish(remote);
     const local = await this.store.read();
     const changed = Object.fromEntries(
       sections.flatMap((section) => {
@@ -149,7 +188,7 @@ export class DeviceSettingsSync {
     if (Object.keys(changed).length === 0) return;
     try {
       this.record(
-        await device_settings_report(this.api, {
+        await report_device_settings(this.api, {
           platform: this.store.platform,
           settings: changed,
         }),
@@ -179,7 +218,7 @@ export class DeviceSettingsSync {
   private publish(saved: DeviceSettings) {
     this.state = {
       settings: saved.settings,
-      bufferLimited: saved.buffer_limited,
+      bufferLimited: saved.bufferLimited,
     };
     for (const listener of this.listeners) listener(this.state);
   }

@@ -17,7 +17,7 @@ test("storage balancing shows disks, saves its schedule and rejects stale edits"
   await enterCredentials(page);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
-  const identity = await (await page.request.get("/api/v1/auth/me")).json();
+  const identity = await (await page.request.get("/api/v1/me")).json();
   const headers = { "X-CSRF-Token": identity.csrf };
   const schema = process.env.MEDIA_DB_SCHEMA!;
   if (!/^e2e_[a-f0-9]{16}$/.test(schema)) throw new Error("Invalid schema");
@@ -64,22 +64,24 @@ test("storage balancing shows disks, saves its schedule and rejects stale edits"
   const saving = () =>
     page.waitForResponse(
       (reply) =>
-        reply.url().endsWith("/api/v1/storage-balance") && reply.request().method() === "PUT",
+        reply.url().endsWith("/api/v1/settings/storage-balance") &&
+        reply.request().method() === "PUT",
     );
   let saved = saving();
   await form.getByRole("button", { name: "Save balancing", exact: true }).click();
   expect((await saved).status()).toBe(200);
   await expect(form.getByRole("status")).toHaveText("Saved");
   await expect(panel.getByText(/^Next run /)).toBeVisible();
-  const settings = (await (await page.request.get("/api/v1/storage-balance")).json()).settings;
+  const settings = (await (await page.request.get("/api/v1/settings/storage-balance")).json())
+    .settings;
   expect(settings).toMatchObject({
     enabled: true,
     strategy: "free_space",
-    tolerance_gib: 50,
-    run_limit_gib: 500,
+    toleranceGib: 50,
+    runLimitGib: 500,
     days: [1, 2, 3, 4, 5, 6],
-    start_minute: 210,
-    duration_minutes: 120,
+    startMinute: 210,
+    durationMinutes: 120,
   });
 
   await page.reload();
@@ -88,9 +90,9 @@ test("storage balancing shows disks, saves its schedule and rejects stale edits"
   await expect(form.getByRole("radio", { name: "Same free space" })).toBeChecked();
   await expect(panel.getByText("Nothing to move.", { exact: true })).toBeVisible();
 
-  const changed = await page.request.put("/api/v1/storage-balance", {
+  const changed = await page.request.put("/api/v1/settings/storage-balance", {
     headers,
-    data: { ...settings, duration_minutes: 180 },
+    data: { ...settings, durationMinutes: 180 },
   });
   expect(changed.status()).toBe(200);
   await form.getByLabel("Automatic balancing").uncheck();

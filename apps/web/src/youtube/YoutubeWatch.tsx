@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  youtube_playlist,
-  youtube_rate,
-  youtube_save_progress,
-  youtube_subscribe,
-  youtube_video,
+  get_youtube_playlist,
+  rate_youtube_video,
+  save_youtube_progress,
+  update_youtube_subscription,
+  get_youtube_video,
   type Api,
 } from "@foxytail/sdk";
 import type {
@@ -79,19 +79,19 @@ function Chapters({
   seek: (seconds: number) => void;
 }) {
   if (!chapters.length) return null;
-  const current = chapters.findLastIndex((chapter) => chapter.start_seconds <= position);
+  const current = chapters.findLastIndex((chapter) => chapter.startSeconds <= position);
   return (
     <section className="yt-chapters" aria-labelledby="yt-chapters-title">
       <h2 id="yt-chapters-title">Chapters</h2>
       <ol>
         {chapters.map((chapter, index) => (
-          <li key={chapter.start_seconds}>
+          <li key={chapter.startSeconds}>
             <button
               type="button"
               aria-current={index === current ? "true" : undefined}
-              onClick={() => seek(chapter.start_seconds)}
+              onClick={() => seek(chapter.startSeconds)}
             >
-              <span>{youtubeDuration(chapter.start_seconds)}</span>
+              <span>{youtubeDuration(chapter.startSeconds)}</span>
               {chapter.title}
             </button>
           </li>
@@ -128,30 +128,30 @@ export function YoutubeWatch({
   useEffect(() => {
     setDetail(null);
     setPosition(0);
-    void run(async () => setDetail(await youtube_video(api, { id: video })));
+    void run(async () => setDetail(await get_youtube_video(api, { id: video })));
   }, [api, run, video]);
   useEffect(() => {
     if (!list) {
       setQueue(null);
       return;
     }
-    void run(async () => setQueue(await youtube_playlist(api, { id: list })));
+    void run(async () => setQueue(await get_youtube_playlist(api, { id: list })));
   }, [api, run, list]);
   const latest = useRef<PlayerProgress | null>(null);
   const save = useCallback(
     (progress: PlayerProgress) => {
       if (progress.position < 1) return;
       saved.current = Date.now();
-      void run(() =>
-        youtube_save_progress(
+      void run(async () => {
+        await save_youtube_progress(
           api,
           { id: video },
           {
-            position_seconds: progress.position,
-            duration_seconds: progress.duration ?? undefined,
+            positionSeconds: progress.position,
+            durationSeconds: progress.duration ?? undefined,
           },
-        ),
-      );
+        );
+      });
     },
     [api, run, video],
   );
@@ -181,16 +181,14 @@ export function YoutubeWatch({
       if (!detail) return;
       setBusy(true);
       try {
-        await youtube_rate(api, { id: video }, { rating });
+        await rate_youtube_video(api, { id: video }, { rating });
         setDetail({
           ...detail,
           rating,
-          like_count:
-            detail.like_count === null || detail.like_count === undefined
-              ? detail.like_count
-              : detail.like_count +
-                (rating === "like" ? 1 : 0) -
-                (detail.rating === "like" ? 1 : 0),
+          likeCount:
+            detail.likeCount === null || detail.likeCount === undefined
+              ? detail.likeCount
+              : detail.likeCount + (rating === "like" ? 1 : 0) - (detail.rating === "like" ? 1 : 0),
         });
       } finally {
         setBusy(false);
@@ -201,7 +199,7 @@ export function YoutubeWatch({
       if (!detail) return;
       setBusy(true);
       try {
-        const result = await youtube_subscribe(
+        const result = await update_youtube_subscription(
           api,
           { id: detail.channel.id },
           { subscribed: !detail.subscribed },
@@ -265,9 +263,9 @@ export function YoutubeWatch({
                   <Avatar src={detail.channel.avatar} />
                   <span>
                     <strong>{detail.channel.title}</strong>
-                    {detail.channel.subscriber_count !== null &&
-                      detail.channel.subscriber_count !== undefined && (
-                        <small>{youtubeSubscribers(detail.channel.subscriber_count)}</small>
+                    {detail.channel.subscriberCount !== null &&
+                      detail.channel.subscriberCount !== undefined && (
+                        <small>{youtubeSubscribers(detail.channel.subscriberCount)}</small>
                       )}
                   </span>
                 </button>
@@ -294,8 +292,8 @@ export function YoutubeWatch({
                     onClick={() => void rate(detail.rating === "like" ? "none" : "like")}
                   >
                     <Icon name="thumbsUp" filled={detail.rating === "like"} />
-                    {detail.like_count !== null && detail.like_count !== undefined && (
-                      <span>{youtubeCount(detail.like_count)}</span>
+                    {detail.likeCount !== null && detail.likeCount !== undefined && (
+                      <span>{youtubeCount(detail.likeCount)}</span>
                     )}
                   </button>
                   <button
@@ -362,11 +360,11 @@ export function YoutubeWatch({
           </section>
         ) : (
           detail &&
-          detail.more_from_channel.length > 0 && (
+          detail.moreFromChannel.length > 0 && (
             <section aria-labelledby="yt-more-title">
               <h2 id="yt-more-title">More from {detail.channel.title}</h2>
               <ul className="yt-list">
-                {detail.more_from_channel.map((item) => (
+                {detail.moreFromChannel.map((item) => (
                   <VideoCard key={item.id} video={item} open={open} compact />
                 ))}
               </ul>

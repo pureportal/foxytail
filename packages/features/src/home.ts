@@ -1,8 +1,9 @@
 import type { Book, BookPage, CatalogSection, Item, RequestSummary } from "@foxytail/contracts";
 import {
-  catalog_continue_watching,
-  catalog_items,
-  requests_summary,
+  allPages,
+  list_continue_watching,
+  search_library,
+  get_request_summary,
   type Api,
 } from "@foxytail/sdk";
 
@@ -31,8 +32,8 @@ function homeScope(api: Api, requests: boolean) {
   return identity
     ? [
         api.origin,
-        identity.profile_id,
-        identity.permissions_version,
+        identity.profileId,
+        identity.permissionsVersion,
         identity.unlocked,
         requests,
       ].join("|")
@@ -46,7 +47,7 @@ export function cachedContinueWatching(api: Api) {
 
 export async function loadContinueWatching(api: Api) {
   const scope = homeScope(api, false);
-  const items = await catalog_continue_watching(api);
+  const items = await allPages((query) => list_continue_watching(api, query));
   if (scope) recentContinueWatching = { scope, items };
   return items;
 }
@@ -66,12 +67,12 @@ export async function loadHome(
       homeShelfSections.map(async (section) => ({
         section,
         items: (
-          await catalog_items(api, { section, sort: "added", group_titles: true, limit: shelfSize })
+          await search_library(api, { section, sort: "added", groupTitles: true, limit: shelfSize })
         ).items,
       })),
     ),
     api.request<BookPage>(`/api/v1/books?status=in_progress&sort=recent&limit=${shelfSize}`),
-    requests ? requests_summary(api) : null,
+    requests ? get_request_summary(api) : null,
   ]);
   const content = {
     shelves: shelves.filter((shelf) => shelf.items.length > 0),

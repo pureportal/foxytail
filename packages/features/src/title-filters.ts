@@ -235,11 +235,11 @@ export function movieFilterQuery(filters: MovieFilters) {
   return filterQuery({
     related: filters.related ? JSON.stringify(filters.related) : null,
     category: filters.category,
-    library_id: filters.library,
+    libraryId: filters.library,
     genres: filters.genres.length ? JSON.stringify(filters.genres) : null,
     tags: filters.tags.length ? JSON.stringify(filters.tags) : null,
-    year_min: filters.decade,
-    year_max: filters.decade === null ? null : filters.decade + 9,
+    yearMin: filters.decade,
+    yearMax: filters.decade === null ? null : filters.decade + 9,
     status: filters.status,
     available: filters.available,
     resolution: filters.resolution,
@@ -253,7 +253,7 @@ export function seriesFilterQuery(filters: SeriesFilters) {
   return filterQuery({
     related: filters.related ? JSON.stringify(filters.related) : null,
     category: filters.category,
-    library_id: filters.library,
+    libraryId: filters.library,
     genres: filters.genres.length ? JSON.stringify(filters.genres) : null,
     tags: filters.tags.length ? JSON.stringify(filters.tags) : null,
     status: filters.status,

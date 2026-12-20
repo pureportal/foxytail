@@ -79,7 +79,7 @@ try {
     command(["pull", `/sdcard/Android/data/${id}/files`, path.join(directory, flavor)]),
   ]);
   assert.match(output, /OK \(1 test\)/);
-  const saved = (await api("/api/v1/watchlist")).items ?? [];
+  const saved = (await api("/api/v1/watchlist-items")).items ?? [];
   assert(!JSON.stringify(saved).includes(title), JSON.stringify(saved));
 } catch (error) {
   failure = error;

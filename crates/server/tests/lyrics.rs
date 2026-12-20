@@ -64,8 +64,9 @@ async fn local_lyrics_bind_sources_sessions_and_profiles_without_mutating_audio(
     let origin = format!("http://{}", listener.local_addr().unwrap());
     config.public_url = Some(origin.parse().unwrap());
     let state = media_server::connect(config, true).await.unwrap();
-    let server =
-        tokio::spawn(axum::serve(listener, media_server::router(state.clone())).into_future());
+    let server = tokio::spawn(
+        axum::serve(listener, media_server::router(state.clone()).unwrap()).into_future(),
+    );
     let outcome=std::panic::AssertUnwindSafe(async {
         let mut sessions=Vec::new();for(name,admin)in[("lyrics-owner",true),("lyrics-viewer",false)] {
             let account=auth::insert_account(&state,AccountInput { name: name.into(), child: false, birth_year: None, rating_offset: 0, admin, adult: admin }).await.unwrap();
@@ -79,22 +80,22 @@ async fn local_lyrics_bind_sources_sessions_and_profiles_without_mutating_audio(
         tokio::fs::write(music.join("Plain.txt"),"First verse\n\n<script>literal</script>\n星界").await.unwrap();
         let library=value(&origin,token,Method::POST,"/api/v1/libraries",json!({"name":"Lyrics","roots":[{"folder":media}]})).await["id"].as_str().unwrap().parse::<Uuid>().unwrap();
         jobs::scan_library(&state,library).await.unwrap();
-        let items=value(&origin,token,Method::GET,&format!("/api/v1/items?library_id={library}"),Value::Null).await;
+        let items=value(&origin,token,Method::GET,&format!("/api/v1/items?libraryId={library}"),Value::Null).await;
         let mut playback=Vec::new();for name in ["Timed","Plain","Embedded","Missing"] {
             let item=items["items"].as_array().unwrap().iter().find(|item|item["title"]==name).unwrap();
-            playback.push(value(&origin,token,Method::POST,"/api/v1/playback/sessions",json!({"item_id":item["id"],"music_only":true,"capabilities":{"containers":["flac"],"audio_codecs":["flac"],"video_codecs":[]}})).await);
+            playback.push(value(&origin,token,Method::POST,"/api/v1/playback-sessions",json!({"itemId":item["id"],"musicOnly":true,"capabilities":{"containers":["flac"],"audioCodecs":["flac"],"videoCodecs":[]}})).await);
         }
-        let route=format!("/api/v1/playback/sessions/{}/lyrics",playback[0]["session_id"].as_str().unwrap());
+        let route=format!("/api/v1/playback/sessions/{}/lyrics",playback[0]["sessionId"].as_str().unwrap());
         let response=call(&origin,token,Method::GET,&route,Value::Null).await;assert_eq!(response.status(),200);assert_eq!(response.headers()["cache-control"],"private, no-store");
-        let timed:Value=response.json().await.unwrap();assert_eq!(timed["file_id"],playback[0]["file_id"]);assert_eq!(timed["source_fingerprint"],original);assert_eq!(timed["timed"],true);
+        let timed:Value=response.json().await.unwrap();assert_eq!(timed["fileId"],playback[0]["fileId"]);assert_eq!(timed["sourceFingerprint"],original);assert_eq!(timed["timed"],true);
         assert_eq!(timed["lines"].as_array().unwrap().iter().map(|line|line["start_ms"].as_u64().unwrap()).collect::<Vec<_>>(),vec![500,2000,3500,5500]);
         let head=call(&origin,token,Method::HEAD,&route,Value::Null).await;assert_eq!(head.status(),200);assert!(head.bytes().await.unwrap().is_empty());
         assert_eq!(call(&origin,&sessions[1].0,Method::GET,&route,Value::Null).await.status(),404);
-        let plain=value(&origin,token,Method::GET,&format!("/api/v1/playback/sessions/{}/lyrics",playback[1]["session_id"].as_str().unwrap()),Value::Null).await;
+        let plain=value(&origin,token,Method::GET,&format!("/api/v1/playback/sessions/{}/lyrics",playback[1]["sessionId"].as_str().unwrap()),Value::Null).await;
         assert_eq!(plain["timed"],false);assert_eq!(plain["lines"][2]["text"],"<script>literal</script>");assert!(plain["lines"][0]["start_ms"].is_null());
-        let embedded=value(&origin,token,Method::GET,&format!("/api/v1/playback/sessions/{}/lyrics",playback[2]["session_id"].as_str().unwrap()),Value::Null).await;
+        let embedded=value(&origin,token,Method::GET,&format!("/api/v1/playback/sessions/{}/lyrics",playback[2]["sessionId"].as_str().unwrap()),Value::Null).await;
         assert_eq!(embedded["lines"][0]["text"],"Embedded verse");
-        assert!(value(&origin,token,Method::GET,&format!("/api/v1/playback/sessions/{}/lyrics",playback[3]["session_id"].as_str().unwrap()),Value::Null).await.is_null());
+        assert!(value(&origin,token,Method::GET,&format!("/api/v1/playback/sessions/{}/lyrics",playback[3]["sessionId"].as_str().unwrap()),Value::Null).await.is_null());
         tokio::fs::write(music.join("Timed.lrc"),"[00:01.00]Changed\n").await.unwrap();
         let changed=value(&origin,token,Method::GET,&route,Value::Null).await;assert_ne!(changed["fingerprint"],timed["fingerprint"]);assert_eq!(changed["lines"][0]["text"],"Changed");
         tokio::fs::write(music.join("Timed.lrc"),"[00:99]Broken").await.unwrap();
@@ -110,18 +111,18 @@ async fn local_lyrics_bind_sources_sessions_and_profiles_without_mutating_audio(
         tokio::fs::write(music.join("Timed.lrc"),"[00:00]Restored").await.unwrap();
         sqlx::query("INSERT INTO library_grants(library_id,profile_id) VALUES($1,$2)").bind(library).bind(sessions[1].1.profile_id).execute(&state.db).await.unwrap();
         let current_item=items["items"].as_array().unwrap().iter().find(|item|item["title"]=="Timed").unwrap();
-        let viewer=value(&origin,&sessions[1].0,Method::POST,"/api/v1/playback/sessions",json!({"item_id":current_item["id"],"music_only":true,"capabilities":{"containers":["flac"],"audio_codecs":["flac"],"video_codecs":[]}})).await;
-        let viewer_route=format!("/api/v1/playback/sessions/{}/lyrics",viewer["session_id"].as_str().unwrap());
+        let viewer=value(&origin,&sessions[1].0,Method::POST,"/api/v1/playback-sessions",json!({"itemId":current_item["id"],"musicOnly":true,"capabilities":{"containers":["flac"],"audioCodecs":["flac"],"videoCodecs":[]}})).await;
+        let viewer_route=format!("/api/v1/playback/sessions/{}/lyrics",viewer["sessionId"].as_str().unwrap());
         assert_eq!(call(&origin,&sessions[1].0,Method::GET,&viewer_route,Value::Null).await.status(),200);
         sqlx::query("DELETE FROM library_grants WHERE library_id=$1 AND profile_id=$2").bind(library).bind(sessions[1].1.profile_id).execute(&state.db).await.unwrap();
         assert_eq!(call(&origin,&sessions[1].0,Method::GET,&viewer_route,Value::Null).await.status(),404);
         assert_eq!(call(&origin,&sessions[1].0,Method::HEAD,&viewer_route,Value::Null).await.status(),404);
-        let cancelled=format!("/api/v1/playback/sessions/{}",playback[1]["session_id"].as_str().unwrap());
+        let cancelled=format!("/api/v1/playback-sessions/{}",playback[1]["sessionId"].as_str().unwrap());
         assert_eq!(call(&origin,token,Method::DELETE,&cancelled,Value::Null).await.status(),204);
         assert_eq!(call(&origin,token,Method::GET,&format!("{cancelled}/lyrics"),Value::Null).await.status(),404);
         let missing=music.join("Missing.flac");let mut changed_audio=tokio::fs::OpenOptions::new().append(true).open(&missing).await.unwrap();
         tokio::io::AsyncWriteExt::write_all(&mut changed_audio,b"changed").await.unwrap();drop(changed_audio);
-        assert_eq!(call(&origin,token,Method::GET,&format!("/api/v1/playback/sessions/{}/lyrics",playback[3]["session_id"].as_str().unwrap()),Value::Null).await.status(),409);
+        assert_eq!(call(&origin,token,Method::GET,&format!("/api/v1/playback/sessions/{}/lyrics",playback[3]["sessionId"].as_str().unwrap()),Value::Null).await.status(),409);
         sqlx::query("UPDATE libraries SET protected=true WHERE id=$1").bind(library).execute(&state.db).await.unwrap();
         assert_eq!(call(&origin,token,Method::GET,&route,Value::Null).await.status(),404);
         sqlx::query("UPDATE libraries SET protected=false WHERE id=$1").bind(library).execute(&state.db).await.unwrap();

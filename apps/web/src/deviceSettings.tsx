@@ -11,8 +11,10 @@ import type { Api } from "@foxytail/sdk";
 import {
   DeviceSettingsSync,
   deviceAmbient,
+  deviceOffline,
   devicePlayback,
   localAmbient,
+  localOffline,
   localPlayback,
   type DeviceSettingsStore,
   type OfflineLibrary,
@@ -32,7 +34,7 @@ function windowsStore(offline: OfflineLibrary): DeviceSettingsStore {
     platform: "windows",
     read: async () => ({
       playback: devicePlayback(readPlayerPreferences()),
-      offline: await desktopOfflineStore.settings(),
+      offline: deviceOffline(await desktopOfflineStore.settings()),
       ambient: deviceAmbient(await readAmbientSettings()),
     }),
     apply: async (settings) => {
@@ -43,7 +45,7 @@ function windowsStore(offline: OfflineLibrary): DeviceSettingsStore {
             ...localPlayback(settings.playback),
           }),
         );
-      if (settings.offline) await offline.updateSettings(settings.offline);
+      if (settings.offline) await offline.updateSettings(localOffline(settings.offline));
       if (settings.ambient) await saveAmbientSettings(localAmbient(settings.ambient));
     },
   };

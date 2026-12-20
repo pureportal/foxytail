@@ -33,8 +33,9 @@ impl Fixture {
         let origin = format!("http://{}", listener.local_addr().unwrap());
         config.public_url = Some(origin.parse().unwrap());
         let state = media_server::connect(config, true).await.unwrap();
-        let server =
-            tokio::spawn(axum::serve(listener, media_server::router(state.clone())).into_future());
+        let server = tokio::spawn(
+            axum::serve(listener, media_server::router(state.clone()).unwrap()).into_future(),
+        );
         let mut sessions = Vec::new();
         for (name, admin) in [("entity-owner", true), ("entity-viewer", false)] {
             let account = auth::insert_account(

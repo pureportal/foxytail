@@ -163,10 +163,10 @@ try {
           );
           if (pending.rowCount) {
             const review = await api(
-              `/api/v1/auth/device/challenge?code=${pending.rows[0].user_code}`,
+              `/api/v1/device-pairings/challenge?code=${pending.rows[0].user_code}`,
             );
             assert.equal(review.device_name, kind === "tv" ? "Android TV" : "Android");
-            await api("/api/v1/auth/device/approve", "POST", {
+            await api("/api/v1/device-pairings/approve", "POST", {
               user_code: review.user_code,
               administration: false,
             });

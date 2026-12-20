@@ -5,12 +5,19 @@ use crate::{
 };
 use axum::{
     Json,
-    extract::{Path, State},
+    extract::{Path, Query, State},
     http::{HeaderMap, StatusCode},
 };
 use regex::Regex;
 use std::sync::LazyLock;
 use uuid::Uuid;
+
+#[derive(serde::Deserialize, utoipa::IntoParams)]
+#[serde(deny_unknown_fields)]
+#[into_params(rename_all = "camelCase", parameter_in = Query)]
+pub struct TextQuery {
+    pub file: Uuid,
+}
 
 const HEADING: char = '\u{1}';
 const BREAK: char = '\u{2}';
@@ -162,11 +169,22 @@ pub(crate) fn sections(
         .collect())
 }
 
-#[utoipa::path(get, path = "/api/v1/books/{id}/files/{file}/text", operation_id = "books_text", tag = "books", params(("id" = Uuid, Path), ("file" = Uuid, Path)), responses((status = 200, body = BookText), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [])))]
+#[utoipa::path(
+    get,
+    path = "/books/{id}/text",
+    operation_id = "get_book_text",
+    tag = "books",
+    summary = "Read a book's text",
+    description = "Returns the plain text of a book file, for example to quote or summarise it.",
+    params(("id" = Uuid, Path, description = "Book ID"), crate::books::text::TextQuery),
+    responses((status = 200, description = "OK", body = BookText)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "library"})))
+)]
 pub async fn text(
     State(state): State<AppState>,
     headers: HeaderMap,
-    Path((id, file)): Path<(Uuid, Uuid)>,
+    Path(id): Path<Uuid>,
+    Query(TextQuery { file }): Query<TextQuery>,
 ) -> ApiResult<Json<BookText>> {
     let identity = auth::authenticate(&state, &headers).await?;
     let (path, probe): (String, serde_json::Value) = sqlx::query_as(sqlx::AssertSqlSafe(format!(

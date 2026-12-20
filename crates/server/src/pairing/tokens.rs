@@ -24,6 +24,7 @@ pub(crate) struct DeviceCredential {
 }
 
 #[derive(Serialize, Deserialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct DeviceTokens {
     pub access_token: String,
     pub token_type: String,

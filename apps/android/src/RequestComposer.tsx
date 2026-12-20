@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { ScrollView } from "react-native";
 import type { ManualRequestDraft } from "@foxytail/features";
-import { metadata_search_providers, type Api } from "@foxytail/sdk";
+import { allPages, list_title_providers, type Api } from "@foxytail/sdk";
 import type { SearchProvider } from "@foxytail/contracts";
 import { Button, Loading } from "./controls";
 import { ManualRequestForm } from "./ManualRequestForm";
@@ -38,7 +38,7 @@ export function RequestComposer({
     setLoading(true);
     void run(async () => {
       try {
-        const result = await metadata_search_providers(api);
+        const result = await allPages((query) => list_title_providers(api, query));
         if (!active) return;
         setProviders(result);
         setMethod(result.length ? "find" : "enter");

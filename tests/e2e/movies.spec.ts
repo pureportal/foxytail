@@ -30,7 +30,7 @@ test("movie editions, quality versions, chapters, extras, matching and saved wor
   await enterCredentials(page);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
-  const identity = await (await page.request.get("/api/v1/auth/me")).json();
+  const identity = await (await page.request.get("/api/v1/me")).json();
   const libraryRoot = path.resolve("data", process.env.MEDIA_DB_SCHEMA!, "catalog-movies");
   const root = sectionFolder(libraryRoot, "movie");
   const folder = path.join(root, "Film");
@@ -93,7 +93,7 @@ test("movie editions, quality versions, chapters, extras, matching and saved wor
       .poll(
         async () => {
           const [movies, reviews] = await Promise.all([
-            page.request.get(`/api/v1/movies?library_id=${library.id}`),
+            page.request.get(`/api/v1/movies?libraryId=${library.id}`),
             page.request.get("/api/v1/movies/reviews"),
           ]);
           expect(movies.status()).toBe(200);
@@ -101,17 +101,17 @@ test("movie editions, quality versions, chapters, extras, matching and saved wor
           const data = await movies.json();
           const review = await reviews.json();
           return {
-            versions: data.items[0]?.version_count,
+            versions: data.items[0]?.versionCount,
             orphan: review.items.some(
-              (entry: { item: { library_id: string; title: string } }) =>
-                entry.item.library_id === library.id && entry.item.title === "Lost",
+              (entry: { item: { libraryId: string; title: string } }) =>
+                entry.item.libraryId === library.id && entry.item.title === "Lost",
             ),
           };
         },
         { timeout: 30000 },
       )
       .toEqual({ versions: 3, orphan: true });
-    const movie = (await (await page.request.get(`/api/v1/movies?library_id=${library.id}`)).json())
+    const movie = (await (await page.request.get(`/api/v1/movies?libraryId=${library.id}`)).json())
       .items[0];
     const details = new pg.Client(database);
     await details.connect();
@@ -149,7 +149,7 @@ test("movie editions, quality versions, chapters, extras, matching and saved wor
       await details.end();
     }
     expect(
-      (await (await page.request.get(`/api/v1/movies/facets?library_id=${library.id}`)).json())
+      (await (await page.request.get(`/api/v1/movies/facets?libraryId=${library.id}`)).json())
         .genres,
     ).toEqual(["Drama"]);
     const nav = page.getByRole("navigation", { name: "Main" });
@@ -193,7 +193,7 @@ test("movie editions, quality versions, chapters, extras, matching and saved wor
       catalog.getByRole("heading", { name: "Catalog Movie", exact: true }),
     ).toBeVisible();
     await expect(catalog.getByRole("combobox", { name: "Edition", exact: true })).toHaveValue(
-      (await (await page.request.get(`/api/v1/movies/${movie.id}`)).json()).selected_edition_id,
+      (await (await page.request.get(`/api/v1/movies/${movie.id}`)).json()).selectedEditionId,
     );
     const versionList = catalog.getByRole("region", { name: "Versions", exact: true });
     const low = versionList
@@ -209,17 +209,17 @@ test("movie editions, quality versions, chapters, extras, matching and saved wor
     await low.getByText("2 chapters", { exact: true }).click();
     const started = page.waitForResponse(
       (response) =>
-        response.url().endsWith("/api/v1/playback/sessions") &&
+        response.url().endsWith("/api/v1/playback-sessions") &&
         response.request().method() === "POST",
     );
     await low.getByRole("button", { name: "00:00:06 Ending", exact: true }).click();
     const session = await (await started).json();
     const versions = (await (await page.request.get(`/api/v1/movies/${movie.id}/versions`)).json())
       .items;
-    expect(session.file_id).toBe(
-      versions.find((version: { filename: string }) => version.filename === "Low.mp4").file_id,
+    expect(session.fileId).toBe(
+      versions.find((version: { filename: string }) => version.filename === "Low.mp4").fileId,
     );
-    expect(session.source_fingerprint).toBe(
+    expect(session.sourceFingerprint).toBe(
       versions.find((version: { filename: string }) => version.filename === "Low.mp4").fingerprint,
     );
     const player = page.getByRole("main", { name: "Video player" });
@@ -245,12 +245,12 @@ test("movie editions, quality versions, chapters, extras, matching and saved wor
     await resolution.getByRole("radio", { name: "360p", exact: true }).check();
     const resumed = page.waitForResponse(
       (response) =>
-        response.url().endsWith("/api/v1/playback/sessions") &&
+        response.url().endsWith("/api/v1/playback-sessions") &&
         response.request().method() === "POST",
     );
     await catalog.getByRole("button", { name: "Resume movie", exact: true }).click();
-    expect((await (await resumed).json()).file_id).toBe(
-      versions.find((version: { filename: string }) => version.filename === "Low.mp4").file_id,
+    expect((await (await resumed).json()).fileId).toBe(
+      versions.find((version: { filename: string }) => version.filename === "Low.mp4").fileId,
     );
     await player.getByRole("button", { name: "Close player", exact: true }).click();
     await expect(catalog.getByRole("button", { name: "Resume movie", exact: true })).toBeEnabled();
@@ -295,7 +295,7 @@ test("movie editions, quality versions, chapters, extras, matching and saved wor
     await expect(match).toHaveCount(0);
     await reviews.getByRole("button", { name: "Close", exact: true }).click();
     await expect(reviews).toHaveCount(0);
-    expect((await (await page.request.get(`/api/v1/movies/${movie.id}`)).json()).extra_count).toBe(
+    expect((await (await page.request.get(`/api/v1/movies/${movie.id}`)).json()).extraCount).toBe(
       2,
     );
     await openScreen(page, "Collections");

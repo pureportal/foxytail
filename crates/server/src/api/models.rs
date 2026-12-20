@@ -6,6 +6,7 @@ use utoipa::ToSchema;
 use uuid::Uuid;
 
 #[derive(Clone, Serialize, Deserialize, ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct Chapter {
     pub index: u32,
     pub title: Option<String>,
@@ -14,22 +15,27 @@ pub struct Chapter {
 }
 
 #[derive(Serialize, Deserialize, ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct Id {
     pub id: Uuid,
 }
 #[derive(Serialize, Deserialize, ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct JobId {
     pub job_id: Uuid,
 }
 #[derive(Serialize, Deserialize, ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct Expiry {
     pub expires_at: DateTime<Utc>,
 }
 #[derive(Serialize, Deserialize, ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct Error {
     pub error: String,
 }
 #[derive(Serialize, Deserialize, ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct Discovery {
     pub server_id: Uuid,
     pub display_name: String,
@@ -37,12 +43,14 @@ pub struct Discovery {
     pub pairing_supported: bool,
 }
 #[derive(Serialize, Deserialize, ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct ConnectionOptions {
     pub server_id: Uuid,
     pub public_url: String,
     pub local_http: bool,
 }
 #[derive(Serialize, Deserialize, ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct ServerCapabilities {
     pub server_id: Uuid,
     pub api_version: String,
@@ -52,6 +60,7 @@ pub struct ServerCapabilities {
     pub speech: bool,
 }
 #[derive(Serialize, Deserialize, ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct LibraryFolder {
     pub id: Uuid,
     pub kind: String,
@@ -63,6 +72,7 @@ pub struct LibraryFolder {
     pub total_bytes: Option<u64>,
 }
 #[derive(Serialize, Deserialize, ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct Library {
     pub id: Uuid,
     pub name: String,
@@ -77,6 +87,7 @@ pub struct Library {
     pub parent_id: Option<Uuid>,
 }
 #[derive(Serialize, Deserialize, ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct Item {
     pub id: Uuid,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -116,11 +127,13 @@ pub struct Item {
     pub resolution: Option<i16>,
 }
 #[derive(Serialize, Deserialize, ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct CatalogPage {
     pub items: Vec<Item>,
     pub next_cursor: Option<String>,
 }
 #[derive(Serialize, Deserialize, ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct PlaybackSession {
     pub session_id: Uuid,
     pub file_id: Uuid,
@@ -132,15 +145,18 @@ pub struct PlaybackSession {
     pub plan: crate::playback::Decision,
 }
 #[derive(Serialize, Deserialize, ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct Revision {
     pub revision: i64,
 }
 #[derive(Serialize, Deserialize, ToSchema)]
-pub struct RequestCreated {
+#[schema(rename_all = "camelCase")]
+pub struct RequestState {
     pub id: Uuid,
     pub status: String,
 }
 #[derive(Serialize, Deserialize, ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct RequestSearchSummary {
     pub found: i64,
     pub usable: i64,
@@ -148,6 +164,7 @@ pub struct RequestSearchSummary {
     pub reason: Option<String>,
 }
 #[derive(Serialize, Deserialize, ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct RequestActivity {
     pub monitor_error: Option<String>,
     pub last_search_at: Option<DateTime<Utc>>,
@@ -158,6 +175,7 @@ pub struct RequestActivity {
     pub policy: crate::integrations::indexer::models::ReleasePolicy,
 }
 #[derive(Serialize, Deserialize, ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct RequestDownload {
     pub status: String,
     pub download_id: Option<String>,
@@ -182,23 +200,27 @@ pub enum DownloadWait {
     Connection,
 }
 #[derive(Serialize, Deserialize, ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct SkippedFile {
     pub path: String,
     pub reason: String,
 }
 #[derive(Serialize, Deserialize, ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct EpisodeSummary {
     pub total: i64,
     pub available: i64,
     pub released: i64,
 }
 #[derive(Serialize, Deserialize, ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct RequestSummary {
     pub active: i64,
     pub attention: i64,
     pub approval: i64,
 }
 #[derive(Serialize, Deserialize, ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct MediaRequest {
     #[serde(default)]
     pub activity: Option<RequestActivity>,
@@ -242,11 +264,13 @@ pub struct MediaRequest {
     pub upgrade: bool,
 }
 #[derive(Serialize, Deserialize, ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct RequestRelease {
     pub date: Option<chrono::NaiveDate>,
     pub home_date: Option<chrono::NaiveDate>,
 }
 #[derive(Serialize, Deserialize, ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct RequestAssistant {
     pub task: crate::ai::Task,
     pub result: Option<crate::ai::RunResult>,
@@ -254,6 +278,7 @@ pub struct RequestAssistant {
     pub created_at: DateTime<Utc>,
 }
 #[derive(Serialize, Deserialize, ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct RequestHistory {
     pub id: i64,
     pub request_id: Uuid,
@@ -262,6 +287,7 @@ pub struct RequestHistory {
     pub created_at: DateTime<Utc>,
 }
 #[derive(Serialize, Deserialize, ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct RequestDetail {
     pub request: MediaRequest,
     pub history: Vec<RequestHistory>,
@@ -269,6 +295,7 @@ pub struct RequestDetail {
     pub episodes: Vec<crate::requests::scope::EpisodeProgress>,
 }
 #[derive(Serialize, Deserialize, ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct Device {
     pub id: Uuid,
     pub name: String,
@@ -289,10 +316,12 @@ pub struct Device {
     pub buffer_limited: bool,
 }
 #[derive(Serialize, Deserialize, ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct PairingApproval {
     pub approved: bool,
 }
 #[derive(Serialize, Deserialize, ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct Integration {
     pub id: Uuid,
     pub name: String,
@@ -305,6 +334,7 @@ pub struct Integration {
     pub cache_ttl_seconds: Option<u32>,
 }
 #[derive(Serialize, Deserialize, ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct Account {
     pub id: Uuid,
     pub email: Option<String>,
@@ -320,6 +350,7 @@ pub struct Account {
     pub avatar: Option<String>,
 }
 #[derive(Serialize, Deserialize, ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct Playlist {
     pub id: Uuid,
     pub name: String,
@@ -331,6 +362,7 @@ pub struct Playlist {
     pub has_more: bool,
 }
 #[derive(Serialize, Deserialize, ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct PlaylistSummary {
     pub id: Uuid,
     pub name: String,
@@ -338,11 +370,13 @@ pub struct PlaylistSummary {
     pub revision: i64,
 }
 #[derive(Serialize, Deserialize, ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct PlaylistPage {
     pub items: Vec<PlaylistSummary>,
     pub next_cursor: Option<String>,
 }
 #[derive(Clone, Serialize, Deserialize, ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct MusicQueue {
     pub revision: i64,
     pub items: Vec<Uuid>,
@@ -353,7 +387,8 @@ pub struct MusicQueue {
     pub updated_at: Option<DateTime<Utc>>,
 }
 #[derive(Serialize, Deserialize, ToSchema)]
-pub struct Job {
+#[schema(rename_all = "camelCase")]
+pub struct WorkerJob {
     pub id: Uuid,
     pub kind: String,
     pub state: String,
@@ -361,6 +396,7 @@ pub struct Job {
     pub error_code: Option<String>,
 }
 #[derive(Serialize, Deserialize, ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct Import {
     pub id: Uuid,
     pub library_id: Uuid,

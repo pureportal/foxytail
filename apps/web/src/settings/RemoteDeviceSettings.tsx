@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from "react";
-import { device_settings_inspect, device_settings_update, type Api } from "@foxytail/sdk";
+import { get_device_settings, update_device_settings, type Api } from "@foxytail/sdk";
 import type { Device } from "@foxytail/contracts";
 import {
   deviceAmbient,
+  deviceOffline,
   devicePlayback,
   localAmbient,
+  localOffline,
   localPlayback,
   message,
   type DeviceSettings,
@@ -21,7 +23,7 @@ export function RemoteDeviceSettings({ api, device }: { api: Api; device: Device
   const saving = useRef<Promise<unknown>>(Promise.resolve());
   useEffect(() => {
     let active = true;
-    device_settings_inspect(api, { id: device.id }).then(
+    get_device_settings(api, { id: device.id }).then(
       (found) => active && setSaved(found),
       (failure: unknown) => active && setError(message(failure)),
     );
@@ -48,7 +50,7 @@ export function RemoteDeviceSettings({ api, device }: { api: Api; device: Device
     );
     setError("");
     const request = saving.current.then(() =>
-      device_settings_update(api, { id: device.id }, changes),
+      update_device_settings(api, { id: device.id }, changes),
     );
     saving.current = request.then(setSaved, (failure: unknown) => setError(message(failure)));
   };
@@ -57,7 +59,7 @@ export function RemoteDeviceSettings({ api, device }: { api: Api; device: Device
       {playback && (
         <PlaybackFields
           preferences={localPlayback(playback)}
-          bufferLimited={saved.buffer_limited}
+          bufferLimited={saved.bufferLimited}
           systemSubtitles={saved.platform !== "windows"}
           onChange={(next) => save({ playback: devicePlayback(next) })}
         />
@@ -66,9 +68,9 @@ export function RemoteDeviceSettings({ api, device }: { api: Api; device: Device
         <section className="settings-section offline-settings">
           <h2>Downloads</h2>
           <OfflineSettingsFields
-            settings={offline}
+            settings={localOffline(offline)}
             wifiSetting={saved.platform !== "windows"}
-            change={(next) => save({ offline: next })}
+            change={(next) => save({ offline: deviceOffline(next) })}
           />
         </section>
       )}

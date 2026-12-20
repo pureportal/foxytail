@@ -34,7 +34,7 @@ export function AutoRequest({
   const styles = useStyles();
   const [open, setOpen] = useState(false);
   const [top, setTop] = useState<number>(rule?.top ?? 10);
-  const [minimumRating, setMinimumRating] = useState<number | null>(rule?.minimum_rating ?? null);
+  const [minimumRating, setMinimumRating] = useState<number | null>(rule?.minimumRating ?? null);
   const [busy, setBusy] = useState(false);
   const enabled = rule?.enabled ?? false;
   const save = (on: boolean) =>
@@ -56,7 +56,7 @@ export function AutoRequest({
         selected={enabled}
         action={() => {
           setTop(rule?.top ?? 10);
-          setMinimumRating(rule?.minimum_rating ?? null);
+          setMinimumRating(rule?.minimumRating ?? null);
           setOpen(true);
         }}
       />
@@ -92,15 +92,15 @@ export function AutoRequest({
               />
             ))}
           </View>
-          {rule?.last_run_at && (
+          {rule?.lastRunAt && (
             <Text style={styles.muted}>
               {rule.requested} requested so far · Last checked{" "}
-              {checked.format(new Date(rule.last_run_at))}
+              {checked.format(new Date(rule.lastRunAt))}
             </Text>
           )}
-          {rule?.last_error && (
+          {rule?.lastError && (
             <Text accessibilityRole="alert" style={styles.error}>
-              {message(new ApiError(rule.last_error, 400))}
+              {message(new ApiError(rule.lastError, 400))}
             </Text>
           )}
           <ActionRow>

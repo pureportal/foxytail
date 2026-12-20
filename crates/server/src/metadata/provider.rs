@@ -3,31 +3,58 @@ use crate::{
     AppState, auth, catalog,
     error::{ApiError, ApiResult},
     integrations,
-    provider_operations::{self as operations, models::OperationStarted},
+    provider_operations::{self as operations},
 };
 use axum::{
     Json,
-    extract::{Path, State},
+    extract::{Path, Query, State},
     http::{HeaderMap, StatusCode},
 };
+use pureportal_api::cursor::Page;
 use serde::Deserialize;
 use serde_json::json;
 use uuid::Uuid;
 
-#[utoipa::path(get, path = "/api/v1/metadata/providers", operation_id = "metadata_providers", tag = "metadata", responses((status = 200, body = Vec<Manifest>), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [])))]
+#[utoipa::path(
+    get,
+    path = "/metadata-providers",
+    operation_id = "list_metadata_providers",
+    tag = "metadata",
+    summary = "List metadata providers",
+    description = "Lists the metadata providers the server supports and the fields each one offers.",
+    params(crate::api::Pagination),
+    responses((status = 200, description = "OK", body = Page<Manifest>)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "library"})))
+)]
 pub async fn manifests(
     State(state): State<AppState>,
     headers: HeaderMap,
-) -> ApiResult<Json<Vec<Manifest>>> {
+    Query(page): Query<crate::api::Pagination>,
+) -> ApiResult<Json<Page<Manifest>>> {
     auth::authenticate(&state, &headers).await?;
-    Ok(Json(super::providers::manifests()))
+    Ok(Json(
+        page.apply(super::providers::manifests(), |manifest| {
+            manifest.provider.clone()
+        })?,
+    ))
 }
 
-#[utoipa::path(get, path = "/api/v1/metadata/credits", operation_id = "metadata_credits", tag = "metadata", responses((status = 200, body = Vec<Manifest>), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [])))]
+#[utoipa::path(
+    get,
+    path = "/metadata-providers/credits",
+    operation_id = "list_metadata_credits",
+    tag = "metadata",
+    summary = "List metadata credits",
+    description = "Lists the attributions of the metadata providers in use.",
+    params(crate::api::Pagination),
+    responses((status = 200, description = "OK", body = Page<Manifest>)),
+    extensions(("x-pureportal" = json!({"mcp": "excluded", "area": "library", "reason": "Attribution shown in the app's about page"})))
+)]
 pub async fn credits(
     State(state): State<AppState>,
     headers: HeaderMap,
-) -> ApiResult<Json<Vec<Manifest>>> {
+    Query(page): Query<crate::api::Pagination>,
+) -> ApiResult<Json<Page<Manifest>>> {
     let identity = auth::authenticate(&state, &headers).await?;
     let query = format!(
         "SELECT kind FROM integrations WHERE enabled UNION SELECT 'omdb' WHERE EXISTS(SELECT 1 FROM title_ratings) UNION SELECT payload->'provenance'->>'provider' FROM metadata_sources WHERE source='provider' AND payload->'provenance'->>'provider' IS NOT NULL UNION SELECT a.credit->>'provider' FROM artwork_links a JOIN libraries l ON l.id=a.library_id WHERE a.credit IS NOT NULL AND NOT l.protected AND {}",
@@ -59,16 +86,29 @@ pub async fn credits(
             attribution: "Cover Art Archive".into(),
         });
     }
-    Ok(Json(manifests))
+    Ok(Json(
+        page.apply(manifests, |manifest| manifest.provider.clone())?,
+    ))
 }
 
-#[utoipa::path(post, path = "/api/v1/integrations/{id}/metadata", operation_id = "metadata_fetch", tag = "metadata", params(("id" = Uuid, Path)), request_body = Reference, responses((status = 202, body = OperationStarted), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [], "csrf" = [])))]
+#[utoipa::path(
+    post,
+    path = "/integrations/{id}/fetch-metadata",
+    operation_id = "fetch_provider_metadata",
+    tag = "metadata",
+    summary = "Fetch metadata from a provider",
+    description = "Loads a title's metadata from one provider by its reference, for example to compare it before matching. Returns a job.",
+    params(("id" = Uuid, Path)),
+    request_body = Reference,
+    responses((status = 202, description = "Accepted", body = crate::provider_operations::models::Job)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "library", "openWorld": true})))
+)]
 pub async fn fetch(
     State(state): State<AppState>,
     headers: HeaderMap,
     Path(id): Path<Uuid>,
     Json(reference): Json<Reference>,
-) -> ApiResult<(StatusCode, Json<OperationStarted>)> {
+) -> ApiResult<crate::provider_operations::Accepted> {
     let identity = auth::authenticate(&state, &headers).await?;
     identity.require_admin()?;
     let integration = integrations::get(&state, id).await?;
@@ -90,23 +130,35 @@ pub async fn fetch(
         None,
     )
     .await?;
-    Ok((StatusCode::ACCEPTED, Json(OperationStarted { id })))
+    Ok(crate::provider_operations::accepted(id, "fetch"))
 }
 
 #[derive(Deserialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 #[serde(deny_unknown_fields)]
 pub struct Refresh {
     integration_id: Uuid,
     reference: Reference,
 }
 
-#[utoipa::path(post, path = "/api/v1/items/{id}/metadata/refresh", operation_id = "metadata_refresh", tag = "metadata", params(("id" = Uuid, Path)), request_body = Refresh, responses((status = 202, body = OperationStarted), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [], "csrf" = [])))]
+#[utoipa::path(
+    post,
+    path = "/items/{id}/refresh-metadata",
+    operation_id = "refresh_metadata",
+    tag = "metadata",
+    summary = "Refresh a title's metadata",
+    description = "Fetches a library item's metadata again from its providers. Returns a job.",
+    params(("id" = Uuid, Path)),
+    request_body = Refresh,
+    responses((status = 202, description = "Accepted", body = crate::provider_operations::models::Job)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "library", "synonyms": ["update info", "reload metadata"], "openWorld": true})))
+)]
 pub async fn refresh(
     State(state): State<AppState>,
     headers: HeaderMap,
     Path(id): Path<Uuid>,
     Json(input): Json<Refresh>,
-) -> ApiResult<(StatusCode, Json<OperationStarted>)> {
+) -> ApiResult<crate::provider_operations::Accepted> {
     let identity = auth::authenticate(&state, &headers).await?;
     identity.require_admin()?;
     let item = catalog::authorize_item(&state, &identity, id).await?;
@@ -139,8 +191,5 @@ pub async fn refresh(
         Some(operations::Target::Item(id)),
     )
     .await?;
-    Ok((
-        StatusCode::ACCEPTED,
-        Json(OperationStarted { id: operation }),
-    ))
+    Ok(crate::provider_operations::accepted(operation, "refresh"))
 }

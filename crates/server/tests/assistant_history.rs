@@ -72,7 +72,7 @@ async fn assistant_history_searches_and_settings() {
     config.public_url = Some(origin.parse().unwrap());
     let state = media_server::connect(config, true).await.unwrap();
     let server =
-        tokio::spawn(axum::serve(listener, media_server::router(state.clone())).into_future());
+        tokio::spawn(axum::serve(listener, media_server::router(state.clone()).unwrap()).into_future());
     let outcome = std::panic::AssertUnwindSafe(async {
         let (token, profile) = admin(&state).await;
         let request_id = Uuid::new_v4();
@@ -98,8 +98,8 @@ async fn assistant_history_searches_and_settings() {
                 .await
                 .unwrap();
         }
-        let searches = value(&origin, &token, &format!("/api/v1/requests/{request_id}/searches")).await;
-        let latest = &searches[0];
+        let searches = value(&origin, &token, &format!("/api/v1/requests/{request_id}/release-searches")).await;
+        let latest = &searches["items"][0];
         assert_eq!(latest["indexer"], "Indexer A");
         assert_eq!(latest["queries"], json!(["Euphoria", "Yuuforia"]));
         assert_eq!((latest["found"].as_i64(), latest["usable"].as_i64()), (Some(2), Some(1)));

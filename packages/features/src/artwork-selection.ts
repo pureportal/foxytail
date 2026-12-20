@@ -1,10 +1,10 @@
 import type { ArtworkKind, components, ProviderSearchInput, SearchPage } from "@foxytail/contracts";
 import {
   ApiError,
-  artwork_selection,
-  artwork_select,
-  artwork_refresh_one,
-  metadata_search_start,
+  get_artwork_selection,
+  update_artwork_selection,
+  refresh_artwork,
+  find_titles,
   type Api,
 } from "@foxytail/sdk";
 import { ProviderTask } from "./provider-task.ts";
@@ -124,7 +124,7 @@ export class ArtworkSelection {
   }
 
   private async read(generation: number): Promise<Selection | null> {
-    const selection = await artwork_selection(this.api, { kind: this.kind, id: this.id });
+    const selection = await get_artwork_selection(this.api, { id: this.id }, { kind: this.kind });
     if (generation !== this.generation) return null;
     if (
       selection.artwork &&
@@ -191,13 +191,15 @@ export class ArtworkSelection {
     try {
       if (input.mode === "provider") {
         const applied = await this.task.start(async () => {
-          const started = await artwork_select(this.api, { kind: this.kind, id: this.id }, input);
-          if (!started.operation_id) throw new ApiError("invalid_provider_response", 502);
-          return { id: started.operation_id };
+          const started = await update_artwork_selection(this.api, { id: this.id }, input, {
+            kind: this.kind,
+          });
+          if (!started.operationId) throw new ApiError("invalid_provider_response", 502);
+          return { id: started.operationId };
         });
         if (generation !== this.generation || !applied) return false;
       } else {
-        await artwork_select(this.api, { kind: this.kind, id: this.id }, input);
+        await update_artwork_selection(this.api, { id: this.id }, input, { kind: this.kind });
         if (generation !== this.generation) return false;
       }
       let selection = await this.read(generation);
@@ -213,17 +215,17 @@ export class ArtworkSelection {
 
   async refresh(): Promise<boolean> {
     if (this.snapshot.saving || this.snapshot.loading || this.snapshot.running) return false;
-    const before = this.snapshot.selection?.refreshed_at ?? null;
+    const before = this.snapshot.selection?.refreshedAt ?? null;
     const generation = ++this.generation;
     this.publish({ saving: true });
     try {
-      await artwork_refresh_one(this.api, { kind: this.kind, id: this.id });
+      await refresh_artwork(this.api, { id: this.id }, { kind: this.kind });
       for (let attempt = 0; attempt < 60; attempt++) {
         await this.delay();
         if (generation !== this.generation) return false;
         const selection = await this.read(generation);
         if (!selection) return false;
-        if ((selection.refreshed_at ?? null) !== before) return true;
+        if ((selection.refreshedAt ?? null) !== before) return true;
       }
       return false;
     } catch (error) {
@@ -251,19 +253,19 @@ export class ArtworkSelection {
     const generation = this.generation;
     const searchGeneration = ++this.searchGeneration;
     const key = JSON.stringify([
-      input.integration_id,
+      input.integrationId,
       input.kind,
       input.query,
       input.locale,
       input.entity,
     ]);
     const previous =
-      key === this.searchKey && input.page === this.snapshot.page?.next_page
+      key === this.searchKey && input.page === this.snapshot.page?.nextPage
         ? this.snapshot.page
         : null;
     this.searchKey = key;
     if (!previous) this.publish({ page: null });
-    const page = await this.searchTask.start(() => metadata_search_start(this.api, input));
+    const page = await this.searchTask.start(() => find_titles(this.api, input));
     if (generation === this.generation && searchGeneration === this.searchGeneration)
       this.publish({
         page:

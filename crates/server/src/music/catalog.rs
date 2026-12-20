@@ -14,35 +14,39 @@ use serde_json::{Value, json};
 use uuid::Uuid;
 
 #[derive(Deserialize, utoipa::IntoParams)]
-#[into_params(parameter_in=Query)]
+#[into_params(rename_all = "camelCase", parameter_in=Query)]
 pub struct ArtistQuery {
     #[serde(default)]
+    #[param(max_length = 200)]
     pub query: String,
     pub library_id: Option<Uuid>,
     pub cursor: Option<Uuid>,
     pub limit: Option<u32>,
 }
 #[derive(Deserialize, utoipa::IntoParams)]
-#[into_params(parameter_in=Query)]
+#[into_params(rename_all = "camelCase", parameter_in=Query)]
 pub struct ReleaseQuery {
     #[serde(default)]
+    #[param(max_length = 200)]
     pub query: String,
     pub library_id: Option<Uuid>,
     pub artist_id: Option<Uuid>,
     pub group_id: Option<Uuid>,
+    #[param(max_length = 200)]
     pub genre: Option<String>,
+    #[param(max_length = 200)]
     pub label: Option<String>,
     pub year: Option<i32>,
     pub cursor: Option<Uuid>,
     pub limit: Option<u32>,
 }
 #[derive(Deserialize, utoipa::IntoParams)]
-#[into_params(parameter_in=Query)]
+#[into_params(rename_all = "camelCase", parameter_in=Query)]
 pub struct FacetQuery {
     pub library_id: Option<Uuid>,
 }
 #[derive(Deserialize, utoipa::IntoParams)]
-#[into_params(parameter_in=Query)]
+#[into_params(rename_all = "camelCase", parameter_in=Query)]
 pub struct TrackQuery {
     pub cursor: Option<Uuid>,
     pub limit: Option<u32>,
@@ -85,7 +89,17 @@ pub(crate) fn release_filter() -> String {
     )
 }
 
-#[utoipa::path(get,path="/api/v1/music/artists",operation_id="music_artists",tag="music",params(ArtistQuery),responses((status=200,body=MusicArtistPage),(status="default",body=crate::api::models::Error)),security(("bearer"=[]),("cookie"=[])))]
+#[utoipa::path(
+    get,
+    path = "/artists",
+    operation_id = "list_artists",
+    tag = "music",
+    summary = "List artists",
+    description = "Lists the music library's artists with filters and sorting.",
+    params(ArtistQuery),
+    responses((status = 200, description = "OK", body = MusicArtistPage)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "library", "synonyms": ["bands", "musicians", "music"]})))
+)]
 pub async fn artists(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -137,7 +151,17 @@ pub async fn artists(
     crate::api::response(json!({"items":rows,"next_cursor":cursor}))
 }
 
-#[utoipa::path(get,path="/api/v1/music/artists/{id}",operation_id="music_artist",tag="music",params(("id"=Uuid,Path)),responses((status=200,body=MusicArtist),(status="default",body=crate::api::models::Error)),security(("bearer"=[]),("cookie"=[])))]
+#[utoipa::path(
+    get,
+    path = "/artists/{id}",
+    operation_id = "get_artist",
+    tag = "music",
+    summary = "Get an artist",
+    description = "Returns an artist with their albums and metadata.",
+    params(("id"=Uuid,Path)),
+    responses((status = 200, description = "OK", body = MusicArtist)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "library"})))
+)]
 pub async fn artist(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -160,7 +184,17 @@ pub async fn artist(
     )
 }
 
-#[utoipa::path(get,path="/api/v1/music/releases",operation_id="music_releases",tag="music",params(ReleaseQuery),responses((status=200,body=MusicReleasePage),(status="default",body=crate::api::models::Error)),security(("bearer"=[]),("cookie"=[])))]
+#[utoipa::path(
+    get,
+    path = "/albums",
+    operation_id = "list_albums",
+    tag = "music",
+    summary = "List albums",
+    description = "Lists the music library's albums, singles and EPs with filters and sorting.",
+    params(ReleaseQuery),
+    responses((status = 200, description = "OK", body = MusicReleasePage)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "library", "synonyms": ["records", "releases", "music"]})))
+)]
 pub async fn releases(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -228,7 +262,17 @@ pub async fn releases(
     crate::api::response(json!({"items":rows,"next_cursor":cursor}))
 }
 
-#[utoipa::path(get,path="/api/v1/music/facets",operation_id="music_facets",tag="music",params(FacetQuery),responses((status=200,body=MusicFacets),(status="default",body=crate::api::models::Error)),security(("bearer"=[]),("cookie"=[])))]
+#[utoipa::path(
+    get,
+    path = "/albums/facets",
+    operation_id = "get_music_facets",
+    tag = "music",
+    summary = "Get music filter values",
+    description = "Returns the genres, years and other values the filters of `list_albums` and `list_artists` can take.",
+    params(FacetQuery),
+    responses((status = 200, description = "OK", body = MusicFacets)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "library"})))
+)]
 pub async fn facets(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -264,7 +308,17 @@ async fn release_record(state: &AppState, identity: &auth::Identity, id: Uuid) -
         .await?)
 }
 
-#[utoipa::path(get,path="/api/v1/music/releases/{id}",operation_id="music_release",tag="music",params(("id"=Uuid,Path)),responses((status=200,body=MusicReleaseDetail),(status="default",body=crate::api::models::Error)),security(("bearer"=[]),("cookie"=[])))]
+#[utoipa::path(
+    get,
+    path = "/albums/{id}",
+    operation_id = "get_album",
+    tag = "music",
+    summary = "Get an album",
+    description = "Returns an album with its artist, metadata and discs.",
+    params(("id"=Uuid,Path)),
+    responses((status = 200, description = "OK", body = MusicReleaseDetail)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "library"})))
+)]
 pub async fn release(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -276,7 +330,17 @@ pub async fn release(
     crate::api::response(json!({"release":release,"discs":discs}))
 }
 
-#[utoipa::path(get,path="/api/v1/music/releases/{id}/tracks",operation_id="music_release_tracks",tag="music",params(("id"=Uuid,Path),TrackQuery),responses((status=200,body=MusicTrackPage),(status="default",body=crate::api::models::Error)),security(("bearer"=[]),("cookie"=[])))]
+#[utoipa::path(
+    get,
+    path = "/albums/{id}/tracks",
+    operation_id = "list_album_tracks",
+    tag = "music",
+    summary = "List an album's tracks",
+    description = "Lists the tracks of an album in disc and track order.",
+    params(("id"=Uuid,Path),TrackQuery),
+    responses((status = 200, description = "OK", body = MusicTrackPage)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "library", "synonyms": ["songs"]})))
+)]
 pub async fn tracks(
     State(state): State<AppState>,
     headers: HeaderMap,

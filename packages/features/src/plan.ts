@@ -1,4 +1,15 @@
-import { ApiError, type Api } from "@foxytail/sdk";
+import {
+  ApiError,
+  create_plan_checkout,
+  create_play_purchase,
+  get_plan,
+  get_plan_checkout,
+  import_licence,
+  refresh_plan,
+  restore_plan,
+  type Api,
+} from "@foxytail/sdk";
+import type { components } from "@foxytail/contracts";
 
 export const planFeatures = {
   hardwareTranscoding: "transcoding.hardware",
@@ -12,34 +23,11 @@ export type PlanFeature = (typeof planFeatures)[keyof typeof planFeatures];
 
 export type PlanChannel = "web" | "msstore" | "google-play";
 
-export type PlanOffer = {
-  offer_id: string;
-  plan: string;
-  kind: "subscription" | "one_time";
-  interval: "month" | "year" | null;
-  amount_minor: number;
-  currency: string;
-};
+export type PlanOffer = components["schemas"]["PlanOffer"];
 
-export type PlanState = {
-  plan: string;
-  entitlements: string[];
-  valid_until: string | null;
-  subscription: boolean;
-  linked: boolean;
-  account_url: string;
-  offers: PlanOffer[];
-};
+export type PlanState = components["schemas"]["Plan"];
 
-export type PlanCheckout = { id: string; url: string; status: string };
-
-export type PlanCheckoutProgress = { status: string; plan: PlanState };
-
-export type PlayPurchaseIds = {
-  obfuscated_account_id: string;
-  obfuscated_profile_id: string;
-  binding: string;
-};
+export type PlanCheckout = components["schemas"]["Checkout"];
 
 export const paymentsUnavailable = "Payments are unavailable right now. Try again later.";
 
@@ -59,8 +47,8 @@ export function offerPrice(offer: PlanOffer, locale?: string) {
   const price = new Intl.NumberFormat(locale, {
     style: "currency",
     currency: offer.currency,
-    minimumFractionDigits: offer.amount_minor % 100 === 0 ? 0 : 2,
-  }).format(offer.amount_minor / 100);
+    minimumFractionDigits: offer.amountMinor % 100 === 0 ? 0 : 2,
+  }).format(offer.amountMinor / 100);
   if (offer.kind === "one_time") return `${price} lifetime`;
   return `${price} / ${offer.interval ?? "month"}`;
 }
@@ -72,7 +60,7 @@ export function offerLabel(offer: PlanOffer, locale?: string) {
 export type PlanLink = { label: string; url: string };
 
 export function planLinks(plan: PlanState, channel: PlanChannel) {
-  const account = plan.account_url.replace(/\/+$/, "");
+  const account = plan.accountUrl.replace(/\/+$/, "");
   const legal: PlanLink[] = [
     { label: "Terms", url: `${account}/legal/terms/foxytail` },
     { label: "Privacy", url: `${account}/legal/privacy/foxytail` },
@@ -91,23 +79,20 @@ export function planLinks(plan: PlanState, channel: PlanChannel) {
   };
 }
 
-export function planChannelQuery(channel: PlanChannel) {
-  return channel === "web" ? "" : `?channel=${channel}`;
+function planChannel(channel: PlanChannel) {
+  return channel === "web" ? {} : { channel };
 }
 
 export function loadPlan(api: Api, channel: PlanChannel) {
-  return api.request<PlanState>(`/api/v1/plan${planChannelQuery(channel)}`);
+  return get_plan(api, planChannel(channel));
 }
 
 export function refreshPlan(api: Api, channel: PlanChannel) {
-  return api.request<PlanState>(`/api/v1/plan/refresh${planChannelQuery(channel)}`, "POST");
+  return refresh_plan(api, planChannel(channel));
 }
 
 export function startCheckout(api: Api, offerId: string, channel: "web" | "msstore") {
-  return api.request<PlanCheckout>("/api/v1/plan/checkouts", "POST", {
-    offer_id: offerId,
-    channel,
-  });
+  return create_plan_checkout(api, { offerId, channel });
 }
 
 export async function awaitCheckout(
@@ -118,9 +103,7 @@ export async function awaitCheckout(
 ) {
   const deadline = Date.now() + CHECKOUT_TIMEOUT_MS;
   for (;;) {
-    const progress = await api.request<PlanCheckoutProgress>(
-      `/api/v1/plan/checkouts/${encodeURIComponent(checkout.id)}${planChannelQuery(channel)}`,
-    );
+    const progress = await get_plan_checkout(api, { id: checkout.id }, planChannel(channel));
     if (!["open", "checkout"].includes(progress.status) || Date.now() + CHECKOUT_POLL_MS > deadline)
       return progress;
     await wait(CHECKOUT_POLL_MS);
@@ -128,19 +111,15 @@ export async function awaitCheckout(
 }
 
 export function restoreLink(api: Api) {
-  return api.request<{ url: string }>("/api/v1/plan/restore", "POST");
+  return restore_plan(api);
 }
 
 export function playPurchaseIds(api: Api, offerId: string | null) {
-  return api.request<PlayPurchaseIds>("/api/v1/plan/play-purchase-ids", "POST", {
-    offer_id: offerId,
-  });
+  return create_play_purchase(api, { offerId });
 }
 
 export function importLicence(api: Api, licence: string, channel: PlanChannel) {
-  return api.request<PlanState>(`/api/v1/plan/licence-file${planChannelQuery(channel)}`, "PUT", {
-    licence,
-  });
+  return import_licence(api, { licence }, planChannel(channel));
 }
 
 export function lockedFeature(error: unknown) {

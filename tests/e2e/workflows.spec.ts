@@ -31,7 +31,7 @@ let adminCookies: Awaited<ReturnType<BrowserContext["cookies"]>> = [];
 async function signIn(page: Page) {
   if (adminCookies.length) {
     await page.context().addCookies(adminCookies);
-    if ((await page.request.get("/api/v1/auth/me")).ok()) {
+    if ((await page.request.get("/api/v1/me")).ok()) {
       await page.goto("/");
       await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
       return;
@@ -75,7 +75,7 @@ test.describe.serial("Real server workflows", () => {
     await page.getByLabel("Password", { exact: true }).fill(process.env.E2E_ADMIN_PASSWORD!);
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
-    const { csrf } = await (await page.request.get("/api/v1/auth/me")).json();
+    const { csrf } = await (await page.request.get("/api/v1/me")).json();
     for (const [name, kind, folder] of [
       ["Movies", "movie", "movies"],
       ["Music", "music", "music"],
@@ -96,13 +96,13 @@ test.describe.serial("Real server workflows", () => {
     await page.getByRole("button", { name: "Home", exact: true }).click();
     const movies = page.getByRole("region", { name: "Recently added movies", exact: true });
     await expect(async () => {
-      const jobsResponse = await page.request.get("/api/v1/jobs");
+      const jobsResponse = await page.request.get("/api/v1/worker-jobs");
       expect(jobsResponse.status()).toBe(200);
       const jobs = await jobsResponse.json();
       expect(
         jobs.filter(
-          (job: { state: string; error_code: string | null }) =>
-            job.state === "failed" || job.error_code,
+          (job: { state: string; errorCode: string | null }) =>
+            job.state === "failed" || job.errorCode,
         ),
       ).toEqual([]);
       await page.reload();
@@ -242,7 +242,7 @@ test.describe.serial("Real server workflows", () => {
     });
     const changed = page.waitForResponse(
       (response) =>
-        response.url().endsWith("/api/v1/playback/sessions") &&
+        response.url().endsWith("/api/v1/playback-sessions") &&
         response.request().method() === "POST",
     );
     await audioChoices(dialog)
@@ -250,8 +250,8 @@ test.describe.serial("Real server workflows", () => {
       .click();
     const audioSession = await (await changed).json();
     expect(audioSession.plan.mode).toBe("remux");
-    expect(audioSession.plan.video_codec).toBe("h264");
-    expect(audioSession.plan.audio_track).toBe(2);
+    expect(audioSession.plan.videoCodec).toBe("h264");
+    expect(audioSession.plan.audioTrack).toBe(2);
     await expect(ready).toBeEnabled({ timeout: 65000 });
     await expect(audioChoices(dialog).getByRole("radio", { name: /Spanish/ })).toBeChecked();
     await expect(async () => {
@@ -261,24 +261,24 @@ test.describe.serial("Real server workflows", () => {
     }).toPass({ timeout: 65000 });
     const subtitles = page.waitForResponse(
       (response) =>
-        response.url().endsWith("/api/v1/playback/sessions") &&
+        response.url().endsWith("/api/v1/playback-sessions") &&
         response.request().method() === "POST",
     );
     await subtitleChoices(dialog)
       .getByRole("radio", { name: /English.*Text/ })
       .click();
     const subtitleSession = await (await subtitles).json();
-    expect(subtitleSession.plan.subtitle_track).toBe(3);
-    expect(subtitleSession.subtitle_url).toContain("/subtitles.vtt?ticket=");
+    expect(subtitleSession.plan.subtitleTrack).toBe(3);
+    expect(subtitleSession.subtitleUrl).toContain("/subtitles.vtt?ticket=");
     await expect(ready).toBeEnabled({ timeout: 65000 });
     await expect
-      .poll(async () => (await page.request.get(subtitleSession.subtitle_url)).status(), {
+      .poll(async () => (await page.request.get(subtitleSession.subtitleUrl)).status(), {
         timeout: 65000,
       })
       .toBe(200);
-    const text = await page.request.get(subtitleSession.subtitle_url);
+    const text = await page.request.get(subtitleSession.subtitleUrl);
     expect(await text.text()).toContain("First subtitle");
-    expect((await page.request.get(audioSession.media_url)).status()).toBe(404);
+    expect((await page.request.get(audioSession.mediaUrl)).status()).toBe(404);
     await expect(async () => {
       const visible = await page
         .locator("video")
@@ -292,7 +292,7 @@ test.describe.serial("Real server workflows", () => {
     await ready.click();
     await expect(ready).toBeEnabled({ timeout: 65000 });
     await expect(ready).toBeChecked();
-    expect((await page.request.get(subtitleSession.subtitle_url)).status()).toBe(404);
+    expect((await page.request.get(subtitleSession.subtitleUrl)).status()).toBe(404);
     await page.getByRole("button", { name: "Close player", exact: true }).click();
     await expect(dialog).toHaveCount(0);
   });
@@ -314,7 +314,7 @@ test.describe.serial("Real server workflows", () => {
     const nextSession = () =>
       page.waitForResponse(
         (response) =>
-          response.url().endsWith("/api/v1/playback/sessions") &&
+          response.url().endsWith("/api/v1/playback-sessions") &&
           response.request().method() === "POST",
       );
     const forced = subtitleChoices(dialog).getByRole("radio", {
@@ -335,13 +335,13 @@ test.describe.serial("Real server workflows", () => {
     await forced.click();
     const external = await (await response).json();
     expect(external.plan.mode).toBe("direct");
-    expect(external.plan.subtitle_track).toBeNull();
-    expect(external.plan.subtitle_file_id).toMatch(/^[a-f0-9-]{36}$/);
+    expect(external.plan.subtitleTrack).toBeNull();
+    expect(external.plan.subtitleFileId).toMatch(/^[a-f0-9-]{36}$/);
     await expect(subtitles).toBeEnabled({ timeout: 65000 });
     await page.locator("video").evaluate((node) => (node as HTMLVideoElement).pause());
     const sessions: string[] = [];
     const countSessions = (request: { url(): string; method(): string }) => {
-      if (request.url().endsWith("/api/v1/playback/sessions") && request.method() === "POST")
+      if (request.url().endsWith("/api/v1/playback-sessions") && request.method() === "POST")
         sessions.push(request.url());
     };
     page.on("request", countSessions);
@@ -380,14 +380,14 @@ test.describe.serial("Real server workflows", () => {
       .getByRole("radio", { name: /Synthetic Movie\.es\.sdh\.vtt/ })
       .click();
     const positioned = await (await response).json();
-    expect(positioned.plan.subtitle_offset_ms).toBe(0);
+    expect(positioned.plan.subtitleOffsetMs).toBe(0);
     await expect(subtitles).toBeEnabled({ timeout: 65000 });
     await expect
-      .poll(async () => (await page.request.get(positioned.subtitle_url)).status(), {
+      .poll(async () => (await page.request.get(positioned.subtitleUrl)).status(), {
         timeout: 30000,
       })
       .toBe(200);
-    const positionedText = await (await page.request.get(positioned.subtitle_url)).text();
+    const positionedText = await (await page.request.get(positioned.subtitleUrl)).text();
     expect(positionedText).toContain(
       "positioned\n00:00:00.000 --> 00:00:10.000 line:20% position:40%",
     );
@@ -409,11 +409,11 @@ test.describe.serial("Real server workflows", () => {
     await expect(subtitles).toBeEnabled({ timeout: 65000 });
     await expect(dialog.getByLabel("Subtitle delay value")).toHaveCount(0);
     await expect
-      .poll(async () => (await page.request.get(positioned.subtitle_url)).status())
+      .poll(async () => (await page.request.get(positioned.subtitleUrl)).status())
       .toBe(404);
     const closing = page.waitForResponse(
       (response) =>
-        response.url().endsWith(`/playback/sessions/${finalPlayback.session_id}/progress`) &&
+        response.url().endsWith(`/playback-sessions/${finalPlayback.sessionId}/progress`) &&
         response.request().method() === "POST",
       { timeout: 15000 },
     );
@@ -432,7 +432,8 @@ test.describe.serial("Real server workflows", () => {
       .fill(process.env.E2E_ADMIN_PASSWORD!);
     const pinChanged = page.waitForResponse(
       (response) =>
-        response.url().endsWith("/api/v1/protected/pin") && response.request().method() === "PUT",
+        response.url().endsWith("/api/v1/settings/protected-pin") &&
+        response.request().method() === "PUT",
     );
     await page.getByRole("button", { name: "Save PIN", exact: true }).click();
     expect((await pinChanged).status()).toBe(204);
@@ -458,7 +459,7 @@ test.describe.serial("Real server workflows", () => {
     await expect(privateOff).toBeEnabled({ timeout: 65000 });
     const selected = page.waitForResponse(
       (response) =>
-        response.url().endsWith("/api/v1/playback/sessions") &&
+        response.url().endsWith("/api/v1/playback-sessions") &&
         response.request().method() === "POST",
     );
     await subtitleChoices(privateDialog)
@@ -479,7 +480,8 @@ test.describe.serial("Real server workflows", () => {
     }).toPass({ timeout: 65000 });
     const lock = page.waitForResponse(
       (response) =>
-        response.url().endsWith("/api/v1/protected/lock") && response.request().method() === "POST",
+        response.url().endsWith("/api/v1/protected-libraries/lock") &&
+        response.request().method() === "POST",
     );
     await privateDialog
       .getByRole("button", { name: "Hide protected libraries", exact: true })
@@ -487,13 +489,13 @@ test.describe.serial("Real server workflows", () => {
     expect((await lock).status()).toBe(204);
     await expect(privateDialog).toHaveCount(0);
     await expect(page.getByText("Private Fixture", { exact: true })).toHaveCount(0);
-    expect((await page.request.get(privatePlayback.subtitle_url)).status()).toBe(404);
+    expect((await page.request.get(privatePlayback.subtitleUrl)).status()).toBe(404);
     await expect(page.locator("video, track")).toHaveCount(0);
   });
   test("protected expiry clears playback despite a changed client clock", async ({ page }) => {
     await signIn(page);
     await openScreen(page, "Movies");
-    const identity = await (await page.request.get("/api/v1/auth/me")).json();
+    const identity = await (await page.request.get("/api/v1/me")).json();
     const schema = process.env.MEDIA_DB_SCHEMA!;
     if (!/^e2e_[a-f0-9]{16}$/.test(schema)) throw new Error("Invalid test schema");
     const database = new pg.Client({
@@ -507,7 +509,7 @@ test.describe.serial("Real server workflows", () => {
     try {
       await database.query(
         `UPDATE ${schema}.sessions SET unlocked_until=clock_timestamp()+interval '8 seconds' WHERE id=$1`,
-        [identity.session_id],
+        [identity.sessionId],
       );
     } finally {
       await database.end();
@@ -520,7 +522,7 @@ test.describe.serial("Real server workflows", () => {
     });
     const playback = page.waitForResponse(
       (response) =>
-        response.url().endsWith("/api/v1/playback/sessions") &&
+        response.url().endsWith("/api/v1/playback-sessions") &&
         response.request().method() === "POST",
     );
     await playFromCard(page, privateItem);
@@ -529,7 +531,7 @@ test.describe.serial("Real server workflows", () => {
     expect(await page.evaluate(() => navigator.mediaSession.metadata)).toBeNull();
     await expect(videoPlayer(page)).toHaveCount(0, { timeout: 15000 });
     await expect(page.getByText("Private Fixture", { exact: true })).toHaveCount(0);
-    expect((await page.request.get(media.media_url)).status()).toBe(404);
+    expect((await page.request.get(media.mediaUrl)).status()).toBe(404);
   });
   test("metadata edits, field locks, and history restoration persist", async ({ page }) => {
     await signIn(page);
@@ -700,7 +702,7 @@ test.describe.serial("Real server workflows", () => {
     });
     await expect(nowPlaying(page, "Second Track")).toBeVisible();
     await expect(page.getByLabel("Queue position", { exact: true })).toHaveText("2 / 2");
-    const queued = await (await page.request.get("/api/v1/music/queue")).json();
+    const queued = await (await page.request.get("/api/v1/music-queues/current")).json();
     const completedTrack = await (
       await page.request.get(`/api/v1/items/${queued.items[0]}`)
     ).json();
@@ -778,9 +780,9 @@ test.describe.serial("Real server workflows", () => {
     await queue.getByLabel("Shuffle", { exact: true }).click();
     await expect(queue.getByLabel("Shuffle", { exact: true })).toBeChecked();
     await expect(queue.getByLabel("Shuffle", { exact: true })).toBeEnabled();
-    const persisted = await (await page.request.get("/api/v1/music/queue")).json();
+    const persisted = await (await page.request.get("/api/v1/music-queues/current")).json();
     expect(persisted.items).toHaveLength(2);
-    expect(persisted.repeat_mode).toBe("all");
+    expect(persisted.repeatMode).toBe("all");
     expect(persisted.shuffle).toBe(true);
     await page.reload();
     await openScreen(page, "Music");
@@ -818,10 +820,10 @@ test.describe.serial("Real server workflows", () => {
     await expect(page.getByRole("navigation", { name: "Main", exact: true })).toBeVisible();
     await page.goto("/");
     await expect(page.locator(".media-poster")).toHaveCount(0);
-    const viewer = await (await page.request.get("/api/v1/auth/me")).json();
+    const viewer = await (await page.request.get("/api/v1/me")).json();
     expect(
       (
-        await page.request.patch(`/api/v1/integrations/${randomUUID()}`, {
+        await page.request.patch(`/api/v1/integrations/${randomUUID()}/enabled`, {
           headers: { "X-CSRF-Token": viewer.csrf },
           data: { enabled: false },
         })
@@ -859,7 +861,7 @@ test.describe.serial("Real server workflows", () => {
     await expect(page.getByText("Playwright TV", { exact: true })).toBeVisible();
     const approval = page.waitForResponse(
       (response) =>
-        response.url().endsWith("/api/v1/auth/device/approve") &&
+        response.url().endsWith("/api/v1/device-pairings/approve") &&
         response.request().method() === "POST",
     );
     await page.getByRole("button", { name: "Approve device", exact: true }).click();
@@ -872,9 +874,9 @@ test.describe.serial("Real server workflows", () => {
     ).json();
     expect(approved.status).toBe("approved");
     const pairedHeaders = { Authorization: `Bearer ${approved.access_token}` };
-    expect(
-      (await (await request.get("/api/v1/auth/me", { headers: pairedHeaders })).json()).admin,
-    ).toBe(false);
+    expect((await (await request.get("/api/v1/me", { headers: pairedHeaders })).json()).admin).toBe(
+      false,
+    );
     expect((await request.get("/api/v1/integrations", { headers: pairedHeaders })).status()).toBe(
       403,
     );
@@ -932,7 +934,7 @@ test.describe.serial("Real server workflows", () => {
     await enterCredentials(page);
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
-    const identity = await (await page.request.get("/api/v1/auth/me")).json();
+    const identity = await (await page.request.get("/api/v1/me")).json();
     const headers = { "X-CSRF-Token": identity.csrf };
     await withMusicLibrary(page, "Profile scope music", async () => {
       {
@@ -946,45 +948,47 @@ test.describe.serial("Real server workflows", () => {
         );
         expect(library).toBeTruthy();
         const catalog = await (
-          await page.request.get(`/api/v1/items?library_id=${library.id}`)
+          await page.request.get(`/api/v1/items?libraryId=${library.id}`)
         ).json();
         const track = catalog.items.find((item: { kind: string }) => item.kind === "music");
         expect(track).toBeTruthy();
-        const session = await page.request.post("/api/v1/playback/sessions", {
+        const session = await page.request.post("/api/v1/playback-sessions", {
           headers,
           data: {
-            item_id: track.id,
-            music_only: true,
+            itemId: track.id,
+            musicOnly: true,
             capabilities: {
               containers: ["flac"],
-              audio_codecs: ["flac"],
-              video_codecs: [],
+              audioCodecs: ["flac"],
+              videoCodecs: [],
               hdr: false,
-              max_bitrate: 0,
-              max_width: 1920,
-              max_height: 1080,
+              maxBitrate: 0,
+              maxWidth: 1920,
+              maxHeight: 1080,
             },
           },
         });
         expect(session.ok()).toBe(true);
         const playback = await session.json();
-        expect((await page.request.get(playback.media_url)).ok()).toBe(true);
+        expect((await page.request.get(playback.mediaUrl)).ok()).toBe(true);
         await switchAccount(page, account);
         await expect
-          .poll(async () => (await (await page.request.get("/api/v1/auth/me")).json()).account_id)
+          .poll(async () => (await (await page.request.get("/api/v1/me")).json()).accountId)
           .toBe(account.id);
-        expect((await page.request.get(playback.media_url)).status()).toBe(404);
-        const staleHeaders = { ...headers, "X-Foxytail-Profile": identity.profile_id };
+        expect((await page.request.get(playback.mediaUrl)).status()).toBe(404);
+        const staleHeaders = { ...headers, "X-Foxytail-Profile": identity.profileId };
         expect(
-          (await page.request.get("/api/v1/music/queue", { headers: staleHeaders })).status(),
+          (
+            await page.request.get("/api/v1/music-queues/current", { headers: staleHeaders })
+          ).status(),
         ).toBe(409);
-        const stale = await page.request.put("/api/v1/music/queue", {
+        const stale = await page.request.put("/api/v1/music-queues/current", {
           headers: staleHeaders,
-          data: { items: [track.id], position: 0, repeat_mode: "off", shuffle: false, revision: 0 },
+          data: { items: [track.id], position: 0, repeatMode: "off", shuffle: false, revision: 0 },
         });
         expect(stale.status()).toBe(409);
         expect((await stale.json()).error).toBe("session_changed");
-        const queue = await (await page.request.get("/api/v1/music/queue")).json();
+        const queue = await (await page.request.get("/api/v1/music-queues/current")).json();
         expect(queue.items).toEqual([]);
         expect(queue.revision).toBe(0);
       }

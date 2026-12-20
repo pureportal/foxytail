@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { youtube_search, type Api } from "@foxytail/sdk";
+import { find_youtube_videos, type Api } from "@foxytail/sdk";
 import type { YoutubeSearchResults } from "@foxytail/contracts";
 import { Icon } from "../Icon";
 import { Spinner } from "../Spinner";
@@ -27,20 +27,20 @@ export function YoutubeResults({
   const [loading, setLoading] = useState(false);
   useEffect(() => {
     setResults(null);
-    void run(async () => setResults(await youtube_search(api, { q: query })));
+    void run(async () => setResults(await find_youtube_videos(api, { q: query })));
   }, [api, run, query]);
   const more = (page: string) =>
     run(async () => {
       setLoading(true);
       try {
-        const found = await youtube_search(api, { q: query, page });
+        const found = await find_youtube_videos(api, { q: query, cursor: page });
         setResults(
           (current) =>
             current && {
               channels: current.channels,
               playlists: current.playlists,
               videos: [...current.videos, ...found.videos],
-              next: found.next,
+              nextCursor: found.nextCursor,
             },
         );
       } finally {
@@ -80,12 +80,12 @@ export function YoutubeResults({
           </ul>
         </Shelf>
       )}
-      {results.next && (
+      {results.nextCursor && (
         <button
           type="button"
           className="yt-show-more"
           disabled={loading}
-          onClick={() => void more(results.next as string)}
+          onClick={() => void more(results.nextCursor as string)}
         >
           {loading ? <Spinner label="Loading more results" /> : "More results"}
         </button>

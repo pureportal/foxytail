@@ -10,7 +10,7 @@ const reply = (value: unknown, status = 200) => ({
   json: async () => value,
 });
 const ready = {
-  state: "ready",
+  status: "completed",
   result: {
     type: "diagnostic",
     diagnostic: { provider: "tmdb" },
@@ -26,8 +26,8 @@ test("integration checks follow queued work and return only their provider's res
         assert.equal(options.method, "POST");
         return reply({ id: "check" }, 202);
       }
-      assert.equal(url, "/api/v1/provider-operations/check");
-      return reply(++polls < 2 ? { state: "queued" } : ready);
+      assert.equal(url, "/api/v1/jobs/check");
+      return reply(++polls < 2 ? { status: "working" } : ready);
     });
     const check = new IntegrationCheck(api, "provider", provider, async () => {});
     if (provider === "tmdb") assert.deepEqual(await check.test(), ready.result.diagnostic);
@@ -69,7 +69,7 @@ test("a failed check releases its controls and can be retried", async () => {
       url.endsWith("/test")
         ? { id: "check" }
         : failed
-          ? { state: "failed", error_code: "integration_unavailable" }
+          ? { status: "failed", error: { code: "unavailable", reason: "integration_unavailable" } }
           : ready,
     ),
   );

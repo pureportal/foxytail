@@ -4,14 +4,14 @@ import { designFixture } from "./support/design-fixture";
 function movie(id: string, title: string) {
   return {
     id,
-    library_id: "films",
+    libraryId: "films",
     title,
     year: 2025,
-    external_ids: {},
+    externalIds: {},
     protected: false,
-    edition_count: 1,
-    version_count: 1,
-    available_count: 1,
+    editionCount: 1,
+    versionCount: 1,
+    availableCount: 1,
     watched: false,
     favorite: false,
     genres: [],
@@ -20,7 +20,7 @@ function movie(id: string, title: string) {
 
 const answer = {
   intro: "Quiet, thoughtful journeys.",
-  integration_id: "tmdb",
+  integrationId: "tmdb",
   sources: [{ title: "Upcoming releases", url: "https://example.com/upcoming" }],
   picks: [
     {
@@ -50,21 +50,21 @@ const answer = {
         entity: "movie",
         kind: "movie",
         title: "Arrival",
-        original_title: null,
+        originalTitle: null,
         creators: [],
         format: null,
         year: 2016,
-        release_date: "2016-11-10",
+        releaseDate: "2016-11-10",
         overview: "Linguist meets visitors.",
         rating: 7.6,
         votes: 18000,
         poster: null,
         backdrop: null,
         genres: [],
-        original_language: "en",
-        in_library: false,
+        originalLanguage: "en",
+        inLibrary: false,
         request: null,
-        library_languages: [],
+        libraryLanguages: [],
       },
     },
   ],
@@ -80,14 +80,14 @@ function song(id: string, title: string, artist: string) {
     movie: null,
     series: null,
     book: null,
-    track: { id, release_id: `album-${id}`, artists: [artist], artwork: null },
+    track: { id, releaseId: `album-${id}`, artists: [artist], artwork: null },
     discover: null,
   };
 }
 
 const playlist = {
   intro: "Open roads and big choruses.",
-  integration_id: null,
+  integrationId: null,
   sources: [],
   picks: [song("track-1", "Highway Lights", "The Drivers"), song("track-2", "Coastline", "Mara")],
 };
@@ -121,7 +121,7 @@ async function askFixture(page: Page, response: unknown = answer) {
       },
     });
   });
-  await page.route("**/api/v1/discover/details**", (route) =>
+  await page.route("**/api/v1/title-details**", (route) =>
     route.fulfill({
       json: {
         overview: null,
@@ -193,7 +193,7 @@ test("Home asks AI for recommendations and refines them", async ({ page }) => {
 test("Ask AI suggests per category and saves playlists", async ({ page }) => {
   const { unhandled, asked } = await askFixture(page, playlist);
   const saved: unknown[] = [];
-  await page.route("**/api/v1/music/playlists", async (route) => {
+  await page.route("**/api/v1/playlists", async (route) => {
     saved.push(route.request().postDataJSON());
     await route.fulfill({ json: { id: "playlist-1" } });
   });
@@ -262,7 +262,7 @@ async function enableSpeech(page: Page) {
       },
     }),
   );
-  await page.route("**/api/v1/speech/warmup", (route) => route.fulfill({ status: 204 }));
+  await page.route("**/api/v1/speech-models/warm-up", (route) => route.fulfill({ status: 204 }));
   await page.addInitScript(() => {
     navigator.mediaDevices.getUserMedia = async () => {
       const context = new AudioContext();
@@ -322,7 +322,7 @@ test("Ask AI reports unclear speech without moving the page", async ({ page }) =
   const { unhandled } = await askFixture(page, answer);
   await enableSpeech(page);
   await page.route("**/api/v1/speech/transcriptions", (route) =>
-    route.fulfill({ status: 422, json: { error: "speech_unclear" } }),
+    route.fulfill({ status: 422, json: { code: "speech_unclear" } }),
   );
   await page.goto("/ask");
   const categories = page.getByRole("group", { name: "Recommend" });

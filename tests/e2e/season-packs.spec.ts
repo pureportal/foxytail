@@ -12,7 +12,7 @@ async function signIn(page: Page) {
   await enterCredentials(page);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
-  const identity = await (await page.request.get("/api/v1/auth/me")).json();
+  const identity = await (await page.request.get("/api/v1/me")).json();
   return { headers: { "X-CSRF-Token": identity.csrf } };
 }
 
@@ -48,7 +48,7 @@ async function setup(page: Page, releases: (season: string | null) => FixtureRel
     await create("integrations", {
       kind: "newznab",
       name: `${title} indexer`,
-      base_url: fixture.indexer,
+      baseUrl: fixture.indexer,
       secret: fixture.secret,
     })
   ).id;
@@ -56,7 +56,7 @@ async function setup(page: Page, releases: (season: string | null) => FixtureRel
     await create("integrations", {
       kind: "sabnzbd",
       name: `${title} downloader`,
-      base_url: fixture.downloader,
+      baseUrl: fixture.downloader,
       secret: fixture.secret,
       options: { download_path: { remote_root: "/downloads", local_root: incoming } },
     })
@@ -73,7 +73,7 @@ async function setup(page: Page, releases: (season: string | null) => FixtureRel
         kind: "series",
         title,
         scope,
-        ...(scope.type === "season" ? { episode_numbers: [1] } : {}),
+        ...(scope.type === "season" ? { episodeNumbers: [1] } : {}),
       })
     ).id;
   const prepare = async (id: string, episodes: [number, number, string | null][]) => {
@@ -89,8 +89,8 @@ async function setup(page: Page, releases: (season: string | null) => FixtureRel
         provider: "tmdb",
         reference: { entity: "tv", id: String(Date.now()), locale: "en-US" },
         fields: { title, year: 2020 },
-        external_ids: { "imdb:tv": { entity: "tv", id: fixture.identity.imdb } },
-        fetched_at: new Date().toISOString(),
+        externalIds: { "imdb:tv": { entity: "tv", id: fixture.identity.imdb } },
+        fetchedAt: new Date().toISOString(),
         attribution: "TMDB fixture",
       },
     ]);
@@ -101,8 +101,8 @@ async function setup(page: Page, releases: (season: string | null) => FixtureRel
       data: {
         generation: null,
         enabled: true,
-        interval_seconds: 300,
-        automatic: { downloader_id: downloader, library_id: library, category: "" },
+        intervalSeconds: 300,
+        automatic: { downloader_id: downloader, libraryId: library, category: "" },
       },
     });
     expect(saved.status()).toBe(200);
@@ -268,7 +268,10 @@ test("a whole-series request walks missing seasons and honours a custom folder s
   try {
     expect(
       (
-        await page.request.put("/api/v1/naming/series", { headers: context.headers, data: custom })
+        await page.request.put("/api/v1/naming-schemes/series", {
+          headers: context.headers,
+          data: custom,
+        })
       ).status(),
     ).toBe(204);
     const request = await context.request({ type: "title" });
@@ -295,7 +298,7 @@ test("a whole-series request walks missing seasons and honours a custom folder s
     );
     await stat(path.join(context.root, name, "Season 01"));
   } finally {
-    await page.request.put("/api/v1/naming/series", {
+    await page.request.put("/api/v1/naming-schemes/series", {
       headers: context.headers,
       data: {
         folder: "{title}< ({year})>< [tmdbid={tmdb}]>< [imdbid={imdb}]>",

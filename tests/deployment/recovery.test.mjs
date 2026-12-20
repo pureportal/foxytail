@@ -42,7 +42,9 @@ test("restored application preserves identity, accounts, integration secrets, ca
     movie.collection,
   );
   assert.ok(
-    (await client.json(`/api/v1/watchlist?library_id=${movie.detail.movie.library_id}`)).items.some(
+    (
+      await client.json(`/api/v1/watchlist-items?libraryId=${movie.detail.movie.library_id}`)
+    ).items.some(
       (entry) =>
         entry.choice.target.type === "movie" && entry.choice.target.id === movie.detail.movie.id,
     ),
@@ -53,7 +55,7 @@ test("restored application preserves identity, accounts, integration secrets, ca
   });
   assert.equal(moviePlayback.position, 1.25);
   assert.equal(moviePlayback.version.file_id, movie.file_id);
-  const movieSession = await client.json("/api/v1/playback/sessions", {
+  const movieSession = await client.json("/api/v1/playback-sessions", {
     method: "POST",
     data: {
       item_id: moviePlayback.version.item.id,
@@ -70,7 +72,7 @@ test("restored application preserves identity, accounts, integration secrets, ca
   } finally {
     assert.equal(
       (
-        await client.request(`/api/v1/playback/sessions/${movieSession.session_id}`, {
+        await client.request(`/api/v1/playback-sessions/${movieSession.session_id}`, {
           method: "DELETE",
         })
       ).status,
@@ -85,7 +87,7 @@ test("restored application preserves identity, accounts, integration secrets, ca
     baseline.scan_schedule,
   );
   const watchlist = await client.json(
-    `/api/v1/watchlist?library_id=${baseline.collection.library_id}`,
+    `/api/v1/watchlist-items?libraryId=${baseline.collection.library_id}`,
   );
   assert.ok(
     watchlist.items.some(
@@ -100,7 +102,7 @@ test("restored application preserves identity, accounts, integration secrets, ca
   );
   const item = await client.json(`/api/v1/items/${baseline.item_id}`);
   assert.equal(item.title, "Container Track");
-  const session = await client.json("/api/v1/playback/sessions", {
+  const session = await client.json("/api/v1/playback-sessions", {
     method: "POST",
     data: {
       item_id: baseline.item_id,
@@ -126,17 +128,17 @@ test("restored application preserves identity, accounts, integration secrets, ca
   } finally {
     assert.equal(
       (
-        await client.request(`/api/v1/playback/sessions/${session.session_id}`, {
+        await client.request(`/api/v1/playback-sessions/${session.session_id}`, {
           method: "DELETE",
         })
       ).status,
       204,
     );
   }
-  const series = await client.json(`/api/v1/television/series/${baseline.series_id}`);
+  const series = await client.json(`/api/v1/series/${baseline.series_id}`);
   assert.equal(series.series.episode_count, 4);
   assert.equal(series.selected_order.order_id, baseline.order_id);
-  const order = await client.json(`/api/v1/television/orders/${baseline.order_id}`);
+  const order = await client.json(`/api/v1/episode-orders/${baseline.order_id}`);
   assert.equal(order.revision, baseline.order_revision);
   assert.deepEqual(
     order.entries.map((entry) => entry.episode_ids),
@@ -146,19 +148,19 @@ test("restored application preserves identity, accounts, integration secrets, ca
       [baseline.episode_ids[3]],
     ],
   );
-  const expected = await client.json(`/api/v1/television/series/${baseline.series_id}/expected`);
+  const expected = await client.json(`/api/v1/series/${baseline.series_id}/expected`);
   assert.equal(expected.episodes[0].title, "Restored missing episode");
   assert.equal(expected.episodes[0].air_date, "2100-01-01");
-  const history = await client.json(`/api/v1/television/orders/${baseline.order_id}/history`);
+  const history = await client.json(`/api/v1/episode-orders/${baseline.order_id}/history`);
   assert.ok(history.items.length > 0);
-  const queue = await client.json("/api/v1/television/queue");
+  const queue = await client.json("/api/v1/video-queues/current");
   assert.equal(queue.id, baseline.queue_id);
   assert.equal(queue.revision, baseline.queue_revision);
   assert.equal(queue.position, 0);
   assert.equal(queue.status, "ready");
   const videoItem = await client.json(`/api/v1/items/${baseline.video_item_id}`);
   assert.equal(videoItem.position, 1.25);
-  let playback = await client.json("/api/v1/television/queue/claim", {
+  let playback = await client.json("/api/v1/video-queues/claim", {
     method: "POST",
     data: { queue_id: queue.id, revision: queue.revision },
   });
@@ -169,7 +171,7 @@ test("restored application preserves identity, accounts, integration secrets, ca
   });
   for (const number of [1, 4]) {
     const current = await client.json(`/api/v1/items/${playback.item_id}`);
-    const video = await client.json("/api/v1/playback/sessions", {
+    const video = await client.json("/api/v1/playback-sessions", {
       method: "POST",
       data: {
         item_id: current.id,
@@ -185,11 +187,11 @@ test("restored application preserves identity, accounts, integration secrets, ca
           baseline.video_checksum,
         );
       }
-      playback.queue = await client.json("/api/v1/television/queue/attach", {
+      playback.queue = await client.json("/api/v1/video-queues/attach", {
         method: "POST",
         data: { control: control(), playback_session_id: video.session_id },
       });
-      await client.json(`/api/v1/playback/sessions/${video.session_id}/progress`, {
+      await client.json(`/api/v1/playback-sessions/${video.session_id}/progress`, {
         method: "POST",
         data: {
           position: video.plan.duration,
@@ -198,7 +200,7 @@ test("restored application preserves identity, accounts, integration secrets, ca
           revision: current.revision,
         },
       });
-      playback = await client.json("/api/v1/television/queue/navigate", {
+      playback = await client.json("/api/v1/video-queues/navigate", {
         method: "POST",
         data: { control: control(), direction: 1, completed: true },
       });
@@ -207,7 +209,7 @@ test("restored application preserves identity, accounts, integration secrets, ca
     } finally {
       assert.equal(
         (
-          await client.request(`/api/v1/playback/sessions/${video.session_id}`, {
+          await client.request(`/api/v1/playback-sessions/${video.session_id}`, {
             method: "DELETE",
           })
         ).status,

@@ -404,11 +404,11 @@ export function TitleAbout({
   const links = (field: RelatedTitleFilter["field"], values: string[], role?: string) =>
     values.length ? <LinkChips values={values} field={field} role={role} browse={browse} /> : null;
   const facts: [string, ReactNode][] = [
-    ["Released", releaseDateLabel(details.release_date)],
-    ["Original title", details.original_title ?? ""],
+    ["Released", releaseDateLabel(details.releaseDate)],
+    ["Original title", details.originalTitle ?? ""],
     [
       "Original language",
-      links("original_language", details.original_language ? [details.original_language] : []),
+      links("original_language", details.originalLanguage ? [details.originalLanguage] : []),
     ],
     ["Seasons", details.seasons ? String(details.seasons) : ""],
     ["Episodes", details.episodes ? String(details.episodes) : ""],

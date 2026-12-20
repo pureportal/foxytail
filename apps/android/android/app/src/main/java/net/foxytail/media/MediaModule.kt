@@ -646,7 +646,7 @@ class MediaModule(private val context: ReactApplicationContext) : NativeMediaSpe
                         PlayerStore.loadVideo(context, prepared, first) {
                             network.execute {
                                 try {
-                                    prepared.api.request("/api/v1/protected/lock", "POST")
+                                    prepared.api.request("/api/v1/protected-libraries/lock", "POST")
                                 } catch (_: Exception) {
                                     android.util.Log.w(NAME, "Protected session lock failed")
                                 }
@@ -761,7 +761,7 @@ class MediaModule(private val context: ReactApplicationContext) : NativeMediaSpe
                 require(generation == playbackGeneration.get())
                 val api = PlaybackApi(origin, authorization, profileId, sessionId, permissionsVersion)
                 api.verify()
-                val queue = MusicQueueState.parse(api.request("/api/v1/music/queue"))
+                val queue = MusicQueueState.parse(api.request("/api/v1/music-queues/current"))
                 require(queue.items.isNotEmpty())
                 sessions = MusicSessions(api, playerCapabilities(reactApplicationContext))
                 synchronized(playbackGeneration) {
@@ -901,7 +901,7 @@ class MediaModule(private val context: ReactApplicationContext) : NativeMediaSpe
                             try {
                                 val request =
                                     Request.Builder()
-                                        .url("$origin/api/v1/protected/lock")
+                                        .url("$origin/api/v1/protected-libraries/lock")
                                         .header("Authorization", authorization)
                                         .post("{}".toRequestBody("application/json".toMediaType()))
                                         .build()

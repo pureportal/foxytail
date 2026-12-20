@@ -32,7 +32,7 @@ class MusicSessionLifecycleTest {
             val scope = PlaybackRequestScope()
             val work = Executors.newSingleThreadExecutor()
             fixture.responseBody = { route, text ->
-                if (route == "/api/v1/playback/sessions") {
+                if (route == "/api/v1/playback-sessions") {
                     created.countDown()
                     check(release.await(5, TimeUnit.SECONDS))
                 }
@@ -71,7 +71,7 @@ class MusicSessionLifecycleTest {
                         object : ForwardingSource(Buffer().writeUtf8(text)) {
                                 override fun read(sink: Buffer, byteCount: Long): Long {
                                     val count = super.read(sink, byteCount)
-                                    if (count == -1L && route == "/api/v1/playback/sessions") {
+                                    if (count == -1L && route == "/api/v1/playback-sessions") {
                                         bodyReady.countDown()
                                         check(release.await(5, TimeUnit.SECONDS))
                                     }

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { auth_accounts, pairing_configure_device, type Api } from "@foxytail/sdk";
+import { allPages, list_accounts, update_device, type Api } from "@foxytail/sdk";
 import type { Device, components } from "@foxytail/contracts";
 import { message } from "@foxytail/features";
 import { SectionSpinner, Spinner } from "../Spinner";
@@ -20,13 +20,13 @@ export function DeviceConfiguration({
   const [accounts, setAccounts] = useState<Account[] | null>(null);
   const [name, setName] = useState(device.name);
   const [shared, setShared] = useState(device.shared);
-  const [owner, setOwner] = useState(device.account_id);
-  const [viewers, setViewers] = useState(device.shared ? device.viewers : [device.account_id]);
+  const [owner, setOwner] = useState(device.accountId);
+  const [viewers, setViewers] = useState(device.shared ? device.viewers : [device.accountId]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   useEffect(() => {
     let active = true;
-    auth_accounts(api).then(
+    allPages((query) => list_accounts(api, query)).then(
       (found) => active && setAccounts(found),
       (failure: unknown) => active && setError(message(failure)),
     );
@@ -37,12 +37,12 @@ export function DeviceConfiguration({
   const ownerAccount = accounts?.find((account) => account.id === owner);
   const switching =
     shared !== device.shared ||
-    (shared ? !viewers.includes(device.account_id) : owner !== device.account_id);
+    (shared ? !viewers.includes(device.accountId) : owner !== device.accountId);
   async function save() {
     setSaving(true);
     setError("");
     try {
-      await pairing_configure_device(
+      await update_device(
         api,
         { id: device.id },
         {

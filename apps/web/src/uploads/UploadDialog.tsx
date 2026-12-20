@@ -1,6 +1,6 @@
-import type { DiscoverItem, DiscoverPage, Identity, UploadTarget } from "@foxytail/contracts";
+import type { DiscoverItem, Identity, UploadTarget } from "@foxytail/contracts";
 import { message } from "@foxytail/features";
-import type { Api } from "@foxytail/sdk";
+import { discover_titles, type Api } from "@foxytail/sdk";
 import { useEffect, useRef, useState } from "react";
 import { ActionDialog } from "../ActionDialog";
 import { DiscoverImageView } from "../DiscoverPoster";
@@ -39,7 +39,7 @@ export function uploadTarget(kind: VideoKind, item: DiscoverItem): UploadTarget 
   const movie = item.entity === "movie";
   return {
     type: "title",
-    tmdb_id: item.id,
+    tmdbId: item.id,
     protected: restricted,
     kind: movie ? "movie" : kind === "series" || kind === "adult" ? "series" : "anime",
   };
@@ -80,10 +80,7 @@ function TitlePicker({
     if (!text) return;
     let active = true;
     const timer = setTimeout(() => {
-      api
-        .request<DiscoverPage>(
-          `/api/v1/discover?${new URLSearchParams({ kind, page: "1", query: text })}`,
-        )
+      discover_titles(api, { kind, query: text })
         .then((page) => active && setFound({ query: text, items: page.items.slice(0, 12) }))
         .catch((error) => active && notify(message(error)));
     }, 300);

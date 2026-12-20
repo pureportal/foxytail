@@ -23,15 +23,15 @@ export function subtitleLanguagesApply(mode: SubtitleMode): boolean {
 }
 
 export function rememberedLanguages(languages: TitleLanguages): string | null {
-  const audio = languages.audio_language && `${languageName(languages.audio_language)} audio`;
+  const audio = languages.audioLanguage && `${languageName(languages.audioLanguage)} audio`;
   const subtitles =
-    languages.subtitle_mode === "off"
+    languages.subtitleMode === "off"
       ? "Subtitles off"
-      : languages.subtitle_mode === "forced"
+      : languages.subtitleMode === "forced"
         ? "Forced subtitles"
-        : languages.subtitle_mode &&
-          (languages.subtitle_language
-            ? `${languageName(languages.subtitle_language)} subtitles`
+        : languages.subtitleMode &&
+          (languages.subtitleLanguage
+            ? `${languageName(languages.subtitleLanguage)} subtitles`
             : "Subtitles on");
   return [audio, subtitles].filter(Boolean).join(" · ") || null;
 }

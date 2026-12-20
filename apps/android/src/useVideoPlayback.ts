@@ -35,6 +35,6 @@ export function useVideoPlayback(
       disposed = true;
       clearInterval(timer);
     };
-  }, [api, identity?.session_id, identity?.profile_id, identity?.unlocked, onError]);
+  }, [api, identity?.sessionId, identity?.profileId, identity?.unlocked, onError]);
   return video;
 }

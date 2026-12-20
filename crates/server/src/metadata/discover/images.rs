@@ -119,11 +119,11 @@ async fn store_image(directory: &std::path::Path, path: &std::path::Path, bytes:
 }
 
 #[derive(Serialize, Deserialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct DiscoverImage {
     pub data_url: String,
 }
 
-#[utoipa::path(get, path = "/api/v1/discover/images/{size}/{file}", operation_id = "discover_image", tag = "requests", params(("size" = String, Path), ("file" = String, Path)), responses((status = 200, body = DiscoverImage), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [])))]
 pub async fn image(
     State(state): State<AppState>,
     headers: HeaderMap,

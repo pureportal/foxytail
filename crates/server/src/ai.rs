@@ -19,6 +19,7 @@ pub(crate) struct Prompt<'a> {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct WebSource {
     pub title: String,
     pub url: String,

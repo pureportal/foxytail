@@ -68,7 +68,7 @@ await withCacheContainers(
         });
         let item;
         await until(async () => {
-          item = (await api(`/api/v1/items?library_id=${library.id}`)).items[0];
+          item = (await api(`/api/v1/items?libraryId=${library.id}`)).items[0];
           return Boolean(item);
         });
         const source = (
@@ -85,7 +85,7 @@ await withCacheContainers(
           "SELECT pg_advisory_xact_lock(hashtextextended(current_schema() || ':worker-recovery-gate',0))",
         );
         const holding = (await barrier.query("SELECT pg_backend_pid() pid")).rows[0].pid;
-        const session = await api("/api/v1/playback/sessions", "POST", {
+        const session = await api("/api/v1/playback-sessions", "POST", {
           item_id: item.id,
           music_only: kind === "music",
           capabilities: {
@@ -252,7 +252,7 @@ await withCacheContainers(
       control.push(...checks);
       await barrier.query("ROLLBACK");
       for (const session of sessions)
-        assert.equal((await request(`/api/v1/playback/sessions/${session}`, "DELETE")).status, 204);
+        assert.equal((await request(`/api/v1/playback-sessions/${session}`, "DELETE")).status, 204);
     } catch (error) {
       errors.push(error);
     } finally {

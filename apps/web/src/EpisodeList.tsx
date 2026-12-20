@@ -27,7 +27,7 @@ export function EpisodeList({
     <ol className="episode-list" aria-label="Episodes">
       {episodes.map((episode) => (
         <EpisodeRow
-          key={episode.occurrence_id}
+          key={episode.occurrenceId}
           episode={episode}
           absolute={absolute}
           seasonSelected={seasonSelected}
@@ -63,14 +63,14 @@ function EpisodeRow({
   const item =
     episode.versions.find((item) => item.id === version) ??
     episode.versions.find((item) => item.available !== false);
-  const number = String(episode.display_number).padStart(2, "0");
-  const title = episode.display_title ?? episode.title ?? `Episode ${episode.display_number}`;
+  const number = String(episode.displayNumber).padStart(2, "0");
+  const title = episode.displayTitle ?? episode.title ?? `Episode ${episode.displayNumber}`;
   const season =
-    absolute || episode.display_season == null
+    absolute || episode.displaySeason == null
       ? null
-      : episode.display_season === 0
+      : episode.displaySeason === 0
         ? "Special"
-        : `Season ${episode.display_season}`;
+        : `Season ${episode.displaySeason}`;
   const duration = Number(item?.metadata.duration ?? item?.duration);
   const minutes =
     Number.isFinite(duration) && duration > 0 ? Math.max(1, Math.round(duration / 60)) : null;
@@ -96,7 +96,7 @@ function EpisodeRow({
       <button
         className="episode-open"
         disabled={!playable}
-        aria-label={`${resume ? "Resume" : "Play"} ${season ? `${season}, ` : ""}episode ${episode.display_number}${episode.title || episode.display_title ? `, ${title}` : ""}`}
+        aria-label={`${resume ? "Resume" : "Play"} ${season ? `${season}, ` : ""}episode ${episode.displayNumber}${episode.title || episode.displayTitle ? `, ${title}` : ""}`}
         onClick={start}
         {...context.triggerProps}
       >
@@ -108,7 +108,7 @@ function EpisodeRow({
           <span className="episode-meta">
             {season && !seasonSelected && <span>{season}</span>}
             {minutes && <span>{minutes} min</span>}
-            {episode.air_date && <time dateTime={episode.air_date}>{episode.air_date}</time>}
+            {episode.airDate && <time dateTime={episode.airDate}>{episode.airDate}</time>}
             {!episode.available && <span>Unavailable</span>}
             {resume && <span>Resume</span>}
           </span>

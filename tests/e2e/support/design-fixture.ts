@@ -50,18 +50,18 @@ export async function designFixture(
   const movies = titles.map((title, index) => ({
     id: `design-${index}`,
     title,
-    library_id: "films",
+    libraryId: "films",
     year: 2025 - index,
     artwork: {
       id: `design-${index}`,
       kind: "movie",
       fingerprint: "a".repeat(64),
-      backdrop_fingerprint: "b".repeat(64),
+      backdropFingerprint: "b".repeat(64),
     },
-    external_ids: {},
-    available_count: 1,
-    edition_count: 1,
-    version_count: 1,
+    externalIds: {},
+    availableCount: 1,
+    editionCount: 1,
+    versionCount: 1,
     protected: false,
     watched: false,
     genres: index % 2 ? ["Drama"] : ["Adventure", "Drama"],
@@ -70,9 +70,9 @@ export async function designFixture(
     ...movies[2],
     id: "design-series",
     artwork: { ...movies[2]!.artwork, id: "design-series", kind: "series" },
-    episode_count: 8,
-    watched_count: 2,
-    available_count: 8,
+    episodeCount: 8,
+    watchedCount: 2,
+    availableCount: 8,
     kind: "series",
   };
   const release = {
@@ -81,15 +81,15 @@ export async function designFixture(
     year: 2025,
     edition: null,
     artwork: { ...movies[4]!.artwork, id: "design-album", kind: "release" },
-    library_id: "music",
-    external_ids: {},
+    libraryId: "music",
+    externalIds: {},
     artists: [],
-    track_count: 0,
-    disc_count: 1,
+    trackCount: 0,
+    discCount: 1,
     genres: [],
-    group_id: "design-album-group",
+    groupId: "design-album-group",
   };
-  const empty = { items: [], next_cursor: null };
+  const empty = { items: [], nextCursor: null };
   const overview =
     "A journey through remote mountains brings two strangers together as the seasons change around them.";
   await page.route("**/api/v1/**", async (route) => {
@@ -109,7 +109,7 @@ export async function designFixture(
           items: movies.filter((movie) =>
             movie.title.toLowerCase().includes((url.searchParams.get("query") ?? "").toLowerCase()),
           ),
-          next_cursor: null,
+          nextCursor: null,
         },
       });
     else if (path === "/movies/facets")
@@ -123,7 +123,7 @@ export async function designFixture(
           unavailable: false,
         },
       });
-    else if (path === "/television/series/facets")
+    else if (path === "/series/facets")
       await route.fulfill({
         json: {
           genres: ["Drama"],
@@ -140,9 +140,9 @@ export async function designFixture(
         json: {
           movie,
           metadata: { overview, genres: ["Adventure", "Drama"] },
-          editions: [{ id: "edition", name: "Theatrical", available_count: 1, resume: null }],
-          selected_edition_id: "edition",
-          extra_count: 0,
+          editions: [{ id: "edition", name: "Theatrical", availableCount: 1, resume: null }],
+          selectedEditionId: "edition",
+          extraCount: 0,
         },
       });
     } else if (path.match(/^\/movies\/design-\d+\/versions$/))
@@ -153,12 +153,12 @@ export async function designFixture(
             : {
                 items: [
                   {
-                    file_id: `${path.split("/")[2]}-file`,
+                    fileId: `${path.split("/")[2]}-file`,
                     fingerprint: "f".repeat(64),
-                    edition_id: "edition",
+                    editionId: "edition",
                     item: {
                       id: "one",
-                      library_id: "films",
+                      libraryId: "films",
                       title: "The Long Journey Home",
                       kind: "movie",
                       metadata: { year: 2025, genres: ["Adventure"] },
@@ -175,37 +175,35 @@ export async function designFixture(
                     chapters: [],
                   },
                 ],
-                next_cursor: null,
+                nextCursor: null,
               },
       });
-    else if (path === "/television/series")
+    else if (path === "/series")
       await route.fulfill({
         json: {
           items: [series].filter((item) =>
             item.title.toLowerCase().includes((url.searchParams.get("query") ?? "").toLowerCase()),
           ),
-          next_cursor: null,
+          nextCursor: null,
         },
       });
-    else if (path === "/television/series/design-series")
+    else if (path === "/series/design-series")
       await route.fulfill({
         json: {
           series,
           metadata: { overview },
           seasons: [],
-          selected_order: { basis: "aired", order_id: null },
+          selectedOrder: { basis: "aired", orderId: null },
         },
       });
-    else if (path === "/television/series/design-series/orders") await route.fulfill({ json: [] });
-    else if (path === "/television/series/design-series/languages")
-      await route.fulfill({ json: {} });
-    else if (path.startsWith("/television/series/design-series/episodes"))
+    else if (path === "/series/design-series/orders") await route.fulfill({ json: empty });
+    else if (path === "/series/design-series/languages") await route.fulfill({ json: {} });
+    else if (path.startsWith("/series/design-series/episodes"))
       await route.fulfill({ json: empty });
-    else if (path === "/music/releases")
-      await route.fulfill({ json: { items: [release], next_cursor: null } });
-    else if (path === "/music/releases/design-album")
-      await route.fulfill({ json: { release, discs: [] } });
-    else if (path === "/music/releases/design-album/tracks") await route.fulfill({ json: empty });
+    else if (path === "/albums")
+      await route.fulfill({ json: { items: [release], nextCursor: null } });
+    else if (path === "/albums/design-album") await route.fulfill({ json: { release, discs: [] } });
+    else if (path === "/albums/design-album/tracks") await route.fulfill({ json: empty });
     else await route.fallback();
   });
   return unhandled;

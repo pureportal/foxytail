@@ -9,10 +9,10 @@ import {
 } from "../packages/features/src/catalog.ts";
 import type { Item } from "../packages/contracts/src/index.ts";
 
-const response = (items: unknown[], next_cursor: string | null) => ({
+const response = (items: unknown[], nextCursor: string | null) => ({
   ok: true,
   status: 200,
-  json: async () => ({ items, next_cursor }),
+  json: async () => ({ items, nextCursor }),
 });
 const items = (first: number, count: number) =>
   Array.from({ length: count }, (_, index) => ({ id: `item-${first + index}` }));
@@ -55,14 +55,14 @@ test("catalog pages retain their filters, serialize loading and finish at the la
       : response(items(0, 50), "page-50");
   });
   const model = new Catalog(api);
-  const filter = { query: "My movie", library_id: "library", favorites: true };
+  const filter = { query: "My movie", libraryId: "library", favorites: true };
   await model.refresh(filter);
   filter.query = "Changed input";
   const next = model.more();
   await model.more();
   assert.equal(paths.length, 2);
   assert.equal(paths[1].searchParams.get("query"), "My movie");
-  assert.equal(paths[1].searchParams.get("library_id"), "library");
+  assert.equal(paths[1].searchParams.get("libraryId"), "library");
   assert.equal(paths[1].searchParams.get("favorites"), "true");
   assert.equal(paths[1].searchParams.get("cursor"), "page-50");
   resolve(response([{ id: "item-49" }, { id: "item-50" }], null));
@@ -144,35 +144,35 @@ test("catalog continuation loops fail without appending and a refresh permits re
 test("library items open the series, movie or album they belong to", () => {
   const item = (fields: Partial<Item>): Item => ({
     id: "item",
-    library_id: "library",
+    libraryId: "library",
     title: "Title",
     kind: "movie",
     metadata: {},
     protected: false,
     ...fields,
   });
-  assert.deepEqual(itemTitle(item({ kind: "series", series_id: "series" })), {
+  assert.deepEqual(itemTitle(item({ kind: "series", seriesId: "series" })), {
     type: "series",
     id: "series",
   });
-  assert.deepEqual(itemTitle(item({ movie_id: "movie" })), { type: "movie", id: "movie" });
-  assert.deepEqual(itemTitle(item({ kind: "music", release_id: "album" })), {
+  assert.deepEqual(itemTitle(item({ movieId: "movie" })), { type: "movie", id: "movie" });
+  assert.deepEqual(itemTitle(item({ kind: "music", releaseId: "album" })), {
     type: "release",
     id: "album",
   });
   assert.deepEqual(itemTitle(item({ id: "book", kind: "manga" })), { type: "book", id: "book" });
-  assert.equal(itemTitle(item({ movie_id: null })), null);
-  assert.equal(itemPosterIcon(item({ kind: "series", series_id: "series" })), "series");
+  assert.equal(itemTitle(item({ movieId: null })), null);
+  assert.equal(itemPosterIcon(item({ kind: "series", seriesId: "series" })), "series");
   assert.equal(itemPosterIcon(item({ kind: "series" })), "series");
   assert.equal(itemPosterIcon(item({ kind: "music" })), "music");
   assert.equal(itemPosterIcon(item({ id: "book", kind: "manga" })), "book");
   assert.equal(itemPosterIcon(item({ kind: "movie" })), "movies");
   assert.deepEqual(
     itemTitles([
-      item({ id: "one", kind: "music", release_id: "album", parent_title: "Album" }),
-      item({ id: "two", kind: "music", release_id: "album", parent_title: "Album" }),
-      item({ id: "loose", kind: "music", release_id: null }),
-      item({ id: "book", kind: "book", title: "Book", parent_title: null }),
+      item({ id: "one", kind: "music", releaseId: "album", parentTitle: "Album" }),
+      item({ id: "two", kind: "music", releaseId: "album", parentTitle: "Album" }),
+      item({ id: "loose", kind: "music", releaseId: null }),
+      item({ id: "book", kind: "book", title: "Book", parentTitle: null }),
     ]),
     [
       { target: { type: "release", id: "album" }, title: "Album" },

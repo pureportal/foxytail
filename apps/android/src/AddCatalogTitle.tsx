@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Keyboard, ScrollView, View } from "react-native";
 import {
-  catalog_import,
-  catalog_libraries,
-  metadata_search_providers,
+  allPages,
+  import_library_catalog,
+  list_libraries,
+  list_title_providers,
   type Api,
 } from "@foxytail/sdk";
 import type { Library, SearchHit, SearchProvider } from "@foxytail/contracts";
@@ -76,7 +77,10 @@ function CatalogImport({
   useEffect(() => {
     let active = true;
     mounted.current = true;
-    void Promise.all([catalog_libraries(client), metadata_search_providers(client)])
+    void Promise.all([
+      allPages((query) => list_libraries(client, query)),
+      allPages((query) => list_title_providers(client, query)),
+    ])
       .then(([allLibraries, allProviders]) => {
         if (!active) return;
         const libraries = catalogImportLibraries(allLibraries, kind);
@@ -105,7 +109,7 @@ function CatalogImport({
     setError("");
     try {
       await search.search({
-        integration_id: provider,
+        integrationId: provider,
         kind,
         query: query.trim(),
         locale,
@@ -125,11 +129,11 @@ function CatalogImport({
     setError("");
     let imported = false;
     try {
-      const result = await catalog_import(
+      const result = await import_library_catalog(
         client,
         { id: library },
         {
-          integration_id: provider,
+          integrationId: provider,
           kind: catalogImportKind(
             libraries.find((entry) => entry.id === library),
             kind,
@@ -142,13 +146,13 @@ function CatalogImport({
       await onAdded();
       const current = await waitForProviderOperation(
         client,
-        result.artwork_operation_id,
+        result.artworkOperationId,
         () => mounted.current,
         () => new Promise((resolve) => setTimeout(resolve, 500)),
       );
       if (!mounted.current) return;
       await onAdded();
-      if (current?.state === "ready") close();
+      if (current?.status === "completed") close();
       else setError(artworkFailure);
     } catch (failure) {
       if (mounted.current) setError(imported ? artworkFailure : message(failure));
@@ -257,8 +261,8 @@ function CatalogImport({
                   {hit.title}
                   {hit.year ? ` (${hit.year})` : ""}
                 </Text>
-                {!!hit.original_title && hit.original_title !== hit.title && (
-                  <Text style={styles.muted}>{hit.original_title}</Text>
+                {!!hit.originalTitle && hit.originalTitle !== hit.title && (
+                  <Text style={styles.muted}>{hit.originalTitle}</Text>
                 )}
                 <View style={styles.row}>
                   <Button
@@ -274,11 +278,11 @@ function CatalogImport({
             {state.page?.items.length === 0 && (
               <Text style={styles.muted}>No matching titles. Try another name.</Text>
             )}
-            {state.page?.next_page && (
+            {state.page?.nextPage && (
               <Button
                 title="More results"
                 disabled={busy}
-                action={() => void find(state.page!.next_page!)}
+                action={() => void find(state.page!.nextPage!)}
               />
             )}
           </>

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import type { Api } from "@foxytail/sdk";
+import { get_playback_cache, update_playback_cache, type Api } from "@foxytail/sdk";
 import type { components } from "@foxytail/contracts";
 import {
   gibibytes,
@@ -9,7 +9,6 @@ import {
 } from "@foxytail/features";
 
 type CacheStatus = components["schemas"]["CacheStatus"];
-type CachePolicy = components["schemas"]["CachePolicy"];
 
 export function PlaybackCacheSettings({
   api,
@@ -34,7 +33,7 @@ export function PlaybackCacheSettings({
   useEffect(() => {
     let disposed = false;
     void run(async () => {
-      const status = await api.request<CacheStatus>("/api/v1/server/playback-cache");
+      const status = await get_playback_cache(api);
       if (!disposed) apply(status);
     });
     return () => {
@@ -50,11 +49,11 @@ export function PlaybackCacheSettings({
         <>
           <dl>
             <dt>Used</dt>
-            <dd>{gibibytes(status.used_bytes, 2)}</dd>
+            <dd>{gibibytes(status.usedBytes, 2)}</dd>
             <dt>Reserved</dt>
-            <dd>{gibibytes(status.reserved_bytes, 2)}</dd>
+            <dd>{gibibytes(status.reservedBytes, 2)}</dd>
             <dt>Disk free</dt>
-            <dd>{gibibytes(status.free_bytes, 1)}</dd>
+            <dd>{gibibytes(status.freeBytes, 1)}</dd>
           </dl>
           <form
             data-unsaved={dirty || undefined}
@@ -66,9 +65,8 @@ export function PlaybackCacheSettings({
               setBusy(true);
               void run(async () => {
                 try {
-                  const policy = await api.request<CachePolicy>(
-                    "/api/v1/server/playback-cache",
-                    "PUT",
+                  const policy = await update_playback_cache(
+                    api,
                     playbackCacheInput(draft, status.policy),
                   );
                   apply({ ...status, policy });

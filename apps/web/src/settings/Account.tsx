@@ -1,4 +1,4 @@
-import type { Api } from "@foxytail/sdk";
+import { set_protected_pin, type Api } from "@foxytail/sdk";
 import type { Identity } from "@foxytail/contracts";
 import { SecuritySettings } from "@pureportal/auth-react";
 import { ActionDialog } from "../ActionDialog";
@@ -29,7 +29,7 @@ export function AccountSettings({
     <>
       <section className="settings-section">
         <h2 className="settings-page-title">Account</h2>
-        {!identity.shared && <ProfilePhoto api={api} name={identity.profile_name} run={run} />}
+        {!identity.shared && <ProfilePhoto api={api} name={identity.profileName} run={run} />}
         <ActionForm
           label="Save name"
           success="Name saved."
@@ -40,7 +40,7 @@ export function AccountSettings({
         >
           <label>
             Name
-            <input name="name" required maxLength={64} defaultValue={identity.profile_name} />
+            <input name="name" required maxLength={64} defaultValue={identity.profileName} />
           </label>
         </ActionForm>
       </section>
@@ -56,9 +56,7 @@ export function AccountSettings({
                   success="PIN saved."
                   reset
                   action={async (data) => {
-                    await api.request("/api/v1/protected/pin", "PUT", {
-                      pin: data.get("pin"),
-                    });
+                    await set_protected_pin(api, { pin: String(data.get("pin")) });
                     onIdentity(await api.restore());
                   }}
                 >
@@ -93,11 +91,11 @@ export function AccountSettings({
             <label>
               Lock again after
               <select
-                value={identity.unlock_minutes}
+                value={identity.unlockMinutes}
                 onChange={(event) => {
                   const minutes = Number(event.target.value);
                   void run(async () =>
-                    onIdentity(await api.updateAccount({ unlock_minutes: minutes })),
+                    onIdentity(await api.updateAccount({ unlockMinutes: minutes })),
                   );
                 }}
               >

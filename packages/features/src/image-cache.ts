@@ -23,7 +23,7 @@ export function clearImageCache() {
 export function imageCacheKey(api: Api, ...parts: string[]) {
   const identity = api.identity;
   if (!store || !identity || identity.unlocked) return null;
-  return [api.origin, identity.profile_id, identity.permissions_version, ...parts].join("|");
+  return [api.origin, identity.profileId, identity.permissionsVersion, ...parts].join("|");
 }
 
 export async function cachedImage<T>(

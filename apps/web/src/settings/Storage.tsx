@@ -1,5 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { Api } from "@foxytail/sdk";
+import {
+  get_storage_balance,
+  preview_storage_balance,
+  start_storage_balance,
+  stop_storage_balance,
+  update_library,
+  update_storage_balance,
+  type Api,
+} from "@foxytail/sdk";
 import type { BalancePlan, BalanceSettings, StorageBalance } from "@foxytail/contracts";
 import { balanceRunning, balanceableLibraries, message, planFeatures } from "@foxytail/features";
 import { ErrorNotice } from "../ErrorNotice";
@@ -27,10 +35,10 @@ export function StorageSettings({
   const [pollError, setPollError] = useState("");
   const [savedRevision, setSavedRevision] = useState<number | null>(null);
   const load = useCallback(async () => {
-    setBalance(await api.request<StorageBalance>("/api/v1/storage-balance"));
+    setBalance(await get_storage_balance(api));
   }, [api]);
   const loadPlan = useCallback(async () => {
-    setPlan(await api.request<BalancePlan>("/api/v1/storage-balance/plan"));
+    setPlan(await preview_storage_balance(api));
   }, [api]);
   useEffect(() => {
     void run(async () => {
@@ -66,15 +74,13 @@ export function StorageSettings({
   };
   const save = (settings: BalanceSettings) =>
     act(async () => {
-      const saved = await api.request<BalanceSettings>("/api/v1/storage-balance", "PUT", settings);
+      const saved = await update_storage_balance(api, settings);
       setSavedRevision(saved.revision);
       await Promise.all([load(), loadPlan()]);
     });
   const toggleLibrary = (library: string, balanced: boolean) =>
     void act(async () => {
-      await api.request(`/api/v1/libraries/${encodeURIComponent(library)}`, "PATCH", {
-        balanced,
-      });
+      await update_library(api, { id: library }, { balanced });
       await Promise.all([load(), loadPlan(), refreshLibraries()]);
     });
   if (!balance) return <section className="settings-section" aria-busy="true" />;
@@ -93,7 +99,7 @@ export function StorageSettings({
               disabled={busy}
               onClick={() =>
                 void act(async () => {
-                  await api.request("/api/v1/storage-balance/stop", "POST");
+                  await stop_storage_balance(api);
                   await load();
                 })
               }
@@ -108,7 +114,7 @@ export function StorageSettings({
               disabled={busy || !libraries.length || plan?.count === 0}
               onClick={() =>
                 void act(async () => {
-                  await api.request("/api/v1/storage-balance/run", "POST");
+                  await start_storage_balance(api);
                   await load();
                 })
               }

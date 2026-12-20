@@ -207,7 +207,7 @@ internal class VideoController(
     fun chooseAudio(index: Int?) {
         val selection = source.selection.copy(audio = index)
         if (selection != source.selection)
-            switchTo(selection, null, choice = index?.let { JSONObject().put("audio_track", it) })
+            switchTo(selection, null, choice = index?.let { JSONObject().put("audioTrack", it) })
     }
 
     private var localSubtitle: LocalSubtitle? = null
@@ -225,7 +225,7 @@ internal class VideoController(
                     "subtitles",
                     JSONObject()
                         .put("track", selection.subtitle ?: JSONObject.NULL)
-                        .put("subtitle_file_id", selection.sidecar ?: JSONObject.NULL),
+                        .put("subtitleFileId", selection.sidecar ?: JSONObject.NULL),
                 )
         if (selection != source.selection) switchTo(selection, null, choice = choice)
         else if (hadLocal) reload()

@@ -1,4 +1,4 @@
-import { franchises_detail, franchises_list, type Api } from "@foxytail/sdk";
+import { allPages, get_franchise, list_franchises, type Api } from "@foxytail/sdk";
 import type {
   DiscoverItem,
   FranchiseDetail,
@@ -6,14 +6,14 @@ import type {
   FranchiseSummary,
 } from "@foxytail/contracts";
 
-export type FranchiseFilter = { movie_id?: string; series_id?: string };
+export type FranchiseFilter = { movieId?: string; seriesId?: string };
 
 export function loadFranchises(api: Api, filter: FranchiseFilter = {}) {
-  return franchises_list(api, filter);
+  return allPages((query) => list_franchises(api, { ...filter, ...query }));
 }
 
 export function loadFranchise(api: Api, id: string) {
-  return franchises_detail(api, { id });
+  return get_franchise(api, { id });
 }
 
 export type PartState =
@@ -30,16 +30,20 @@ function today() {
 }
 
 export function partReleased(part: FranchisePart) {
-  return Boolean(part.release_date && part.release_date <= today());
+  return Boolean(part.releaseDate && part.releaseDate <= today());
 }
 
 export function partState(part: FranchisePart): PartState {
   if (part.movie) {
     if (part.movie.watched) return "watched";
-    return part.movie.available_count > 0 ? "owned" : "unavailable";
+    return part.movie.availableCount > 0 ? "owned" : "unavailable";
   }
   if (part.series) {
-    const { episode_count, watched_count, available_count } = part.series;
+    const {
+      episodeCount: episode_count,
+      watchedCount: watched_count,
+      availableCount: available_count,
+    } = part.series;
     if (episode_count > 0 && watched_count >= episode_count) return "watched";
     if (watched_count > 0) return "started";
     return available_count > 0 ? "owned" : "unavailable";
@@ -49,7 +53,7 @@ export function partState(part: FranchisePart): PartState {
 }
 
 export function partYear(part: FranchisePart) {
-  return part.release_date ? Number(part.release_date.slice(0, 4)) : (part.movie?.year ?? null);
+  return part.releaseDate ? Number(part.releaseDate.slice(0, 4)) : (part.movie?.year ?? null);
 }
 
 export type OrderedGroup = { label: string | null; parts: FranchisePart[] };
@@ -88,40 +92,40 @@ export type FranchiseMedia = "movies" | "series";
 
 export function franchisesWith(list: readonly FranchiseSummary[], media: FranchiseMedia) {
   return list.filter((franchise) =>
-    media === "series" ? franchise.series_count > 0 : franchise.movie_count > 0,
+    media === "series" ? franchise.seriesCount > 0 : franchise.movieCount > 0,
   );
 }
 
 export function franchiseProgress(summary: FranchiseSummary) {
-  return summary.part_count ? Math.round((summary.watched_count / summary.part_count) * 100) : 0;
+  return summary.partCount ? Math.round((summary.watchedCount / summary.partCount) * 100) : 0;
 }
 
 export function franchiseCountLabel(summary: FranchiseSummary) {
-  return summary.watched_count
-    ? `${summary.watched_count} of ${summary.part_count} watched`
-    : `${summary.owned_count} of ${summary.part_count} in library`;
+  return summary.watchedCount
+    ? `${summary.watchedCount} of ${summary.partCount} watched`
+    : `${summary.ownedCount} of ${summary.partCount} in library`;
 }
 
 export function franchiseDiscoverItem(part: FranchisePart): DiscoverItem {
   return {
-    id: part.provider_id,
+    id: part.providerId,
     entity: part.entity,
     kind: part.entity === "movie" ? "movie" : "series",
     title: part.title,
-    original_title: null,
+    originalTitle: null,
     creators: [],
     format: null,
     year: partYear(part),
-    release_date: part.release_date ?? null,
+    releaseDate: part.releaseDate ?? null,
     overview: part.overview ?? null,
     rating: null,
     votes: 0,
     poster: part.poster ?? null,
     backdrop: part.backdrop ?? null,
     genres: [],
-    original_language: null,
-    in_library: false,
+    originalLanguage: null,
+    inLibrary: false,
     request: part.request ?? null,
-    library_languages: [],
+    libraryLanguages: [],
   };
 }

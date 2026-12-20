@@ -228,14 +228,14 @@ export function youtubeAge(date: string, now = Date.now()) {
 export function youtubeMeta(video: YoutubeVideo, now = Date.now()) {
   if (video.live === "live") return "Live now";
   if (video.live === "upcoming")
-    return video.scheduled_at
-      ? `Premieres ${new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle: "short" }).format(new Date(video.scheduled_at))}`
+    return video.scheduledAt
+      ? `Premieres ${new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle: "short" }).format(new Date(video.scheduledAt))}`
       : "Upcoming";
   return [
-    video.view_count === null || video.view_count === undefined
+    video.viewCount === null || video.viewCount === undefined
       ? null
-      : youtubeViews(video.view_count),
-    video.published_at ? youtubeAge(video.published_at, now) : null,
+      : youtubeViews(video.viewCount),
+    video.publishedAt ? youtubeAge(video.publishedAt, now) : null,
   ]
     .filter(Boolean)
     .join(" · ");
@@ -243,14 +243,14 @@ export function youtubeMeta(video: YoutubeVideo, now = Date.now()) {
 
 export function youtubeProgress(video: YoutubeVideo) {
   if (video.watched) return 100;
-  const position = video.progress_seconds ?? 0;
-  const duration = video.duration_seconds ?? 0;
+  const position = video.progressSeconds ?? 0;
+  const duration = video.durationSeconds ?? 0;
   return position > 0 && duration > 0 ? Math.min(100, (position / duration) * 100) : null;
 }
 
 export function youtubeResume(video: YoutubeVideo) {
-  return !video.watched && video.progress_seconds && video.progress_seconds >= 15
-    ? Math.floor(video.progress_seconds)
+  return !video.watched && video.progressSeconds && video.progressSeconds >= 15
+    ? Math.floor(video.progressSeconds)
     : null;
 }
 
@@ -296,8 +296,8 @@ export function descriptionParts(text: string): DescriptionPart[] {
 
 export function youtubeRemaining(video: YoutubeVideo) {
   const position = youtubeResume(video);
-  if (position === null || !video.duration_seconds) return null;
-  const minutes = Math.ceil(Math.max(0, video.duration_seconds - position) / 60);
+  if (position === null || !video.durationSeconds) return null;
+  const minutes = Math.ceil(Math.max(0, video.durationSeconds - position) / 60);
   return minutes <= 1 ? "Less than a minute left" : `${minutes} min left`;
 }
 
@@ -317,7 +317,7 @@ export function youtubeFeedGroups(videos: readonly YoutubeVideo[], now = Date.no
   ];
   const groups: YoutubeFeedGroup[] = [];
   for (const video of videos) {
-    const published = video.published_at ? Date.parse(video.published_at) : Number.NaN;
+    const published = video.publishedAt ? Date.parse(video.publishedAt) : Number.NaN;
     const label = Number.isNaN(published)
       ? "Earlier"
       : (boundaries.find(([, start]) => published >= start)?.[0] ?? "Earlier");

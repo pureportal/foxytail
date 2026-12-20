@@ -56,7 +56,7 @@ test("TV queue saves its cursor, attaches replacement tracks, advances combined 
   await enterCredentials(page);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
-  const identity = await (await page.request.get("/api/v1/auth/me")).json();
+  const identity = await (await page.request.get("/api/v1/me")).json();
   const created = await page.request.post("/api/v1/libraries", {
     headers: { "X-CSRF-Token": identity.csrf },
     data: { name: "Queue Series", roots: [{ folder: await seriesRoot(schema) }] },
@@ -69,19 +69,19 @@ test("TV queue saves its cursor, attaches replacement tracks, advances combined 
       .poll(
         async () => {
           const value = await (
-            await page.request.get(`/api/v1/television/series?library_id=${library.id}`)
+            await page.request.get(`/api/v1/series?libraryId=${library.id}`)
           ).json();
           series = value.items[0]?.id;
-          return value.items[0]?.available_count;
+          return value.items[0]?.availableCount;
         },
         { timeout: 30000 },
       )
       .toBe(4);
-    const expected = await page.request.put(`/api/v1/television/series/${series!}/expected`, {
+    const expected = await page.request.put(`/api/v1/series/${series!}/expected`, {
       headers: { "X-CSRF-Token": identity.csrf },
       data: {
         revision: 0,
-        episodes: [{ season: 1, number: 4, title: "Missing fourth", air_date: "2100-01-01" }],
+        episodes: [{ season: 1, number: 4, title: "Missing fourth", airDate: "2100-01-01" }],
       },
     });
     expect(expected.status()).toBe(204);
@@ -96,11 +96,11 @@ test("TV queue saves its cursor, attaches replacement tracks, advances combined 
     await expect(combined).toBeVisible();
     await openPlayerTracks(player);
     await expect(audio).toBeEnabled();
-    const queue = async () => (await page.request.get("/api/v1/television/queue")).json();
+    const queue = async () => (await page.request.get("/api/v1/video-queues/current")).json();
     const attached = await queue();
     const replacement = page.waitForResponse(
       (response) =>
-        new URL(response.url()).pathname === "/api/v1/playback/sessions" &&
+        new URL(response.url()).pathname === "/api/v1/playback-sessions" &&
         response.request().method() === "POST",
     );
     await audioOptions.nth(1).click();
@@ -109,7 +109,7 @@ test("TV queue saves its cursor, attaches replacement tracks, advances combined 
     await expect
       .poll(
         async () =>
-          (await (await page.request.get(replaced.media_url)).text()).includes("#EXT-X-ENDLIST"),
+          (await (await page.request.get(replaced.mediaUrl)).text()).includes("#EXT-X-ENDLIST"),
         { timeout: 20000 },
       )
       .toBe(true);
@@ -152,7 +152,7 @@ test("TV queue saves its cursor, attaches replacement tracks, advances combined 
     await expect(third).toBeVisible();
     expect((await queue()).position).toBe(2);
     const episodes = await (
-      await page.request.get(`/api/v1/television/series/${series!}/episodes?order=aired`)
+      await page.request.get(`/api/v1/series/${series!}/episodes?order=aired`)
     ).json();
     expect(episodes.items.filter((episode: { watched: boolean }) => episode.watched)).toHaveLength(
       2,
@@ -204,7 +204,7 @@ test("series seasons combined episodes next-up matching and actual playback", as
   await enterCredentials(page);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
-  const identity = await (await page.request.get("/api/v1/auth/me")).json();
+  const identity = await (await page.request.get("/api/v1/me")).json();
   const created = await page.request.post("/api/v1/libraries", {
     headers: { "X-CSRF-Token": identity.csrf },
     data: { name: "E2E Series", roots: [{ folder: await seriesRoot(schema) }] },
@@ -215,11 +215,9 @@ test("series seasons combined episodes next-up matching and actual playback", as
     await expect
       .poll(
         async () => {
-          const response = await page.request.get(
-            `/api/v1/television/series?library_id=${library.id}`,
-          );
+          const response = await page.request.get(`/api/v1/series?libraryId=${library.id}`);
           const body = await response.json();
-          return body.items[0]?.available_count;
+          return body.items[0]?.availableCount;
         },
         { timeout: 30000 },
       )
@@ -230,8 +228,8 @@ test("series seasons combined episodes next-up matching and actual playback", as
           const libraries = await (await page.request.get("/api/v1/libraries")).json();
           return (
             libraries.find(
-              (entry: { id: string; scanned_at?: string | null }) => entry.id === library.id,
-            )?.scanned_at ?? null
+              (entry: { id: string; scannedAt?: string | null }) => entry.id === library.id,
+            )?.scannedAt ?? null
           );
         },
         { timeout: 30000 },
@@ -272,9 +270,7 @@ test("series seasons combined episodes next-up matching and actual playback", as
     const reviews = page.getByRole("dialog", { name: "Unmatched files", exact: true });
     await reviews.getByRole("button", { name: "Match", exact: true }).click();
     const match = catalog.getByRole("form", { name: "Match file" });
-    const list = await (
-      await page.request.get(`/api/v1/television/series?library_id=${library.id}`)
-    ).json();
+    const list = await (await page.request.get(`/api/v1/series?libraryId=${library.id}`)).json();
     await match.getByLabel("Series", { exact: true }).selectOption(list.items[0].id);
     await match.getByLabel("Season", { exact: true }).fill("1");
     await match.getByLabel("Episodes", { exact: true }).fill("6,7");
@@ -323,7 +319,7 @@ test("custom orders persist per profile and expected gaps retain dates and rever
   await enterCredentials(page);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
-  const identity = await (await page.request.get("/api/v1/auth/me")).json();
+  const identity = await (await page.request.get("/api/v1/me")).json();
   const created = await page.request.post("/api/v1/libraries", {
     headers: { "X-CSRF-Token": identity.csrf },
     data: { name: "E2E Orders", roots: [{ folder: await seriesRoot(schema) }] },
@@ -337,8 +333,8 @@ test("custom orders persist per profile and expected gaps retain dates and rever
           const libraries = await (await page.request.get("/api/v1/libraries")).json();
           return (
             libraries.find(
-              (entry: { id: string; scanned_at?: string | null }) => entry.id === library.id,
-            )?.scanned_at ?? null
+              (entry: { id: string; scannedAt?: string | null }) => entry.id === library.id,
+            )?.scannedAt ?? null
           );
         },
         { timeout: 30000 },

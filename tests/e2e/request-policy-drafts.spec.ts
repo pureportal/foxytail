@@ -17,7 +17,7 @@ async function openPolicy(page: Page) {
   await enterCredentials(page);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
-  const identity: Identity = await (await page.request.get("/api/v1/auth/me")).json();
+  const identity: Identity = await (await page.request.get("/api/v1/me")).json();
   const account = await createAccount(page, identity.csrf, {
     name: "Policy draft account",
     adult: true,
@@ -88,19 +88,19 @@ test("request policy profile and protected scope changes require discarding the 
   const { identity, profile, panel, picker } = await openPolicy(page);
   const automatic = panel.getByLabel("Auto-approve requests", { exact: true });
   await automatic.check();
-  await picker.selectOption(identity.profile_id);
+  await picker.selectOption(identity.profileId);
   const confirmation = page.getByRole("dialog", { name: "Discard changes", exact: true });
   await confirmation.getByRole("button", { name: "Cancel", exact: true }).click();
   await expect(picker).toHaveValue(profile.id);
   await expect(automatic).toBeChecked();
-  await picker.selectOption(identity.profile_id);
+  await picker.selectOption(identity.profileId);
   await confirmation.getByRole("button", { name: "Discard changes", exact: true }).click();
-  await expect(picker).toHaveValue(identity.profile_id);
+  await expect(picker).toHaveValue(identity.profileId);
   await expect(automatic).not.toBeChecked();
   const pin = "728491";
   expect(
     (
-      await page.request.put("/api/v1/protected/pin", {
+      await page.request.put("/api/v1/settings/protected-pin", {
         headers: { "X-CSRF-Token": identity.csrf },
         data: { pin },
       })
@@ -173,7 +173,7 @@ test("request policy saves prevent duplicate writes and keep the target fixed un
     await expect(submit).toBeDisabled();
     expect(writes).toBe(1);
     const saved: RequestPolicy = await (await page.request.get(route)).json();
-    expect(saved.daily_limit).toBe(7);
+    expect(saved.dailyLimit).toBe(7);
     await page.setViewportSize({ width: 320, height: 844 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
       true,
@@ -209,8 +209,8 @@ test("signing out keeps unsaved policy drafts until discarded", async ({ page })
   await signOutButton(page).click();
   const confirmation = page.getByRole("dialog", { name: "Discard changes", exact: true });
   await confirmation.getByRole("button", { name: "Cancel", exact: true }).click();
-  const retained: Identity = await (await page.request.get("/api/v1/auth/me")).json();
-  expect(retained.session_id).toBe(identity.session_id);
+  const retained: Identity = await (await page.request.get("/api/v1/me")).json();
+  expect(retained.sessionId).toBe(identity.sessionId);
   await openSettingsPage(page, "Requests");
   await expect(panel.getByLabel("Unlimited", { exact: true })).not.toBeChecked();
   await expect(panel.getByLabel("Requests per 24 hours", { exact: true })).toHaveValue("");

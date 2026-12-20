@@ -7,9 +7,9 @@ const movie = (id: number, title: string, extra: Record<string, unknown> = {}) =
   entity: "movie",
   kind: "movie",
   title,
-  original_title: null,
+  originalTitle: null,
   year: 2026,
-  release_date: "2026-05-01",
+  releaseDate: "2026-05-01",
   overview: `${title} overview`,
   rating: 7.4,
   votes: 120,
@@ -18,10 +18,10 @@ const movie = (id: number, title: string, extra: Record<string, unknown> = {}) =
   creators: [],
   format: null,
   genres: [],
-  original_language: "es",
-  in_library: false,
+  originalLanguage: "es",
+  inLibrary: false,
   request: null,
-  library_languages: [],
+  libraryLanguages: [],
   versions: [],
   ...extra,
 });
@@ -35,17 +35,17 @@ async function signIn(page: Page) {
 
 async function mockDiscover(page: Page) {
   const searches: URLSearchParams[] = [];
-  await page.route("**/api/v1/discover?**", async (route) => {
+  await page.route("**/api/v1/featured-titles?**", async (route) => {
     const url = new URL(route.request().url());
     if (url.searchParams.get("query")) searches.push(url.searchParams);
     const items = url.searchParams.get("query")
-      ? [movie(1, "Perfekte Lügner"), movie(2, "Perfect Owned", { in_library: true })]
+      ? [movie(1, "Perfekte Lügner"), movie(2, "Perfect Owned", { inLibrary: true })]
       : [];
     await route.fulfill({
-      json: { integration_id: integrationId, items, page: 1, total_pages: 1 },
+      json: { integrationId: integrationId, items, page: 1, total_pages: 1 },
     });
   });
-  await page.route("**/api/v1/discover/details?**", (route) =>
+  await page.route("**/api/v1/title-details?**", (route) =>
     route.fulfill({
       json: { tagline: null, runtime: 98, status: "Released", genres: [], seasons: [] },
     }),

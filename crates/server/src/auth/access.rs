@@ -17,8 +17,10 @@ use serde_json::json;
 use uuid::Uuid;
 
 #[derive(Deserialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 #[serde(deny_unknown_fields)]
 pub struct SettingsApproval {
+    #[schema(max_length = 12)]
     pin: String,
 }
 
@@ -37,7 +39,17 @@ async fn verify_pin(state: &AppState, account: Uuid, pin: &str) -> ApiResult<()>
     }
 }
 
-#[utoipa::path(post, path = "/api/v1/auth/approve", operation_id = "auth_approve_settings", tag = "auth", request_body = SettingsApproval, responses((status = 200, body = crate::api::models::Expiry), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [], "csrf" = [])))]
+#[utoipa::path(
+    post,
+    path = "/settings-approvals",
+    operation_id = "approve_settings",
+    tag = "me",
+    summary = "Approve settings access",
+    description = "Allows changing server settings on this device for a while after confirming the account.",
+    request_body = SettingsApproval,
+    responses((status = 200, description = "OK", body = crate::api::models::Expiry)),
+    extensions(("x-pureportal" = json!({"mcp": "excluded", "area": "household", "reason": "Settings access takes the person's password or PIN"})))
+)]
 pub async fn approve(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -61,8 +73,20 @@ pub async fn approve(
     crate::api::response(json!({"expires_at":expiry}))
 }
 
-#[utoipa::path(post, path = "/api/v1/auth/session/lock", operation_id = "auth_lock_session", tag = "auth", responses((status = 204), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [], "csrf" = [])))]
-pub async fn lock(State(state): State<AppState>, headers: HeaderMap) -> ApiResult<StatusCode> {
+#[utoipa::path(
+    post,
+    path = "/sessions/lock",
+    operation_id = "lock_session",
+    tag = "sessions",
+    summary = "Lock this device",
+    description = "Locks a shared device until a profile is picked again.",
+    responses((status = 200, description = "OK", body = crate::auth::Lock)),
+    extensions(("x-pureportal" = json!({"mcp": "excluded", "area": "household", "reason": "Changes the caller's own device session"})))
+)]
+pub async fn lock(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+) -> ApiResult<Json<super::Lock>> {
     let identity = authenticate(&state, &headers).await?;
     let mut tx = state.db.begin().await?;
     sqlx::query(
@@ -82,17 +106,29 @@ pub async fn lock(State(state): State<AppState>, headers: HeaderMap) -> ApiResul
         .execute(&mut *tx)
         .await?;
     tx.commit().await?;
-    Ok(StatusCode::NO_CONTENT)
+    Ok(Json(super::Lock { locked: true }))
 }
 
 #[derive(Deserialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 #[serde(deny_unknown_fields)]
 pub struct Resume {
     #[serde(default)]
+    #[schema(max_length = 12)]
     pin: Option<String>,
 }
 
-#[utoipa::path(post, path = "/api/v1/auth/session/resume", operation_id = "auth_resume_session", tag = "auth", request_body = Resume, responses((status = 200, body = crate::auth::Identity), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [], "csrf" = [])))]
+#[utoipa::path(
+    post,
+    path = "/sessions/resume",
+    operation_id = "resume_session",
+    tag = "sessions",
+    summary = "Unlock this device",
+    description = "Continues a locked shared device with a profile.",
+    request_body = Resume,
+    responses((status = 200, description = "OK", body = crate::auth::Identity)),
+    extensions(("x-pureportal" = json!({"mcp": "excluded", "area": "household", "reason": "Changes the caller's own device session"})))
+)]
 pub async fn resume(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -117,9 +153,11 @@ pub async fn resume(
 }
 
 #[derive(Deserialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 #[serde(deny_unknown_fields)]
 pub struct Preferences {
     #[serde(default)]
+    #[schema(max_length = 64)]
     name: Option<String>,
     #[serde(default)]
     unlock_minutes: Option<i32>,
@@ -129,7 +167,17 @@ pub(super) fn valid_name(name: &str) -> bool {
     !name.trim().is_empty() && name.len() <= 64 && !name.chars().any(char::is_control)
 }
 
-#[utoipa::path(patch, path = "/api/v1/auth/me", operation_id = "auth_update_me", tag = "auth", request_body = Preferences, responses((status = 200, body = crate::auth::Identity), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [], "csrf" = [])))]
+#[utoipa::path(
+    patch,
+    path = "/me",
+    operation_id = "update_me",
+    tag = "me",
+    summary = "Change the caller's preferences",
+    description = "Changes the caller's own profile preferences, such as name and language.",
+    request_body = Preferences,
+    responses((status = 200, description = "OK", body = crate::auth::Identity)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "household"})))
+)]
 pub async fn update(
     State(state): State<AppState>,
     headers: HeaderMap,

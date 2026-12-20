@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { View } from "react-native";
-import { integrations_set_enabled, type Api } from "@foxytail/sdk";
+import { set_integration_enabled, type Api } from "@foxytail/sdk";
 import type { Integration } from "@foxytail/contracts";
 import {
   IntegrationCheck,
@@ -52,7 +52,7 @@ export function ConfiguredProvider({
   const palette = usePalette();
   const check = useMemo(
     () => new IntegrationCheck(api, integration.id, integration.kind),
-    [api, integration.id, integration.kind, integration.enabled, integration.base_url],
+    [api, integration.id, integration.kind, integration.enabled, integration.baseUrl],
   );
   const state = useSyncExternalStore(check.subscribe, check.getSnapshot);
   const [outcome, setOutcome] = useState<Outcome | null>(null);
@@ -72,7 +72,7 @@ export function ConfiguredProvider({
     setEnabledDraft(enabled);
     void run(async () => {
       try {
-        await integrations_set_enabled(api, { id: integration.id }, { enabled });
+        await set_integration_enabled(api, { id: integration.id }, { enabled });
         await refresh();
       } finally {
         setEnabledDraft(null);

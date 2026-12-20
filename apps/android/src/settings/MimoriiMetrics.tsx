@@ -34,9 +34,9 @@ export function MimoriiMetrics({
       />
       <Check
         label="Alert on problems in selected metrics"
-        value={policy.report_problems}
+        value={policy.reportProblems}
         disabled={disabled}
-        change={(report_problems) => change({ ...policy, report_problems })}
+        change={(report_problems) => change({ ...policy, reportProblems: report_problems })}
       />
       <Text style={styles.muted}>
         Only selected metrics are sent. Sending reports also reveals when this server is online.

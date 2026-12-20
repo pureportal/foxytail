@@ -22,11 +22,11 @@ const media = { canPlayType: () => "probably" } as unknown as HTMLMediaElement;
 test("H.264 stays offered when the browser has learned it is not smooth", async () => {
   useDecoder((contentType) => !contentType.includes("avc1"));
   const { supported } = await capabilities(media);
-  assert.deepEqual(supported.video_codecs, ["h264", "hevc", "vp9", "av1"]);
+  assert.deepEqual(supported.videoCodecs, ["h264", "hevc", "vp9", "av1"]);
 });
 
 test("other codecs that are not smooth are left to the server to convert", async () => {
   useDecoder((contentType) => !contentType.includes("hvc1"));
   const { supported } = await capabilities(media);
-  assert.deepEqual(supported.video_codecs, ["h264", "vp9", "av1"]);
+  assert.deepEqual(supported.videoCodecs, ["h264", "vp9", "av1"]);
 });

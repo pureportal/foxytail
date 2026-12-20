@@ -17,14 +17,17 @@ use serde_json::json;
 use uuid::Uuid;
 
 #[derive(Deserialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 #[serde(deny_unknown_fields)]
 pub struct CatalogImportInput {
     pub integration_id: Uuid,
+    #[schema(max_length = 40)]
     pub kind: String,
     pub reference: Reference,
 }
 
 #[derive(Serialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct CatalogImportResult {
     pub item_id: Uuid,
     pub target_kind: ArtworkKind,
@@ -49,7 +52,18 @@ async fn library(connection: &mut sqlx::PgConnection, id: Uuid, kind: &str) -> A
     Ok(())
 }
 
-#[utoipa::path(post, path="/api/v1/libraries/{id}/catalog", operation_id="catalog_import", tag="catalog", params(("id"=Uuid,Path)), request_body=CatalogImportInput, responses((status=200,body=CatalogImportResult),(status="default",body=crate::api::models::Error)), security(("bearer"=[]),("cookie"=[],"csrf"=[])))]
+#[utoipa::path(
+    post,
+    path = "/libraries/{id}/import",
+    operation_id = "import_library_catalog",
+    tag = "libraries",
+    summary = "Import a library catalogue",
+    description = "Imports watch states and favorites from a catalogue file exported from another media server.",
+    params(("id"=Uuid,Path)),
+    request_body=CatalogImportInput,
+    responses((status = 200, description = "OK", body = CatalogImportResult)),
+    extensions(("x-pureportal" = json!({"mcp": "excluded", "area": "server", "reason": "Imports a catalogue file exported from another media server"})))
+)]
 pub async fn import(
     State(state): State<AppState>,
     headers: HeaderMap,

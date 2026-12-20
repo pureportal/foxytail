@@ -45,9 +45,15 @@ async fn set_policy(
     let current = client.get(route).bearer_auth(token).send().await.unwrap();
     assert_eq!(current.status(), 200);
     let current: Value = current.json().await.unwrap();
-    let response = client.put(route).bearer_auth(token)
-        .json(&json!({"revision":current["revision"],"daily_limit":limit,"auto_approve":auto_approve}))
-        .send().await.unwrap();
+    let response = client
+        .put(route)
+        .bearer_auth(token)
+        .json(
+            &json!({"revision":current["revision"],"dailyLimit":limit,"autoApprove":auto_approve}),
+        )
+        .send()
+        .await
+        .unwrap();
     assert_eq!(response.status(), 200);
     response.json().await.unwrap()
 }
@@ -84,16 +90,16 @@ async fn approval_policies_control_new_and_shared_requests_without_bypassing_quo
         let route = format!("{origin}/api/v1/requests");
         let policy_route = format!("{origin}/api/v1/profiles/{}/request-policy",viewer.profile_id);
         let initial: Value = client.get(&policy_route).bearer_auth(&admin_token).send().await.unwrap().json().await.unwrap();
-        assert_eq!(initial["auto_approve"],false);
+        assert_eq!(initial["autoApprove"],false);
         assert_eq!(client.get(&policy_route).bearer_auth(&viewer_token).send().await.unwrap().status(),403);
-        assert_eq!(client.put(&policy_route).bearer_auth(&viewer_token).json(&json!({"revision":1,"daily_limit":null,"auto_approve":true})).send().await.unwrap().status(),403);
-        assert_eq!(client.put(&policy_route).bearer_auth(&admin_token).json(&json!({"revision":1,"daily_limit":null})).send().await.unwrap().status(),422);
+        assert_eq!(client.put(&policy_route).bearer_auth(&viewer_token).json(&json!({"revision":1,"dailyLimit":null,"autoApprove":true})).send().await.unwrap().status(),403);
+        assert_eq!(client.put(&policy_route).bearer_auth(&admin_token).json(&json!({"revision":1,"dailyLimit":null})).send().await.unwrap().status(),422);
         let pending = request(&client,&route,&viewer_token,"Default approval",false).await;
         assert_eq!(pending["status"],"awaiting_approval");
         let (device,_) = auth::new_session(&state,admin.account_id,admin.profile_id,"Viewing only",true).await.unwrap();
         assert_eq!(request(&client,&route,&device,"Viewing device default",false).await["status"],"awaiting_approval");
         let accepted = set_policy(&client,&policy_route,&admin_token,true,Some(2)).await;
-        assert_eq!(accepted["auto_approve"],true);
+        assert_eq!(accepted["autoApprove"],true);
         assert_eq!(request(&client,&route,&viewer_token,"Automatic approval",false).await["status"],"monitoring");
         let shared = request(&client,&route,&other_token,"Shared approval",false).await;
         assert_eq!(shared["status"],"awaiting_approval");
@@ -234,16 +240,19 @@ async fn verify_private_policy(
         .json()
         .await
         .unwrap();
-    assert_eq!(ordinary["auto_approve"], false);
+    assert_eq!(ordinary["autoApprove"], false);
     let visible: Vec<Value> = client
         .get(route)
         .bearer_auth(token)
         .send()
         .await
         .unwrap()
-        .json()
+        .json::<Value>()
         .await
-        .unwrap();
+        .unwrap()["items"]
+        .as_array()
+        .unwrap()
+        .clone();
     assert!(!visible.iter().any(|value| value["id"] == created["id"]));
     let usage: Value = client
         .get(format!("{origin}/api/v1/requests/quota?protected=true"))
@@ -265,7 +274,7 @@ async fn verify_private_policy(
         client
             .put(&private)
             .bearer_auth(token)
-            .json(&json!({"revision":2,"daily_limit":1,"auto_approve":false}))
+            .json(&json!({"revision":2,"dailyLimit":1,"autoApprove":false}))
             .send()
             .await
             .unwrap()

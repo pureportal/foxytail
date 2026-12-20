@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import {
-  artwork_refresh_all,
-  artwork_refresh_status,
-  artwork_refresh_update,
+  refresh_all_artwork,
+  get_artwork_refresh,
+  update_artwork_refresh,
   type Api,
 } from "@foxytail/sdk";
 import { artworkRefreshIntervals, type ArtworkRefreshStatus } from "@foxytail/features";
@@ -20,7 +20,7 @@ export function ArtworkRefreshSettings({
   useEffect(() => {
     let active = true;
     void run(async () => {
-      const loaded = await artwork_refresh_status(api);
+      const loaded = await get_artwork_refresh(api);
       if (active) setStatus(loaded);
     });
     return () => {
@@ -37,7 +37,7 @@ export function ArtworkRefreshSettings({
       }
     });
   if (!status) return null;
-  const known = artworkRefreshIntervals.some(([days]) => days === status.policy.interval_days);
+  const known = artworkRefreshIntervals.some(([days]) => days === status.policy.intervalDays);
   return (
     <section className="settings-section" aria-labelledby="artwork-refresh">
       <h2 id="artwork-refresh">Artwork updates</h2>
@@ -53,20 +53,20 @@ export function ArtworkRefreshSettings({
         <label>
           Update provider artwork
           <select
-            value={status.policy.interval_days}
+            value={status.policy.intervalDays}
             disabled={busy}
             onChange={(event) =>
               work(() =>
-                artwork_refresh_update(api, {
-                  interval_days: Number(event.target.value),
+                update_artwork_refresh(api, {
+                  intervalDays: Number(event.target.value),
                   revision: status.policy.revision,
                 }),
               )
             }
           >
             {!known && (
-              <option value={status.policy.interval_days}>
-                Every {status.policy.interval_days} days
+              <option value={status.policy.intervalDays}>
+                Every {status.policy.intervalDays} days
               </option>
             )}
             {artworkRefreshIntervals.map(([days, label]) => (
@@ -80,7 +80,7 @@ export function ArtworkRefreshSettings({
           type="button"
           className="button-with-icon"
           disabled={busy || status.refreshing === 0}
-          onClick={() => work(() => artwork_refresh_all(api))}
+          onClick={() => work(() => refresh_all_artwork(api))}
         >
           <Icon name="refresh" />
           Update now

@@ -56,16 +56,15 @@ pub enum SubtitleColor {
 }
 
 #[derive(Clone, Copy, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
 pub enum SubtitleFont {
-    #[serde(rename = "sans-serif")]
     SansSerif,
-    #[serde(rename = "serif")]
     Serif,
-    #[serde(rename = "monospace")]
     Monospace,
 }
 
 #[derive(Clone, Serialize, Deserialize, ToSchema)]
+#[schema(rename_all = "camelCase")]
 #[serde(deny_unknown_fields)]
 pub struct PlaybackSettings {
     pub autoplay_next: bool,
@@ -91,16 +90,15 @@ impl PlaybackSettings {
 }
 
 #[derive(Clone, Copy, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
 pub enum OfflineQuality {
-    #[serde(rename = "original")]
     Original,
-    #[serde(rename = "1080p")]
     FullHd,
-    #[serde(rename = "720p")]
     Hd,
 }
 
 #[derive(Clone, Serialize, Deserialize, ToSchema)]
+#[schema(rename_all = "camelCase")]
 #[serde(deny_unknown_fields)]
 pub struct OfflineSettings {
     pub quality: OfflineQuality,
@@ -109,6 +107,7 @@ pub struct OfflineSettings {
 }
 
 #[derive(Clone, Serialize, Deserialize, ToSchema)]
+#[schema(rename_all = "camelCase")]
 #[serde(deny_unknown_fields)]
 pub struct UpdateSettings {
     pub automatic: bool,
@@ -151,6 +150,7 @@ pub enum AmbientArea {
 }
 
 #[derive(Clone, Serialize, Deserialize, ToSchema)]
+#[schema(rename_all = "camelCase")]
 #[serde(deny_unknown_fields)]
 pub struct AmbientSegment {
     pub start: u32,
@@ -188,17 +188,23 @@ impl AmbientSegment {
 }
 
 #[derive(Clone, Serialize, Deserialize, ToSchema)]
+#[schema(rename_all = "camelCase")]
 #[serde(deny_unknown_fields)]
 pub struct AmbientController {
+    #[schema(max_length = 255)]
     pub id: String,
+    #[schema(max_length = 255)]
     pub name: String,
+    #[schema(max_length = 255)]
     pub host: String,
     pub led_count: u32,
     pub rgbw: bool,
+    #[schema(max_items = 256)]
     pub segments: Vec<AmbientSegment>,
 }
 
 #[derive(Clone, Serialize, Deserialize, ToSchema)]
+#[schema(rename_all = "camelCase")]
 #[serde(deny_unknown_fields)]
 pub struct AmbientSettings {
     pub enabled: bool,
@@ -206,6 +212,7 @@ pub struct AmbientSettings {
     pub brightness: u32,
     pub smoothing_ms: u32,
     pub black_bars: bool,
+    #[schema(max_items = 64)]
     pub controllers: Vec<AmbientController>,
 }
 
@@ -235,6 +242,7 @@ impl AmbientSettings {
 }
 
 #[derive(Clone, Default, Serialize, Deserialize, ToSchema)]
+#[schema(rename_all = "camelCase")]
 #[serde(deny_unknown_fields)]
 pub struct DeviceSettingsSections {
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -309,6 +317,7 @@ impl DeviceSettingsSections {
 }
 
 #[derive(Serialize, Deserialize, ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct DeviceSettings {
     pub platform: DevicePlatform,
     pub revision: i64,
@@ -317,6 +326,7 @@ pub struct DeviceSettings {
 }
 
 #[derive(Deserialize, ToSchema)]
+#[schema(rename_all = "camelCase")]
 #[serde(deny_unknown_fields)]
 pub struct DeviceSettingsReport {
     pub platform: DevicePlatform,
@@ -329,7 +339,7 @@ mod tests {
     use serde_json::json;
 
     fn playback(buffer_behind: u32, style: &str) -> serde_json::Value {
-        json!({"autoplay_next":true,"skip_intros":false,"max_quality":0,"subtitle_size":100,"subtitle_position":"bottom","subtitle_style":style,"subtitle_color":"white","subtitle_font":"sans-serif","buffer_ahead":30,"buffer_behind":buffer_behind})
+        json!({"autoplay_next":true,"skip_intros":false,"max_quality":0,"subtitle_size":100,"subtitle_position":"bottom","subtitle_style":style,"subtitle_color":"white","subtitle_font":"sans_serif","buffer_ahead":30,"buffer_behind":buffer_behind})
     }
 
     fn sections(value: serde_json::Value) -> DeviceSettingsSections {

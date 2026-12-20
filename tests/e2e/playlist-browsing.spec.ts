@@ -15,7 +15,7 @@ async function signIn(page: Page) {
   await enterCredentials(page);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
-  return (await (await page.request.get("/api/v1/auth/me")).json()) as Identity;
+  return (await (await page.request.get("/api/v1/me")).json()) as Identity;
 }
 
 async function withPlaylists(identity: Identity, count: number, work: () => Promise<void>) {
@@ -33,12 +33,12 @@ async function withPlaylists(identity: Identity, count: number, work: () => Prom
   try {
     const rows = await db.query<{ id: string }>(
       `INSERT INTO "${schema}".playlists(id,profile_id,name) SELECT gen_random_uuid(),$1,'Browse '||lpad(n::text,4,'0') FROM generate_series(0,$2::integer-1) n RETURNING id`,
-      [identity.profile_id, count],
+      [identity.profileId, count],
     );
     ids = rows.rows.map((row) => row.id);
     const literal = await db.query<{ id: string }>(
       `INSERT INTO "${schema}".playlists(id,profile_id,name) VALUES(gen_random_uuid(),$1,$2) RETURNING id`,
-      [identity.profile_id, "Literal %_\\ α"],
+      [identity.profileId, "Literal %_\\ α"],
     );
     ids.push(literal.rows[0].id);
     await work();
@@ -101,7 +101,7 @@ test("playlist browsing bounds options, preserves selection and searches literal
     await form.getByLabel("Playlist name", { exact: true }).fill("Created outside the filter");
     const saved = page.waitForResponse(
       (response) =>
-        new URL(response.url()).pathname === "/api/v1/music/playlists" &&
+        new URL(response.url()).pathname === "/api/v1/playlists" &&
         response.request().method() === "POST",
     );
     await form.getByRole("button", { name: "Create playlist", exact: true }).click();
@@ -110,13 +110,13 @@ test("playlist browsing bounds options, preserves selection and searches literal
       panel.getByRole("heading", { name: "Created outside the filter", exact: true }),
     ).toBeVisible();
     try {
-      expect(
-        (await (await page.request.get(`/api/v1/music/playlists/${createdId}`)).json()).kind,
-      ).toBe("manual");
+      expect((await (await page.request.get(`/api/v1/playlists/${createdId}`)).json()).kind).toBe(
+        "manual",
+      );
     } finally {
       expect(
         (
-          await page.request.delete(`/api/v1/music/playlists/${createdId}?revision=1`, {
+          await page.request.delete(`/api/v1/playlists/${createdId}?revision=1`, {
             headers: { "X-CSRF-Token": identity.csrf },
           })
         ).status(),
@@ -146,7 +146,7 @@ test("a delayed playlist page cannot restore names after an account switch", asy
     const pending = new Promise<void>((resolve) => {
       received = resolve;
     });
-    await page.route("**/api/v1/music/playlists?**", async (route) => {
+    await page.route("**/api/v1/playlists?**", async (route) => {
       if (!new URL(route.request().url()).searchParams.has("cursor")) return route.continue();
       const response = await route.fetch();
       expect(response.status()).toBe(200);
@@ -160,9 +160,9 @@ test("a delayed playlist page cannot restore names after an account switch", asy
       await panel.getByRole("button", { name: "Next playlists", exact: true }).click();
       await pending;
       await switchAccount(page, child);
-      expect(
-        ((await (await page.request.get("/api/v1/auth/me")).json()) as Identity).account_id,
-      ).toBe(child.id);
+      expect(((await (await page.request.get("/api/v1/me")).json()) as Identity).accountId).toBe(
+        child.id,
+      );
     } finally {
       release();
       await page.unrouteAll({ behavior: "wait" });

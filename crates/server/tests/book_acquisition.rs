@@ -173,12 +173,12 @@ async fn book_requests_search_books_reject_audiobooks_and_import_every_format() 
                 .json(&body)
                 .send()
         };
-        assert_eq!(call(Method::POST, "/integrations".into(), json!({"kind":"newznab","name":"Books indexer","base_url":format!("{boundary_origin}/indexer"),"secret":"test-indexer-key"})).await.unwrap().status(), 200);
+        assert_eq!(call(Method::POST, "/integrations".into(), json!({"kind":"newznab","name":"Books indexer","baseUrl":format!("{boundary_origin}/indexer"),"secret":"test-indexer-key"})).await.unwrap().status(), 200);
         let incoming = directory.path().join("incoming");
         let root = directory.path().join("books");
         tokio::fs::create_dir_all(&incoming).await.unwrap();
         tokio::fs::create_dir_all(&root).await.unwrap();
-        let created: Value = call(Method::POST, "/integrations".into(), json!({"kind":"sabnzbd","name":"Books downloader","base_url":format!("{boundary_origin}/downloader"),"secret":"test-downloader-key","options":{"download_path":{"remote_root":"/downloads","local_root":incoming}}})).await.unwrap().json().await.unwrap();
+        let created: Value = call(Method::POST, "/integrations".into(), json!({"kind":"sabnzbd","name":"Books downloader","baseUrl":format!("{boundary_origin}/downloader"),"secret":"test-downloader-key","options":{"download_path":{"remote_root":"/downloads","local_root":incoming}}})).await.unwrap().json().await.unwrap();
         let downloader = created["id"].as_str().unwrap().to_owned();
         let library: Value = call(Method::POST, "/libraries".into(), json!({"name":"Books","roots":[{"folder":root}]})).await.unwrap().json().await.unwrap();
         let root = root.join("Books").join("Books");
@@ -187,7 +187,7 @@ async fn book_requests_search_books_reject_audiobooks_and_import_every_format() 
         let source = json!({"provider":"openlibrary","reference":{"entity":"work","id":"OL893415W","locale":"en"},"fields":{"title":"Dune","author":"Frank Herbert","authors":["Frank Herbert"],"year":1965},"external_ids":{"openlibrary:work":{"entity":"work","id":"OL893415W"}},"fetched_at":chrono::Utc::now(),"attribution":"Open Library"});
         sqlx::query("INSERT INTO requests(id,profile_id,kind,title,provider,external_id,status,source_metadata) VALUES($1,$2,'book','Dune','openlibrary','OL893415W','monitoring',$3)").bind(request).bind(profile).bind(source).execute(&state.db).await.unwrap();
         sqlx::query("INSERT INTO request_interests(request_id,profile_id) VALUES($1,$2)").bind(request).bind(profile).execute(&state.db).await.unwrap();
-        let monitor = call(Method::PUT, format!("/requests/{request}/search-monitor"), json!({"generation":null,"enabled":true,"interval_seconds":300,"automatic":{"downloader_id":downloader,"category":"books"}})).await.unwrap();
+        let monitor = call(Method::PUT, format!("/requests/{request}/search-monitor"), json!({"generation":null,"enabled":true,"intervalSeconds":300,"automatic":{"downloader_id":downloader,"category":"books"}})).await.unwrap();
         assert_eq!(monitor.status(), 200, "{}", monitor.text().await.unwrap());
         run_kind(&state, "release_search").await;
         let search = boundary.searches.lock().unwrap()[0].clone();
@@ -200,7 +200,7 @@ async fn book_requests_search_books_reject_audiobooks_and_import_every_format() 
         assert!(assessment("Frank Herbert - Dune (Unabridged) MP3")["reasons"].as_array().unwrap().contains(&json!("audiobook_release")));
         let chosen = assessment("Frank.Herbert-Dune.1965.RETAIL.EPUB-GROUP");
         assert_eq!(chosen["eligible"], true);
-        assert_eq!(chosen["review_required"], false);
+        assert_eq!(chosen["reviewRequired"], false);
         assert!(chosen["score"].as_i64().unwrap() > assessment("Brian Herbert - Dune House Atreides EPUB")["score"].as_i64().unwrap());
         run_kind(&state, "automatic_acquire").await;
         run_kind(&state, "download_submit").await;
@@ -293,12 +293,12 @@ async fn book_requests_keep_searching_until_every_requested_language_is_imported
                 .json(&body)
                 .send()
         };
-        assert_eq!(call(Method::POST, "/integrations".into(), json!({"kind":"newznab","name":"Books indexer","base_url":format!("{boundary_origin}/indexer"),"secret":"test-indexer-key"})).await.unwrap().status(), 200);
+        assert_eq!(call(Method::POST, "/integrations".into(), json!({"kind":"newznab","name":"Books indexer","baseUrl":format!("{boundary_origin}/indexer"),"secret":"test-indexer-key"})).await.unwrap().status(), 200);
         let incoming = directory.path().join("incoming");
         let root = directory.path().join("books");
         tokio::fs::create_dir_all(&incoming).await.unwrap();
         tokio::fs::create_dir_all(&root).await.unwrap();
-        let created: Value = call(Method::POST, "/integrations".into(), json!({"kind":"sabnzbd","name":"Books downloader","base_url":format!("{boundary_origin}/downloader"),"secret":"test-downloader-key","options":{"download_path":{"remote_root":"/downloads","local_root":incoming}}})).await.unwrap().json().await.unwrap();
+        let created: Value = call(Method::POST, "/integrations".into(), json!({"kind":"sabnzbd","name":"Books downloader","baseUrl":format!("{boundary_origin}/downloader"),"secret":"test-downloader-key","options":{"download_path":{"remote_root":"/downloads","local_root":incoming}}})).await.unwrap().json().await.unwrap();
         let downloader = created["id"].as_str().unwrap().to_owned();
         let library: Value = call(Method::POST, "/libraries".into(), json!({"name":"Books","roots":[{"folder":root}]})).await.unwrap().json().await.unwrap();
         let root = root.join("Books").join("Books");
@@ -308,7 +308,7 @@ async fn book_requests_keep_searching_until_every_requested_language_is_imported
         let source = json!({"provider":"openlibrary","reference":{"entity":"work","id":"OL893415W","locale":"en"},"fields":{"title":"Dune","author":"Frank Herbert","authors":["Frank Herbert"],"year":1965,"edition_titles":{"de":"Der Wüstenplanet","en":"Dune"}},"external_ids":{"openlibrary:work":{"entity":"work","id":"OL893415W"}},"fetched_at":chrono::Utc::now(),"attribution":"Open Library"});
         sqlx::query("INSERT INTO requests(id,profile_id,kind,title,provider,external_id,status,source_metadata,languages) VALUES($1,$2,'book','Dune','openlibrary','OL893415W','monitoring',$3,ARRAY['de','en'])").bind(request).bind(profile).bind(source).execute(&state.db).await.unwrap();
         sqlx::query("INSERT INTO request_interests(request_id,profile_id) VALUES($1,$2)").bind(request).bind(profile).execute(&state.db).await.unwrap();
-        let monitor = call(Method::PUT, format!("/requests/{request}/search-monitor"), json!({"generation":null,"enabled":true,"interval_seconds":300,"automatic":{"downloader_id":downloader,"category":"books"}})).await.unwrap();
+        let monitor = call(Method::PUT, format!("/requests/{request}/search-monitor"), json!({"generation":null,"enabled":true,"intervalSeconds":300,"automatic":{"downloader_id":downloader,"category":"books"}})).await.unwrap();
         assert_eq!(monitor.status(), 200, "{}", monitor.text().await.unwrap());
         let mut imported = Vec::new();
         for round in 0..2 {
@@ -318,7 +318,7 @@ async fn book_requests_keep_searching_until_every_requested_language_is_imported
                 judged
                     .iter()
                     .filter(|(_, eligible, assessment)| *eligible
-                        && assessment["review_required"] == false)
+                        && assessment["reviewRequired"] == false)
                     .count(),
                 2 - round,
                 "{judged:?}"
@@ -354,7 +354,7 @@ async fn book_requests_keep_searching_until_every_requested_language_is_imported
         assert_eq!(books["items"][0]["languages"], json!(["de", "en"]));
         let detail: Value = call(Method::GET, format!("/requests/{request}"), Value::Null).await.unwrap().json().await.unwrap();
         assert_eq!(detail["request"]["languages"], json!(["de", "en"]));
-        assert_eq!(detail["request"]["library_languages"], json!(["de", "en"]));
+        assert_eq!(detail["request"]["libraryLanguages"], json!(["de", "en"]));
     })
     .catch_unwind()
     .await;

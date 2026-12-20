@@ -15,6 +15,7 @@ use sqlx::{Postgres, Transaction};
 use uuid::Uuid;
 
 #[derive(Serialize, Deserialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct Invitation {
     pub id: Uuid,
     pub invitation_uri: String,
@@ -34,6 +35,7 @@ pub enum InvitationStatus {
 }
 
 #[derive(Serialize, Deserialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct InvitationReview {
     pub id: Uuid,
     pub status: InvitationStatus,
@@ -43,11 +45,15 @@ pub struct InvitationReview {
 }
 
 #[derive(Deserialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 #[serde(deny_unknown_fields)]
 pub struct Claim {
+    #[schema(max_length = 128)]
     pub client_id: String,
+    #[schema(max_length = 128)]
     pub invitation_code: String,
     pub server_id: Uuid,
+    #[schema(max_length = 80)]
     pub device_name: String,
 }
 
@@ -126,11 +132,20 @@ pub(super) async fn require_scope(
     Ok(())
 }
 
-#[utoipa::path(post, path = "/api/v1/auth/device/invitations", operation_id = "pairing_invitation_create", tag = "pairing", responses((status = 200, body = Invitation), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [], "csrf" = [])))]
+#[utoipa::path(
+    post,
+    path = "/device-invitations",
+    operation_id = "create_device_invitation",
+    tag = "pairing",
+    summary = "Invite a device",
+    description = "Creates a code another device can use to sign in with the caller's profile.",
+    responses((status = 201, description = "Created", body = Invitation)),
+    extensions(("x-pureportal" = json!({"mcp": "excluded", "area": "household", "reason": "Pairing needs the person at the device"})))
+)]
 pub async fn create(
     State(state): State<AppState>,
     headers: HeaderMap,
-) -> ApiResult<Json<Invitation>> {
+) -> ApiResult<axum::response::Response> {
     let identity = auth::authenticate(&state, &headers).await?;
     auth::throttle(
         &state,
@@ -170,14 +185,27 @@ pub async fn create(
         state.server_id
     )));
     tx.commit().await?;
-    Ok(Json(Invitation {
-        id,
-        invitation_uri: uri.to_string(),
-        expires_at,
-    }))
+    Ok(crate::api::created(
+        format!("/api/v1/device-invitations/{id}"),
+        Invitation {
+            id,
+            invitation_uri: uri.to_string(),
+            expires_at,
+        },
+    ))
 }
 
-#[utoipa::path(post, path = "/api/v1/auth/device/invitations/claim", operation_id = "pairing_invitation_claim", tag = "pairing", request_body = Claim, responses((status = 200, body = super::DeviceAuthorization), (status = "default", body = crate::api::models::Error)), security(()))]
+#[utoipa::path(
+    post,
+    path = "/device-invitations/claim",
+    operation_id = "claim_device_invitation",
+    tag = "pairing",
+    summary = "Use a device invitation",
+    description = "Starts signing in a device with an invitation code.",
+    request_body = Claim,
+    responses((status = 200, description = "OK", body = super::DeviceAuthorization)),
+    extensions(("x-pureportal" = json!({"mcp": "excluded", "area": "household", "reason": "Pairing needs the person at the device", "public": true})))
+)]
 pub async fn claim(
     State(state): State<AppState>,
     Json(input): Json<Claim>,
@@ -241,7 +269,17 @@ struct Review {
     user_code: Option<String>,
 }
 
-#[utoipa::path(get, path = "/api/v1/auth/device/invitations/{id}", operation_id = "pairing_invitation_review", tag = "pairing", params(("id" = Uuid, Path)), responses((status = 200, body = InvitationReview), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [])))]
+#[utoipa::path(
+    get,
+    path = "/device-invitations/{id}",
+    operation_id = "get_device_invitation",
+    tag = "pairing",
+    summary = "Get a device invitation",
+    description = "Shows whether a device used an invitation.",
+    params(("id" = Uuid, Path)),
+    responses((status = 200, description = "OK", body = InvitationReview)),
+    extensions(("x-pureportal" = json!({"mcp": "excluded", "area": "household", "reason": "Pairing needs the person at the device"})))
+)]
 pub async fn inspect(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -296,7 +334,17 @@ pub async fn inspect(
     }))
 }
 
-#[utoipa::path(delete, path = "/api/v1/auth/device/invitations/{id}", operation_id = "pairing_invitation_cancel", tag = "pairing", params(("id" = Uuid, Path)), responses((status = 204), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [], "csrf" = [])))]
+#[utoipa::path(
+    delete,
+    path = "/device-invitations/{id}",
+    operation_id = "cancel_device_invitation",
+    tag = "pairing",
+    summary = "Cancel a device invitation",
+    description = "Withdraws an unused device invitation.",
+    params(("id" = Uuid, Path)),
+    responses((status = 204, description = "No Content")),
+    extensions(("x-pureportal" = json!({"mcp": "excluded", "area": "household", "reason": "Pairing needs the person at the device"})))
+)]
 pub async fn cancel(
     State(state): State<AppState>,
     headers: HeaderMap,

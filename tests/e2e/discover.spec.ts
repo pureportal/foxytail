@@ -5,9 +5,9 @@ const movie = (id: number, title: string, extra: Record<string, unknown> = {}) =
   entity: "movie",
   kind: "movie",
   title,
-  original_title: null,
+  originalTitle: null,
   year: 2026,
-  release_date: "2026-05-01",
+  releaseDate: "2026-05-01",
   overview: `${title} overview`,
   rating: 7.4,
   votes: 120,
@@ -16,8 +16,8 @@ const movie = (id: number, title: string, extra: Record<string, unknown> = {}) =
   creators: [],
   format: null,
   genres: [27],
-  original_language: "en",
-  in_library: false,
+  originalLanguage: "en",
+  inLibrary: false,
   request: null,
   ...extra,
 });
@@ -36,7 +36,7 @@ async function mockAcquisitionIntegrations(page: Page) {
           id: integrationId,
           kind: "tmdb",
           name: "TMDB",
-          base_url: "https://tmdb",
+          baseUrl: "https://tmdb",
           enabled: true,
           can_import: false,
         },
@@ -44,7 +44,7 @@ async function mockAcquisitionIntegrations(page: Page) {
           id: indexerId,
           kind: "newznab",
           name: "Indexer",
-          base_url: "https://index",
+          baseUrl: "https://index",
           enabled: true,
           can_import: false,
         },
@@ -52,7 +52,7 @@ async function mockAcquisitionIntegrations(page: Page) {
           id: downloaderId,
           kind: "sabnzbd",
           name: "SABnzbd",
-          base_url: "http://sab",
+          baseUrl: "http://sab",
           enabled: true,
           can_import: true,
         },
@@ -70,7 +70,7 @@ async function signIn(page: Page) {
 
 async function mockDiscover(page: Page) {
   const calls: string[] = [];
-  await page.route("**/api/v1/discover?**", async (route) => {
+  await page.route("**/api/v1/featured-titles?**", async (route) => {
     const url = new URL(route.request().url());
     calls.push(url.search);
     const list = url.searchParams.get("list");
@@ -78,18 +78,18 @@ async function mockDiscover(page: Page) {
     const items = query
       ? [movie(11, "Searched Title")]
       : list === "trending"
-        ? [movie(1, "Owned Title", { in_library: true }), movie(2, "Fresh Title")]
+        ? [movie(1, "Owned Title", { inLibrary: true }), movie(2, "Fresh Title")]
         : list === "new"
           ? [movie(3, "Released Title")]
           : [movie(4, `${list} Title`)];
     await route.fulfill({
-      json: { integration_id: integrationId, items, page: 1, total_pages: 1 },
+      json: { integrationId: integrationId, items, page: 1, total_pages: 1 },
     });
   });
-  await page.route("**/api/v1/discover/genres?**", (route) =>
+  await page.route("**/api/v1/genres?**", (route) =>
     route.fulfill({ json: [{ id: "27", name: "Horror" }] }),
   );
-  await page.route("**/api/v1/discover/details?**", (route) =>
+  await page.route("**/api/v1/title-details?**", (route) =>
     route.fulfill({
       json: { tagline: null, runtime: 98, status: "Released", genres: ["Horror"], seasons: [] },
     }),
@@ -115,15 +115,15 @@ test("discovers titles and requests one into the chosen library", async ({ page 
               root: "/media/movies-4k",
               path: "/media/movies-4k/Movies/TV",
               available: true,
-              free_bytes: 500_000_000_000,
-              total_bytes: 1_000_000_000_000,
+              freeBytes: 500_000_000_000,
+              totalBytes: 1_000_000_000_000,
             },
           ],
           protected: false,
           balanced: false,
           available: true,
           count: 0,
-          scanned_at: null,
+          scannedAt: null,
         },
       ],
     });
@@ -136,15 +136,15 @@ test("discovers titles and requests one into the chosen library", async ({ page 
     requested = route.request().postDataJSON();
     await route.fulfill({ status: 202, json: { id: "op" } });
   });
-  await page.route("**/api/v1/provider-operations/op", (route) =>
+  await page.route("**/api/v1/jobs/op", (route) =>
     route.fulfill({
       json: {
         id: "op",
         operation: "request",
         state: "ready",
         result: { type: "request", request: { id: requestId, status: "monitoring" } },
-        error_code: null,
-        expires_at: new Date(Date.now() + 60000).toISOString(),
+        errorCode: null,
+        expiresAt: new Date(Date.now() + 60000).toISOString(),
       },
     }),
   );
@@ -170,7 +170,7 @@ test("discovers titles and requests one into the chosen library", async ({ page 
   await dialog.getByRole("button", { name: "Request and download", exact: true }).click();
   await expect(dialog.getByText("Requested.")).toBeVisible();
   expect(requested).toMatchObject({
-    integration_id: integrationId,
+    integrationId: integrationId,
     kind: "movie",
     reference: { entity: "movie", id: "2", locale: "en-US" },
     scope: { type: "title" },
@@ -216,13 +216,13 @@ test("keeps the poster grid usable on a phone", async ({ page }) => {
 const spotlightTitles = ["First Spotlight", "Second Spotlight", "Third Spotlight"];
 
 async function mockSpotlight(page: Page) {
-  await page.route("**/api/v1/discover?**", async (route) => {
+  await page.route("**/api/v1/featured-titles?**", async (route) => {
     const url = new URL(route.request().url());
     if (url.searchParams.get("list") !== "trending" || url.searchParams.get("query"))
       return route.fallback();
     await route.fulfill({
       json: {
-        integration_id: integrationId,
+        integrationId: integrationId,
         items: spotlightTitles.map((title, index) =>
           movie(index + 21, title, { backdrop: `/backdrop-${index}.jpg` }),
         ),
@@ -333,14 +333,14 @@ test.describe("spotlight on a touch phone", () => {
 test("unlocked Discover offers adult and hentai titles as protected requests", async ({ page }) => {
   await mockDiscover(page);
   const calls: string[] = [];
-  await page.route("**/api/v1/discover?**", async (route) => {
+  await page.route("**/api/v1/featured-titles?**", async (route) => {
     const url = new URL(route.request().url());
     const kind = url.searchParams.get("kind");
     if (kind !== "adult" && kind !== "hentai") return route.fallback();
     calls.push(url.search);
     await route.fulfill({
       json: {
-        integration_id: integrationId,
+        integrationId: integrationId,
         items: [
           movie(kind === "adult" ? 61 : 62, kind === "adult" ? "Adult Title" : "Hentai Title"),
         ],
@@ -361,15 +361,15 @@ test("unlocked Discover offers adult and hentai titles as protected requests", a
         root: "/media/private",
         path: "/media/private/Movies/Adult",
         available: true,
-        free_bytes: 500_000_000_000,
-        total_bytes: 1_000_000_000_000,
+        freeBytes: 500_000_000_000,
+        totalBytes: 1_000_000_000_000,
       },
     ],
     protected: true,
     balanced: false,
     available: true,
     count: 0,
-    scanned_at: null,
+    scannedAt: null,
   };
   await page.route("**/api/v1/libraries", (route) =>
     route.request().method() === "GET"
@@ -401,7 +401,7 @@ test("unlocked Discover offers adult and hentai titles as protected requests", a
       return route.fulfill({ json: {} });
     },
   );
-  await page.route("**/api/v1/provider-operations/op", (route) =>
+  await page.route("**/api/v1/jobs/op", (route) =>
     route.fulfill({
       json: {
         id: "op",
@@ -411,22 +411,24 @@ test("unlocked Discover offers adult and hentai titles as protected requests", a
           type: "request",
           request: { id: "2a3b4c5d-6e7f-4809-9a1b-2c3d4e5f6a7b", status: "monitoring" },
         },
-        error_code: null,
-        expires_at: new Date(Date.now() + 60000).toISOString(),
+        errorCode: null,
+        expiresAt: new Date(Date.now() + 60000).toISOString(),
       },
     }),
   );
   await signIn(page);
-  const identity = await (await page.request.get("/api/v1/auth/me")).json();
+  const identity = await (await page.request.get("/api/v1/me")).json();
   await openScreen(page, "Discover");
   const kinds = page.getByRole("navigation", { name: "Media type", exact: true });
   await expect(kinds.getByRole("button", { name: "Movies", exact: true })).toBeVisible();
   await expect(kinds.getByRole("button", { name: "Adult", exact: true })).toHaveCount(0);
-  expect((await page.request.get("/api/v1/discover?kind=adult&list=new")).status()).toBe(404);
+  expect((await page.request.get("/api/v1/featured-titles?kind=adult&list=new")).status()).toBe(
+    404,
+  );
   const headers = { "X-CSRF-Token": identity.csrf };
   expect(
     (
-      await page.request.put("/api/v1/protected/pin", {
+      await page.request.put("/api/v1/settings/protected-pin", {
         headers,
         data: { pin: "3579" },
       })
@@ -434,7 +436,10 @@ test("unlocked Discover offers adult and hentai titles as protected requests", a
   ).toBe(204);
   expect(
     (
-      await page.request.post("/api/v1/protected/unlock", { headers, data: { pin: "3579" } })
+      await page.request.post("/api/v1/protected-libraries/unlock", {
+        headers,
+        data: { pin: "3579" },
+      })
     ).status(),
   ).toBe(200);
   await page.setViewportSize({ width: 390, height: 844 });
@@ -468,23 +473,25 @@ test("unlocked Discover offers adult and hentai titles as protected requests", a
   await dialog.getByRole("button", { name: "Request and download", exact: true }).click();
   await expect(dialog.getByText("Requested.")).toBeVisible();
   expect(requested).toMatchObject({
-    integration_id: integrationId,
+    integrationId: integrationId,
     kind: "movie",
     protected: true,
     reference: { entity: "movie", id: "61" },
   });
   expect(monitor).toMatchObject({ enabled: true, automatic: true });
-  expect((await page.request.post("/api/v1/protected/lock", { headers })).status()).toBe(204);
+  expect((await page.request.post("/api/v1/protected-libraries/lock", { headers })).status()).toBe(
+    204,
+  );
 });
 
 test("owned movies offer the missing resolutions as extra versions", async ({ page }) => {
-  await page.route("**/api/v1/discover?**", (route) =>
+  await page.route("**/api/v1/featured-titles?**", (route) =>
     route.fulfill({
       json: {
-        integration_id: integrationId,
+        integrationId: integrationId,
         items: [
           movie(21, "Owned Classic", {
-            in_library: true,
+            inLibrary: true,
             versions: [{ resolution: 1080, held: true, request: null }],
           }),
         ],
@@ -493,8 +500,8 @@ test("owned movies offer the missing resolutions as extra versions", async ({ pa
       },
     }),
   );
-  await page.route("**/api/v1/discover/genres?**", (route) => route.fulfill({ json: [] }));
-  await page.route("**/api/v1/discover/details?**", (route) =>
+  await page.route("**/api/v1/genres?**", (route) => route.fulfill({ json: [] }));
+  await page.route("**/api/v1/title-details?**", (route) =>
     route.fulfill({
       json: { tagline: null, runtime: 98, status: "Released", genres: [], seasons: [] },
     }),
@@ -515,15 +522,15 @@ test("owned movies offer the missing resolutions as extra versions", async ({ pa
               root: "/media/movies",
               path: "/media/movies/Movies/TV",
               available: true,
-              free_bytes: 500_000_000_000,
-              total_bytes: 1_000_000_000_000,
+              freeBytes: 500_000_000_000,
+              totalBytes: 1_000_000_000_000,
             },
           ],
           protected: false,
           balanced: false,
           available: true,
           count: 1,
-          scanned_at: null,
+          scannedAt: null,
         },
       ],
     });
@@ -536,15 +543,15 @@ test("owned movies offer the missing resolutions as extra versions", async ({ pa
     requested.push(route.request().postDataJSON());
     await route.fulfill({ status: 202, json: { id: "version-op" } });
   });
-  await page.route("**/api/v1/provider-operations/version-op", (route) =>
+  await page.route("**/api/v1/jobs/version-op", (route) =>
     route.fulfill({
       json: {
         id: "version-op",
         operation: "request",
         state: "ready",
         result: { type: "request", request: { id: requestId, status: "monitoring" } },
-        error_code: null,
-        expires_at: new Date(Date.now() + 60000).toISOString(),
+        errorCode: null,
+        expiresAt: new Date(Date.now() + 60000).toISOString(),
       },
     }),
   );

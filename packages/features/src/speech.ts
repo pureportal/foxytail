@@ -1,10 +1,9 @@
-import { speech_warmup, type Api } from "@foxytail/sdk";
-import type { components } from "@foxytail/contracts";
+import { warm_up_speech, type Api } from "@foxytail/sdk";
+import type { SpeechStatus, Transcription } from "@foxytail/contracts";
 import { message } from "./api-errors.ts";
 import { formatBytes } from "./request-progress.ts";
 
-export type SpeechStatus = components["schemas"]["SpeechStatus"];
-type Transcription = components["schemas"]["Transcription"];
+export type { SpeechStatus };
 
 export const speechSampleRate = 16_000;
 export const speechMaxSeconds = 30;
@@ -85,7 +84,7 @@ export class Dictation {
   private async start() {
     const generation = ++this.generation;
     this.publish({ phase: "listening" });
-    void speech_warmup(this.api).catch(() => undefined);
+    void warm_up_speech(this.api).catch(() => undefined);
     try {
       const recording = await this.record(() => void this.finish());
       if (generation !== this.generation) return recording.cancel();

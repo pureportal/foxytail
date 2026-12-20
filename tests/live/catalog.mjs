@@ -10,7 +10,7 @@ await withLiveSession(async ({ api, token }) => {
   const entries = [];
   do {
     const result = await api(
-      `/api/v1/items?group_titles=true&limit=2${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`,
+      `/api/v1/items?groupTitles=true&limit=2${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`,
     );
     entries.push(...result.items);
     cursor = result.next_cursor;
@@ -20,13 +20,13 @@ await withLiveSession(async ({ api, token }) => {
   assert(series.some((item) => item.metadata.series_title === "Arcane"));
   for (const item of series) {
     const query = encodeURIComponent(item.metadata.series_title);
-    const result = await api(`/api/v1/items?group_titles=true&query=${query}`);
+    const result = await api(`/api/v1/items?groupTitles=true&query=${query}`);
     assert.equal(
       result.items.filter((match) => match.series_id === item.series_id).length,
       1,
       `Searching for the displayed title must find ${item.metadata.series_title}`,
     );
-    const route = `/api/v1/television/series/${item.series_id}`;
+    const route = `/api/v1/series/${item.series_id}`;
     const detail = await api(route);
     if (detail.series.episode_count > 0) {
       const episodes = await api(`${route}/episodes`);

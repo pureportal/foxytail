@@ -36,7 +36,7 @@ for (const unconfirmed of [false, true])
         await enterCredentials(page);
         await page.getByRole("button", { name: "Sign in", exact: true }).click();
         await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
-        const identity = await (await page.request.get("/api/v1/auth/me")).json();
+        const identity = await (await page.request.get("/api/v1/me")).json();
         const headers = { "X-CSRF-Token": identity.csrf };
         const create = async (route: string, body: unknown) => {
           const response = await page.request.post(`/api/v1/${route}`, { headers, data: body });
@@ -47,7 +47,7 @@ for (const unconfirmed of [false, true])
           await create("integrations", {
             kind: "newznab",
             name: title,
-            base_url: fixture.indexer,
+            baseUrl: fixture.indexer,
             secret: fixture.secret,
           })
         ).id;
@@ -55,7 +55,7 @@ for (const unconfirmed of [false, true])
           await create("integrations", {
             kind: "sabnzbd",
             name: title,
-            base_url: fixture.downloader,
+            baseUrl: fixture.downloader,
             secret: fixture.secret,
             options: { download_path: { remote_root: "/downloads", local_root: incoming } },
           })
@@ -71,11 +71,11 @@ for (const unconfirmed of [false, true])
           provider: "tmdb",
           reference: { entity: "movie", id: fixture.identity.tmdb, locale: "en-US" },
           fields: { title },
-          external_ids: {
+          externalIds: {
             "imdb:movie": { entity: "movie", id: fixture.identity.imdb },
             "tmdb:movie": { entity: "movie", id: fixture.identity.tmdb },
           },
-          fetched_at: new Date().toISOString(),
+          fetchedAt: new Date().toISOString(),
           attribution: "TMDB fixture",
         };
         await db.query("UPDATE requests SET source_metadata=$2 WHERE id=$1", [request, metadata]);
@@ -116,7 +116,7 @@ for (const unconfirmed of [false, true])
                   await (
                     await page.request.get(`/api/v1/requests/${request}/search-monitor`)
                   ).json()
-                ).last_error,
+                ).lastError,
               { timeout: 20000 },
             )
             .toBe("automatic_identity_review");
@@ -142,7 +142,7 @@ for (const unconfirmed of [false, true])
                   await (
                     await page.request.get(`/api/v1/requests/${request}/search-monitor`)
                   ).json()
-                ).interval_seconds,
+                ).intervalSeconds,
             )
             .toBe(900);
           await page.setViewportSize({ width: 390, height: 844 });

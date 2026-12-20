@@ -18,7 +18,7 @@ use uuid::Uuid;
 
 #[derive(Deserialize, utoipa::IntoParams)]
 #[serde(deny_unknown_fields)]
-#[into_params(parameter_in = Query)]
+#[into_params(rename_all = "camelCase", parameter_in = Query)]
 pub struct FileQuery {
     #[serde(default)]
     pub download: bool,
@@ -114,7 +114,6 @@ fn attachment(title: &str, format: &str) -> HeaderValue {
     .unwrap_or_else(|_| HeaderValue::from_static("attachment"))
 }
 
-#[utoipa::path(method(get, head), path = "/api/v1/books/{id}/files/{file}", operation_id = "books_file", tag = "books", params(("id" = Uuid, Path), ("file" = Uuid, Path), FileQuery, ("Range" = Option<String>, Header), ("If-Range" = Option<String>, Header), ("If-None-Match" = Option<String>, Header)), responses((status = 200, body = String, content_type = "application/octet-stream"), (status = 206, body = String, content_type = "application/octet-stream"), (status = 304), (status = 416), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [])))]
 pub async fn file(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -149,7 +148,6 @@ pub async fn file(
     Ok(response)
 }
 
-#[utoipa::path(get, path = "/api/v1/books/{id}/files/{file}/pages/{page}", operation_id = "books_page", tag = "books", params(("id" = Uuid, Path), ("file" = Uuid, Path), ("page" = u32, Path), ("If-None-Match" = Option<String>, Header)), responses((status = 200, body = String, content_type = "image/jpeg"), (status = 304), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [])))]
 pub async fn page(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -207,7 +205,18 @@ pub async fn page(
     Ok(response)
 }
 
-#[utoipa::path(put, path = "/api/v1/books/{id}/progress", operation_id = "books_save_progress", tag = "books", params(("id" = Uuid, Path)), request_body = BookProgressInput, responses((status = 200, body = BookProgress), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [], "csrf" = [])))]
+#[utoipa::path(
+    put,
+    path = "/books/{id}/progress",
+    operation_id = "update_book_progress",
+    tag = "books",
+    summary = "Save reading progress",
+    description = "Stores where the caller is in a book.",
+    params(("id" = Uuid, Path)),
+    request_body = BookProgressInput,
+    responses((status = 200, description = "OK", body = BookProgress)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "library"})))
+)]
 pub async fn save_progress(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -234,7 +243,17 @@ pub async fn save_progress(
     crate::api::response(saved.ok_or(ApiError(StatusCode::NOT_FOUND, "unavailable"))?)
 }
 
-#[utoipa::path(delete, path = "/api/v1/books/{id}/progress", operation_id = "books_clear_progress", tag = "books", params(("id" = Uuid, Path)), responses((status = 204), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [], "csrf" = [])))]
+#[utoipa::path(
+    delete,
+    path = "/books/{id}/progress",
+    operation_id = "delete_book_progress",
+    tag = "books",
+    summary = "Reset reading progress",
+    description = "Forgets where the caller is in a book.",
+    params(("id" = Uuid, Path)),
+    responses((status = 204, description = "No Content")),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "library"})))
+)]
 pub async fn clear_progress(
     State(state): State<AppState>,
     headers: HeaderMap,

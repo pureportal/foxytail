@@ -8,8 +8,8 @@ use axum::{
     http::{HeaderMap, StatusCode},
 };
 use chrono::{DateTime, Utc};
+use pureportal_api::cursor::{Page, page_of};
 use serde::{Deserialize, Serialize};
-use serde_json::{Value, json};
 use std::time::Duration;
 use uuid::Uuid;
 
@@ -25,6 +25,7 @@ pub enum PairingEventKind {
 }
 
 #[derive(Serialize, Deserialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct PairingEvent {
     pub id: String,
     pub pairing_id: Uuid,
@@ -37,55 +38,39 @@ pub struct PairingEvent {
     pub occurred_at: DateTime<Utc>,
 }
 
-#[derive(Serialize, Deserialize, utoipa::ToSchema)]
-pub struct PairingHistory {
-    pub items: Vec<PairingEvent>,
-    pub next_cursor: Option<String>,
-}
-
-#[derive(Deserialize, utoipa::IntoParams)]
-#[into_params(parameter_in=Query)]
-pub struct HistoryQuery {
-    cursor: Option<String>,
-}
-
-#[utoipa::path(get,path="/api/v1/server/pairing-history",operation_id="pairing_history",tag="pairing",params(HistoryQuery),responses((status=200,body=PairingHistory),(status="default",body=crate::api::models::Error)),security(("bearer"=[]),("cookie"=[])))]
+#[utoipa::path(
+    get,
+    path = "/pairing-events",
+    operation_id = "list_pairing_events",
+    tag = "pairing",
+    summary = "List device sign-ins",
+    description = "Lists recent device pairings, sign-ins and sign-outs, newest first. Administrators only.",
+    params(crate::api::Pagination),
+    responses((status = 200, description = "OK", body = Page<PairingEvent>)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "household", "synonyms": ["security log", "sign-in history"]})))
+)]
 pub async fn list(
     State(state): State<AppState>,
     headers: HeaderMap,
-    Query(query): Query<HistoryQuery>,
-) -> ApiResult<Json<PairingHistory>> {
+    Query(page): Query<crate::api::Pagination>,
+) -> ApiResult<Json<Page<PairingEvent>>> {
     let identity = auth::authenticate(&state, &headers).await?;
-    let before = match query.cursor {
-        None => None,
-        Some(value) => Some(
-            value
-                .parse::<i64>()
-                .ok()
-                .filter(|number| *number > 0 && number.to_string() == value)
-                .ok_or(ApiError(StatusCode::BAD_REQUEST, "invalid_cursor"))?,
-        ),
-    };
+    let limit = crate::api::limit(page.limit)?;
+    let before: Option<i64> = crate::api::cursor(page.cursor.as_deref())?;
     let mut tx = state.db.begin().await?;
     let current = auth::session_identity(&mut tx, identity.session_id, identity.profile_id).await?;
     current.require_admin()?;
     if current.permissions_version != identity.permissions_version {
         return Err(ApiError(StatusCode::CONFLICT, "session_changed"));
     }
-    let mut items:Vec<Value>=sqlx::query_scalar("SELECT jsonb_build_object('id',id::text,'pairing_id',pairing_id,'event',event,'device_name',device_name,'account_name',account_name,'profile_name',profile_name,'actor_name',actor_name,'actor_profile_name',actor_profile_name,'occurred_at',occurred_at) FROM pairing_events WHERE ($1::bigint IS NULL OR id<$1) ORDER BY id DESC LIMIT 51")
-        .bind(before).fetch_all(&mut *tx).await?;
-    let more = items.len() > 50;
-    items.truncate(50);
-    let next = if more {
-        items
-            .last()
-            .and_then(|item| item["id"].as_str())
-            .map(String::from)
-    } else {
-        None
-    };
+    let rows: Vec<(i64, sqlx::types::Json<PairingEvent>)> = sqlx::query_as("SELECT id,jsonb_build_object('id',id::text,'pairing_id',pairing_id,'event',event,'device_name',device_name,'account_name',account_name,'profile_name',profile_name,'actor_name',actor_name,'actor_profile_name',actor_profile_name,'occurred_at',occurred_at) FROM pairing_events WHERE ($1::bigint IS NULL OR id<$1) ORDER BY id DESC LIMIT $2")
+        .bind(before).bind(limit as i64 + 1).fetch_all(&mut *tx).await?;
     tx.commit().await?;
-    crate::api::response(json!({"items":items,"next_cursor":next}))
+    let page = page_of(rows, limit, |(id, _)| *id);
+    Ok(Json(Page {
+        items: page.items.into_iter().map(|(_, event)| event.0).collect(),
+        next_cursor: page.next_cursor,
+    }))
 }
 
 pub async fn expire(state: &AppState) -> anyhow::Result<()> {

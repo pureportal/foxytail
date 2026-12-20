@@ -166,11 +166,9 @@ export async function createAccount(
   expect(created.status()).toBe(200);
   const { id } = (await created.json()) as { id: string };
   const directory = (await (
-    await page.request.get(
-      `/api/v1/request-policy-profiles?query=${encodeURIComponent(account.name)}`,
-    )
-  ).json()) as { items: { id: string; account_name: string }[] };
-  const profile = directory.items.find((item) => item.account_name === account.name)?.id;
+    await page.request.get(`/api/v1/profiles?query=${encodeURIComponent(account.name)}`)
+  ).json()) as { items: { id: string; accountName: string }[] };
+  const profile = directory.items.find((item) => item.accountName === account.name)?.id;
   expect(profile).toBeTruthy();
   const email = `${id}@example.test`;
   await recoveryLink(email, account.name);

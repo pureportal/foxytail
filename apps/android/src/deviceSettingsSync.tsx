@@ -4,8 +4,10 @@ import type { Api } from "@foxytail/sdk";
 import {
   DeviceSettingsSync,
   deviceAmbient,
+  deviceOffline,
   devicePlayback,
   localAmbient,
+  localOffline,
   localPlayback,
   type DeviceSettingsStore,
   type OfflineLibrary,
@@ -28,7 +30,7 @@ function androidStore(offline: OfflineLibrary): DeviceSettingsStore {
       const appUpdates = distribution.appUpdates;
       return {
         playback: devicePlayback(await readPlaybackPreferences()),
-        offline: await nativeOfflineStore.settings(),
+        offline: deviceOffline(await nativeOfflineStore.settings()),
         ...(Platform.isTV ? { ambient: deviceAmbient(await readAmbientSettings()) } : {}),
         ...(appUpdates ? { updates: { automatic: await appUpdates.automaticUpdates() } } : {}),
       };
@@ -36,7 +38,7 @@ function androidStore(offline: OfflineLibrary): DeviceSettingsStore {
     apply: async (settings) => {
       if (settings.playback)
         await savePlaybackPreferences(localPlayback(settings.playback) as PlaybackPreferences);
-      if (settings.offline) await offline.updateSettings(settings.offline);
+      if (settings.offline) await offline.updateSettings(localOffline(settings.offline));
       if (settings.ambient && Platform.isTV)
         await saveAmbientSettings(localAmbient(settings.ambient));
       if (settings.updates && distribution.appUpdates)

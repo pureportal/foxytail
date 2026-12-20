@@ -61,10 +61,10 @@ function VersionRow({
             />
             <Choice
               label="Wait for wanted"
-              value={String(choice.fallback_after_hours)}
+              value={String(choice.fallbackAfterHours)}
               options={waitOptions}
               disabled={choice.fallback === choice.wanted}
-              change={(value) => change({ ...choice, fallback_after_hours: Number(value) })}
+              change={(value) => change({ ...choice, fallbackAfterHours: Number(value) })}
             />
           </>
         )}

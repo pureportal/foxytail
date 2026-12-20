@@ -16,13 +16,16 @@ use uuid::Uuid;
 const MAX_ENTRIES: usize = 2000;
 
 #[derive(Deserialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct OfflineCopy {
     pub item_id: Uuid,
     pub file_id: Uuid,
+    #[schema(max_length = 128)]
     pub source_fingerprint: String,
 }
 
 #[derive(Serialize, Deserialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct OfflineProgress {
     pub item_id: Uuid,
     pub position: f64,
@@ -32,8 +35,11 @@ pub struct OfflineProgress {
 }
 
 #[derive(Deserialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct OfflineSyncInput {
+    #[schema(max_items = 2000)]
     pub copies: Vec<OfflineCopy>,
+    #[schema(max_items = 2000)]
     pub progress: Vec<OfflineProgress>,
 }
 
@@ -46,12 +52,14 @@ pub enum OfflineCopyStatus {
 }
 
 #[derive(Serialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct OfflineCopyState {
     pub item_id: Uuid,
     pub status: OfflineCopyStatus,
 }
 
 #[derive(Serialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct OfflineSyncResult {
     pub copies: Vec<OfflineCopyState>,
     pub progress: Vec<OfflineProgress>,
@@ -64,7 +72,17 @@ fn valid(progress: &OfflineProgress) -> bool {
         && progress.duration >= 0.
 }
 
-#[utoipa::path(post, path = "/api/v1/offline/sync", operation_id = "offline_sync", tag = "offline", request_body = OfflineSyncInput, responses((status = 200, body = OfflineSyncResult), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [], "csrf" = [])))]
+#[utoipa::path(
+    post,
+    path = "/offline-downloads/sync",
+    operation_id = "sync_offline_downloads",
+    tag = "offline",
+    summary = "Sync offline copies",
+    description = "Reports offline progress and learns which offline copies are still valid.",
+    request_body = OfflineSyncInput,
+    responses((status = 200, description = "OK", body = OfflineSyncResult)),
+    extensions(("x-pureportal" = json!({"mcp": "excluded", "area": "playback", "reason": "Offline copies live on the user's device"})))
+)]
 pub async fn sync(
     State(state): State<AppState>,
     headers: HeaderMap,

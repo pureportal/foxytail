@@ -36,7 +36,7 @@ test("a retired session's delayed renewal failure leaves its replacement playing
     const gate = new Promise<void>((resolve) => {
       release = resolve;
     });
-    await page.route("**/api/v1/playback/sessions/*/renew", async (route) => {
+    await page.route("**/api/v1/playback-sessions/*/renew", async (route) => {
       routePath = new URL(route.request().url()).pathname;
       entered();
       await gate;
@@ -50,12 +50,12 @@ test("a retired session's delayed renewal failure leaves its replacement playing
     await pending;
     const replacement = page.waitForResponse(
       (response) =>
-        response.url().endsWith("/api/v1/playback/sessions") &&
+        response.url().endsWith("/api/v1/playback-sessions") &&
         response.request().method() === "POST" &&
         response.status() === 200,
     );
     await first.getByRole("button", { name: "Next track", exact: true }).click();
-    const { session_id: current } = await (await replacement).json();
+    const { sessionId: current } = await (await replacement).json();
     const second = nowPlaying(page, "Second Track");
     await expect
       .poll(() => second.locator("audio").evaluate((audio: HTMLAudioElement) => audio.currentTime))
@@ -79,15 +79,15 @@ test("a retired session's delayed renewal failure leaves its replacement playing
     );
     await second.locator("audio").evaluate((audio: HTMLAudioElement) => audio.pause());
     await saved;
-    await page.unroute("**/api/v1/playback/sessions/*/renew");
-    const identity = await (await page.request.get("/api/v1/auth/me")).json();
-    const revoked = await page.request.delete(`/api/v1/playback/sessions/${current}`, {
+    await page.unroute("**/api/v1/playback-sessions/*/renew");
+    const identity = await (await page.request.get("/api/v1/me")).json();
+    const revoked = await page.request.delete(`/api/v1/playback-sessions/${current}`, {
       headers: { "X-CSRF-Token": identity.csrf },
     });
     expect(revoked.status()).toBe(204);
     const rejected = page.waitForResponse(
       (response) =>
-        response.url().endsWith(`/api/v1/playback/sessions/${current}/renew`) &&
+        response.url().endsWith(`/api/v1/playback-sessions/${current}/renew`) &&
         response.status() === 404,
     );
     await page.clock.fastForward(300001);

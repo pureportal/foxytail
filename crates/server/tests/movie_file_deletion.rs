@@ -153,7 +153,7 @@ async fn administrators_delete_movie_files_from_disk() {
             .await
             .unwrap();
         assert_eq!(playing.status(), StatusCode::CONFLICT);
-        assert_eq!(playing.json::<Value>().await.unwrap()["error"], "file_playing");
+        assert_eq!(playing.json::<Value>().await.unwrap()["reason"], "file_playing");
         assert!(tokio::fs::try_exists(first_path).await.unwrap());
 
         sqlx::query("UPDATE playback_sessions SET cancelled=true")
@@ -196,7 +196,7 @@ async fn administrators_delete_movie_files_from_disk() {
             .await
             .unwrap();
         assert_eq!(detail.status(), StatusCode::OK);
-        assert_eq!(detail.json::<Value>().await.unwrap()["movie"]["available_count"], 0);
+        assert_eq!(detail.json::<Value>().await.unwrap()["movie"]["availableCount"], 0);
         let empty = call(owner, Method::DELETE, format!("/movies/{movie}/files"))
             .await
             .unwrap();

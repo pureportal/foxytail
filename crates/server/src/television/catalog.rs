@@ -41,36 +41,44 @@ pub enum SeriesSort {
     RatingAudience,
 }
 #[derive(Deserialize, utoipa::IntoParams)]
-#[into_params(parameter_in=Query)]
+#[into_params(rename_all = "camelCase", parameter_in=Query)]
 pub struct SeriesQuery {
     #[serde(default)]
+    #[param(max_length = 200)]
     pub query: String,
     pub library_id: Option<Uuid>,
     pub cursor: Option<Uuid>,
     pub limit: Option<u32>,
+    #[param(inline)]
     pub sort: Option<SeriesSort>,
+    #[param(inline)]
     pub order: Option<SortOrder>,
     #[serde(default, deserialize_with = "catalog::filters::selection")]
     #[param(value_type = String)]
+    #[param(max_length = 500)]
     pub genres: Vec<String>,
     #[serde(default, deserialize_with = "catalog::filters::selection")]
     #[param(value_type = String)]
+    #[param(max_length = 500)]
     pub tags: Vec<String>,
     #[serde(default, deserialize_with = "catalog::filters::related::selection")]
     #[param(value_type = String)]
+    #[param(max_length = 200)]
     pub related: Option<catalog::filters::related::RelatedFilter>,
     pub category: Option<catalog::filters::category::TitleCategory>,
+    #[param(inline)]
     pub status: Option<catalog::filters::WatchStatus>,
     #[serde(default)]
     pub available: bool,
     pub resolution: Option<i16>,
     #[serde(default, deserialize_with = "catalog::filters::refinement")]
     #[param(value_type = String)]
+    #[param(max_length = 200)]
     pub refine: Option<catalog::filters::Refinement>,
 }
 #[derive(Deserialize, utoipa::IntoParams)]
 #[serde(deny_unknown_fields)]
-#[into_params(parameter_in=Query)]
+#[into_params(rename_all = "camelCase", parameter_in=Query)]
 pub struct SeriesFacetQuery {
     pub library_id: Option<Uuid>,
 }
@@ -90,7 +98,7 @@ impl EpisodeOrder {
     }
 }
 #[derive(Deserialize, utoipa::IntoParams)]
-#[into_params(parameter_in=Query)]
+#[into_params(rename_all = "camelCase", parameter_in=Query)]
 pub struct EpisodeQuery {
     pub season: Option<u32>,
     pub order: Option<EpisodeOrder>,
@@ -101,7 +109,7 @@ pub struct EpisodeQuery {
 }
 #[derive(Deserialize, utoipa::IntoParams)]
 #[serde(deny_unknown_fields)]
-#[into_params(parameter_in=Query)]
+#[into_params(rename_all = "camelCase", parameter_in=Query)]
 pub struct NextQuery {
     pub order: Option<EpisodeOrder>,
     pub order_id: Option<Uuid>,
@@ -299,7 +307,17 @@ pub(super) async fn selection(
     })
 }
 
-#[utoipa::path(get,path="/api/v1/television/series",operation_id="television_series",tag="television",params(SeriesQuery),responses((status=200,body=TelevisionSeriesPage),(status="default",body=crate::api::models::Error)),security(("bearer"=[]),("cookie"=[])))]
+#[utoipa::path(
+    get,
+    path = "/series",
+    operation_id = "list_series",
+    tag = "series",
+    summary = "List series",
+    description = "Lists the library's TV series and anime with filters for genre, year, watch state and more. For a free-text search across all media use `search_library`.",
+    params(SeriesQuery),
+    responses((status = 200, description = "OK", body = TelevisionSeriesPage)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "library", "synonyms": ["shows", "tv", "anime"]})))
+)]
 pub async fn series(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -404,7 +422,17 @@ pub async fn series(
     )
 }
 
-#[utoipa::path(get,path="/api/v1/television/series/facets",operation_id="television_facets",tag="television",params(SeriesFacetQuery),responses((status=200,body=TelevisionFacets),(status="default",body=crate::api::models::Error)),security(("bearer"=[]),("cookie"=[])))]
+#[utoipa::path(
+    get,
+    path = "/series/facets",
+    operation_id = "get_series_facets",
+    tag = "series",
+    summary = "Get series filter values",
+    description = "Returns the genres, years and other values the filters of `list_series` can take, with counts.",
+    params(SeriesFacetQuery),
+    responses((status = 200, description = "OK", body = TelevisionFacets)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "library"})))
+)]
 pub async fn facets(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -468,7 +496,17 @@ pub async fn facets(
     }))
 }
 
-#[utoipa::path(get,path="/api/v1/television/series/{id}",operation_id="television_detail",tag="television",params(("id"=Uuid,Path)),responses((status=200,body=TelevisionSeriesDetail),(status="default",body=crate::api::models::Error)),security(("bearer"=[]),("cookie"=[])))]
+#[utoipa::path(
+    get,
+    path = "/series/{id}",
+    operation_id = "get_series",
+    tag = "series",
+    summary = "Get a series",
+    description = "Returns a series with its seasons, metadata and the caller's progress.",
+    params(("id"=Uuid,Path)),
+    responses((status = 200, description = "OK", body = TelevisionSeriesDetail)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "library", "synonyms": ["show", "seasons"]})))
+)]
 pub async fn detail(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -517,7 +555,17 @@ pub(super) fn ordered() -> String {
     )
 }
 
-#[utoipa::path(get,path="/api/v1/television/series/{id}/episodes",operation_id="television_episodes",tag="television",params(("id"=Uuid,Path),EpisodeQuery),responses((status=200,body=TelevisionEpisodePage),(status="default",body=crate::api::models::Error)),security(("bearer"=[]),("cookie"=[])))]
+#[utoipa::path(
+    get,
+    path = "/series/{id}/episodes",
+    operation_id = "list_episodes",
+    tag = "series",
+    summary = "List a series' episodes",
+    description = "Lists the episodes of a series in the chosen episode order, with availability and watch state.",
+    params(("id"=Uuid,Path),EpisodeQuery),
+    responses((status = 200, description = "OK", body = TelevisionEpisodePage)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "library", "synonyms": ["season", "episodes"]})))
+)]
 pub async fn episodes(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -590,7 +638,17 @@ pub async fn episodes(
     )
 }
 
-#[utoipa::path(get,path="/api/v1/television/series/{id}/next",operation_id="television_next",tag="television",params(("id"=Uuid,Path),NextQuery),responses((status=200,body=TelevisionNext),(status="default",body=crate::api::models::Error)),security(("bearer"=[]),("cookie"=[])))]
+#[utoipa::path(
+    get,
+    path = "/series/{id}/next",
+    operation_id = "get_next_episode",
+    tag = "series",
+    summary = "Get the next episode",
+    description = "Returns the episode the caller would watch next in a series.",
+    params(("id"=Uuid,Path),NextQuery),
+    responses((status = 200, description = "OK", body = TelevisionNext)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "library", "synonyms": ["up next", "continue series"]})))
+)]
 pub async fn next(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -666,13 +724,24 @@ pub(crate) async fn next_item(
         .await?)
 }
 
-#[utoipa::path(put,path="/api/v1/television/episodes/{id}/watched",operation_id="television_watched",tag="television",params(("id"=Uuid,Path)),request_body=TelevisionWatched,responses((status=204),(status="default",body=crate::api::models::Error)),security(("bearer"=[]),("cookie"=[],"csrf"=[])))]
+#[utoipa::path(
+    put,
+    path = "/episodes/{id}/watched",
+    operation_id = "mark_episode_watched",
+    tag = "series",
+    summary = "Mark an episode watched or unwatched",
+    description = "Sets whether the caller has watched an episode.",
+    params(("id"=Uuid,Path)),
+    request_body=TelevisionWatched,
+    responses((status = 200, description = "OK", body = TelevisionWatched)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "library", "synonyms": ["seen", "unseen"]})))
+)]
 pub async fn watched(
     State(state): State<AppState>,
     headers: HeaderMap,
     Path(id): Path<Uuid>,
     Json(input): Json<TelevisionWatched>,
-) -> ApiResult<StatusCode> {
+) -> ApiResult<Json<TelevisionWatched>> {
     let identity = auth::authenticate(&state, &headers).await?;
     let sql = format!(
         "SELECT e.id FROM tv_episodes e JOIN libraries l ON l.id=e.library_id WHERE {} AND e.id=$4 AND {PRESENT}",
@@ -689,5 +758,5 @@ pub async fn watched(
     if changed == 0 {
         return Err(ApiError(StatusCode::CONFLICT, "episode_unavailable"));
     }
-    Ok(StatusCode::NO_CONTENT)
+    Ok(Json(input))
 }

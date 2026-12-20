@@ -31,9 +31,9 @@ class RequestScopesTest {
     private fun argument(name: String) = requireNotNull(arguments.getString(name))
     private fun requests(): JSONArray {
         val token = storedDeviceCredential(context, argument("serverId"), argument("serverUrl")).accessToken
-        return http.newCall(Request.Builder().url(argument("serverUrl") + "/api/v1/requests").header("Authorization", "Bearer $token").build()).execute().use {
+        return http.newCall(Request.Builder().url(argument("serverUrl") + "/api/v1/requests?limit=100").header("Authorization", "Bearer $token").build()).execute().use {
             assertEquals(200, it.code)
-            JSONArray(requireNotNull(it.body).string())
+            JSONObject(requireNotNull(it.body).string()).getJSONArray("items")
         }
     }
     private fun progress(step: String) {

@@ -106,7 +106,7 @@ export function Franchises({
   }, [reload, selected]);
   const relevant = list ? franchisesWith(list, media) : null;
   const inProgress = (relevant ?? []).filter(
-    (franchise) => franchise.started && franchise.watched_count < franchise.part_count,
+    (franchise) => franchise.started && franchise.watchedCount < franchise.partCount,
   );
   const shown = view === "progress" ? inProgress : (relevant ?? []);
   return (

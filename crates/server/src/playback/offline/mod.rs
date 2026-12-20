@@ -22,6 +22,7 @@ use url::Url;
 use uuid::Uuid;
 
 #[derive(Deserialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct OfflineInput {
     pub item_id: Uuid,
     pub file_id: Option<Uuid>,
@@ -53,6 +54,7 @@ pub enum OfflineState {
 }
 
 #[derive(Serialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct OfflineSubtitle {
     pub id: Uuid,
     pub codec: String,
@@ -63,6 +65,7 @@ pub struct OfflineSubtitle {
 }
 
 #[derive(Serialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct OfflineDownload {
     pub id: Uuid,
     pub item_id: Uuid,
@@ -145,7 +148,17 @@ async fn conversion_session(
     Ok(id)
 }
 
-#[utoipa::path(post, path = "/api/v1/offline/downloads", operation_id = "offline_prepare", tag = "offline", request_body = OfflineInput, responses((status = 200, body = OfflineDownload), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [], "csrf" = [])))]
+#[utoipa::path(
+    post,
+    path = "/offline-downloads",
+    operation_id = "create_offline_download",
+    tag = "offline",
+    summary = "Prepare an offline copy",
+    description = "Prepares a title for download to the caller's device.",
+    request_body = OfflineInput,
+    responses((status = 200, description = "OK", body = OfflineDownload)),
+    extensions(("x-pureportal" = json!({"mcp": "excluded", "area": "playback", "reason": "Offline copies live on the user's device"})))
+)]
 pub async fn prepare(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -356,12 +369,22 @@ async fn describe(state: &AppState, origin: &Url, grant: Grant<'_>) -> ApiResult
     })
 }
 
-#[utoipa::path(post, path = "/api/v1/offline/downloads/{id}/complete", operation_id = "offline_complete", tag = "offline", params(("id" = Uuid, Path)), responses((status = 204), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [], "csrf" = [])))]
+#[utoipa::path(
+    post,
+    path = "/offline-downloads/{id}/complete",
+    operation_id = "complete_offline_download",
+    tag = "offline",
+    summary = "Finish an offline copy",
+    description = "Marks an offline copy as fully stored on the device.",
+    params(("id" = Uuid, Path)),
+    responses((status = 200, description = "OK", body = crate::api::models::Id)),
+    extensions(("x-pureportal" = json!({"mcp": "excluded", "area": "playback", "reason": "Offline copies live on the user's device"})))
+)]
 pub async fn complete(
     State(state): State<AppState>,
     headers: HeaderMap,
     Path(id): Path<Uuid>,
-) -> ApiResult<StatusCode> {
+) -> ApiResult<Json<crate::api::models::Id>> {
     let identity = auth::authenticate(&state, &headers).await?;
     let playback: Option<Option<Uuid>> = sqlx::query_scalar("WITH previous AS (SELECT playback_session_id FROM offline_downloads WHERE id=$1 AND session_id=$2 FOR UPDATE) UPDATE offline_downloads o SET completed_at=now(),playback_session_id=NULL FROM previous WHERE o.id=$1 RETURNING previous.playback_session_id")
         .bind(id)
@@ -375,10 +398,20 @@ pub async fn complete(
             .execute(&state.db)
             .await?;
     }
-    Ok(StatusCode::NO_CONTENT)
+    Ok(Json(crate::api::models::Id { id }))
 }
 
-#[utoipa::path(delete, path = "/api/v1/offline/downloads/{id}", operation_id = "offline_remove", tag = "offline", params(("id" = Uuid, Path)), responses((status = 204), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [], "csrf" = [])))]
+#[utoipa::path(
+    delete,
+    path = "/offline-downloads/{id}",
+    operation_id = "delete_offline_download",
+    tag = "offline",
+    summary = "Remove an offline copy",
+    description = "Forgets an offline copy of the caller's device.",
+    params(("id" = Uuid, Path)),
+    responses((status = 204, description = "No Content")),
+    extensions(("x-pureportal" = json!({"mcp": "excluded", "area": "playback", "reason": "Offline copies live on the user's device"})))
+)]
 pub async fn remove(
     State(state): State<AppState>,
     headers: HeaderMap,

@@ -42,7 +42,7 @@ class MusicControllerTest {
         MusicControllerFixture().use { fixture ->
             val barrier = MusicRequestBarrier()
             fixture.beforeApi = { chain ->
-                if (chain.request().url.encodedPath == "/api/v1/music/queue/navigate")
+                if (chain.request().url.encodedPath == "/api/v1/music-queues/navigate")
                     barrier.block(chain)
             }
             try {
@@ -148,7 +148,7 @@ class MusicControllerTest {
             var navigations = 0
             fixture.beforeApi = { chain ->
                 if (
-                    chain.request().url.encodedPath == "/api/v1/music/queue/navigate" &&
+                    chain.request().url.encodedPath == "/api/v1/music-queues/navigate" &&
                         ++navigations == 1
                 )
                     barrier.block(chain)
@@ -182,7 +182,7 @@ class MusicControllerTest {
         MusicControllerFixture().use { fixture ->
             val barrier = MusicRequestBarrier()
             fixture.beforeApi = { chain ->
-                if (chain.request().url.encodedPath == "/api/v1/music/queue") barrier.block(chain)
+                if (chain.request().url.encodedPath == "/api/v1/music-queues/current") barrier.block(chain)
             }
             try {
                 val controller = fixture.start()

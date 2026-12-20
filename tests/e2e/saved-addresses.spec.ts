@@ -110,7 +110,7 @@ test("a full desktop address list retains its entries and offers a recovery acti
         user_code: "ABCDEF12",
         verification_uri: "https://new.example/activate",
         interval: 5,
-        expires_at: new Date(Date.now() + 300_000).toISOString(),
+        expiresAt: new Date(Date.now() + 300_000).toISOString(),
       },
       headers,
     }),

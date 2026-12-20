@@ -34,13 +34,13 @@ function byStatus(left: MediaRequest, right: MediaRequest) {
   if (stage) return stage;
   const ahead = (left.download?.ahead ?? 0) - (right.download?.ahead ?? 0);
   if (ahead) return ahead;
-  return time(right.updated_at) - time(left.updated_at);
+  return time(right.updatedAt) - time(left.updatedAt);
 }
 
 const comparators: Record<RequestSort, (left: MediaRequest, right: MediaRequest) => number> = {
   status: byStatus,
-  updated: (left, right) => time(right.updated_at) - time(left.updated_at),
-  requested: (left, right) => time(right.created_at) - time(left.created_at),
+  updated: (left, right) => time(right.updatedAt) - time(left.updatedAt),
+  requested: (left, right) => time(right.createdAt) - time(left.createdAt),
   title: (left, right) => left.title.localeCompare(right.title),
 };
 
@@ -61,7 +61,7 @@ export function requestList(
       (request) =>
         (!search ||
           request.title.toLocaleLowerCase().includes(search) ||
-          (request.requested_by ?? []).some((name) => name.toLocaleLowerCase().includes(search))) &&
+          (request.requestedBy ?? []).some((name) => name.toLocaleLowerCase().includes(search))) &&
         (!filter.groups.length || filter.groups.includes(requestGroup(request))) &&
         (!filter.kinds.length || filter.kinds.includes(request.kind)),
     )
@@ -78,7 +78,7 @@ export function requestGroupCounts(requests: readonly MediaRequest[]) {
 
 export function requestOrigin(request: MediaRequest) {
   if (request.automatic) return request.upgrade ? "Automatic upgrade" : "Added automatically";
-  const names = request.requested_by ?? [];
+  const names = request.requestedBy ?? [];
   return names.length ? `Requested by ${names.join(", ")}` : null;
 }
 

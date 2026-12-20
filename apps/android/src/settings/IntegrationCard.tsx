@@ -1,7 +1,7 @@
 import { showDialog } from "../ConfirmDialog";
 import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 import { View } from "react-native";
-import type { Api } from "@foxytail/sdk";
+import { delete_integration, set_integration_enabled, type Api } from "@foxytail/sdk";
 import type { Integration } from "@foxytail/contracts";
 import { IntegrationCheck, message, type IntegrationDiagnostic } from "@foxytail/features";
 import { Text } from "../ThemedText";
@@ -31,7 +31,7 @@ export function IntegrationCard({
   const styles = useStyles();
   const check = useMemo(
     () => new IntegrationCheck(api, integration.id, integration.kind),
-    [api, integration.id, integration.kind, integration.enabled, integration.base_url],
+    [api, integration.id, integration.kind, integration.enabled, integration.baseUrl],
   );
   const state = useSyncExternalStore(check.subscribe, check.getSnapshot);
   const [outcome, setOutcome] = useState<Outcome | null>(null);
@@ -49,7 +49,7 @@ export function IntegrationCard({
     setEnabledDraft(enabled);
     void run(async () => {
       try {
-        await api.request(`/api/v1/integrations/${integration.id}`, "PATCH", { enabled });
+        await set_integration_enabled(api, { id: integration.id }, { enabled });
         await refresh();
       } finally {
         setEnabledDraft(null);
@@ -64,7 +64,7 @@ export function IntegrationCard({
         style: "destructive",
         onPress: () =>
           void run(async () => {
-            await api.request(`/api/v1/integrations/${integration.id}`, "DELETE");
+            await delete_integration(api, { id: integration.id });
             await refresh();
           }),
       },

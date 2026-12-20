@@ -98,7 +98,7 @@ async fn deleting_accounts_hands_requests_to_the_administrator() {
             .unwrap();
         let own = delete(owner).await.unwrap();
         assert_eq!(own.status(), StatusCode::CONFLICT);
-        assert_eq!(own.json::<Value>().await.unwrap()["error"], "own_account");
+        assert_eq!(own.json::<Value>().await.unwrap()["reason"], "own_account");
         let removed = delete(guest).await.unwrap();
         assert_eq!(removed.status(), StatusCode::NO_CONTENT);
         let outcome: (i64, Uuid, String, Uuid, String, bool, i64, i64, bool, bool) = sqlx::query_as(

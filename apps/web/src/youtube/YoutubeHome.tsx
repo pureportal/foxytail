@@ -1,5 +1,10 @@
 import { useEffect, useState } from "react";
-import { youtube_dismiss_progress, youtube_feed, youtube_home, type Api } from "@foxytail/sdk";
+import {
+  delete_youtube_progress,
+  list_youtube_feed,
+  get_youtube_home,
+  type Api,
+} from "@foxytail/sdk";
 import type { YoutubeHome as Home, YoutubeVideo } from "@foxytail/contracts";
 import { youtubeFeedGroups, youtubeFeedPreview, youtubeRegion } from "@foxytail/features";
 import { Shelf, VideoGrid, VideoRow, YoutubeSkeleton, type OpenView } from "./YoutubeCards";
@@ -18,27 +23,27 @@ export function YoutubeHome({
   const [expanded, setExpanded] = useState(false);
   useEffect(() => {
     void run(async () =>
-      setHome(await youtube_home(api, { region: youtubeRegion(navigator.language) })),
+      setHome(await get_youtube_home(api, { region: youtubeRegion(navigator.language) })),
     );
-    void run(async () => setFeed(await youtube_feed(api)));
+    void run(async () => setFeed((await list_youtube_feed(api)).items));
   }, [api, run]);
   const dismiss = (video: YoutubeVideo) =>
     run(async () => {
-      await youtube_dismiss_progress(api, { id: video.id });
+      await delete_youtube_progress(api, { id: video.id });
       setHome(
         (current) =>
           current && {
             ...current,
-            continue_watching: current.continue_watching.filter((item) => item.id !== video.id),
+            continue_watching: current.continueWatching.filter((item) => item.id !== video.id),
           },
       );
     });
   return (
     <div className="yt-home">
-      {home && home.continue_watching.length > 0 && (
+      {home && home.continueWatching.length > 0 && (
         <Shelf title="Continue watching">
           <VideoRow
-            videos={home.continue_watching}
+            videos={home.continueWatching}
             open={open}
             label="Continue watching"
             onDismiss={(video) => void dismiss(video)}

@@ -167,14 +167,14 @@ async fn cached_indirect_metadata_is_reprobed_and_identical_source_recovery_stay
         let (_, indirect) = indirect_probe(&fixture, "Indirect.mp4").await;
         sqlx::query("UPDATE media_files SET probe=$2 WHERE id=$1").bind(file).bind(&indirect).execute(&fixture.state.db).await.unwrap();
         let mut input = remux();
-        input["item_id"] = json!(fixture.item);
+        input["itemId"] = json!(fixture.item);
         input["capabilities"]["containers"] = json!(["concat", "mp4"]);
-        let plan=fixture.call(Method::POST,"/api/v1/playback/plans",input,&fixture.token).await;
+        let plan=fixture.call(Method::POST,"/api/v1/playback-plans",input,&fixture.token).await;
         assert_eq!(plan.status(), 422);
-        assert_eq!(plan.json::<Value>().await.unwrap()["error"], "unsupported_media_format");
-        assert_eq!(fixture.client.head(active["media_url"].as_str().unwrap()).send().await.unwrap().status(), 404);
+        assert_eq!(plan.json::<Value>().await.unwrap()["reason"], "unsupported_media_format");
+        assert_eq!(fixture.client.head(active["mediaUrl"].as_str().unwrap()).send().await.unwrap().status(), 404);
         let (available,cancelled):(bool,bool)=sqlx::query_as("SELECT f.available,p.cancelled FROM media_files f JOIN playback_sessions p ON p.file_id=f.id WHERE p.id=$1")
-            .bind(active["session_id"].as_str().unwrap().parse::<Uuid>().unwrap()).fetch_one(&fixture.state.db).await.unwrap();
+            .bind(active["sessionId"].as_str().unwrap().parse::<Uuid>().unwrap()).fetch_one(&fixture.state.db).await.unwrap();
         assert!(!available && cancelled);
         jobs::scan_library(&fixture.state, fixture.library).await.unwrap();
         let (restored_file, probe, available):(Uuid,Value,bool)=sqlx::query_as("SELECT id,probe,available FROM media_files WHERE item_id=$1")
@@ -182,25 +182,25 @@ async fn cached_indirect_metadata_is_reprobed_and_identical_source_recovery_stay
         assert_eq!(restored_file, file);
         assert!(available);
         assert_eq!(probe["format"]["format_name"], "matroska,webm");
-        assert_eq!(fixture.client.head(active["media_url"].as_str().unwrap()).send().await.unwrap().status(), 404);
+        assert_eq!(fixture.client.head(active["mediaUrl"].as_str().unwrap()).send().await.unwrap().status(), 404);
         let rescanned = fixture.create(remux(), &fixture.token).await;
         sqlx::query("UPDATE media_files SET probe=$2 WHERE id=$1").bind(file).bind(&indirect).execute(&fixture.state.db).await.unwrap();
         jobs::scan_library(&fixture.state, fixture.library).await.unwrap();
-        assert_eq!(fixture.client.head(rescanned["media_url"].as_str().unwrap()).send().await.unwrap().status(), 404);
-        let direct = fixture.create(json!({"capabilities":{"containers":["mkv"],"video_codecs":["h264"],"audio_codecs":["aac"]}}), &fixture.token).await;
+        assert_eq!(fixture.client.head(rescanned["mediaUrl"].as_str().unwrap()).send().await.unwrap().status(), 404);
+        let direct = fixture.create(json!({"capabilities":{"containers":["mkv"],"videoCodecs":["h264"],"audioCodecs":["aac"]}}), &fixture.token).await;
         assert_eq!(direct["plan"]["mode"], "direct");
         let manifest = "ffconcat version 1.0\nfile 'Single.mkv'\n";
         tokio::fs::write(fixture.movie.with_file_name("Single.mkv"), &original)
             .await
             .unwrap();
         tokio::fs::write(&fixture.movie, manifest).await.unwrap();
-        assert_eq!(fixture.client.head(direct["media_url"].as_str().unwrap()).send().await.unwrap().status(), 409);
+        assert_eq!(fixture.client.head(direct["mediaUrl"].as_str().unwrap()).send().await.unwrap().status(), 409);
         jobs::scan_library(&fixture.state, fixture.library).await.unwrap();
         let available:bool=sqlx::query_scalar("SELECT available FROM media_files WHERE id=$1").bind(file).fetch_one(&fixture.state.db).await.unwrap();
         assert!(!available);
         tokio::fs::write(&fixture.movie, &original).await.unwrap();
         jobs::scan_library(&fixture.state, fixture.library).await.unwrap();
-        let recovered = fixture.client.get(direct["media_url"].as_str().unwrap()).send().await.unwrap();
+        let recovered = fixture.client.get(direct["mediaUrl"].as_str().unwrap()).send().await.unwrap();
         assert_eq!(recovered.status(), 200);
         assert_eq!(recovered.bytes().await.unwrap().as_ref(), original.as_slice());
         tokio::fs::write(&fixture.movie, "1\n00:00:00,000 --> 00:00:01,000\nCaption only\n").await.unwrap();
@@ -209,12 +209,12 @@ async fn cached_indirect_metadata_is_reprobed_and_identical_source_recovery_stay
         jobs::scan_library(&fixture.state, fixture.library).await.unwrap();
         let available:bool=sqlx::query_scalar("SELECT available FROM media_files WHERE id=$1").bind(file).fetch_one(&fixture.state.db).await.unwrap();
         assert!(!available);
-        assert_eq!(fixture.client.head(direct["media_url"].as_str().unwrap()).send().await.unwrap().status(), 404);
+        assert_eq!(fixture.client.head(direct["mediaUrl"].as_str().unwrap()).send().await.unwrap().status(), 404);
         tokio::fs::write(&fixture.movie, &original).await.unwrap();
         jobs::scan_library(&fixture.state, fixture.library).await.unwrap();
         let replacement = fixture.create(remux(), &fixture.second).await;
         assert!(jobs::run_one(&fixture.state, jobs::Workload::Playback).await.unwrap());
-        assert_eq!(fixture.client.head(replacement["media_url"].as_str().unwrap()).send().await.unwrap().status(), 200);
+        assert_eq!(fixture.client.head(replacement["mediaUrl"].as_str().unwrap()).send().await.unwrap().status(), 200);
         assert_eq!(jobs::fingerprint(&fixture.movie).await.unwrap(), original_hash);
         assert_eq!(tokio::fs::read(&fixture.movie).await.unwrap(), original);
     }).await;

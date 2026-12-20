@@ -70,9 +70,9 @@ test("answers are polled until the worker finishes and stale requests are droppe
     answer: { term: "amiable", meaning: "Friendly." },
   });
   assert.deepEqual(calls, [
-    "POST /api/v1/books/book-id/assistant",
-    "GET /api/v1/books/book-id/assistant/request-id",
-    "GET /api/v1/books/book-id/assistant/request-id",
+    "POST /api/v1/books/book-id/questions",
+    "GET /api/v1/books/book-id/questions/request-id",
+    "GET /api/v1/books/book-id/questions/request-id",
   ]);
   let current = true;
   const dropped = askBookAssistant(

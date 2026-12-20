@@ -134,7 +134,7 @@ try {
             await database.query(`SELECT user_code FROM "${schema}".pairing WHERE status='pending'`)
           ).rows;
           assert.equal(pendingCodes.length, 1);
-          await api("/api/v1/auth/device/approve", "POST", {
+          await api("/api/v1/device-pairings/approve", "POST", {
             user_code: pendingCodes[0].user_code,
             administration: false,
           });

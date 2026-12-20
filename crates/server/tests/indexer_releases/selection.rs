@@ -86,7 +86,7 @@ async fn selected_releases_recheck_request_and_indexer_before_download() {
                 .json(&body)
                 .send()
         };
-        let created:Value=call(Method::POST,"/integrations".into(),json!({"kind":"newznab","name":"Indexer","base_url":format!("{provider_origin}/indexer"),"secret":"indexer-secret"})).await.unwrap().json().await.unwrap();
+        let created:Value=call(Method::POST,"/integrations".into(),json!({"kind":"newznab","name":"Indexer","baseUrl":format!("{provider_origin}/indexer"),"secret":"indexer-secret"})).await.unwrap().json().await.unwrap();
         let indexer: Uuid = created["id"].as_str().unwrap().parse().unwrap();
         let root = directory.path().join("music");
         tokio::fs::create_dir_all(&root).await.unwrap();
@@ -116,8 +116,8 @@ async fn selected_releases_recheck_request_and_indexer_before_download() {
             .unwrap();
         let accepted = call(
             Method::POST,
-            format!("/requests/{request}/release-search"),
-            json!({"indexer_id":indexer,"format":"flac"}),
+            format!("/requests/{request}/find-releases"),
+            json!({"indexerId":indexer,"format":"flac"}),
         )
         .await
         .unwrap();
@@ -126,7 +126,7 @@ async fn selected_releases_recheck_request_and_indexer_before_download() {
         assert!(job_dispatch::run_next(&state).await.unwrap());
         let operation: Value = call(
             Method::GET,
-            format!("/provider-operations/{}", operation["id"].as_str().unwrap()),
+            format!("/jobs/{}", operation["id"].as_str().unwrap()),
             Value::Null,
         )
         .await
@@ -134,12 +134,12 @@ async fn selected_releases_recheck_request_and_indexer_before_download() {
         .json()
         .await
         .unwrap();
-        assert_eq!(operation["state"], "ready", "{operation}");
+        assert_eq!(operation["status"], "completed", "{operation}");
         let release = operation["result"]["search"]["candidates"][0]["id"]
             .as_str()
             .unwrap();
-        let path = format!("/requests/{request}/releases/{release}/submit");
-        let selection = Value::Null;
+        let path = format!("/requests/{request}/download-release");
+        let selection = json!({"releaseId": release});
         let (saved_origin, saved_secret, saved_options): (String, String, Value) = sqlx::query_as(
             "SELECT base_url,encrypted_secret,options FROM integrations WHERE id=$1",
         )
@@ -245,9 +245,9 @@ async fn selected_releases_recheck_request_and_indexer_before_download() {
                 .json()
                 .await
                 .unwrap();
-            assert_eq!(detail["request"]["submission_pending"], true);
+            assert_eq!(detail["request"]["submissionPending"], true);
             assert_eq!(
-                detail["request"]["submission_operation_id"],
+                detail["request"]["submissionOperationId"],
                 operation.to_string()
             );
             let (other_session, _) = auth::new_session(
@@ -268,8 +268,8 @@ async fn selected_releases_recheck_request_and_indexer_before_download() {
                 .json()
                 .await
                 .unwrap();
-            assert_eq!(detail["request"]["submission_pending"], true);
-            assert!(detail["request"]["submission_operation_id"].is_null());
+            assert_eq!(detail["request"]["submissionPending"], true);
+            assert!(detail["request"]["submissionOperationId"].is_null());
             let worker_state = state.clone();
             let pending =
                 tokio::spawn(async move { job_dispatch::run_next(&worker_state).await.unwrap() });
@@ -362,7 +362,7 @@ async fn selected_releases_recheck_request_and_indexer_before_download() {
         assert!(job_dispatch::run_next(&state).await.unwrap());
         let operation: Value = call(
             Method::GET,
-            format!("/provider-operations/{}", operation["id"].as_str().unwrap()),
+            format!("/jobs/{}", operation["id"].as_str().unwrap()),
             Value::Null,
         )
         .await
@@ -370,8 +370,8 @@ async fn selected_releases_recheck_request_and_indexer_before_download() {
         .json()
         .await
         .unwrap();
-        assert_eq!(operation["state"], "ready", "{operation}");
-        let queued_id: Uuid = operation["result"]["acquisition_id"]
+        assert_eq!(operation["status"], "completed", "{operation}");
+        let queued_id: Uuid = operation["result"]["acquisitionId"]
             .as_str()
             .unwrap()
             .parse()
@@ -394,7 +394,7 @@ async fn selected_releases_recheck_request_and_indexer_before_download() {
         .await
         .unwrap();
         assert_eq!(blocked["status"], "needs_attention");
-        assert_eq!(blocked["error_code"], "release_search_stale");
+        assert_eq!(blocked["error"]["reason"], "release_search_stale");
         assert_eq!(submitted(&state).await, 0);
         sqlx::query("UPDATE integrations SET options=$2 WHERE id=$1")
             .bind(indexer)
@@ -419,8 +419,8 @@ async fn selected_releases_recheck_request_and_indexer_before_download() {
             .unwrap();
         let response = call(
             Method::POST,
-            format!("/requests/{request}/releases/{release}/submit"),
-            selection,
+            format!("/requests/{request}/download-release"),
+            json!({"releaseId": release}),
         )
         .await
         .unwrap();
@@ -429,7 +429,7 @@ async fn selected_releases_recheck_request_and_indexer_before_download() {
         assert!(job_dispatch::run_next(&state).await.unwrap());
         let operation: Value = call(
             Method::GET,
-            format!("/provider-operations/{}", operation["id"].as_str().unwrap()),
+            format!("/jobs/{}", operation["id"].as_str().unwrap()),
             Value::Null,
         )
         .await
@@ -437,7 +437,7 @@ async fn selected_releases_recheck_request_and_indexer_before_download() {
         .json()
         .await
         .unwrap();
-        assert_eq!(operation["state"], "ready", "{operation}");
+        assert_eq!(operation["status"], "completed", "{operation}");
         sqlx::query(
             "UPDATE jobs SET state='done' WHERE state='queued' AND kind<>'download_submit'",
         )

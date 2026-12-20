@@ -1,4 +1,4 @@
-import { ApiError, type Api } from "@foxytail/sdk";
+import { ApiError, get_item_tracks, start_playback_session, type Api } from "@foxytail/sdk";
 import type { FileTracks, Item, PlaybackSession } from "@foxytail/contracts";
 import { qualityLimit, type QualityOption } from "@foxytail/features";
 import { capabilities } from "./playbackCapabilities";
@@ -52,12 +52,10 @@ export async function openPlaybackSession({
   signal: AbortSignal;
   discard: (session: string) => void;
 }): Promise<PreparedSession> {
-  const available = known.length
-    ? known
-    : await client.request<FileTracks[]>(`/api/v1/items/${item.id}/tracks`);
+  const available = known.length ? known : (await get_item_tracks(client, { id: item.id })).files;
   signal.throwIfAborted();
   const source =
-    available.find((candidate) => candidate.file_id === (selection.file_id ?? file?.id)) ??
+    available.find((candidate) => candidate.fileId === (selection.file_id ?? file?.id)) ??
     available[0];
   const { supported, conversion } = await capabilities(video, source);
   signal.throwIfAborted();
@@ -68,39 +66,39 @@ export async function openPlaybackSession({
     preferences,
   );
   const fixedFile = selection.file_id ?? file?.id;
-  const active = await client.request<PlaybackSession>("/api/v1/playback/sessions", "POST", {
-    item_id: item.id,
+  const active = await start_playback_session(client, {
+    itemId: item.id,
     capabilities: quality
       ? {
           ...supported,
-          max_width: quality.max_width,
-          max_height: quality.max_height,
-          max_bitrate: quality.max_bitrate,
+          maxWidth: quality.maxWidth,
+          maxHeight: quality.maxHeight,
+          maxBitrate: quality.maxBitrate,
         }
       : supported,
     conversion: selection.conversion ?? conversion,
-    ...(fixedFile ? { file_id: fixedFile } : {}),
+    ...(fixedFile ? { fileId: fixedFile } : {}),
     ...(selection.expected_fingerprint || file
-      ? { expected_fingerprint: selection.expected_fingerprint ?? file?.fingerprint }
+      ? { expectedFingerprint: selection.expected_fingerprint ?? file?.fingerprint }
       : {}),
-    ...(automatic ? { preferred_tracks: true } : {}),
-    ...(selection.video_track != null ? { video_track: selection.video_track } : {}),
-    ...(selection.audio_track != null ? { audio_track: selection.audio_track } : {}),
-    ...(selection.subtitle_track != null ? { subtitle_track: selection.subtitle_track } : {}),
-    ...(selection.subtitle_file_id ? { subtitle_file_id: selection.subtitle_file_id } : {}),
-    ...(position > 0 ? { start_position: position } : {}),
+    ...(automatic ? { preferredTracks: true } : {}),
+    ...(selection.video_track != null ? { videoTrack: selection.video_track } : {}),
+    ...(selection.audio_track != null ? { audioTrack: selection.audio_track } : {}),
+    ...(selection.subtitle_track != null ? { subtitleTrack: selection.subtitle_track } : {}),
+    ...(selection.subtitle_file_id ? { subtitleFileId: selection.subtitle_file_id } : {}),
+    ...(position > 0 ? { startPosition: position } : {}),
   });
   try {
     if (
-      available.find((candidate) => candidate.file_id === active.file_id)?.fingerprint !==
-      active.source_fingerprint
+      available.find((candidate) => candidate.fileId === active.fileId)?.fingerprint !==
+      active.sourceFingerprint
     )
       throw new ApiError("source_changed", 409);
     signal.throwIfAborted();
-    if (active.plan.delivery === "hls-fmp4") await waitForPlaybackAsset(active.media_url, signal);
+    if (active.plan.delivery === "hls-fmp4") await waitForPlaybackAsset(active.mediaUrl, signal);
     return { active, available };
   } catch (error) {
-    discard(active.session_id);
+    discard(active.sessionId);
     throw error;
   }
 }

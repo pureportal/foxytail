@@ -10,11 +10,7 @@ import {
   subtitleModes,
   type LanguageCategory,
 } from "@foxytail/features";
-import {
-  profile_playback_languages,
-  profile_playback_languages_update,
-  type Api,
-} from "@foxytail/sdk";
+import { get_playback_languages, update_playback_languages, type Api } from "@foxytail/sdk";
 import { Choice } from "../Choice";
 import { Check, Chip, useStyles } from "../controls";
 import { Text } from "../ThemedText";
@@ -80,27 +76,31 @@ function CategoryLanguages({
       <LanguageList
         label="Audio"
         emptyName="Original"
-        languages={languages.audio_languages}
-        change={(audio_languages) => change({ ...languages, audio_languages })}
+        languages={languages.audioLanguages}
+        change={(audio_languages) => change({ ...languages, audioLanguages: audio_languages })}
       />
       <Choice<SubtitleMode>
         label="Subtitles"
-        value={languages.subtitle_mode}
+        value={languages.subtitleMode}
         options={subtitleModes.map(({ mode, name }) => ({ id: mode, label: name }))}
-        change={(subtitle_mode) => change({ ...languages, subtitle_mode })}
+        change={(subtitle_mode) => change({ ...languages, subtitleMode: subtitle_mode })}
       />
-      {subtitleLanguagesApply(languages.subtitle_mode) && (
+      {subtitleLanguagesApply(languages.subtitleMode) && (
         <>
           <LanguageList
             label="Subtitle languages"
             emptyName="Same as audio"
-            languages={languages.subtitle_languages}
-            change={(subtitle_languages) => change({ ...languages, subtitle_languages })}
+            languages={languages.subtitleLanguages}
+            change={(subtitle_languages) =>
+              change({ ...languages, subtitleLanguages: subtitle_languages })
+            }
           />
           <Check
             label="Prefer SDH"
-            value={languages.hearing_impaired}
-            change={(hearing_impaired) => change({ ...languages, hearing_impaired })}
+            value={languages.hearingImpaired}
+            change={(hearing_impaired) =>
+              change({ ...languages, hearingImpaired: hearing_impaired })
+            }
           />
         </>
       )}
@@ -119,7 +119,7 @@ export function PlaybackLanguagesFields({
   useEffect(() => {
     let active = true;
     void run(async () => {
-      const loaded = await profile_playback_languages(api);
+      const loaded = await get_playback_languages(api);
       if (active) setLanguages(loaded);
     });
     return () => {
@@ -137,7 +137,9 @@ export function PlaybackLanguagesFields({
           change={(changed) => {
             const next = { ...languages, [category]: changed };
             setLanguages(next);
-            void run(() => profile_playback_languages_update(api, next));
+            void run(async () => {
+              await update_playback_languages(api, next);
+            });
           }}
         />
       ))}

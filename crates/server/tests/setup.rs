@@ -96,11 +96,11 @@ async fn owner_is_created_once_with_the_logged_setup_token_and_no_default_creden
         let created = post(&client, &origin, "/auth/setup", owner.clone()).await;
         assert!(created.status().is_success());
         let cookie = session_cookie(&created);
-        let me: Value = client.get(format!("{origin}/api/v1/auth/me")).header("cookie", &cookie).send().await.unwrap().json().await.unwrap();
+        let me: Value = client.get(format!("{origin}/api/v1/me")).header("cookie", &cookie).send().await.unwrap().json().await.unwrap();
         assert_eq!(me["admin"], true);
         assert_eq!(me["adult"], true);
-        assert_eq!(me["profile_name"], "Alex");
-        assert_eq!(me["settings_approved"], true);
+        assert_eq!(me["profileName"], "Alex");
+        assert_eq!(me["settingsApproved"], true);
         assert_eq!(setup_step(&client, &origin, "").await, Value::Null);
         assert_eq!(setup_step(&client, &origin, &cookie).await, json!("settings"));
         assert!(state.auth.issue_setup_token().await.unwrap().is_none());
@@ -181,7 +181,7 @@ async fn operator_recovery_links_sign_a_migrated_account_in_once() {
         assert!(recovered.status().is_success());
         let cookie = session_cookie(&recovered);
         let me: Value = client
-            .get(format!("{origin}/api/v1/auth/me"))
+            .get(format!("{origin}/api/v1/me"))
             .header("cookie", &cookie)
             .send()
             .await
@@ -189,7 +189,7 @@ async fn operator_recovery_links_sign_a_migrated_account_in_once() {
             .json()
             .await
             .unwrap();
-        assert_eq!(me["profile_name"], "Mia");
+        assert_eq!(me["profileName"], "Mia");
         let email: Option<String> = sqlx::query_scalar(
             "SELECT u.email FROM users u JOIN profiles p ON p.account_id=u.id WHERE p.name='Mia'",
         )

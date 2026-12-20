@@ -6,25 +6,25 @@ export async function layoutFixture(
   options: { adult?: boolean; artwork?: boolean } = {},
 ) {
   const identity: Identity = {
-    account_id: "layout-account",
-    profile_id: "layout-profile",
-    profile_name: "Layout review",
-    session_id: "layout-session",
-    permissions_version: "1",
+    accountId: "layout-account",
+    profileId: "layout-profile",
+    profileName: "Layout review",
+    sessionId: "layout-session",
+    permissionsVersion: "1",
     admin: true,
     adult: options.adult ?? false,
     child: false,
     pin: options.adult ?? false,
-    settings_approved: true,
-    settings_until: new Date(Date.now() + 3_600_000).toISOString(),
-    device_settings: "open",
+    settingsApproved: true,
+    settingsUntil: new Date(Date.now() + 3_600_000).toISOString(),
+    deviceSettings: "open",
     shared: false,
-    age_limit: null,
+    ageLimit: null,
     party: [],
-    unlock_minutes: 15,
+    unlockMinutes: 15,
     unlocked: false,
     csrf: "layout-csrf",
-    server_time: new Date().toISOString(),
+    serverTime: new Date().toISOString(),
   };
   const libraries: Library[] = [
     {
@@ -35,7 +35,7 @@ export async function layoutFixture(
         {
           id: "films-folder",
           kind: "movie",
-          section: "movies/tv",
+          section: "movies_tv",
           root: "/media/films",
           path: "/media/films/Movies/TV",
           available: true,
@@ -69,8 +69,8 @@ export async function layoutFixture(
   const items: Item[] = [
     {
       id: "one",
-      movie_id: "one",
-      library_id: "films",
+      movieId: "one",
+      libraryId: "films",
       title: "The Long Journey Home",
       kind: "movie",
       metadata: { year: 2025, genres: ["Adventure"] },
@@ -80,8 +80,8 @@ export async function layoutFixture(
     },
     {
       id: "two",
-      movie_id: "two",
-      library_id: "films",
+      movieId: "two",
+      libraryId: "films",
       title: "Nightfall",
       kind: "movie",
       metadata: { year: 2024 },
@@ -89,7 +89,7 @@ export async function layoutFixture(
     },
     {
       id: "three",
-      library_id: "films",
+      libraryId: "films",
       title: "A Film with a Longer Title That Wraps Across Several Lines",
       kind: "movie",
       metadata: {},
@@ -98,7 +98,7 @@ export async function layoutFixture(
     },
     {
       id: "four",
-      library_id: "music",
+      libraryId: "music",
       title: "Quiet Hours",
       kind: "music",
       metadata: { artist: "Test artist" },
@@ -106,46 +106,49 @@ export async function layoutFixture(
     },
   ];
   const policy = {
-    profile_id: identity.profile_id,
+    profileId: identity.profileId,
     protected: false,
-    auto_approve: false,
-    daily_limit: null,
+    autoApprove: false,
+    dailyLimit: null,
     revision: 1,
   };
-  const emptyPage = { items: [], next_cursor: null };
+  const emptyPage = { items: [], nextCursor: null };
   const responses: Record<string, unknown> = {
-    "/auth/me": identity,
-    "/auth/me/avatar": { data_url: null },
-    "/libraries": libraries,
-    "/storage/disks": [
-      {
-        path: "/data/media/Media1",
-        name: "Media1",
-        total_bytes: 18 * 1024 ** 4,
-        free_bytes: 2 * 1024 ** 4,
-      },
-    ],
-    "/devices": [],
+    "/me": identity,
+    "/avatars/me": { dataUrl: null },
+    "/libraries": { items: libraries, nextCursor: null },
+    "/disks": {
+      items: [
+        {
+          path: "/data/media/Media1",
+          name: "Media1",
+          totalBytes: 18 * 1024 ** 4,
+          freeBytes: 2 * 1024 ** 4,
+        },
+      ],
+      nextCursor: null,
+    },
+    "/devices": emptyPage,
     "/requests/summary": { active: 0, approval: 0, attention: 0 },
-    "/discover": { integration_id: "layout-tmdb", items: [], page: 1, total_pages: 1 },
-    "/accounts": [],
-    "/integrations": [],
-    "/auto-requests": [],
-    "/downloader": {
+    "/featured-titles": { integrationId: "layout-tmdb", items: [], nextCursor: null },
+    "/accounts": emptyPage,
+    "/integrations": emptyPage,
+    "/auto-request-rules": emptyPage,
+    "/settings/downloader": {
       state: "ready",
       host: "news.example.test",
       port: 563,
       tls: true,
-      has_password: true,
+      hasPassword: true,
       connections: 20,
-      keep_free: 0,
+      keepFree: 0,
       vpn: "none",
-      has_vpn_secret: false,
+      hasVpnSecret: false,
     },
     "/downloads": { queue: [], history: [], submissions: [] },
     "/server/connection-options": { public_url: "" },
-    "/server/artwork-refresh": {
-      policy: { interval_days: 30, revision: 1 },
+    "/settings/artwork-refresh": {
+      policy: { intervalDays: 30, revision: 1 },
       refreshing: 12,
       due: 2,
       kept: 1,
@@ -158,42 +161,47 @@ export async function layoutFixture(
       assistant: false,
       speech: false,
     },
-    "/music/queue": { items: [], position: 0, repeat_mode: "off", shuffle: false, revision: 0 },
-    "/television/queue": null,
-    "/music/playlists": emptyPage,
-    "/music/artists": emptyPage,
-    "/music/releases": emptyPage,
-    "/music/facets": { genres: [] },
-    "/franchises": [],
-    "/music/tracks": emptyPage,
+    "/music-queues/current": {
+      items: [],
+      position: 0,
+      repeatMode: "off",
+      shuffle: false,
+      revision: 0,
+    },
+    "/video-queues/current": null,
+    "/playlists": emptyPage,
+    "/artists": emptyPage,
+    "/albums": emptyPage,
+    "/albums/facets": { genres: [] },
+    "/franchises": emptyPage,
     "/collections": emptyPage,
-    "/uploads": [],
+    "/uploads": emptyPage,
     "/collections/choices": emptyPage,
-    "/watchlist": emptyPage,
-    "/requests": [],
-    "/requests/quota": { policy, used: 0, remaining: null, server_time: identity.server_time },
+    "/watchlist-items": emptyPage,
+    "/requests": emptyPage,
+    "/requests/quota": { policy, used: 0, remaining: null, serverTime: identity.serverTime },
     "/profiles/layout-profile/request-policy": policy,
-    "/request-policy-profiles": emptyPage,
-    "/server/pairing-policy": { enabled: true, revision: 1, approvers: { mode: "all" } },
-    "/metadata/search/providers": [],
-    "/metadata/providers": [],
-    "/metadata/credits": [],
+    "/profiles": emptyPage,
+    "/settings/pairing": { enabled: true, revision: 1, approvers: { mode: "all" } },
+    "/title-providers": emptyPage,
+    "/metadata-providers": emptyPage,
+    "/metadata-providers/credits": emptyPage,
     "/libraries/films/scan-schedule": {
-      interval_seconds: 86400,
-      next_scan_at: "2026-05-02T09:00:00Z",
+      intervalSeconds: 86400,
+      nextScanAt: "2026-05-02T09:00:00Z",
       revision: 1,
     },
-    "/movies/review": emptyPage,
-    "/server/playback-cache": {
+    "/movies/reviews": emptyPage,
+    "/settings/playback-cache": {
       policy: {
-        max_bytes: 8 * 1024 ** 3,
-        min_free_bytes: 1024 ** 3,
-        retention_seconds: 86400,
+        maxBytes: 8 * 1024 ** 3,
+        minFreeBytes: 1024 ** 3,
+        retentionSeconds: 86400,
         revision: 1,
       },
-      used_bytes: 0,
-      reserved_bytes: 0,
-      free_bytes: 64 * 1024 ** 3,
+      usedBytes: 0,
+      reservedBytes: 0,
+      freeBytes: 64 * 1024 ** 3,
     },
     "/movies/facets": {
       genres: [],
@@ -203,7 +211,7 @@ export async function layoutFixture(
       categories: [],
       unavailable: false,
     },
-    "/television/series/facets": {
+    "/series/facets": {
       genres: [],
       tags: [],
       kinds: ["series"],
@@ -211,41 +219,41 @@ export async function layoutFixture(
       categories: [],
       unavailable: false,
     },
-    "/television/reviews": emptyPage,
-    "/television/series": {
+    "/series/reviews": emptyPage,
+    "/series": {
       items: [
         {
           id: "series",
-          library_id: "films",
+          libraryId: "films",
           title: "Northern Lights",
           kind: "series",
-          external_ids: {},
-          episode_count: 8,
-          available_count: 0,
-          watched_count: 0,
+          externalIds: {},
+          episodeCount: 8,
+          availableCount: 0,
+          watchedCount: 0,
           protected: false,
           genres: [],
         },
       ],
-      next_cursor: null,
+      nextCursor: null,
     },
     "/movies": {
       items: items
         .filter((item) => item.kind === "movie")
         .map((item) => ({
           id: item.id,
-          library_id: item.library_id,
+          libraryId: item.libraryId,
           title: item.title,
           year: item.metadata.year,
-          external_ids: {},
-          available_count: 0,
-          edition_count: 0,
-          version_count: 0,
+          externalIds: {},
+          availableCount: 0,
+          editionCount: 0,
+          versionCount: 0,
           protected: false,
           watched: false,
           genres: [],
         })),
-      next_cursor: null,
+      nextCursor: null,
     },
   };
   const unhandled: string[] = [];
@@ -266,50 +274,50 @@ export async function layoutFixture(
     const request = route.request();
     const url = new URL(request.url());
     const pathname = url.pathname.replace("/api/v1", "");
-    if (pathname === "/profile/appearance") {
+    if (pathname === "/settings/appearance") {
       if (request.method() === "PUT") {
         appearance = request.postDataJSON().theme;
         await route.fulfill({ status: 204 });
       } else await route.fulfill({ json: { theme: appearance } });
       return;
     }
-    if (pathname === "/protected/unlock") {
+    if (pathname === "/protected-libraries/unlock") {
       if (request.postDataJSON().pin !== "2468") {
-        await route.fulfill({ status: 403, json: { error: "invalid_pin" } });
+        await route.fulfill({ status: 403, json: { code: "invalid_pin" } });
         return;
       }
       identity.unlocked = true;
-      identity.unlocked_until = new Date(Date.now() + 600000).toISOString();
+      identity.unlockedUntil = new Date(Date.now() + 600000).toISOString();
       await route.fulfill({ json: {} });
       return;
     }
-    if (pathname === "/protected/lock") {
+    if (pathname === "/protected-libraries/lock") {
       identity.unlocked = false;
-      identity.unlocked_until = null;
+      identity.unlockedUntil = null;
       await route.fulfill({ json: {} });
       return;
     }
-    if (pathname === "/continue-watching") {
-      await route.fulfill({ json: [] });
+    if (pathname === "/continue-watching-items") {
+      await route.fulfill({ json: emptyPage });
       return;
     }
     if (pathname === "/books") {
-      await route.fulfill({ json: { items: [], next_cursor: null } });
+      await route.fulfill({ json: { items: [], nextCursor: null } });
       return;
     }
     if (pathname === "/items") {
       const query = (url.searchParams.get("query") ?? "").toLowerCase();
-      const library = url.searchParams.get("library_id");
+      const library = url.searchParams.get("libraryId");
       const section = url.searchParams.get("section");
       const favorites = url.searchParams.get("favorites") === "true";
       const filtered = items.filter(
         (item) =>
           item.title.toLowerCase().includes(query) &&
-          (!library || item.library_id === library) &&
+          (!library || item.libraryId === library) &&
           (!section || item.kind === sectionKinds[section]) &&
           (!favorites || item.favorite),
       );
-      await route.fulfill({ json: { items: filtered, next_cursor: null } });
+      await route.fulfill({ json: { items: filtered, nextCursor: null } });
       return;
     }
     const favorite = pathname.match(/^\/items\/([^/]+)\/favorite$/);
@@ -319,11 +327,11 @@ export async function layoutFixture(
       await route.fulfill({ json: {} });
       return;
     }
-    const state = pathname.match(/^\/(movies|television\/series)\/([^/]+)\/state$/);
+    const state = pathname.match(/^\/(movies|series)\/([^/]+)\/state$/);
     if (state && request.method() === "PUT") {
       const change = request.postDataJSON() as { favorite?: boolean; watched?: boolean };
       for (const item of items.filter(
-        (item) => (state[1] === "movies" ? item.movie_id : item.series_id) === state[2],
+        (item) => (state[1] === "movies" ? item.movieId : item.seriesId) === state[2],
       )) {
         if (change.favorite !== undefined) item.favorite = change.favorite;
         if (change.watched !== undefined) item.watched = change.watched;
@@ -338,18 +346,18 @@ export async function layoutFixture(
       await route.fulfill({ json: {} });
       return;
     }
-    const metadata = pathname.match(/^\/items\/([^/]+)\/metadata(\/history)?$/);
+    const metadata = pathname.match(/^\/items\/([^/]+)\/metadata(-history)?$/);
     if (metadata) {
       const item = items.find((item) => item.id === metadata[1])!;
       await route.fulfill({
         json: metadata[2]
-          ? []
+          ? emptyPage
           : {
               title: item.title,
               metadata: item.metadata,
-              external_ids: {},
+              externalIds: {},
               provenance: {},
-              locked_fields: [],
+              lockedFields: [],
             },
       });
       return;
@@ -359,7 +367,7 @@ export async function layoutFixture(
       return;
     }
     unhandled.push(`${request.method()} ${pathname}`);
-    await route.fulfill({ status: 501, json: { error: "unhandled_layout_fixture" } });
+    await route.fulfill({ status: 501, json: { code: "unhandled_layout_fixture" } });
   });
   return unhandled;
 }

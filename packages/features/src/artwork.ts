@@ -44,8 +44,8 @@ function artworkKey(api: Api, kind: ArtworkKind, id: string, variant: string, fi
   const identity = api.identity;
   return [
     api.origin,
-    identity?.profile_id,
-    identity?.permissions_version,
+    identity?.profileId,
+    identity?.permissionsVersion,
     identity?.unlocked,
     kind,
     id,
@@ -100,7 +100,7 @@ export function withArtwork<T extends { id: string; artwork?: ArtworkRef | null 
     (entity.artwork?.fingerprint === artwork?.fingerprint &&
       entity.artwork?.id === artwork?.id &&
       entity.artwork?.kind === artwork?.kind &&
-      entity.artwork?.backdrop_fingerprint === artwork?.backdrop_fingerprint)
+      entity.artwork?.backdropFingerprint === artwork?.backdropFingerprint)
   )
     return entity;
   return { ...entity, artwork: artwork ?? undefined };
@@ -135,7 +135,7 @@ export class Artwork {
   async load(reference: ArtworkRef, variant: "poster" | "backdrop" = "poster") {
     const { kind, id } = reference;
     const fingerprint =
-      variant === "backdrop" ? reference.backdrop_fingerprint : reference.fingerprint;
+      variant === "backdrop" ? reference.backdropFingerprint : reference.fingerprint;
     const generation = ++this.generation;
     if (
       !kinds.includes(kind) ||

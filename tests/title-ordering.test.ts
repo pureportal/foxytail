@@ -23,7 +23,7 @@ test("every order survives links, reload state and paginated requests", async ()
       const api = {
         request: async (path: string) => {
           paths.push(path);
-          return { items: [], next_cursor: path.includes("cursor=") ? null : "next" };
+          return { items: [], nextCursor: path.includes("cursor=") ? null : "next" };
         },
         sessionClient: () => api,
       } as unknown as Api;

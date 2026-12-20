@@ -101,7 +101,7 @@ export function ReleaseCandidates({
                 </p>
               )}
               {candidate.assessment.eligible &&
-                candidate.assessment.review_required &&
+                candidate.assessment.reviewRequired &&
                 problems.length > 0 && (
                   <p className="release-candidate-review">
                     {problems.map(releaseReasonText).join(" · ")}
@@ -120,7 +120,7 @@ export function ReleaseCandidates({
                   </ul>
                 </details>
               )}
-              {upgrade && (upgrade.changes.length > 0 || upgrade.bitrate_percent != null) && (
+              {upgrade && (upgrade.changes.length > 0 || upgrade.bitratePercent != null) && (
                 <details>
                   <summary>Compared with your copy</summary>
                   <ul className="release-score">
@@ -130,10 +130,10 @@ export function ReleaseCandidates({
                         <span>{signedPoints(line.points)}</span>
                       </li>
                     ))}
-                    {upgrade.bitrate_percent != null && (
+                    {upgrade.bitratePercent != null && (
                       <li>
                         <span>Bitrate</span>
-                        <span>{upgrade.bitrate_percent}%</span>
+                        <span>{upgrade.bitratePercent}%</span>
                       </li>
                     )}
                   </ul>

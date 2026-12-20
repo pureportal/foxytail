@@ -83,7 +83,7 @@ await withCacheContainers(
     });
     assert.equal(submitted.status, 202);
     const created = JSON.parse(submitted.body);
-    const operation = () => api(`/api/v1/provider-operations/${created.id}`);
+    const operation = () => api(`/api/v1/jobs/${created.id}`);
     await until(async () => (await operation()).state === "ready");
     const resolved = await operation();
     assert.equal(resolved.result.type, "request");
@@ -118,7 +118,7 @@ await withCacheContainers(
     await until(async () => (await detail()).request.status === "available");
     const item = (await detail()).items.find((item) => item.title === "b-first");
     assert(item);
-    const playback = await api("/api/v1/playback/sessions", "POST", {
+    const playback = await api("/api/v1/playback-sessions", "POST", {
       item_id: item.id,
       capabilities: { containers: ["flac"], video_codecs: [], audio_codecs: ["flac"] },
     });

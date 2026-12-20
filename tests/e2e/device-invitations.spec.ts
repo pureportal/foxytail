@@ -32,15 +32,15 @@ test("an invitation requires explicit consent before a Windows renderer saves th
   await settings(page);
   const created = page.waitForResponse(
     (response) =>
-      response.url().endsWith("/auth/device/invitations") && response.request().method() === "POST",
+      response.url().endsWith("/device-invitations") && response.request().method() === "POST",
   );
   await page.getByRole("button", { name: "Create invitation", exact: true }).click();
   const response = await created;
   expect(response.status()).toBe(200);
-  const invitation: { id: string; invitation_uri: string; expires_at: string } =
+  const invitation: { id: string; invitationUri: string; expiresAt: string } =
     await response.json();
   await expect(page.getByAltText("Device invitation QR code")).toBeVisible();
-  const source = new URL(invitation.invitation_uri);
+  const source = new URL(invitation.invitationUri);
   expect(source.pathname).toBe("/pair");
   expect(source.search).toBe("");
   const fragment = new URLSearchParams(source.hash.slice(1));
@@ -90,7 +90,7 @@ test("an invitation requires explicit consent before a Windows renderer saves th
         json: { ...challenge!, verification_uri: `${remote}/activate` },
       });
     }
-    if (url.pathname.endsWith("/auth/me") && response.ok()) paired = await response.json();
+    if (url.pathname.endsWith("/me") && response.ok()) paired = await response.json();
     return route.fulfill({ status: response.status(), headers, body: await response.body() });
   });
   try {
@@ -102,7 +102,7 @@ test("an invitation requires explicit consent before a Windows renderer saves th
     await expect(page.getByRole("heading", { name: "Windows", exact: true })).toBeVisible();
     await expect(page.getByAltText("Device invitation QR code")).toHaveCount(0);
     await expect(page.getByLabel("Administration", { exact: true })).not.toBeChecked();
-    await expect(page.getByLabel("Device code", { exact: true })).toHaveValue(challenge!.user_code);
+    await expect(page.getByLabel("Device code", { exact: true })).toHaveValue(challenge!.userCode);
     expect(writes).toHaveLength(0);
     const saved = await client.evaluate(() => localStorage.getItem("foxytail.servers"));
     expect(saved).not.toContain(fragment.get("invitation")!);
@@ -139,15 +139,15 @@ test("invitation links remain out of browser requests and history and cancellati
   await settings(page);
   const created = page.waitForResponse(
     (response) =>
-      response.url().endsWith("/auth/device/invitations") && response.request().method() === "POST",
+      response.url().endsWith("/device-invitations") && response.request().method() === "POST",
   );
   await page.getByRole("button", { name: "Create invitation", exact: true }).click();
-  const invitation: { id: string; invitation_uri: string } = await (await created).json();
+  const invitation: { id: string; invitationUri: string } = await (await created).json();
   await expect(page.getByAltText("Device invitation QR code")).toBeVisible();
   await page
     .locator(".device-invitation")
     .screenshot({ path: "test-results/invitation-creator-desktop.png" });
-  const source = new URL(invitation.invitation_uri);
+  const source = new URL(invitation.invitationUri);
   const fragment = new URLSearchParams(source.hash.slice(1));
   const context = await browser.newContext();
   const receiver = await context.newPage();
@@ -175,16 +175,13 @@ test("invitation links remain out of browser requests and history and cancellati
     await expect(
       page.getByRole("button", { name: "Create invitation", exact: true }),
     ).toBeEnabled();
-    const rejected = await receiver.request.post(
-      `${baseURL}/api/v1/auth/device/invitations/claim`,
-      {
-        data: {
-          server_id: fragment.get("server_id"),
-          invitation_code: fragment.get("invitation"),
-          device_name: `Cancelled ${randomUUID()}`,
-        },
+    const rejected = await receiver.request.post(`${baseURL}/api/v1/device-invitations/claim`, {
+      data: {
+        server_id: fragment.get("server_id"),
+        invitationCode: fragment.get("invitation"),
+        device_name: `Cancelled ${randomUUID()}`,
       },
-    );
+    });
     expect(rejected.ok()).toBe(false);
     await receiver.reload();
     await expect(receiver.getByRole("alert")).toContainText("Ask for a new invitation");

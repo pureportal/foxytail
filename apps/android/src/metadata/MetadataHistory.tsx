@@ -61,7 +61,7 @@ export function MetadataHistory({
             >
               <View style={{ flexShrink: 1, gap: 2 }}>
                 <Text style={styles.text}>{entry.previous.title}</Text>
-                <Text style={styles.muted}>{new Date(entry.changed_at).toLocaleString()}</Text>
+                <Text style={styles.muted}>{new Date(entry.changedAt).toLocaleString()}</Text>
               </View>
               <Button
                 title="Restore"

@@ -2,7 +2,7 @@ import type { Download, MediaRequest, components } from "@foxytail/contracts";
 import { formatBytes, requestProgress, type RequestProgress } from "./request-progress.ts";
 
 export function requestStatus(request: MediaRequest) {
-  if (request.submission_pending) return "Preparing download";
+  if (request.submissionPending) return "Preparing download";
   if (request.status === "selected") return "Queued";
   if (request.reason === "download_submitting") return "Submitting";
   if (request.reason === "catalog_media_unavailable") return "Media unavailable";
@@ -42,9 +42,7 @@ export function requestGroup(request: MediaRequest): RequestGroup {
     case "awaiting_approval":
       return "approval";
     case "needs_attention":
-      return request.retry_at || request.reason === "import_quality_check"
-        ? "waiting"
-        : "attention";
+      return request.retryAt || request.reason === "import_quality_check" ? "waiting" : "attention";
     case "monitoring":
       return "waiting";
     case "available":
@@ -67,7 +65,7 @@ export function downloadStatus(download: Download) {
         imported: "Available",
         needs_attention: "Import failed",
       } as Record<string, string>
-    )[download.import_state ?? ""] ?? download.status
+    )[download.importState ?? ""] ?? download.status
   );
 }
 
@@ -101,7 +99,7 @@ const statusTones: Record<string, DownloadTone> = {
 
 export function downloadTone(download: Download): DownloadTone {
   if (download.stale) return "stale";
-  return importTones[download.import_state ?? ""] ?? statusTones[download.status] ?? "processing";
+  return importTones[download.importState ?? ""] ?? statusTones[download.status] ?? "processing";
 }
 
 export function requestScopeLabel(scope: MediaRequest["scope"]) {
@@ -148,7 +146,7 @@ export function downloadDetails(download: Download) {
 
 export function requestTransfer(download: MediaRequest["download"]) {
   if (!download) return [];
-  const size = download.size || download.release_size || 0;
+  const size = download.size || download.releaseSize || 0;
   const downloaded = Math.min(download.downloaded ?? 0, size);
   const facts: string[] = [];
   if (size && downloaded) facts.push(`${formatBytes(downloaded)} of ${formatBytes(size)}`);

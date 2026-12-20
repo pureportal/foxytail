@@ -1,4 +1,18 @@
-import { watchlist_save, type Api } from "@foxytail/sdk";
+import {
+  allPages,
+  delete_movie_file,
+  delete_movie_files,
+  get_movie,
+  get_movie_facets,
+  list_movie_reviews,
+  list_movie_versions,
+  list_movies,
+  match_movie,
+  resolve_movie_playback,
+  save_watchlist_entry,
+  select_movie_edition,
+  type Api,
+} from "@foxytail/sdk";
 import { withArtwork } from "./artwork.ts";
 import { setTitleFavorite, setTitleWatched } from "./title-state.ts";
 import type {
@@ -10,7 +24,6 @@ import type {
   MoviePlayback,
   MoviePlaybackInput,
   MovieReview,
-  MovieReviewPage,
   MovieMatch,
   ExtraType,
   ArtworkRef,
@@ -71,7 +84,7 @@ export function movieVersionLabel(version: MovieVersion) {
   return [
     version.filename,
     version.width && version.height ? `${version.width}×${version.height}` : null,
-    version.video_codec,
+    version.videoCodec,
   ]
     .filter(Boolean)
     .join(" · ");
@@ -127,7 +140,7 @@ export class Movies {
     this.patchMovie(id, { favorite });
   }
   async setWatchlisted(id: string, watchlisted: boolean) {
-    await watchlist_save(this.api, { target: { type: "movie", id }, saved: watchlisted });
+    await save_watchlist_entry(this.api, { target: { type: "movie", id }, saved: watchlisted });
     this.patchMovie(id, { watchlisted });
   }
   async setWatched(id: string, watched: boolean) {
@@ -178,14 +191,11 @@ export class Movies {
     const { query, filters } = this.state;
     return `/api/v1/movies?query=${encodeURIComponent(query)}${movieFilterQuery(filters)}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`;
   }
-  async movieChoices(library: string) {
-    const page = await this.api.request<MoviePage>(
-      `/api/v1/movies?query=&library_id=${encodeURIComponent(library)}&limit=200`,
-    );
-    return page.items;
+  movieChoices(library: string) {
+    return allPages((query) => list_movies(this.api, { ...query, libraryId: library }));
   }
   async loadFacets() {
-    const facets = await this.api.request<MovieFacets>("/api/v1/movies/facets");
+    const facets = await get_movie_facets(this.api);
     this.publish({ facets });
   }
   refresh(query = this.state.query, filters = this.state.filters) {
@@ -208,7 +218,7 @@ export class Movies {
     return this.read(async () => {
       const page = await this.api.request<MoviePage>(this.listPath());
       if (list === this.listGeneration)
-        this.publish({ movies: page.items, movieCursor: page.next_cursor ?? null });
+        this.publish({ movies: page.items, movieCursor: page.nextCursor ?? null });
     });
   }
   async select(id: string) {
@@ -223,25 +233,21 @@ export class Movies {
         extraCursor: null,
       });
     await this.read(async (generation) => {
-      const detail = await this.api.request<MovieDetail>(
-        `/api/v1/movies/${encodeURIComponent(id)}`,
-      );
+      const detail = await get_movie(this.api, { id });
       if (generation !== this.generation) return;
-      this.publish({ selected: detail, edition: detail.selected_edition_id ?? null });
+      this.publish({ selected: detail, edition: detail.selectedEditionId ?? null });
       const [versions, extras] = await Promise.all([
-        detail.selected_edition_id
-          ? this.api.request<MovieVersionPage>(
-              `/api/v1/movies/${id}/versions?edition_id=${detail.selected_edition_id}`,
-            )
-          : Promise.resolve({ items: [], next_cursor: null }),
-        this.api.request<MovieVersionPage>(`/api/v1/movies/${id}/versions?extras=true`),
+        detail.selectedEditionId
+          ? list_movie_versions(this.api, { id }, { editionId: detail.selectedEditionId })
+          : Promise.resolve<MovieVersionPage>({ items: [], nextCursor: null }),
+        list_movie_versions(this.api, { id }, { extras: true }),
       ]);
       if (generation === this.generation)
         this.publish({
           versions: versions.items,
           extras: extras.items,
-          versionCursor: versions.next_cursor ?? null,
-          extraCursor: extras.next_cursor ?? null,
+          versionCursor: versions.nextCursor ?? null,
+          extraCursor: extras.nextCursor ?? null,
         });
     });
   }
@@ -262,7 +268,7 @@ export class Movies {
     const movie = this.state.selected?.movie.id;
     if (!movie) return Promise.resolve();
     return this.mutation(async (generation) => {
-      await this.api.request(`/api/v1/movies/${movie}/edition`, "PUT", { edition_id: id || null });
+      await select_movie_edition(this.api, { id: movie }, { editionId: id || null });
       if (generation === this.generation) await this.select(movie);
     });
   }
@@ -270,17 +276,14 @@ export class Movies {
     const movie = this.state.selected?.movie.id;
     if (!movie) return Promise.resolve();
     return this.mutation(async (generation) => {
-      await this.api.request(
-        `/api/v1/movies/${encodeURIComponent(movie)}/files/${encodeURIComponent(file)}`,
-        "DELETE",
-      );
+      await delete_movie_file(this.api, { id: movie, fileId: file });
       if (generation === this.generation) await this.select(movie);
     });
   }
   deleteFiles(id: string) {
     return this.mutation(async () => {
-      await this.api.request(`/api/v1/movies/${encodeURIComponent(id)}/files`, "DELETE");
-      this.patchMovie(id, { available_count: 0, version_count: 0 });
+      await delete_movie_files(this.api, { id });
+      this.patchMovie(id, { availableCount: 0, versionCount: 0 });
     });
   }
   async playback(input: () => Promise<MoviePlaybackInput>): Promise<MoviePlayback | null> {
@@ -290,11 +293,7 @@ export class Movies {
     try {
       const request = await input();
       if (generation !== this.generation) return null;
-      const result = await this.api.request<MoviePlayback>(
-        `/api/v1/movies/${movie}/playback`,
-        "POST",
-        request,
-      );
+      const result = await resolve_movie_playback(this.api, { id: movie }, request);
       return generation === this.generation ? result : null;
     } catch (error) {
       if (generation === this.generation) throw error;
@@ -317,57 +316,55 @@ export class Movies {
       if (type === "movies") {
         const page = await this.api.request<MoviePage>(this.listPath(cursor));
         if (generation !== this.generation) return;
-        if (page.next_cursor === cursor)
+        if (page.nextCursor === cursor)
           throw new Error("The movie list did not advance. Reload it and try again.");
         this.publish({
           movies: [...this.state.movies, ...page.items],
-          movieCursor: page.next_cursor ?? null,
+          movieCursor: page.nextCursor ?? null,
         });
       } else if (type === "reviews") {
-        const page = await this.api.request<MovieReviewPage>(
-          `/api/v1/movies/reviews?cursor=${encodeURIComponent(cursor)}`,
-        );
+        const page = await list_movie_reviews(this.api, { cursor });
         if (generation !== this.generation) return;
-        if (page.next_cursor === cursor)
+        if (page.nextCursor === cursor)
           throw new Error("The review list did not advance. Reload it and try again.");
         this.publish({
           reviews: [...this.state.reviews, ...page.items],
-          reviewCursor: page.next_cursor ?? null,
+          reviewCursor: page.nextCursor ?? null,
         });
       } else {
-        const page = await this.api.request<MovieVersionPage>(
-          `/api/v1/movies/${this.state.selected!.movie.id}/versions?${type === "extras" ? "extras=true" : `edition_id=${this.state.edition}`}&cursor=${encodeURIComponent(cursor)}`,
+        const page = await list_movie_versions(
+          this.api,
+          { id: this.state.selected!.movie.id },
+          type === "extras"
+            ? { extras: true, cursor }
+            : { editionId: this.state.edition ?? undefined, cursor },
         );
         if (generation !== this.generation) return;
-        if (page.next_cursor === cursor)
+        if (page.nextCursor === cursor)
           throw new Error("The version list did not advance. Reload it and try again.");
         if (type === "versions")
           this.publish({
             versions: [...this.state.versions, ...page.items],
-            versionCursor: page.next_cursor ?? null,
+            versionCursor: page.nextCursor ?? null,
           });
         else
           this.publish({
             extras: [...this.state.extras, ...page.items],
-            extraCursor: page.next_cursor ?? null,
+            extraCursor: page.nextCursor ?? null,
           });
       }
     });
   }
   reviews() {
     return this.read(async (generation) => {
-      const page = await this.api.request<MovieReviewPage>("/api/v1/movies/reviews");
+      const page = await list_movie_reviews(this.api);
       if (generation === this.generation)
-        this.publish({ reviews: page.items, reviewCursor: page.next_cursor ?? null });
+        this.publish({ reviews: page.items, reviewCursor: page.nextCursor ?? null });
     });
   }
   match(item: string, input: MovieMatch) {
     return this.mutation(async (generation) => {
-      await this.api.request(
-        `/api/v1/movies/items/${encodeURIComponent(item)}/match`,
-        "PUT",
-        input,
-      );
+      await match_movie(this.api, { id: item }, input);
       if (generation !== this.generation) return;
       const refreshGeneration = this.generation + 1;
       await this.refresh();

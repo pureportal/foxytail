@@ -1,5 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ApiError, type Api } from "@foxytail/sdk";
+import {
+  allPages,
+  ApiError,
+  approve_device_pairing,
+  get_device_pairing,
+  list_accounts,
+  type Api,
+} from "@foxytail/sdk";
 import type { Identity, components } from "@foxytail/contracts";
 import { message } from "@foxytail/features";
 import { Spinner } from "./Spinner";
@@ -26,7 +33,7 @@ export function DeviceApproval({
 }) {
   const client = useMemo(
     () => api.sessionClient(),
-    [api, identity.session_id, identity.profile_id, identity.permissions_version],
+    [api, identity.sessionId, identity.profileId, identity.permissionsVersion],
   );
   const generation = useRef(0);
   const inFlight = useRef(false);
@@ -38,7 +45,7 @@ export function DeviceApproval({
   useEffect(() => {
     if (!identity.admin || !pending) return;
     let active = true;
-    void client.request<Account[]>("/api/v1/accounts").then(
+    void allPages((query) => list_accounts(client, query)).then(
       (found) => {
         if (!active) return;
         setAccounts(found);
@@ -88,9 +95,7 @@ export function DeviceApproval({
   );
   const review = useCallback(
     async (value: string, current: number) => {
-      const device = await client.request<Review>(
-        `/api/v1/auth/device/challenge?code=${encodeURIComponent(value)}`,
-      );
+      const device = await get_device_pairing(client, { code: value });
       if (current !== generation.current) return;
       setShared(false);
       setResult("");
@@ -120,10 +125,10 @@ export function DeviceApproval({
 
   function decide(deny: boolean) {
     if (!pending) return;
-    const wanted = pending.user_code;
+    const wanted = pending.userCode;
     perform(deny ? "deny" : "approve", async (current) => {
-      await client.request("/api/v1/auth/device/approve", "POST", {
-        user_code: wanted,
+      await approve_device_pairing(client, {
+        userCode: wanted,
         deny,
         ...(!deny && shared ? { viewers } : {}),
       });
@@ -172,13 +177,13 @@ export function DeviceApproval({
       )}
       {pending && (
         <div className="device-consent">
-          <h3>{pending.device_name}</h3>
+          <h3>{pending.deviceName}</h3>
           {identity.admin && (
             <fieldset className="device-mode" disabled={busy}>
               <legend>Who uses this device</legend>
               <label>
                 <input type="radio" checked={!shared} onChange={() => setShared(false)} />
-                Only {identity.profile_name}
+                Only {identity.profileName}
               </label>
               <label>
                 <input type="radio" checked={shared} onChange={() => setShared(true)} />

@@ -4,7 +4,7 @@ import { Api } from "../packages/sdk/src/index.ts";
 import { ProviderRequests } from "../packages/features/src/provider-requests.ts";
 
 const input = {
-  integration_id: "provider",
+  integrationId: "provider",
   query: "Film",
   kind: "movie",
   locale: "en",
@@ -14,14 +14,14 @@ const input = {
 const reference = { entity: "movie", id: "42", locale: "en" };
 const page = {
   page: 1,
-  next_page: null,
+  nextPage: null,
   items: [
     {
       provider: "tmdb",
       reference,
       kind: "movie",
       title: "Film",
-      original_title: null,
+      originalTitle: null,
       year: 2026,
       artist: null,
       disambiguation: null,
@@ -34,7 +34,7 @@ test("late provider searches cannot replace a new selection or a cleared profile
   let resolve!: (value: ReturnType<typeof reply>) => void;
   let starts = 0;
   const api = new Api("", null, async (url) => {
-    if (url.endsWith("/search")) {
+    if (url.endsWith("/title-searches")) {
       starts += 1;
       if (starts === 1)
         return new Promise((done) => {
@@ -42,7 +42,7 @@ test("late provider searches cannot replace a new selection or a cleared profile
         });
       return reply({ id: "current" });
     }
-    return reply({ id: "current", state: "ready", result: { type: "search", page } });
+    return reply({ id: "current", status: "completed", result: { type: "search", page } });
   });
   const model = new ProviderRequests(api);
   const old = model.search(input);
@@ -66,9 +66,9 @@ test("request resolution waits for a real request and cancellation cannot publis
     polls += 1;
     return reply(
       polls === 1
-        ? { state: "queued" }
+        ? { status: "working" }
         : {
-            state: "ready",
+            status: "completed",
             result: { type: "request", request: { id: "request", status: "awaiting_approval" } },
           },
     );
@@ -76,7 +76,7 @@ test("request resolution waits for a real request and cancellation cannot publis
   const model = new ProviderRequests(api, async () => {});
   assert.deepEqual(
     await model.request({
-      integration_id: "provider",
+      integrationId: "provider",
       reference,
       kind: "movie",
       scope: { type: "title" },
@@ -93,7 +93,7 @@ test("request resolution waits for a real request and cancellation cannot publis
       }),
   );
   const pending = cancelled.request({
-    integration_id: "provider",
+    integrationId: "provider",
     reference,
     kind: "movie",
     scope: { type: "title" },
@@ -109,9 +109,12 @@ test("request resolution waits for a real request and cancellation cannot publis
 test("provider failures release the controls and preserve the operation error code", async () => {
   const api = new Api("", null, async (url) =>
     reply(
-      url.endsWith("/search")
+      url.endsWith("/title-searches")
         ? { id: "operation" }
-        : { state: "failed", error_code: "provider_scope_unavailable" },
+        : {
+            status: "failed",
+            error: { code: "unavailable", reason: "provider_scope_unavailable" },
+          },
     ),
   );
   const model = new ProviderRequests(api);

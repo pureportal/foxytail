@@ -1,4 +1,4 @@
-import { catalog_delete_library, type Api } from "@foxytail/sdk";
+import { delete_library, type Api } from "@foxytail/sdk";
 import type { Library } from "@foxytail/contracts";
 import { useConfirm } from "../Confirmation";
 import { Icon } from "../Icon";
@@ -29,7 +29,7 @@ export function DeleteLibraryButton({
             ))
           )
             return;
-          await catalog_delete_library(api, { id: library.id });
+          await delete_library(api, { id: library.id });
           await refresh();
         })
       }

@@ -15,7 +15,7 @@ pub(crate) async fn serve(mut state: AppState) -> (AppState, String, ApiTask) {
     config.public_url = Some(origin.parse().unwrap());
     state.auth = media_server::auth::identity_provider::build(&config, state.db.clone()).unwrap();
     state.config = Arc::new(config);
-    let service = media_server::router(state.clone());
+    let service = media_server::router(state.clone()).unwrap();
     let task = tokio::spawn(async move {
         axum::serve(listener, service).into_future().await.unwrap();
     });

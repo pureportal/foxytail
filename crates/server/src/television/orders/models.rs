@@ -4,23 +4,30 @@ use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 use uuid::Uuid;
 #[derive(Deserialize, Serialize, ToSchema)]
+#[schema(rename_all = "camelCase")]
 #[serde(deny_unknown_fields)]
 pub struct OrderEntry {
     pub id: Option<Uuid>,
     pub season: Option<u32>,
     pub number: u32,
+    #[schema(max_length = 300)]
     pub title: Option<String>,
     pub special: bool,
+    #[schema(max_items = 100)]
     pub episode_ids: Vec<Uuid>,
 }
 #[derive(Deserialize, Serialize, ToSchema)]
+#[schema(rename_all = "camelCase")]
 #[serde(deny_unknown_fields)]
 pub struct OrderDefinition {
+    #[schema(max_length = 300)]
     pub name: String,
     pub revision: i64,
+    #[schema(max_items = 10000)]
     pub entries: Vec<OrderEntry>,
 }
 #[derive(Deserialize, Serialize, ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct TelevisionOrder {
     pub id: Uuid,
     pub series_id: Uuid,
@@ -29,12 +36,14 @@ pub struct TelevisionOrder {
     pub entry_count: i64,
 }
 #[derive(Deserialize, Serialize, ToSchema)]
+#[schema(rename_all = "camelCase")]
 #[serde(deny_unknown_fields)]
 pub struct OrderSelection {
     pub basis: Option<crate::television::catalog::EpisodeOrder>,
     pub order_id: Option<Uuid>,
 }
 #[derive(Deserialize, Serialize, ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct EpisodeChoice {
     pub id: Uuid,
     pub season: Option<i32>,
@@ -43,12 +52,13 @@ pub struct EpisodeChoice {
     pub title: Option<String>,
 }
 #[derive(Deserialize, Serialize, ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct EpisodeChoicePage {
     pub items: Vec<EpisodeChoice>,
     pub next_cursor: Option<Uuid>,
 }
 #[derive(Deserialize, utoipa::IntoParams)]
-#[into_params(parameter_in=Query)]
+#[into_params(rename_all = "camelCase", parameter_in=Query)]
 pub struct ChoiceQuery {
     pub cursor: Option<Uuid>,
     pub limit: Option<u32>,

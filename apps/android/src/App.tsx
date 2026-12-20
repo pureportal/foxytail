@@ -22,9 +22,9 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import {
   Api,
   ApiError,
-  catalog_item,
+  get_item,
   checkServer,
-  remote_send,
+  control_playback,
   savedServers,
   renameSavedServer,
   serverConnection,
@@ -35,6 +35,8 @@ import {
   type SavedServer,
   type ServerConnection,
   serverCapabilities,
+  claim_device_invitation,
+  unlock_protected_content,
 } from "@foxytail/sdk";
 import type {
   Identity,
@@ -143,7 +145,7 @@ export function App() {
   const devicePairing = useMemo(() => new DevicePairing(), []);
   const pairingState = useSyncExternalStore(devicePairing.subscribe, devicePairing.getSnapshot);
   const [identity, setIdentity] = useState<Identity | null>(null);
-  useProfileAppearance(identity ? api : null, identity?.profile_id ?? null);
+  useProfileAppearance(identity ? api : null, identity?.profileId ?? null);
   const [privateLease, setPrivateLease] = useState("");
   const privacySequence = useRef(0);
   const privateLeaseRef = useRef("");
@@ -188,7 +190,7 @@ export function App() {
     return () => {
       active = false;
     };
-  }, [api, identity?.session_id, identity?.profile_id]);
+  }, [api, identity?.sessionId, identity?.profileId]);
   const [returnTab, setReturnTab] = useState<NativeTab | null>(null);
   const [offlineLibrary] = useState(
     () => new OfflineLibrary(nativeOfflineStore, nativeCapabilities),
@@ -212,9 +214,7 @@ export function App() {
   const [viewSwitched, setViewSwitched] = useState(false);
   const [browsingSession, setBrowsingSession] = useState(0);
   const browsingScope =
-    identity && serverId
-      ? JSON.stringify([serverId, identity.account_id, identity.profile_id])
-      : "";
+    identity && serverId ? JSON.stringify([serverId, identity.accountId, identity.profileId]) : "";
   const browsingMemory = useMemo(
     () => new BrowsingMemory(browsingScope),
     [browsingScope, browsingSession],
@@ -278,7 +278,7 @@ export function App() {
   }, []);
   const musicClient = useMemo(
     () => (api && identity ? api.sessionClient() : null),
-    [api, identity?.session_id, identity?.profile_id, identity?.permissions_version],
+    [api, identity?.sessionId, identity?.profileId, identity?.permissionsVersion],
   );
   const musicQueue = useMemo(
     () => (musicClient ? new MusicQueue(musicClient) : null),
@@ -287,14 +287,14 @@ export function App() {
   useEffect(() => () => musicClient?.forgetSession(), [musicClient]);
   const videoQueue = useMemo(
     () => (api && identity ? new VideoQueue(api) : null),
-    [api, identity?.profile_id, identity?.unlocked],
+    [api, identity?.profileId, identity?.unlocked],
   );
   const libraries = useMemo(
     () =>
       api && identity
         ? { movies: new MovieLibrary(api), series: new TelevisionLibrary(api, identity.admin) }
         : null,
-    [api, identity?.session_id, identity?.profile_id, identity?.unlocked, identity?.admin],
+    [api, identity?.sessionId, identity?.profileId, identity?.unlocked, identity?.admin],
   );
   const run = useCallback(async (work: () => Promise<void>) => {
     const generation = scope.current;
@@ -320,26 +320,22 @@ export function App() {
   );
   const deviceSettings = useDeviceSettingsSync(
     identity ? api : null,
-    identity?.session_id ?? null,
+    identity?.sessionId ?? null,
     offlineLibrary,
     reportBackground,
   );
   useEffect(() => {
     if (!identity || !serverId) return;
-    const owner = offlineOwner(serverId, identity.account_id);
+    const owner = offlineOwner(serverId, identity.accountId);
     setStoredOwner(owner);
     void Media.setOfflineOwner(owner).catch((failure) => setError(message(failure)));
-  }, [identity?.account_id, serverId]);
+  }, [identity?.accountId, serverId]);
   useEffect(() => {
     if (!identity || !api || !serverId) return;
-    return offlineLibrary.keepInSync(
-      api,
-      offlineOwner(serverId, identity.account_id),
-      (failure) => {
-        if (failure instanceof ApiError && failure.status !== 401) setError(message(failure));
-      },
-    );
-  }, [offlineLibrary, api, identity?.account_id, serverId]);
+    return offlineLibrary.keepInSync(api, offlineOwner(serverId, identity.accountId), (failure) => {
+      if (failure instanceof ApiError && failure.status !== 401) setError(message(failure));
+    });
+  }, [offlineLibrary, api, identity?.accountId, serverId]);
   const playbackError = useCallback(
     (error: unknown) =>
       setError(error instanceof Error ? error.message : "Playback progress failed"),
@@ -491,13 +487,13 @@ export function App() {
       clearInterval(timer);
       subscription.remove();
     };
-  }, [api, identity?.session_id]);
+  }, [api, identity?.sessionId]);
   useEffect(() => {
     setPickedNzb(null);
-  }, [api, identity?.profile_id]);
+  }, [api, identity?.profileId]);
   useEffect(() => {
     setRemoteTarget(null);
-  }, [api, identity?.session_id, identity?.profile_id]);
+  }, [api, identity?.sessionId, identity?.profileId]);
   const remoteCommand = useRef<(command: RemoteCommand) => Promise<void>>(async () => undefined);
   useEffect(() => {
     remoteCommand.current = handleRemoteCommand;
@@ -517,13 +513,13 @@ export function App() {
         setError(message(failure));
       },
     );
-  }, [api, identity?.session_id, identity?.profile_id]);
+  }, [api, identity?.sessionId, identity?.profileId]);
   useEffect(() => {
     setSeriesTarget(null);
     setReleaseTarget(null);
     setMovieTarget(null);
     setBookTarget(null);
-  }, [api, identity?.profile_id, identity?.unlocked]);
+  }, [api, identity?.profileId, identity?.unlocked]);
   useEffect(() => {
     return () => videoQueue?.clear();
   }, [videoQueue]);
@@ -534,15 +530,15 @@ export function App() {
     async (restored: Identity, generation: number, client: Api) => {
       if (generation !== scope.current) return false;
       if (restored.unlocked) {
-        const lease = `${restored.session_id}:${++privacySequence.current}`;
+        const lease = `${restored.sessionId}:${++privacySequence.current}`;
         privateLeaseRef.current = lease;
         await Media.setProtectedScope(true, client.unlockRemainingMillis(), lease);
         if (generation !== scope.current) return false;
         setPrivateLease(lease);
       }
       privateUnlocked.current = restored.unlocked;
-      activeProfile.current = restored.profile_id;
-      activeSession.current = restored.session_id;
+      activeProfile.current = restored.profileId;
+      activeSession.current = restored.sessionId;
       setChoosingViewers(false);
       setIdentity(restored);
       return true;
@@ -575,12 +571,7 @@ export function App() {
       connectionBusy.current = true;
       setConnecting(true);
       try {
-        await Media.saveCredential(
-          server,
-          client.origin,
-          token,
-          restored?.profile_name ?? "Shared",
-        );
+        await Media.saveCredential(server, client.origin, token, restored?.profileName ?? "Shared");
         for (const other of storedCredentials(await Media.listCredentials(server, client.origin)))
           if (other.session_id !== credential.session_id)
             await Media.forgetCredential(server, other.session_id);
@@ -638,7 +629,7 @@ export function App() {
     }
     const restored = await api.restore();
     if (generation === scope.current) {
-      activeProfile.current = restored.profile_id;
+      activeProfile.current = restored.profileId;
       setIdentity(restored);
       setHiding(false);
     }
@@ -651,8 +642,8 @@ export function App() {
     try {
       await hide();
       if (
-        api.identity?.session_id !== expected.session_id ||
-        activeProfile.current !== expected.profile_id
+        api.identity?.sessionId !== expected.sessionId ||
+        activeProfile.current !== expected.profileId
       )
         return;
       const generation = ++scope.current;
@@ -684,7 +675,7 @@ export function App() {
   }, [api, identity, hide, run]);
   async function chooseNzb() {
     if (!api || !identity) return;
-    const profile = identity.profile_id;
+    const profile = identity.profileId;
     const requiresUnlock = identity.unlocked;
     if (requiresUnlock) await hide();
     if (activeProfile.current !== profile) return;
@@ -863,14 +854,28 @@ export function App() {
       client_id: deviceClient,
       device_name: Platform.isTV ? "Android TV" : "Android",
     };
+    if (!proposed)
+      return deviceChallenge(
+        await client.oauth("/oauth/device_authorization", device),
+        deviceClient,
+        server,
+      );
+    const claimed = await claim_device_invitation(client, {
+      clientId: deviceClient,
+      deviceName: device.device_name,
+      invitationCode: proposed.code,
+      serverId: proposed.serverId,
+    });
     return deviceChallenge(
-      proposed
-        ? await client.request<unknown>("/api/v1/auth/device/invitations/claim", "POST", {
-            ...device,
-            invitation_code: proposed.code,
-            server_id: proposed.serverId,
-          })
-        : await client.oauth("/oauth/device_authorization", device),
+      {
+        server_id: claimed.serverId,
+        device_code: claimed.deviceCode,
+        user_code: claimed.userCode,
+        interval: claimed.interval,
+        expires_in: claimed.expiresIn,
+        verification_uri: claimed.verificationUri,
+        verification_uri_complete: claimed.verificationUriComplete,
+      },
       deviceClient,
       server,
     );
@@ -881,8 +886,8 @@ export function App() {
     account: StoredCredential,
     restored: Identity,
   ) {
-    if (restored.profile_name !== account.name)
-      await Media.labelCredential(server, url, account.session_id, restored.profile_name);
+    if (restored.profileName !== account.name)
+      await Media.labelCredential(server, url, account.session_id, restored.profileName);
   }
   const returnToViewers = useCallback(async () => {
     const generation = ++scope.current;
@@ -1040,7 +1045,7 @@ export function App() {
   async function playRemotely(target: RemoteReceiver, command: RemoteCommand) {
     if (!api) return;
     try {
-      await remote_send(api, { id: target.id }, command);
+      await control_playback(api, { id: target.id }, command);
     } catch (error) {
       if (error instanceof ApiError && error.code === "receiver_unavailable") setRemoteTarget(null);
       throw error;
@@ -1053,26 +1058,26 @@ export function App() {
   async function handleRemoteCommand(command: RemoteCommand) {
     switch (command.type) {
       case "movie":
-        return playMovie(command.movie_id, {
-          edition_id: command.edition_id,
-          file_id: command.file_id,
-          expected_fingerprint: command.expected_fingerprint,
+        return playMovie(command.movieId, {
+          editionId: command.editionId,
+          fileId: command.fileId,
+          expectedFingerprint: command.expectedFingerprint,
           resume: command.resume,
-          start_at: command.start_at,
+          startPosition: command.startPosition,
         });
       case "series":
         return playSeries(
-          command.series_id ?? undefined,
-          command.start_episode_id
+          command.seriesId ?? undefined,
+          command.startEpisodeId
             ? {
-                start_episode_id: command.start_episode_id,
+                startEpisodeId: command.startEpisodeId,
                 order: command.order ?? undefined,
-                order_id: command.order_id ?? undefined,
+                orderId: command.orderId ?? undefined,
               }
             : undefined,
         );
       case "item":
-        if (api) await play(await catalog_item(api, { id: command.item_id }));
+        if (api) await play(await get_item(api, { id: command.itemId }));
         return;
       case "music":
         selectTab("music");
@@ -1080,9 +1085,9 @@ export function App() {
         return startMusic(command.items, command.position);
       case "book":
         selectTab("books");
-        setBookTarget(command.book_id);
+        setBookTarget(command.bookId);
         setRemoteReading((current) => ({
-          book: command.book_id,
+          book: command.bookId,
           request: (current?.request ?? 0) + 1,
         }));
         return;
@@ -1112,15 +1117,15 @@ export function App() {
     if (generation !== scope.current || intent !== playIntent.current) return;
     await Media.startMusicQueue(
       origin,
-      identity.profile_id,
-      identity.session_id,
-      identity.permissions_version,
+      identity.profileId,
+      identity.sessionId,
+      identity.permissionsVersion,
       items === undefined,
     );
   }
   async function play(item: Item) {
     if (remoteTarget && item.kind !== "music")
-      return playRemotely(remoteTarget, { type: "item", item_id: item.id });
+      return playRemotely(remoteTarget, { type: "item", itemId: item.id });
     if (item.kind === "music") {
       await startMusic([item.id]);
       return;
@@ -1132,9 +1137,9 @@ export function App() {
     if (generation !== scope.current || intent !== playIntent.current) return;
     await Media.startVideo(
       origin,
-      identity.profile_id,
-      identity.session_id,
-      identity.permissions_version,
+      identity.profileId,
+      identity.sessionId,
+      identity.permissionsVersion,
       item.id,
     );
   }
@@ -1142,10 +1147,10 @@ export function App() {
     if (remoteTarget)
       return playRemotely(remoteTarget, {
         type: "series",
-        series_id: series ?? null,
-        start_episode_id: from?.start_episode_id ?? null,
+        seriesId: series ?? null,
+        startEpisodeId: from?.startEpisodeId ?? null,
         order: from?.order ?? null,
-        order_id: from?.order_id ?? null,
+        orderId: from?.orderId ?? null,
       });
     if (!identity || !videoQueue) return;
     const generation = scope.current;
@@ -1155,13 +1160,13 @@ export function App() {
     try {
       await Media.startVideoQueue(
         origin,
-        identity.profile_id,
-        identity.session_id,
-        identity.permissions_version,
+        identity.profileId,
+        identity.sessionId,
+        identity.permissionsVersion,
         series ?? null,
-        from?.start_episode_id ?? null,
+        from?.startEpisodeId ?? null,
         from?.order ?? null,
-        from?.order_id ?? null,
+        from?.orderId ?? null,
       );
     } finally {
       if (generation === scope.current && intent === playIntent.current) await videoQueue.restore();
@@ -1171,12 +1176,12 @@ export function App() {
     if (remoteTarget)
       return playRemotely(remoteTarget, {
         type: "movie",
-        movie_id: movie,
-        edition_id: input.edition_id ?? null,
-        file_id: input.file_id ?? null,
-        expected_fingerprint: input.expected_fingerprint ?? null,
+        movieId: movie,
+        editionId: input.editionId ?? null,
+        fileId: input.fileId ?? null,
+        expectedFingerprint: input.expectedFingerprint ?? null,
         resume: input.resume ?? true,
-        start_at: input.start_at ?? null,
+        startPosition: input.startPosition ?? null,
       });
     if (!identity) return;
     const generation = scope.current;
@@ -1185,15 +1190,15 @@ export function App() {
     if (generation !== scope.current || intent !== playIntent.current) return;
     await Media.startMovie(
       origin,
-      identity.profile_id,
-      identity.session_id,
-      identity.permissions_version,
+      identity.profileId,
+      identity.sessionId,
+      identity.permissionsVersion,
       movie,
-      input.edition_id ?? null,
-      input.file_id ?? null,
-      input.expected_fingerprint ?? null,
+      input.editionId ?? null,
+      input.fileId ?? null,
+      input.expectedFingerprint ?? null,
       input.resume ?? true,
-      input.start_at ?? null,
+      input.startPosition ?? null,
     );
   }
   function openTitle(target: TitleTarget) {
@@ -1248,7 +1253,7 @@ export function App() {
       return;
     }
     const generation = scope.current;
-    const item = await api.request<Item>(`/api/v1/items/${encodeURIComponent(target.id)}`);
+    const item = await get_item(api, { id: target.id });
     if (generation === scope.current) await play(item);
   }
   async function switchServer() {
@@ -1277,7 +1282,7 @@ export function App() {
     }
   }
   async function signOut() {
-    const session = identity?.session_id;
+    const session = identity?.sessionId;
     const generation = ++scope.current;
     setSigningOut(true);
     privateUnlocked.current = false;
@@ -1305,7 +1310,7 @@ export function App() {
     }
   }
   const scopedNzb =
-    pickedNzb?.profile === identity?.profile_id &&
+    pickedNzb?.profile === identity?.profileId &&
     pickedNzb?.server === serverId &&
     pickedNzb?.origin === origin
       ? pickedNzb
@@ -1350,7 +1355,7 @@ export function App() {
         <Button title="Sign out" action={() => void run(signOut)} />
       </SafeAreaView>
     );
-  const owner = identity && serverId ? offlineOwner(serverId, identity.account_id) : null;
+  const owner = identity && serverId ? offlineOwner(serverId, identity.accountId) : null;
   const returnTo = returnTab
     ? {
         label: `Back to ${returnFranchises ? "franchises" : tabLabel(returnTab).toLowerCase()}`,
@@ -1404,15 +1409,13 @@ export function App() {
         <AppHeader>
           {identity ? (
             <>
-              {identity.adult && identity.age_limit == null && (
+              {identity.adult && identity.ageLimit == null && (
                 <ProtectedToggle
                   unlocked={identity.unlocked}
                   hide={() => void run(hide)}
                   unlock={async (pin) => {
                     const generation = scope.current;
-                    await api!.request("/api/v1/protected/unlock", "POST", {
-                      pin,
-                    });
+                    await unlock_protected_content(api!, { pin });
                     const restored = await api!.restore();
                     await acceptIdentity(restored, generation, api!);
                   }}
@@ -1430,7 +1433,7 @@ export function App() {
               )}
               {!Platform.isTV && identity.admin && (
                 <Uploads
-                  key={`${identity.session_id}:${identity.profile_id}`}
+                  key={`${identity.sessionId}:${identity.profileId}`}
                   api={api!}
                   identity={identity}
                   run={run}
@@ -1440,7 +1443,7 @@ export function App() {
                   }}
                 />
               )}
-              <Credits key={`${identity.profile_id}:${identity.unlocked}`} api={api!} run={run} />
+              <Credits key={`${identity.profileId}:${identity.unlocked}`} api={api!} run={run} />
               {(identity.shared || !identity.child) && (
                 <IconButton
                   icon="users"
@@ -1546,7 +1549,7 @@ export function App() {
                 tab={tab}
                 admin={identity.admin}
                 child={identity.child}
-                settings={identity.device_settings !== "unavailable"}
+                settings={identity.deviceSettings !== "unavailable"}
                 assistant={assistant}
                 select={selectTab}
               />
@@ -1554,7 +1557,7 @@ export function App() {
             <View key={identity.party.join()} style={{ flex: 1, minWidth: 0, minHeight: 0 }}>
               {tab === "home" && (
                 <Home
-                  key={`${identity.profile_id}:${identity.unlocked}`}
+                  key={`${identity.profileId}:${identity.unlocked}`}
                   api={api!}
                   identity={identity}
                   query={query}
@@ -1583,7 +1586,7 @@ export function App() {
                     style={{ flex: 1, minHeight: 0 }}
                   >
                     <Discover
-                      key={`${identity.profile_id}:${identity.unlocked}:${discoverStart?.request ?? 0}`}
+                      key={`${identity.profileId}:${identity.unlocked}:${discoverStart?.request ?? 0}`}
                       initialKind={discoverStart?.kind ?? "movie"}
                       api={api!}
                       identity={identity}
@@ -1597,7 +1600,7 @@ export function App() {
               )}
               {tab === "requests" && !identity.child && (
                 <Requests
-                  key={`${identity.profile_id}:${identity.unlocked}`}
+                  key={`${identity.profileId}:${identity.unlocked}`}
                   api={api!}
                   identity={identity}
                   run={run}
@@ -1608,7 +1611,7 @@ export function App() {
               )}
               {tab === "downloads" && identity.admin && (
                 <Downloads
-                  key={`${identity.profile_id}:${identity.unlocked}`}
+                  key={`${identity.profileId}:${identity.unlocked}`}
                   api={api!}
                   run={run}
                   configure={() => openSettings("downloader")}
@@ -1624,7 +1627,7 @@ export function App() {
               )}
               {tab === "movies" && !franchiseView && (
                 <Movies
-                  key={`${identity.profile_id}:${identity.unlocked}`}
+                  key={`${identity.profileId}:${identity.unlocked}`}
                   api={api!}
                   model={libraries!.movies}
                   admin={identity.admin}
@@ -1641,7 +1644,7 @@ export function App() {
               )}
               {tab === "series" && !franchiseView && (
                 <Television
-                  key={`${identity.profile_id}:${identity.unlocked}`}
+                  key={`${identity.profileId}:${identity.unlocked}`}
                   api={api!}
                   model={libraries!.series}
                   admin={identity.admin}
@@ -1660,7 +1663,7 @@ export function App() {
               )}
               {tab === "youtube" && !identity.child && distribution.youtube && (
                 <distribution.youtube.YouTube
-                  key={`${identity.profile_id}:${identity.unlocked}`}
+                  key={`${identity.profileId}:${identity.unlocked}`}
                   api={api!}
                   identity={identity}
                   run={run}
@@ -1669,7 +1672,7 @@ export function App() {
               )}
               {tab === "ask" && (
                 <AskAi
-                  key={`${identity.profile_id}:${identity.unlocked}`}
+                  key={`${identity.profileId}:${identity.unlocked}`}
                   api={api!}
                   identity={identity}
                   run={run}
@@ -1685,7 +1688,7 @@ export function App() {
               )}
               {(tab === "movies" || tab === "series") && franchiseView && (
                 <Franchises
-                  key={`${identity.profile_id}:${identity.unlocked}:${tab}`}
+                  key={`${identity.profileId}:${identity.unlocked}:${tab}`}
                   api={api!}
                   identity={identity}
                   run={run}
@@ -1704,7 +1707,7 @@ export function App() {
               {tab === "music" && (
                 <Music
                   admin={identity.admin}
-                  key={identity.profile_id}
+                  key={identity.profileId}
                   api={api!}
                   run={run}
                   play={startMusic}
@@ -1716,14 +1719,14 @@ export function App() {
               )}
               {tab === "books" && (
                 <Books
-                  key={`${identity.profile_id}:${identity.unlocked}:${remoteReading?.request ?? 0}`}
+                  key={`${identity.profileId}:${identity.unlocked}:${remoteReading?.request ?? 0}`}
                   api={api!}
                   run={run}
                   initialBook={bookTarget}
                   openReader={remoteReading?.book === bookTarget}
                   readRemotely={
                     remoteTarget
-                      ? (book) => playRemotely(remoteTarget, { type: "book", book_id: book })
+                      ? (book) => playRemotely(remoteTarget, { type: "book", bookId: book })
                       : null
                   }
                   returnTo={returnTo}
@@ -1740,22 +1743,22 @@ export function App() {
                     owner={owner}
                     api={api}
                     run={run}
-                    editableSettings={identity.device_settings === "open"}
+                    editableSettings={identity.deviceSettings === "open"}
                   />
                 </DeviceSettingsProvider>
               )}
               {tab === "collections" && (
                 <Collections
-                  key={`${identity.profile_id}:${identity.unlocked}`}
+                  key={`${identity.profileId}:${identity.unlocked}`}
                   api={api!}
                   run={run}
                   open={openSaved}
                 />
               )}
-              {tab === "settings" && identity.device_settings !== "unavailable" && (
+              {tab === "settings" && identity.deviceSettings !== "unavailable" && (
                 <DeviceSettingsProvider value={deviceSettings}>
                   <Settings
-                    key={`${identity.session_id}:${identity.profile_id}:${identity.permissions_version}:${settingsPage}`}
+                    key={`${identity.sessionId}:${identity.profileId}:${identity.permissionsVersion}:${settingsPage}`}
                     api={api!}
                     identity={identity}
                     run={run}
@@ -1787,7 +1790,7 @@ export function App() {
                 tab={tab}
                 admin={identity.admin}
                 child={identity.child}
-                settings={identity.device_settings !== "unavailable"}
+                settings={identity.deviceSettings !== "unavailable"}
                 assistant={assistant}
                 select={selectTab}
               />

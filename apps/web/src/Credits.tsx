@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import type { Api } from "@foxytail/sdk";
+import { allPages, list_metadata_credits, type Api } from "@foxytail/sdk";
 import type { components } from "@foxytail/contracts";
 import { providerCredits } from "@foxytail/features";
 
@@ -14,9 +14,7 @@ export function Credits({
   useEffect(() => {
     let disposed = false;
     void run(async () => {
-      const credits = await api.request<components["schemas"]["Manifest"][]>(
-        "/api/v1/metadata/credits",
-      );
+      const credits = await allPages((query) => list_metadata_credits(api, query));
       if (!disposed) setCredits(credits);
     });
     return () => {

@@ -43,7 +43,7 @@ ffmpeg -hide_banner -loglevel error -f lavfi -i color=c=teal:s=768x1152 -frames:
     ).id;
     let series;
     await until(async () => {
-      series = (await api(`/api/v1/television/series?library_id=${library}`)).items[0];
+      series = (await api(`/api/v1/series?libraryId=${library}`)).items[0];
       return Boolean(series?.artwork);
     });
     const asset = `/api/v1/artwork/series/${series.id}`;
@@ -55,7 +55,7 @@ ffmpeg -hide_banner -loglevel error -f lavfi -i color=c=teal:s=768x1152 -frames:
     await api(`/api/v1/libraries/${library}/scan`, "POST");
     await until(
       async () =>
-        !(await api("/api/v1/jobs")).some(
+        !(await api("/api/v1/worker-jobs")).some(
           (job) => job.kind === "scan" && ["queued", "running"].includes(job.state),
         ),
     );
@@ -87,7 +87,7 @@ ffmpeg -hide_banner -loglevel error -f lavfi -i color=c=teal:s=768x1152 -frames:
     });
     assert.equal(await current(), original);
     await until(async () => {
-      const operation = await api(`/api/v1/provider-operations/${queued.operation_id}`);
+      const operation = await api(`/api/v1/jobs/${queued.operation_id}`);
       assert(!["failed", "cancelled"].includes(operation.state), JSON.stringify(operation));
       return operation.state === "ready";
     });
@@ -112,7 +112,7 @@ ffmpeg -hide_banner -loglevel error -f lavfi -i color=c=teal:s=768x1152 -frames:
     await api(`/api/v1/libraries/${library}/scan`, "POST");
     await until(
       async () =>
-        !(await api("/api/v1/jobs")).some(
+        !(await api("/api/v1/worker-jobs")).some(
           (job) => job.kind === "scan" && ["queued", "running"].includes(job.state),
         ),
     );

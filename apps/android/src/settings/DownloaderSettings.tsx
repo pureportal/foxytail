@@ -1,6 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
 import { ScrollView, View } from "react-native";
-import { downloader_reconnect, downloader_space_update, type Api } from "@foxytail/sdk";
+import {
+  get_downloader_settings,
+  reconnect_download_client,
+  update_download_space,
+  update_downloader_settings,
+  type Api,
+} from "@foxytail/sdk";
 import type { components } from "@foxytail/contracts";
 import {
   downloaderSpaceUpdate,
@@ -26,7 +32,7 @@ function draftOf(settings: Settings): Draft {
     connections: String(settings.connections),
     vpn: settings.vpn,
     vpnSecret: "",
-    vpnCountry: settings.vpn_country ?? "",
+    vpnCountry: settings.vpnCountry ?? "",
   };
 }
 
@@ -36,12 +42,12 @@ function within(value: string, lowest: number, highest: number) {
 }
 
 function ready(draft: Draft, settings: Settings) {
-  const keepSecret = settings.has_vpn_secret && settings.vpn === draft.vpn;
+  const keepSecret = settings.hasVpnSecret && settings.vpn === draft.vpn;
   return (
     Boolean(draft.host.trim() && draft.username.trim()) &&
     within(draft.port, 1, 65535) &&
     within(draft.connections, 1, 32) &&
-    (settings.has_password || draft.password !== "") &&
+    (settings.hasPassword || draft.password !== "") &&
     (draft.vpn === "none" || keepSecret || draft.vpnSecret.trim() !== "")
   );
 }
@@ -59,7 +65,7 @@ export function DownloaderSettings({
   const [keepFree, setKeepFree] = useState("");
   const [busy, setBusy] = useState(false);
   const load = useCallback(async () => {
-    const value = await api.request<Settings>("/api/v1/downloader");
+    const value = await get_downloader_settings(api);
     setSettings(value);
     return value;
   }, [api]);
@@ -67,7 +73,7 @@ export function DownloaderSettings({
     void run(async () => {
       const value = await load();
       setDraft(draftOf(value));
-      setKeepFree(String(gigabytesOf(value.keep_free)));
+      setKeepFree(String(gigabytesOf(value.keepFree)));
     });
   }, [load, run]);
   useEffect(() => {
@@ -93,9 +99,8 @@ export function DownloaderSettings({
   };
   const save = () =>
     work(async () => {
-      await api.request(
-        "/api/v1/downloader",
-        "PUT",
+      await update_downloader_settings(
+        api,
         downloaderUpdate({
           ...draft,
           port: Number(draft.port),
@@ -107,7 +112,7 @@ export function DownloaderSettings({
     });
   const saveKeepFree = () =>
     work(async () => {
-      await downloader_space_update(api, downloaderSpaceUpdate(Number(keepFree)));
+      await update_download_space(api, downloaderSpaceUpdate(Number(keepFree)));
       await load();
     });
   const edit = (changes: Partial<Draft>) => setDraft({ ...draft, ...changes });
@@ -123,7 +128,7 @@ export function DownloaderSettings({
         busy={busy}
         reconnect={() =>
           work(async () => {
-            await downloader_reconnect(api);
+            await reconnect_download_client(api);
             await load();
           })
         }
@@ -184,7 +189,7 @@ export function DownloaderSettings({
         autoCapitalize="none"
         autoCorrect={false}
         autoComplete="off"
-        placeholder={settings.has_password ? "Unchanged" : undefined}
+        placeholder={settings.hasPassword ? "Unchanged" : undefined}
         editable={!busy}
       />
       <DownloaderVpn draft={draft} settings={settings} disabled={busy} change={edit} run={run} />
@@ -208,7 +213,7 @@ export function DownloaderSettings({
           primary
           disabled={
             !within(keepFree, keepFreeGigabytes.lowest, keepFreeGigabytes.highest) ||
-            Number(keepFree) === gigabytesOf(settings.keep_free)
+            Number(keepFree) === gigabytesOf(settings.keepFree)
           }
           busy={busy}
           action={saveKeepFree}

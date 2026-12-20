@@ -35,7 +35,7 @@ export function useBookProgress(
         return;
       }
       saver.queue({
-        file_id: file.id,
+        fileId: file.id,
         locator: location.locator,
         fraction: location.atEnd ? 1 : location.fraction,
         finished: location.atEnd,

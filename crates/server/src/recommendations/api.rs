@@ -208,7 +208,17 @@ async fn complete(state: AppState, viewer: Viewer, id: Uuid, input: Value) {
     }
 }
 
-#[utoipa::path(post, path = "/api/v1/recommendations", operation_id = "recommendations_ask", tag = "recommendations", request_body = RecommendationRequest, responses((status = 200, body = Recommendation), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [], "csrf" = [])))]
+#[utoipa::path(
+    post,
+    path = "/recommendations",
+    operation_id = "ask_for_recommendations",
+    tag = "recommendations",
+    summary = "Ask for recommendations",
+    description = "Asks the server's assistant what to watch next. Poll the answer with `get_recommendations`.",
+    request_body = RecommendationRequest,
+    responses((status = 200, description = "OK", body = Recommendation)),
+    extensions(("x-pureportal" = json!({"mcp": "excluded", "area": "library", "reason": "Runs the server's own assistant; agents pick from search_library"})))
+)]
 pub async fn ask(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -264,7 +274,17 @@ pub async fn ask(
     Ok(Json(recommendation(row)?))
 }
 
-#[utoipa::path(get, path = "/api/v1/recommendations/{id}", operation_id = "recommendations_answer", tag = "recommendations", params(("id" = Uuid, Path)), responses((status = 200, body = Recommendation), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [])))]
+#[utoipa::path(
+    get,
+    path = "/recommendations/{id}",
+    operation_id = "get_recommendations",
+    tag = "recommendations",
+    summary = "Get recommendations",
+    description = "Returns the recommendations asked for with `ask_for_recommendations`.",
+    params(("id" = Uuid, Path)),
+    responses((status = 200, description = "OK", body = Recommendation)),
+    extensions(("x-pureportal" = json!({"mcp": "excluded", "area": "library", "reason": "Runs the server's own assistant; agents pick from search_library"})))
+)]
 pub async fn answer(
     State(state): State<AppState>,
     headers: HeaderMap,

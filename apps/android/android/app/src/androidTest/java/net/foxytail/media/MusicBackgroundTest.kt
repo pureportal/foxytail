@@ -83,7 +83,7 @@ class MusicBackgroundTest {
             .newCall(
                 Request.Builder()
                     .url(
-                        "$origin/api/v1/playback/sessions/${requireNotNull(originalSession)}/renew"
+                        "$origin/api/v1/playback-sessions/${requireNotNull(originalSession)}/renew"
                     )
                     .header("Authorization", "Bearer $token")
                     .post("{}".toRequestBody("application/json".toMediaType()))
@@ -93,7 +93,7 @@ class MusicBackgroundTest {
             .use { response ->
                 assertEquals("The replaced playback session remained usable", 404, response.code)
             }
-        val finalItem = request("/api/v1/music/queue", token).getJSONArray("items").getString(1)
+        val finalItem = request("/api/v1/music-queues/current", token).getJSONArray("items").getString(1)
         val initialRevision = request("/api/v1/items/$finalItem", token).optLong("revision", 0)
         instrumentation.runOnMainSync {
             requireNotNull(PlayerStore.music).controls.pause()

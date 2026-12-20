@@ -13,6 +13,7 @@ use uuid::Uuid;
 const CONTINUATION_MINUTES: i32 = 30;
 
 #[derive(Deserialize, Serialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 #[serde(deny_unknown_fields)]
 pub struct ClientTelemetry {
     #[serde(default)]
@@ -20,19 +21,21 @@ pub struct ClientTelemetry {
     #[serde(default)]
     pub stalls: u32,
     #[serde(default)]
-    pub stall_seconds: f64,
+    pub stall_ms: f64,
     #[serde(default)]
     pub frames: u64,
     #[serde(default)]
     pub dropped_frames: u64,
     #[serde(default)]
     pub buffer_limited_stalls: u32,
-    pub buffer_seconds: Option<f64>,
+    pub buffer_ms: Option<f64>,
     pub bandwidth: Option<f64>,
     pub bitrate: Option<f64>,
     pub width: Option<u32>,
     pub height: Option<u32>,
+    #[schema(max_length = 40)]
     pub decoder: Option<String>,
+    #[schema(max_length = 40)]
     pub player: Option<String>,
     pub startup_ms: Option<f64>,
     pub latency_ms: Option<f64>,
@@ -42,8 +45,8 @@ pub struct ClientTelemetry {
 impl ClientTelemetry {
     pub(crate) fn validate(&self) -> ApiResult<()> {
         let measures = [
-            Some(self.stall_seconds),
-            self.buffer_seconds,
+            Some(self.stall_ms),
+            self.buffer_ms,
             self.bandwidth,
             self.bitrate,
             self.startup_ms,
@@ -128,7 +131,7 @@ pub(crate) async fn progressed(
     let (stalls, stall_seconds, frames, dropped) = telemetry.map_or((0, 0., 0, 0), |report| {
         (
             report.stalls as i32,
-            report.stall_seconds,
+            report.stall_ms / 1000.,
             report.frames as i64,
             report.dropped_frames as i64,
         )

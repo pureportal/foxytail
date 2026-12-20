@@ -9,7 +9,7 @@ use crate::{
 };
 use axum::{
     Json,
-    extract::{Path, State},
+    extract::{Path, Query, State},
     http::{HeaderMap, StatusCode},
 };
 use serde_json::{Value, json};
@@ -137,12 +137,24 @@ async fn suggestions(
         .collect())
 }
 
-#[utoipa::path(get,path="/api/v1/artwork/{kind}/{id}/selection",operation_id="artwork_selection",tag="metadata",params(("kind"=ArtworkKind,Path),("id"=Uuid,Path)),responses((status=200,body=ArtworkSelection),(status="default",body=crate::api::models::Error)),security(("bearer"=[]),("cookie"=[])))]
+#[utoipa::path(
+    get,
+    path = "/artworks/{id}/selection",
+    operation_id = "get_artwork_selection",
+    tag = "artwork",
+    summary = "Get where a title's artwork comes from",
+    description = "Returns whether a title's artwork is chosen automatically or from a fixed provider entry.",
+    params(("id" = Uuid, Path, description = "ID of the movie, series, season, album or artist"), crate::artwork::models::ArtworkTarget),
+    responses((status = 200, description = "OK", body = ArtworkSelection)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "library"})))
+)]
 pub async fn inspect(
     State(state): State<AppState>,
     headers: HeaderMap,
-    Path((kind, id)): Path<(ArtworkKind, Uuid)>,
+    Path(id): Path<Uuid>,
+    Query(artwork): Query<ArtworkTarget>,
 ) -> ApiResult<Json<ArtworkSelection>> {
+    let kind = artwork.kind;
     let identity = auth::authenticate(&state, &headers).await?;
     identity.require_admin()?;
     let target = Target { kind, id };
@@ -176,19 +188,32 @@ pub async fn inspect(
     .fetch_optional(&mut *connection)
     .await?;
     let refreshes = mode == "provider" && super::refresh::interval_days(&state).await? > 0;
-    let pending:Option<Value>=sqlx::query_scalar("SELECT jsonb_build_object('id',id,'operation',operation,'state',state,'result',result,'error_code',error_code,'expires_at',expires_at) FROM provider_operations WHERE artwork_kind=$1 AND artwork_id=$2 AND profile_id=$3 AND session_id=$4 AND state IN ('queued','running') AND expires_at>now() ORDER BY created_at DESC,id DESC LIMIT 1").bind(kind.value()).bind(id).bind(identity.profile_id).bind(identity.session_id).fetch_optional(&mut *connection).await?;
+    let pending:Option<Value>=sqlx::query_scalar(sqlx::AssertSqlSafe(format!("SELECT {} FROM provider_operations o WHERE o.artwork_kind=$1 AND o.artwork_id=$2 AND o.profile_id=$3 AND o.session_id=$4 AND o.state IN ('queued','running') AND o.expires_at>now() ORDER BY o.created_at DESC,o.id DESC LIMIT 1",crate::provider_operations::job_sql("o")))).bind(kind.value()).bind(id).bind(identity.profile_id).bind(identity.session_id).fetch_optional(&mut *connection).await?;
     crate::api::response(
         json!({"mode":mode,"integration_id":integration_id,"reference":reference,"providers":providers,"artwork":artwork,"refreshed_at":refreshed_at,"refreshes":refreshes,"scan":scan,"pending":pending}),
     )
 }
 
-#[utoipa::path(put,path="/api/v1/artwork/{kind}/{id}/selection",operation_id="artwork_select",tag="metadata",params(("kind"=ArtworkKind,Path),("id"=Uuid,Path)),request_body=ArtworkSelectionInput,responses((status=200,body=ArtworkSelectionChanged),(status="default",body=crate::api::models::Error)),security(("bearer"=[]),("cookie"=[],"csrf"=[])))]
+#[utoipa::path(
+    put,
+    path = "/artworks/{id}/selection",
+    operation_id = "update_artwork_selection",
+    tag = "artwork",
+    summary = "Change where a title's artwork comes from",
+    description = "Sets whether a title's artwork is chosen automatically or from a fixed provider entry.",
+    params(("id" = Uuid, Path, description = "ID of the movie, series, season, album or artist"), crate::artwork::models::ArtworkTarget),
+    request_body=ArtworkSelectionInput,
+    responses((status = 200, description = "OK", body = ArtworkSelectionChanged)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "library"})))
+)]
 pub async fn select(
     State(state): State<AppState>,
     headers: HeaderMap,
-    Path((kind, id)): Path<(ArtworkKind, Uuid)>,
+    Path(id): Path<Uuid>,
+    Query(artwork): Query<ArtworkTarget>,
     Json(input): Json<ArtworkSelectionInput>,
 ) -> ApiResult<Json<ArtworkSelectionChanged>> {
+    let kind = artwork.kind;
     let identity = auth::authenticate(&state, &headers).await?;
     identity.require_admin()?;
     let target = Target { kind, id };

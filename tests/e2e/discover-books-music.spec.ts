@@ -17,19 +17,19 @@ const entry = (
   entity: kind === "music" ? "release-group" : kind === "manga" ? "manga" : "work",
   kind,
   title,
-  original_title: null,
+  originalTitle: null,
   creators,
   format: kind === "music" ? "Album" : null,
   year: 1982,
-  release_date: null,
+  releaseDate: null,
   overview: null,
   rating: null,
   votes: 0,
   poster: null,
   backdrop: null,
   genres: [],
-  original_language: null,
-  in_library: false,
+  originalLanguage: null,
+  inLibrary: false,
   request: null,
   ...extra,
 });
@@ -41,15 +41,15 @@ const folder = (kind: "manga" | "music") => ({
   root: `/media/${kind}`,
   path: containerSectionFolder(`/media/${kind}`, kind),
   available: true,
-  free_bytes: null,
-  total_bytes: null,
+  freeBytes: null,
+  totalBytes: null,
 });
 
 async function mockProviders(page: Page) {
   const browsed: URLSearchParams[] = [];
   const posted: unknown[] = [];
   const monitors: unknown[] = [];
-  await page.route("**/api/v1/discover?**", async (route) => {
+  await page.route("**/api/v1/featured-titles?**", async (route) => {
     const search = new URL(route.request().url()).searchParams;
     browsed.push(search);
     const query = search.get("query");
@@ -61,7 +61,7 @@ async function mockProviders(page: Page) {
             ? [entry("music", "b5fcf65b-f856-4440-bab7-c80ad53c2a46", "Works", ["3kuad"])]
             : [
                 entry("music", "21159e3f-172e-43f6-aa7d-8e06a81fea49", "ARIRANG", ["BTS"], {
-                  in_library: true,
+                  inLibrary: true,
                 }),
                 entry("music", "4c87e1ec-5d76-4f74-a683-2177e5f0ddf1", "D-DAY", ["Agust D"]),
               ]
@@ -73,14 +73,14 @@ async function mockProviders(page: Page) {
                 entry("manga", "30664", "Akira", ["Katsuhiro Otomo"]),
               ]
           : [
-              entry("book", "OL893414W", "Dune", ["Frank Herbert"], { in_library: true }),
+              entry("book", "OL893414W", "Dune", ["Frank Herbert"], { inLibrary: true }),
               entry("book", "OL17930368W", "Atomic Habits", ["James Clear"]),
             ];
     await route.fulfill({
-      json: { integration_id: integrationId, items, page: 1, total_pages: 1 },
+      json: { integrationId: integrationId, items, page: 1, total_pages: 1 },
     });
   });
-  await page.route("**/api/v1/discover/genres?**", (route) =>
+  await page.route("**/api/v1/genres?**", (route) =>
     route.fulfill({
       json:
         new URL(route.request().url()).searchParams.get("category") === "manga"
@@ -88,7 +88,7 @@ async function mockProviders(page: Page) {
           : [{ id: "fantasy", name: "Fantasy" }],
     }),
   );
-  await page.route("**/api/v1/discover/details?**", (route) =>
+  await page.route("**/api/v1/title-details?**", (route) =>
     route.fulfill({
       json: {
         overview: "Desert planet politics.",
@@ -130,13 +130,13 @@ async function mockProviders(page: Page) {
     posted.push(route.request().postDataJSON());
     await route.fulfill({ status: 202, json: { id: "c4a7e1f2-0b3d-4c5e-8f9a-1b2c3d4e5f60" } });
   });
-  await page.route("**/api/v1/provider-operations/*", (route) =>
+  await page.route("**/api/v1/jobs/*", (route) =>
     route.fulfill({
       json: {
         id: "c4a7e1f2-0b3d-4c5e-8f9a-1b2c3d4e5f60",
         operation: "request",
         state: "ready",
-        expires_at: "2030-01-01T00:00:00Z",
+        expiresAt: "2030-01-01T00:00:00Z",
         result: { request: { id: requestId, status: "monitoring" } },
       },
     }),
@@ -198,7 +198,7 @@ test("finds books and manga from the library and requests a series for download"
   await expect(dialog.getByText("Requested.")).toBeVisible();
   expect(posted).toEqual([
     {
-      integration_id: integrationId,
+      integrationId: integrationId,
       reference: { entity: "manga", id: "30664", locale: "en" },
       kind: "manga",
       scope: { type: "title" },
@@ -239,7 +239,7 @@ test("browses music lists and requests an album", async ({ page }) => {
   await expect(dialog.getByText("Requested.")).toBeVisible();
   expect(posted).toEqual([
     {
-      integration_id: integrationId,
+      integrationId: integrationId,
       reference: {
         entity: "release-group",
         id: "32e804ba-8e1f-3641-95ed-11b62d0c9157",

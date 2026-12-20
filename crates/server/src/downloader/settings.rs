@@ -51,6 +51,7 @@ pub enum DownloaderState {
 }
 
 #[derive(Serialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct DownloaderSettings {
     host: String,
     port: u16,
@@ -69,20 +70,27 @@ pub struct DownloaderSettings {
 }
 
 #[derive(Deserialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 #[serde(deny_unknown_fields)]
 pub struct DownloaderUpdate {
+    #[schema(max_length = 255)]
     host: String,
     port: u16,
+    #[schema(max_length = 255)]
     username: String,
+    #[schema(max_length = 1024)]
     password: Option<String>,
     connections: u16,
     tls: bool,
     vpn: Vpn,
+    #[schema(max_length = 8192)]
     vpn_secret: Option<String>,
+    #[schema(max_length = 64)]
     vpn_country: Option<String>,
 }
 
 #[derive(Deserialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 #[serde(deny_unknown_fields)]
 pub struct DownloaderSpaceUpdate {
     keep_free: u64,
@@ -193,7 +201,16 @@ fn validate(input: &DownloaderUpdate) -> ApiResult<()> {
     Ok(())
 }
 
-#[utoipa::path(get, path = "/api/v1/downloader", operation_id = "downloader_settings", tag = "downloads", responses((status = 200, body = DownloaderSettings), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [])))]
+#[utoipa::path(
+    get,
+    path = "/settings/downloader",
+    operation_id = "get_downloader_settings",
+    tag = "settings",
+    summary = "Get download client settings",
+    description = "Returns the built-in download client's connection, speed and storage settings. Administrators only.",
+    responses((status = 200, description = "OK", body = DownloaderSettings)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "downloads", "synonyms": ["usenet", "nzb client", "download settings"]})))
+)]
 pub async fn view(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -234,12 +251,22 @@ pub async fn view(
     }))
 }
 
-#[utoipa::path(put, path = "/api/v1/downloader", operation_id = "downloader_update", tag = "downloads", request_body = DownloaderUpdate, responses((status = 204), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [], "csrf" = [])))]
+#[utoipa::path(
+    put,
+    path = "/settings/downloader",
+    operation_id = "update_downloader_settings",
+    tag = "settings",
+    summary = "Change download client settings",
+    description = "Sets the built-in download client's servers, connections and speed limits. Administrators with approved settings access only.",
+    request_body = DownloaderUpdate,
+    responses((status = 200, description = "OK", body = DownloaderSettings)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "downloads", "synonyms": ["usenet", "speed limit", "news server"]})))
+)]
 pub async fn update(
     State(state): State<AppState>,
     headers: HeaderMap,
     Json(input): Json<DownloaderUpdate>,
-) -> ApiResult<StatusCode> {
+) -> ApiResult<Json<DownloaderSettings>> {
     let identity = auth::authenticate(&state, &headers).await?;
     identity.require_settings()?;
     validate(&input)?;
@@ -286,15 +313,25 @@ pub async fn update(
         .execute(&mut *tx)
         .await?;
     tx.commit().await?;
-    Ok(StatusCode::NO_CONTENT)
+    view(State(state), headers).await
 }
 
-#[utoipa::path(put, path = "/api/v1/downloader/space", operation_id = "downloader_space_update", tag = "downloads", request_body = DownloaderSpaceUpdate, responses((status = 204), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [], "csrf" = [])))]
+#[utoipa::path(
+    put,
+    path = "/settings/download-space",
+    operation_id = "update_download_space",
+    tag = "settings",
+    summary = "Change download storage",
+    description = "Sets where the download client stores downloads and how much space it keeps free. Administrators with approved settings access only.",
+    request_body = DownloaderSpaceUpdate,
+    responses((status = 200, description = "OK", body = DownloaderSettings)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "downloads", "synonyms": ["disk space", "download folder"]})))
+)]
 pub async fn update_space(
     State(state): State<AppState>,
     headers: HeaderMap,
     Json(input): Json<DownloaderSpaceUpdate>,
-) -> ApiResult<StatusCode> {
+) -> ApiResult<Json<DownloaderSettings>> {
     let identity = auth::authenticate(&state, &headers).await?;
     identity.require_settings()?;
     if !(SMALLEST_KEEP_FREE..=LARGEST_KEEP_FREE).contains(&input.keep_free) {
@@ -304,11 +341,23 @@ pub async fn update_space(
         .bind(input.keep_free as i64)
         .execute(&state.db)
         .await?;
-    Ok(StatusCode::NO_CONTENT)
+    view(State(state), headers).await
 }
 
-#[utoipa::path(post, path = "/api/v1/downloader/reconnect", operation_id = "downloader_reconnect", tag = "downloads", responses((status = 204), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [], "csrf" = [])))]
-pub async fn reconnect(State(state): State<AppState>, headers: HeaderMap) -> ApiResult<StatusCode> {
+#[utoipa::path(
+    post,
+    path = "/download-clients/reconnect",
+    operation_id = "reconnect_download_client",
+    tag = "downloads",
+    summary = "Reconnect the download client",
+    description = "Drops and reopens the download client's server connections, for example after changing network settings. Administrators only.",
+    responses((status = 200, description = "OK", body = DownloaderSettings)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "downloads", "synonyms": ["restart downloads", "reconnect"]})))
+)]
+pub async fn reconnect(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+) -> ApiResult<Json<DownloaderSettings>> {
     let identity = auth::authenticate(&state, &headers).await?;
     identity.require_admin()?;
     let changed = sqlx::query("UPDATE downloader_settings SET state='connecting',state_message=NULL,public_address=NULL,revision=revision+1,updated_at=now() WHERE host<>'' AND encrypted_password IS NOT NULL")
@@ -318,7 +367,7 @@ pub async fn reconnect(State(state): State<AppState>, headers: HeaderMap) -> Api
     if changed == 0 {
         return Err(ApiError(StatusCode::CONFLICT, "downloader_unconfigured"));
     }
-    Ok(StatusCode::NO_CONTENT)
+    view(State(state), headers).await
 }
 
 #[cfg(test)]

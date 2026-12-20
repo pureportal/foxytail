@@ -1,11 +1,6 @@
 import { useEffect, useState } from "react";
 import { View } from "react-native";
-import {
-  catalog_add_library_root,
-  catalog_create_library,
-  storage_disks,
-  type Api,
-} from "@foxytail/sdk";
+import { allPages, add_library_folder, create_library, list_disks, type Api } from "@foxytail/sdk";
 import type { Library, StorageDisk } from "@foxytail/contracts";
 import { diskLabel } from "@foxytail/features";
 import { Choice } from "../../Choice";
@@ -22,7 +17,7 @@ function useStorageDisks(api: Api) {
   const [error, setError] = useState("");
   useEffect(() => {
     let active = true;
-    storage_disks(api).then(
+    allPages((query) => list_disks(api, query)).then(
       (found) => active && setDisks(found),
       () => active && setError("Disks could not be read. Check the server and try again."),
     );
@@ -143,7 +138,7 @@ export function LibraryForm({
             disabled={!name.trim()}
             action={() =>
               void act(async () => {
-                await catalog_create_library(api, {
+                await create_library(api, {
                   name,
                   roots: rows.map((row) => ({ disk: row.disk, folder: row.folder })),
                 });
@@ -193,7 +188,7 @@ export function AddDisk({
             disabled={!row.disk}
             action={() =>
               void act(async () => {
-                await catalog_add_library_root(
+                await add_library_folder(
                   api,
                   { id: library.id },
                   { disk: row.disk, folder: row.folder },

@@ -224,14 +224,14 @@ internal class OfflineDownloads private constructor(private val context: Context
 
     fun save(origin: String, owner: String, value: String) {
         val download = JSONObject(value)
-        val item = UUID.fromString(download.getString("item_id")).toString()
+        val item = UUID.fromString(download.getString("itemId")).toString()
         val id = UUID.fromString(download.getString("id")).toString()
         val delivery = download.getString("delivery")
-        val fingerprint = download.getString("source_fingerprint")
+        val fingerprint = download.getString("sourceFingerprint")
         require(delivery == "original" || delivery == "converted")
         require(owner.isNotEmpty() && owner.length <= 200)
         val state = download.getString("state")
-        val media = if (state == "ready") verified(origin, id, download.getString("media_url")) else null
+        val media = if (state == "ready") verified(origin, id, download.getString("mediaUrl")) else null
         val previous = synchronized(lock) { stored().optJSONObject(item) }
         val replaced =
             previous != null &&
@@ -244,7 +244,7 @@ internal class OfflineDownloads private constructor(private val context: Context
                 .put("item_id", item)
                 .put("download_id", id)
                 .put("owner", owner)
-                .put("file_id", download.getString("file_id"))
+                .put("file_id", download.getString("fileId"))
                 .put("source_fingerprint", fingerprint)
                 .put("delivery", delivery)
                 .put(
@@ -305,7 +305,7 @@ internal class OfflineDownloads private constructor(private val context: Context
 
     private fun fetchExtras(origin: String, item: String, id: String, download: JSONObject) {
         val artwork =
-            download.optString("artwork_url").takeIf { it.isNotEmpty() }?.let { url ->
+            download.optString("artworkUrl").takeIf { it.isNotEmpty() }?.let { url ->
                 val target = File(root, "art/$item.jpg")
                 runCatching { fetch(verified(origin, id, url), target) }.getOrDefault(false).takeIf { it }?.let { target.path }
             }
@@ -373,11 +373,11 @@ internal class OfflineDownloads private constructor(private val context: Context
             entry.put(
                 "progress",
                 JSONObject()
-                    .put("item_id", item)
+                    .put("itemId", item)
                     .put("position", if (watched) 0.0 else position)
                     .put("duration", duration)
                     .put("watched", watched)
-                    .put("updated_at", timestamp()),
+                    .put("updatedAt", timestamp()),
             )
         }
     }

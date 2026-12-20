@@ -4,10 +4,10 @@ import { Api } from "../packages/sdk/src/index.ts";
 import { LyricsView, activeLyrics } from "../packages/features/src/lyrics.ts";
 import type { Lyrics } from "../packages/contracts/src/index.ts";
 
-const source = { session_id: "session", file_id: "file", source_fingerprint: "a".repeat(64) };
+const source = { sessionId: "session", fileId: "file", sourceFingerprint: "a".repeat(64) };
 const lyrics: Lyrics = {
-  file_id: source.file_id,
-  source_fingerprint: source.source_fingerprint,
+  file_id: source.fileId,
+  source_fingerprint: source.sourceFingerprint,
   fingerprint: "b".repeat(64),
   timed: true,
   lines: [
@@ -52,7 +52,7 @@ test("lyric reads follow the active source and clear obsolete data and failures"
   await model.select(source);
   const old = model.show();
   model.clear();
-  await model.select({ ...source, session_id: "new" });
+  await model.select({ ...source, sessionId: "new" });
   const current = model.show();
   pending.get("new")!.resolve(response(lyrics));
   await current;
@@ -81,7 +81,7 @@ test("lyric visibility survives track transitions while the previous source is d
   assert.equal(model.getSnapshot().visible, true);
   assert.equal(model.getSnapshot().loaded, false);
   assert.equal(model.getSnapshot().lyrics, null);
-  await model.select({ ...source, session_id: "next" });
+  await model.select({ ...source, sessionId: "next" });
   assert.equal(paths.length, 2);
   assert.ok(paths[1].includes("/next/lyrics"));
   assert.equal(model.getSnapshot().loaded, true);
@@ -108,7 +108,7 @@ test("invalid sources and cue order fail visibly, and missing lyrics differ from
   };
   await model.show();
   assert.equal(model.getSnapshot().loaded, false);
-  value = { error: "invalid_lyrics" };
+  value = { code: "invalid_lyrics" };
   status = 422;
   await model.show();
   assert.match(model.getSnapshot().error!, /UTF-8/);

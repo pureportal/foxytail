@@ -196,7 +196,7 @@ await withCacheContainers(
         (await docker("exec", workerName, "sha256sum", file[0].path)).split(/\s+/)[0],
         original,
       );
-      const playback = await api("/api/v1/playback/sessions", "POST", {
+      const playback = await api("/api/v1/playback-sessions", "POST", {
         item_id: detail.items[0].id,
         capabilities: { containers: ["mkv"], video_codecs: ["h264"], audio_codecs: ["aac"] },
       });

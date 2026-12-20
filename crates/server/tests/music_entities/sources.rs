@@ -43,7 +43,7 @@ async fn conflicting_sources_have_stable_projections_revisions_and_nonempty_fiel
         }
         let release = inspect(&fixture, &actor, "release", catalog.release).await;
         let artist = inspect(&fixture, &actor, "artist", catalog.artist).await;
-        assert_eq!(release["source_fields"]["label"], "Retained label");
+        assert_eq!(release["sourceFields"]["label"], "Retained label");
         assert_eq!(release["fields"]["title"], "Original album");
         assert_eq!(artist["fields"]["name"], "Original artist");
         let group: Uuid = sqlx::query_scalar("SELECT group_id FROM music_releases WHERE id=$1")

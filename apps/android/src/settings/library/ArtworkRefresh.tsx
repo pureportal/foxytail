@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
 import { View } from "react-native";
 import {
-  artwork_refresh_all,
-  artwork_refresh_status,
-  artwork_refresh_update,
+  refresh_all_artwork,
+  get_artwork_refresh,
+  update_artwork_refresh,
   type Api,
 } from "@foxytail/sdk";
 import { artworkRefreshIntervals, type ArtworkRefreshStatus } from "@foxytail/features";
@@ -19,7 +19,7 @@ export function ArtworkRefreshSettings({ api, run }: { api: Api; run: Run }) {
   useEffect(() => {
     let active = true;
     void run(async () => {
-      const loaded = await artwork_refresh_status(api);
+      const loaded = await get_artwork_refresh(api);
       if (active) setStatus(loaded);
     });
     return () => {
@@ -36,7 +36,7 @@ export function ArtworkRefreshSettings({ api, run }: { api: Api; run: Run }) {
       }
     });
   if (!status) return null;
-  const interval = status.policy.interval_days;
+  const interval = status.policy.intervalDays;
   const known = artworkRefreshIntervals.some(([days]) => days === interval);
   const options = [
     ...(known ? [] : [{ id: String(interval), label: `Every ${interval} days` }]),
@@ -68,8 +68,8 @@ export function ArtworkRefreshSettings({ api, run }: { api: Api; run: Run }) {
           options={options}
           change={(days) =>
             work(() =>
-              artwork_refresh_update(api, {
-                interval_days: Number(days),
+              update_artwork_refresh(api, {
+                intervalDays: Number(days),
                 revision: status.policy.revision,
               }),
             )
@@ -79,7 +79,7 @@ export function ArtworkRefreshSettings({ api, run }: { api: Api; run: Run }) {
           title="Update now"
           icon="refresh"
           disabled={busy || status.refreshing === 0}
-          action={() => work(() => artwork_refresh_all(api))}
+          action={() => work(() => refresh_all_artwork(api))}
         />
       </View>
     </View>

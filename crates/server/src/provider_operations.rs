@@ -16,9 +16,9 @@ use crate::{
 use axum::{
     Json,
     extract::{Path, State},
-    http::{HeaderMap, StatusCode},
+    http::{HeaderMap, StatusCode, header},
 };
-use models::ProviderOperation;
+use models::{Job, JobStatus};
 use serde_json::{Value, json};
 use uuid::Uuid;
 
@@ -135,9 +135,16 @@ async fn owned(
     identity: &Identity,
     id: Uuid,
 ) -> ApiResult<Owned> {
-    let row: Owned = sqlx::query_as("SELECT operation,item_id,request_id,artwork_kind,artwork_id,state,jsonb_build_object('id',id,'operation',operation,'state',state,'result',result,'error_code',error_code,'expires_at',expires_at) AS value FROM provider_operations WHERE id=$1 AND profile_id=$2 AND session_id=$3 AND expires_at>now() FOR UPDATE")
-        .bind(id).bind(identity.profile_id).bind(identity.session_id)
-        .fetch_one(&mut *connection).await?;
+    let query = format!(
+        "SELECT o.operation,o.item_id,o.request_id,o.artwork_kind,o.artwork_id,o.state,{} AS value FROM provider_operations o WHERE o.id=$1 AND o.profile_id=$2 AND o.session_id=$3 AND o.expires_at>now() FOR UPDATE",
+        job_sql("o")
+    );
+    let row: Owned = sqlx::query_as(sqlx::AssertSqlSafe(query))
+        .bind(id)
+        .bind(identity.profile_id)
+        .bind(identity.session_id)
+        .fetch_one(&mut *connection)
+        .await?;
     if matches!(
         row.operation.as_str(),
         "fetch"
@@ -179,21 +186,69 @@ async fn owned(
     Ok(row)
 }
 
-#[utoipa::path(get, path = "/api/v1/provider-operations/{id}", operation_id = "provider_operation", tag = "integrations", params(("id" = Uuid, Path)), responses((status = 200, body = ProviderOperation), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [])))]
-pub async fn inspect(
+pub(crate) fn job_sql(alias: &str) -> String {
+    format!(
+        "jsonb_build_object('id',{alias}.id,'operation',{alias}.operation,'status',CASE WHEN {alias}.state IN ('queued','running') THEN 'working' WHEN {alias}.state='ready' THEN 'completed' ELSE {alias}.state END,'progress',NULL,'result',{alias}.result,'error',CASE WHEN {alias}.error_code IS NOT NULL THEN jsonb_build_object('code','unavailable','reason',{alias}.error_code) END,'created_at',{alias}.created_at,'updated_at',{alias}.updated_at,'expires_at',{alias}.expires_at)"
+    )
+}
+
+pub(crate) type Accepted = (StatusCode, [(header::HeaderName, String); 1], Json<Job>);
+
+pub(crate) fn accepted(id: Uuid, operation: &str) -> Accepted {
+    let now = chrono::Utc::now();
+    (
+        StatusCode::ACCEPTED,
+        [(header::LOCATION, format!("/api/v1/jobs/{id}"))],
+        Json(Job {
+            id,
+            operation: operation.to_owned(),
+            status: JobStatus::Working,
+            progress: None,
+            result: None,
+            error: None,
+            created_at: now,
+            updated_at: now,
+            expires_at: now + chrono::Duration::minutes(30),
+        }),
+    )
+}
+
+#[utoipa::path(
+    get,
+    path = "/jobs/{id}",
+    operation_id = "get_job",
+    tag = "jobs",
+    summary = "Get a job",
+    description = "Returns the state of long-running work such as a provider search, a metadata refresh or a release search. Poll it until `status` is `completed`, `failed` or `cancelled`; `result` then holds the outcome.",
+    params(("id" = Uuid, Path, description = "Job ID from the `202` response")),
+    responses((status = 200, description = "OK", body = Job)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "server", "synonyms": ["task", "operation", "progress"]})))
+)]
+pub async fn get_job(
     State(state): State<AppState>,
     headers: HeaderMap,
     Path(id): Path<Uuid>,
-) -> ApiResult<Json<ProviderOperation>> {
+) -> ApiResult<Json<Job>> {
     let identity = auth::authenticate(&state, &headers).await?;
     let mut tx = state.db.begin().await?;
     let row = owned(&mut tx, &identity, id).await?;
     tx.commit().await?;
-    crate::api::response(row.value)
+    let Json(job) = crate::api::response::<Job>(row.value)?;
+    Ok(Json(job.described()))
 }
 
-#[utoipa::path(delete, path = "/api/v1/provider-operations/{id}", operation_id = "provider_operation_cancel", tag = "metadata", params(("id" = Uuid, Path)), responses((status = 204), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [], "csrf" = [])))]
-pub async fn cancel(
+#[utoipa::path(
+    delete,
+    path = "/jobs/{id}",
+    operation_id = "cancel_job",
+    tag = "jobs",
+    summary = "Cancel a job",
+    description = "Stops a job that is still working. Finished jobs cannot be cancelled.",
+    params(("id" = Uuid, Path, description = "Job ID")),
+    responses((status = 204, description = "No Content")),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "server", "synonyms": ["stop", "abort"]})))
+)]
+pub async fn cancel_job(
     State(state): State<AppState>,
     headers: HeaderMap,
     Path(id): Path<Uuid>,

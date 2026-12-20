@@ -69,13 +69,18 @@ impl AssistanceTask {
 }
 
 #[derive(Deserialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 #[serde(deny_unknown_fields)]
 pub struct AssistanceRequest {
     pub file: Uuid,
     pub task: AssistanceTask,
+    #[schema(max_length = 35)]
     pub language: String,
+    #[schema(max_length = 3000)]
     pub text: Option<String>,
+    #[schema(max_length = 3000)]
     pub context: Option<String>,
+    #[schema(max_length = 500)]
     pub question: Option<String>,
     pub fraction: Option<f64>,
 }
@@ -100,6 +105,7 @@ pub enum SelectionKind {
 }
 
 #[derive(Debug, Default, PartialEq, Deserialize, Serialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct AssistanceAnswer {
     #[serde(default)]
     pub text: Option<String>,
@@ -170,6 +176,7 @@ impl AssistanceAnswer {
 }
 
 #[derive(Serialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct Assistance {
     pub id: Uuid,
     pub state: AssistanceState,
@@ -259,7 +266,18 @@ fn assistance(row: AssistanceRow) -> ApiResult<Assistance> {
     })
 }
 
-#[utoipa::path(post, path = "/api/v1/books/{id}/assistant", operation_id = "books_assistant_ask", tag = "books", params(("id" = Uuid, Path)), request_body = AssistanceRequest, responses((status = 200, body = Assistance), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [], "csrf" = [])))]
+#[utoipa::path(
+    post,
+    path = "/books/{id}/questions",
+    operation_id = "ask_about_book",
+    tag = "books",
+    summary = "Ask the assistant about a book",
+    description = "Asks the server's assistant a question about a book. Poll the answer with `get_book_answer`.",
+    params(("id" = Uuid, Path)),
+    request_body = AssistanceRequest,
+    responses((status = 200, description = "OK", body = Assistance)),
+    extensions(("x-pureportal" = json!({"mcp": "excluded", "area": "library", "reason": "Runs the server's own assistant; agents read the text with get_book_text"})))
+)]
 pub async fn ask(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -335,7 +353,17 @@ pub async fn ask(
     Ok(Json(assistance(row)?))
 }
 
-#[utoipa::path(get, path = "/api/v1/books/{id}/assistant/{request}", operation_id = "books_assistant_answer", tag = "books", params(("id" = Uuid, Path), ("request" = Uuid, Path)), responses((status = 200, body = Assistance), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [])))]
+#[utoipa::path(
+    get,
+    path = "/books/{id}/questions/{questionId}",
+    operation_id = "get_book_answer",
+    tag = "books",
+    summary = "Get the assistant's answer about a book",
+    description = "Returns the answer to a question asked with `ask_about_book`.",
+    params(("id" = Uuid, Path, description = "Book ID"), ("questionId" = Uuid, Path, description = "Question ID")),
+    responses((status = 200, description = "OK", body = Assistance)),
+    extensions(("x-pureportal" = json!({"mcp": "excluded", "area": "library", "reason": "Runs the server's own assistant; agents read the text with get_book_text"})))
+)]
 pub async fn answer(
     State(state): State<AppState>,
     headers: HeaderMap,

@@ -2,7 +2,7 @@ import { Text } from "./ThemedText";
 import { useEffect, useRef, useState } from "react";
 import { FlatList, View, Platform } from "react-native";
 import { isVideoKind, itemTitles, type TitleTarget } from "@foxytail/features";
-import { requests_detail, type Api } from "@foxytail/sdk";
+import { get_request, type Api } from "@foxytail/sdk";
 import type { Item, MediaRequest } from "@foxytail/contracts";
 import { Button, useStyles } from "./controls";
 import { useBack } from "./useBack";
@@ -33,7 +33,7 @@ export function RequestMedia({
     setLoading(true);
     void run(async () => {
       try {
-        const detail = await requests_detail(api, { id: request.id });
+        const detail = await get_request(api, { id: request.id });
         if (current === generation.current) setItems(detail.items);
       } finally {
         if (current === generation.current) setLoading(false);

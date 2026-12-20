@@ -16,14 +16,16 @@ use serde::Deserialize;
 use serde_json::Value;
 use uuid::Uuid;
 
-#[derive(Deserialize, utoipa::ToSchema)]
+#[derive(Deserialize, serde::Serialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 #[serde(deny_unknown_fields)]
 pub struct SubtitleChoice {
     pub track: Option<u32>,
     pub subtitle_file_id: Option<Uuid>,
 }
 
-#[derive(Deserialize, utoipa::ToSchema)]
+#[derive(Deserialize, utoipa::ToSchema, serde::Serialize)]
+#[schema(rename_all = "camelCase")]
 #[serde(deny_unknown_fields)]
 pub struct TrackChoice {
     pub file_id: Uuid,
@@ -40,7 +42,16 @@ fn invalid_track() -> ApiError {
     ApiError(StatusCode::BAD_REQUEST, "invalid_track")
 }
 
-#[utoipa::path(get, path = "/api/v1/profile/playback-languages", operation_id = "profile_playback_languages", tag = "playback", responses((status = 200, body = PlaybackLanguages), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [])))]
+#[utoipa::path(
+    get,
+    path = "/settings/playback-languages",
+    operation_id = "get_playback_languages",
+    tag = "settings",
+    summary = "Get preferred playback languages",
+    description = "Returns the caller's preferred audio and subtitle languages.",
+    responses((status = 200, description = "OK", body = PlaybackLanguages)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "playback", "synonyms": ["subtitles", "audio language"]})))
+)]
 pub async fn inspect(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -54,12 +65,22 @@ pub async fn inspect(
     }))
 }
 
-#[utoipa::path(put, path = "/api/v1/profile/playback-languages", operation_id = "profile_playback_languages_update", tag = "playback", request_body = PlaybackLanguages, responses((status = 204), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [], "csrf" = [])))]
+#[utoipa::path(
+    put,
+    path = "/settings/playback-languages",
+    operation_id = "update_playback_languages",
+    tag = "settings",
+    summary = "Change preferred playback languages",
+    description = "Sets the caller's preferred audio and subtitle languages.",
+    request_body = PlaybackLanguages,
+    responses((status = 200, description = "OK", body = PlaybackLanguages)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "playback", "synonyms": ["subtitles", "audio language"]})))
+)]
 pub async fn update(
     State(state): State<AppState>,
     headers: HeaderMap,
     Json(input): Json<PlaybackLanguages>,
-) -> ApiResult<StatusCode> {
+) -> ApiResult<Json<PlaybackLanguages>> {
     let identity = auth::authenticate(&state, &headers).await?;
     let entries: [(LanguageCategory, &LanguageDefaults); 3] = [
         (LanguageCategory::Movies, &input.movies),
@@ -82,7 +103,7 @@ pub async fn update(
             .await?;
     }
     transaction.commit().await?;
-    Ok(StatusCode::NO_CONTENT)
+    inspect(State(state), headers).await
 }
 
 async fn title_languages(
@@ -108,7 +129,17 @@ async fn forget(state: &AppState, headers: &HeaderMap, title: Title) -> ApiResul
     Ok(StatusCode::NO_CONTENT)
 }
 
-#[utoipa::path(get, path = "/api/v1/movies/{id}/languages", operation_id = "movie_languages", tag = "playback", params(("id" = Uuid, Path)), responses((status = 200, body = TitleLanguages), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [])))]
+#[utoipa::path(
+    get,
+    path = "/movies/{id}/languages",
+    operation_id = "get_movie_languages",
+    tag = "playback",
+    summary = "Get a movie's chosen languages",
+    description = "Returns the audio and subtitle languages remembered for a movie.",
+    params(("id" = Uuid, Path)),
+    responses((status = 200, description = "OK", body = TitleLanguages)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "playback"})))
+)]
 pub async fn movie(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -117,7 +148,17 @@ pub async fn movie(
     title_languages(&state, &headers, Title::Movie(id)).await
 }
 
-#[utoipa::path(delete, path = "/api/v1/movies/{id}/languages", operation_id = "movie_languages_forget", tag = "playback", params(("id" = Uuid, Path)), responses((status = 204), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [], "csrf" = [])))]
+#[utoipa::path(
+    delete,
+    path = "/movies/{id}/languages",
+    operation_id = "forget_movie_languages",
+    tag = "playback",
+    summary = "Forget a movie's chosen languages",
+    description = "Goes back to the preferred playback languages for a movie.",
+    params(("id" = Uuid, Path)),
+    responses((status = 204, description = "No Content")),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "playback"})))
+)]
 pub async fn forget_movie(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -126,7 +167,17 @@ pub async fn forget_movie(
     forget(&state, &headers, Title::Movie(id)).await
 }
 
-#[utoipa::path(get, path = "/api/v1/television/series/{id}/languages", operation_id = "series_languages", tag = "playback", params(("id" = Uuid, Path)), responses((status = 200, body = TitleLanguages), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [])))]
+#[utoipa::path(
+    get,
+    path = "/series/{id}/languages",
+    operation_id = "get_series_languages",
+    tag = "playback",
+    summary = "Get a series' chosen languages",
+    description = "Returns the audio and subtitle languages remembered for a series.",
+    params(("id" = Uuid, Path)),
+    responses((status = 200, description = "OK", body = TitleLanguages)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "playback"})))
+)]
 pub async fn series(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -135,7 +186,17 @@ pub async fn series(
     title_languages(&state, &headers, Title::Series(id)).await
 }
 
-#[utoipa::path(delete, path = "/api/v1/television/series/{id}/languages", operation_id = "series_languages_forget", tag = "playback", params(("id" = Uuid, Path)), responses((status = 204), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [], "csrf" = [])))]
+#[utoipa::path(
+    delete,
+    path = "/series/{id}/languages",
+    operation_id = "forget_series_languages",
+    tag = "playback",
+    summary = "Forget a series' chosen languages",
+    description = "Goes back to the preferred playback languages for a series.",
+    params(("id" = Uuid, Path)),
+    responses((status = 204, description = "No Content")),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "playback"})))
+)]
 pub async fn forget_series(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -190,13 +251,24 @@ async fn remembered(
     }
 }
 
-#[utoipa::path(post, path = "/api/v1/items/{id}/languages", operation_id = "item_languages_remember", tag = "playback", params(("id" = Uuid, Path)), request_body = TrackChoice, responses((status = 204), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [], "csrf" = [])))]
+#[utoipa::path(
+    put,
+    path = "/items/{id}/languages",
+    operation_id = "choose_item_languages",
+    tag = "playback",
+    summary = "Choose languages for a title",
+    description = "Remembers the audio and subtitle language the caller picked for a title and its series or movie.",
+    params(("id" = Uuid, Path)),
+    request_body = TrackChoice,
+    responses((status = 200, description = "OK", body = TrackChoice)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "playback", "synonyms": ["subtitles", "audio language", "dub"]})))
+)]
 pub async fn remember(
     State(state): State<AppState>,
     headers: HeaderMap,
     Path(id): Path<Uuid>,
     Json(input): Json<TrackChoice>,
-) -> ApiResult<StatusCode> {
+) -> ApiResult<Json<TrackChoice>> {
     let identity = auth::authenticate(&state, &headers).await?;
     let item = catalog::authorize_item(&state, &identity, id).await?;
     let probe: Value = sqlx::query_scalar(
@@ -210,7 +282,7 @@ pub async fn remember(
     let choice = remembered(&state, &probe, &input).await?;
     let title = Title::of_item(&state, id).await?;
     let (Some(choice), Some(title), false) = (choice, title, item["protected"] == true) else {
-        return Ok(StatusCode::NO_CONTENT);
+        return Ok(Json(input));
     };
     let column = title.column();
     let (sql, language, mode) = match choice {
@@ -239,5 +311,5 @@ pub async fn remember(
     }
     .execute(&state.db)
     .await?;
-    Ok(StatusCode::NO_CONTENT)
+    Ok(Json(input))
 }

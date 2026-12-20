@@ -84,7 +84,7 @@ try {
   const scanDeadline = performance.now() + 30000;
   let ready = false;
   while (performance.now() < scanDeadline) {
-    if ((await api("/api/v1/music/releases")).items.some((release) => release.track_count === 2)) {
+    if ((await api("/api/v1/albums")).items.some((release) => release.track_count === 2)) {
       ready = true;
       break;
     }
@@ -107,13 +107,13 @@ try {
       for (let offset = 0; offset < 101; offset += 10)
         await Promise.all(
           Array.from({ length: Math.min(10, 101 - offset) }, (_, index) =>
-            api("/api/v1/music/playlists", "POST", {
+            api("/api/v1/playlists", "POST", {
               name: `Native browse ${String(offset + index).padStart(4, "0")}`,
               definition: { kind: "manual", items: [] },
             }),
           ),
         );
-      await api("/api/v1/music/playlists", "POST", {
+      await api("/api/v1/playlists", "POST", {
         name: "Native literal %_\\ α",
         definition: { kind: "manual", items: [] },
       });
@@ -192,13 +192,11 @@ try {
     );
   }
   const { items: summaries } = await api(
-    "/api/v1/music/playlists?query=" + encodeURIComponent("Native combined rules"),
+    "/api/v1/playlists?query=" + encodeURIComponent("Native combined rules"),
   );
   const combined = summaries.find((playlist) => playlist.name === "Native combined rules");
   const combinedFields = combined
-    ? (await api(`/api/v1/music/playlists/${combined.id}`)).rules.conditions.map(
-        (rule) => rule.field,
-      )
+    ? (await api(`/api/v1/playlists/${combined.id}`)).rules.conditions.map((rule) => rule.field)
     : [];
   if (selected.includes(methods[2]))
     assert.deepEqual(combinedFields, ["library", "artist", "album", "year", "title", "favorite"]);

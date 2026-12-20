@@ -69,7 +69,7 @@ async fn verify(fixture: &Fixture) {
     assert_eq!(poster.status(), 200);
     let poster: Value = poster.json().await.unwrap();
     assert_ne!(poster["fingerprint"], original);
-    assert!(poster["backdrop_fingerprint"].is_null());
+    assert!(poster["backdropFingerprint"].is_null());
     assert_eq!(
         fixture.api(Method::GET, &selection, Value::Null).await["artwork"]["fingerprint"],
         poster["fingerprint"]
@@ -89,14 +89,14 @@ async fn verify(fixture: &Fixture) {
     assert_eq!(backdrop.status(), 200);
     let backdrop: Value = backdrop.json().await.unwrap();
     assert_eq!(backdrop["fingerprint"], poster["fingerprint"]);
-    assert!(backdrop["backdrop_fingerprint"].is_string());
+    assert!(backdrop["backdropFingerprint"].is_string());
     assert_eq!(
-        fixture.api(Method::GET, &selection, Value::Null).await["artwork"]["backdrop_fingerprint"],
-        backdrop["backdrop_fingerprint"]
+        fixture.api(Method::GET, &selection, Value::Null).await["artwork"]["backdropFingerprint"],
+        backdrop["backdropFingerprint"]
     );
     let backdrop_route = format!(
         "{base}?variant=backdrop&fingerprint={}",
-        backdrop["backdrop_fingerprint"].as_str().unwrap()
+        backdrop["backdropFingerprint"].as_str().unwrap()
     );
     let image = fixture
         .request(&fixture.owner, Method::GET, &backdrop_route, Value::Null)
@@ -117,7 +117,7 @@ async fn verify(fixture: &Fixture) {
             Value::Null,
         )
         .await;
-    assert!(removed["backdrop_fingerprint"].is_null());
+    assert!(removed["backdropFingerprint"].is_null());
     assert_eq!(
         fixture
             .request(&fixture.owner, Method::GET, &backdrop_route, Value::Null)
@@ -139,7 +139,7 @@ async fn verify(fixture: &Fixture) {
             &fixture.owner,
             Method::GET,
             &format!(
-                "{base}/images?integration_id={}&entity=movie&provider_id=1",
+                "{base}/images?integrationId={}&entity=movie&providerId=1",
                 uuid::Uuid::new_v4()
             ),
             Value::Null,
@@ -166,7 +166,7 @@ async fn verify(fixture: &Fixture) {
             &fixture.owner,
             Method::DELETE,
             &format!(
-                "/api/v1/artwork/movie/{}/images/backdrop",
+                "/api/v1/artworks/{}/images/backdrop?kind=movie",
                 uuid::Uuid::new_v4()
             ),
             Value::Null,

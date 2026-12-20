@@ -26,11 +26,11 @@ test.describe.serial("Live TMDB catalog", () => {
       const populated = await Promise.all(
         [
           ["TMDB movies", "/api/v1/movies", 52],
-          ["TMDB series", "/api/v1/television/series", 12],
+          ["TMDB series", "/api/v1/series", 12],
         ].map(async ([name, route, count]) => {
           const library = libraries.find((entry: { name: string }) => entry.name === name);
           if (!library) return false;
-          const response = await client.get(`${route}?library_id=${library.id}&limit=200`);
+          const response = await client.get(`${route}?libraryId=${library.id}&limit=200`);
           if (!response.ok()) throw new Error(`Catalog unavailable (${response.status()}).`);
           const page = await response.json();
           return (
@@ -66,7 +66,7 @@ test.describe.serial("Live TMDB catalog", () => {
 
   test("bundled TMDB supports title search without credential setup", async ({ page }) => {
     await page.goto("/");
-    const providers = await (await page.request.get("/api/v1/metadata/search/providers")).json();
+    const providers = await (await page.request.get("/api/v1/title-providers")).json();
     const tmdb = providers.find(
       (entry: { id: string }) => entry.id === "18d277f9-f095-4ca3-a92e-deca44446e19",
     );
@@ -102,18 +102,18 @@ test.describe.serial("Live TMDB catalog", () => {
     const libraries = await (await page.request.get("/api/v1/libraries")).json();
     for (const [name, route, count] of [
       ["TMDB movies", "/api/v1/movies", 52],
-      ["TMDB series", "/api/v1/television/series", 12],
+      ["TMDB series", "/api/v1/series", 12],
     ] as const) {
       const library = libraries.find((entry: { name: string }) => entry.name === name);
       expect(library).toBeTruthy();
       const result = await (
-        await page.request.get(`${route}?library_id=${library.id}&limit=200`)
+        await page.request.get(`${route}?libraryId=${library.id}&limit=200`)
       ).json();
       expect(result.items).toHaveLength(count);
       for (const entry of result.items) {
         expect(entry.artwork?.fingerprint).toMatch(/^[a-f0-9]{64}$/);
-        expect(entry.available_count).toBe(0);
-        expect(Object.keys(entry.external_ids)).toContain(
+        expect(entry.availableCount).toBe(0);
+        expect(Object.keys(entry.externalIds)).toContain(
           route.includes("movies") ? "tmdb:movie" : "tmdb:tv",
         );
       }

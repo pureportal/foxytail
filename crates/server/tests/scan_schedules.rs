@@ -83,7 +83,9 @@ async fn scheduled_scans_survive_concurrency_busy_jobs_unavailable_roots_and_dis
     let server = tokio::spawn(
         axum::serve(
             listener,
-            media_server::router(state.clone()).into_make_service(),
+            media_server::router(state.clone())
+                .unwrap()
+                .into_make_service(),
         )
         .into_future(),
     );
@@ -94,17 +96,17 @@ async fn scheduled_scans_survive_concurrency_busy_jobs_unavailable_roots_and_dis
         let id:Uuid=response.json::<Value>().await.unwrap()["id"].as_str().unwrap().parse().unwrap();
         let route=format!("/api/v1/libraries/{id}/scan-schedule");
         let initial=call(&origin,token,Method::GET,&route,Value::Null).await.json::<Value>().await.unwrap();
-        assert_eq!(initial,json!({"interval_seconds":null,"next_scan_at":null,"revision":0}));
+        assert_eq!(initial,json!({"intervalSeconds":null,"nextScanAt":null,"revision":0}));
         assert_eq!(call(&origin,&sessions[1].0,Method::GET,&route,Value::Null).await.status(),403);
         assert_eq!(call(&origin,token,Method::GET,&format!("/api/v1/libraries/{}/scan-schedule",Uuid::new_v4()),Value::Null).await.status(),404);
         for interval in [0,299,301,2592060] {
-            assert_eq!(call(&origin,token,Method::PUT,&route,json!({"revision":0,"interval_seconds":interval})).await.status(),400);
+            assert_eq!(call(&origin,token,Method::PUT,&route,json!({"revision":0,"intervalSeconds":interval})).await.status(),400);
         }
-        let changed=call(&origin,token,Method::PUT,&route,json!({"revision":0,"interval_seconds":300})).await;
+        let changed=call(&origin,token,Method::PUT,&route,json!({"revision":0,"intervalSeconds":300})).await;
         assert_eq!(changed.status(),200);
         let schedule=changed.json::<Value>().await.unwrap();
         assert_eq!(schedule["revision"],1);
-        assert!(schedule["next_scan_at"].is_string());
+        assert!(schedule["nextScanAt"].is_string());
         assert_eq!(enqueue_due(&state).await.unwrap(),0);
         run_scan(&state,id).await;
         assert!(tokio::process::Command::new(&state.config.ffmpeg).args(["-hide_banner","-loglevel","error","-f","lavfi","-i","sine=duration=1","-c:a","flac"]).arg(media.join("Scheduled.flac")).status().await.unwrap().success());
@@ -134,19 +136,19 @@ async fn scheduled_scans_survive_concurrency_busy_jobs_unavailable_roots_and_dis
         run_scan(&state,id).await;
         let (available,count):(bool,i64)=sqlx::query_as("SELECT available,(SELECT count(*) FROM items WHERE library_id=$1) FROM libraries WHERE id=$1").bind(id).fetch_one(&state.db).await.unwrap();
         assert!(!available);assert_eq!(count,1);
-        let disabled=call(&origin,token,Method::PUT,&route,json!({"revision":1,"interval_seconds":null})).await;
+        let disabled=call(&origin,token,Method::PUT,&route,json!({"revision":1,"intervalSeconds":null})).await;
         assert_eq!(disabled.status(),200);
-        assert_eq!(disabled.json::<Value>().await.unwrap(),json!({"revision":2,"interval_seconds":null,"next_scan_at":null}));
+        assert_eq!(disabled.json::<Value>().await.unwrap(),json!({"revision":2,"intervalSeconds":null,"nextScanAt":null}));
         assert_eq!(enqueue_due(&state).await.unwrap(),0);
-        assert_eq!(call(&origin,token,Method::PUT,&route,json!({"revision":1,"interval_seconds":600})).await.status(),409);
+        assert_eq!(call(&origin,token,Method::PUT,&route,json!({"revision":1,"intervalSeconds":600})).await.status(),409);
         assert!(sqlx::query("UPDATE libraries SET next_scan_at=now() WHERE id=$1").bind(id).execute(&state.db).await.is_err());
         sqlx::query("UPDATE libraries SET protected=true WHERE id=$1").bind(id).execute(&state.db).await.unwrap();
         assert_eq!(call(&origin,token,Method::GET,&route,Value::Null).await.status(),404);
-        assert_eq!(call(&origin,token,Method::PUT,&route,json!({"revision":2,"interval_seconds":600})).await.status(),404);
+        assert_eq!(call(&origin,token,Method::PUT,&route,json!({"revision":2,"intervalSeconds":600})).await.status(),404);
         sqlx::query("UPDATE sessions SET unlocked_until=now()+interval '15 minutes' WHERE id=$1").bind(sessions[0].1.session_id).execute(&state.db).await.unwrap();
         assert_eq!(call(&origin,token,Method::GET,&route,Value::Null).await.status(),200);
         sqlx::query("UPDATE sessions SET revoked=true WHERE id=$1").bind(sessions[0].1.session_id).execute(&state.db).await.unwrap();
-        assert_eq!(call(&origin,token,Method::PUT,&route,json!({"revision":2,"interval_seconds":600})).await.status(),401);
+        assert_eq!(call(&origin,token,Method::PUT,&route,json!({"revision":2,"intervalSeconds":600})).await.status(),401);
     }).catch_unwind().await;
     server.abort();
     sqlx::query(sqlx::AssertSqlSafe(format!("DROP SCHEMA {schema} CASCADE")))

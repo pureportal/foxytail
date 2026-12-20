@@ -26,7 +26,7 @@ for (const width of [1440, 768, 390, 320]) {
     await page.setViewportSize({ width, height: 960 });
     const errors: string[] = [];
     page.on("pageerror", (error) => errors.push(error.message));
-    await page.route("**/api/v1/metadata/search/providers", (route) => route.fulfill({ json: [] }));
+    await page.route("**/api/v1/title-providers", (route) => route.fulfill({ json: [] }));
     const trigger = page.getByRole("button", { name: "Add title", exact: true });
     await trigger.focus();
     await page.keyboard.press("Enter");
@@ -72,33 +72,33 @@ test("search, advanced validation, failure retention, and duplicate-submit prote
   const provider = "11111111-1111-4111-8111-111111111111";
   const operation = "22222222-2222-4222-8222-222222222222";
   let query = "";
-  await page.route("**/api/v1/metadata/search/providers", (route) =>
+  await page.route("**/api/v1/title-providers", (route) =>
     route.fulfill({ json: [{ id: provider, provider: "tmdb", name: "TMDB", kinds: ["movie"] }] }),
   );
-  await page.route("**/api/v1/metadata/search", async (route) => {
+  await page.route("**/api/v1/title-searches", async (route) => {
     query = route.request().postDataJSON().query;
     await route.fulfill({ status: 202, json: { id: operation } });
   });
-  await page.route(`**/api/v1/provider-operations/${operation}`, (route) =>
+  await page.route(`**/api/v1/jobs/${operation}`, (route) =>
     route.fulfill({
       json: {
         id: operation,
         operation: "search",
         state: "ready",
-        error_code: null,
-        expires_at: "2099-01-01T00:00:00Z",
+        errorCode: null,
+        expiresAt: "2099-01-01T00:00:00Z",
         result: {
           type: "search",
           page: {
             page: 1,
-            next_page: null,
+            nextPage: null,
             items:
               query === "Interstellar"
                 ? [
                     {
                       title: "Interstellar",
                       year: 2014,
-                      original_title: "Interstellar",
+                      originalTitle: "Interstellar",
                       provider: "tmdb",
                       kind: "movie",
                       reference: { entity: "movie", id: "157336", locale: "en-US" },
@@ -117,11 +117,11 @@ test("search, advanced validation, failure retention, and duplicate-submit prote
   const held = new Promise<void>((resolve) => {
     release = resolve;
   });
-  await page.route("**/api/v1/libraries/*/catalog", async (route) => {
+  await page.route("**/api/v1/libraries/*/import", async (route) => {
     submissions++;
     expect(route.request().postDataJSON().reference.id).toBe("157336");
     await held;
-    await route.fulfill({ status: 502, json: { error: "provider_unavailable" } });
+    await route.fulfill({ status: 502, json: { code: "provider_unavailable" } });
   });
   await page.setViewportSize({ width: 320, height: 844 });
   await page.getByRole("button", { name: "Add title", exact: true }).click();
@@ -176,18 +176,18 @@ test("fileless title details show provider metadata and keep unavailable playbac
     id,
     title: "Interstellar",
     year: 2014,
-    library_id: "55555555-5555-4555-8555-555555555555",
+    libraryId: "55555555-5555-4555-8555-555555555555",
     protected: false,
-    external_ids: { "tmdb:movie": { entity: "movie", id: "157336" } },
-    edition_count: 1,
-    version_count: 0,
-    available_count: 0,
+    externalIds: { "tmdb:movie": { entity: "movie", id: "157336" } },
+    editionCount: 1,
+    versionCount: 0,
+    availableCount: 0,
     watched: false,
     artwork: null,
     genres: ["Science Fiction"],
   };
   await page.route("**/api/v1/movies?**", (route) =>
-    route.fulfill({ json: { items: [movie], next_cursor: null } }),
+    route.fulfill({ json: { items: [movie], nextCursor: null } }),
   );
   await page.route(`**/api/v1/movies/${id}`, (route) =>
     route.fulfill({
@@ -201,19 +201,19 @@ test("fileless title details show provider metadata and keep unavailable playbac
           {
             id: edition,
             name: null,
-            available_count: 0,
-            version_count: 0,
+            availableCount: 0,
+            versionCount: 0,
             watched: false,
             resume: null,
           },
         ],
-        selected_edition_id: edition,
-        extra_count: 0,
+        selectedEditionId: edition,
+        extraCount: 0,
       },
     }),
   );
   await page.route(`**/api/v1/movies/${id}/versions**`, (route) =>
-    route.fulfill({ json: { items: [], next_cursor: null } }),
+    route.fulfill({ json: { items: [], nextCursor: null } }),
   );
   await page.getByLabel("Search movies", { exact: true }).fill("Interstellar");
   await page.getByLabel("Search movies", { exact: true }).press("Enter");
@@ -239,17 +239,17 @@ test("the development catalog contains 64 real fileless titles and opens real mo
   const libraries = await (await page.request.get("/api/v1/libraries")).json();
   for (const [name, path, count] of [
     ["TMDB movies", "/api/v1/movies", 52],
-    ["TMDB series", "/api/v1/television/series", 12],
+    ["TMDB series", "/api/v1/series", 12],
   ] as const) {
     const library = libraries.find((entry: { name: string }) => entry.name === name);
     expect(library).toBeTruthy();
-    const response = await page.request.get(`${path}?library_id=${library.id}&limit=200`);
+    const response = await page.request.get(`${path}?libraryId=${library.id}&limit=200`);
     expect(response.ok()).toBeTruthy();
     const result = await response.json();
     expect(result.items).toHaveLength(count);
     for (const entry of result.items) {
-      expect(entry.available_count).toBe(0);
-      if (path.includes("movies")) expect(entry.version_count).toBe(0);
+      expect(entry.availableCount).toBe(0);
+      if (path.includes("movies")) expect(entry.versionCount).toBe(0);
     }
   }
   const errors: string[] = [];

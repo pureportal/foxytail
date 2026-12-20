@@ -1,11 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, Modal, Platform, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import type { Api } from "@foxytail/sdk";
-import type { Book, BookFile, BookProgress, BookText } from "@foxytail/contracts";
+import { get_book_text, type Api } from "@foxytail/sdk";
+import type { Book, BookFile, BookProgress } from "@foxytail/contracts";
 import {
   ReadingPace,
-  bookFileUrl,
   languageName,
   message,
   readingTimeLeft,
@@ -49,7 +48,7 @@ function useTextBook(api: Api, book: Book, file: BookFile, enabled: boolean) {
   useEffect(() => {
     if (!enabled) return;
     let active = true;
-    api.request<BookText>(`${bookFileUrl(book.id, file.id)}/text`).then(
+    get_book_text(api, { id: book.id }, { file: file.id }).then(
       (source) => active && setText(textBook(source)),
       (error: unknown) => active && setProblem(message(error)),
     );
@@ -116,11 +115,11 @@ export function BookReader({
     const last = progress.last.current;
     if (last)
       onProgress({
-        file_id: file.id,
+        fileId: file.id,
         locator: last.locator,
         fraction: last.fraction,
         finished: false,
-        updated_at: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
       });
     onEdition(edition);
   };

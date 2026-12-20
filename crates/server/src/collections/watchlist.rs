@@ -13,7 +13,17 @@ use uuid::Uuid;
 
 const JOIN: &str = "FROM watchlist w JOIN targets t ON t.library_id=w.library_id AND (w.series_id=t.id AND t.target_type='series' OR w.movie_id=t.id AND t.target_type='movie') JOIN libraries l ON l.id=w.library_id";
 
-#[utoipa::path(get,path="/api/v1/watchlist",operation_id="watchlist_list",tag="collections",params(WatchlistQuery),responses((status=200,body=WatchlistPage),(status="default",body=crate::api::models::Error)),security(("bearer"=[]),("cookie"=[])))]
+#[utoipa::path(
+    get,
+    path = "/watchlist-items",
+    operation_id = "list_watchlist",
+    tag = "watchlist",
+    summary = "List the watchlist",
+    description = "Lists the titles the caller saved to watch later, newest first.",
+    params(WatchlistQuery),
+    responses((status = 200, description = "OK", body = WatchlistPage)),
+    extensions(("x-pureportal" = json!({"mcp": "tool", "area": "library", "synonyms": ["watch later", "saved", "to watch"]})))
+)]
 pub async fn list(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -91,12 +101,22 @@ pub async fn list(
     )
 }
 
-#[utoipa::path(put,path="/api/v1/watchlist",operation_id="watchlist_save",tag="collections",request_body=WatchlistInput,responses((status=204),(status="default",body=crate::api::models::Error)),security(("bearer"=[]),("cookie"=[],"csrf"=[])))]
+#[utoipa::path(
+    post,
+    path = "/watchlist-items",
+    operation_id = "save_watchlist_entry",
+    tag = "watchlist",
+    summary = "Add to or remove from the watchlist",
+    description = "Saves a movie or series to the caller's watchlist, or removes it with `saved: false`. Find titles with `search_library` or `search_collection_choices`.",
+    request_body=WatchlistInput,
+    responses((status = 200, description = "OK", body = crate::collections::models::WatchlistInput)),
+    extensions(("x-pureportal" = json!({"mcp": "tool", "area": "library", "synonyms": ["watch later", "save", "bookmark"]})))
+)]
 pub async fn save(
     State(state): State<AppState>,
     headers: HeaderMap,
     Json(input): Json<WatchlistInput>,
-) -> ApiResult<StatusCode> {
+) -> ApiResult<Json<WatchlistInput>> {
     let identity = auth::authenticate(&state, &headers).await?;
     let target = CollectionTarget::from(input.target);
     let mut tx = state.db.begin().await?;
@@ -147,5 +167,5 @@ pub async fn save(
             .await?;
     }
     tx.commit().await?;
-    Ok(StatusCode::NO_CONTENT)
+    Ok(Json(input))
 }

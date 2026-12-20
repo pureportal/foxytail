@@ -2,10 +2,9 @@ use super::{Integration, get, indexer};
 use crate::{
     AppState, auth,
     error::{ApiError, ApiResult},
-    provider_operations::{self, models::OperationStarted},
+    provider_operations,
 };
 use axum::{
-    Json,
     extract::{Path, State},
     http::{HeaderMap, StatusCode},
 };
@@ -59,7 +58,7 @@ pub(super) async fn enqueue(
     headers: &HeaderMap,
     id: Uuid,
     operation: &str,
-) -> ApiResult<(StatusCode, Json<OperationStarted>)> {
+) -> ApiResult<crate::provider_operations::Accepted> {
     let identity = auth::authenticate(state, headers).await?;
     identity.require_admin()?;
     let integration = get(state, id).await?;
@@ -75,15 +74,25 @@ pub(super) async fn enqueue(
     let id =
         provider_operations::enqueue(state, &identity, &integration, operation, Value::Null, None)
             .await?;
-    Ok((StatusCode::ACCEPTED, Json(OperationStarted { id })))
+    Ok(crate::provider_operations::accepted(id, operation))
 }
 
-#[utoipa::path(post, path = "/api/v1/integrations/{id}/test", operation_id = "integrations_test", tag = "integrations", params(("id" = Uuid, Path)), responses((status = 202, body = OperationStarted), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [], "csrf" = [])))]
+#[utoipa::path(
+    post,
+    path = "/integrations/{id}/test",
+    operation_id = "test_integration",
+    tag = "integrations",
+    summary = "Test an integration",
+    description = "Checks that an integration can be reached and accepts its credentials. Returns a job whose result is the diagnosis.",
+    params(("id" = Uuid, Path)),
+    responses((status = 202, description = "Accepted", body = crate::provider_operations::models::Job)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "server", "synonyms": ["check connection", "diagnose"], "openWorld": true})))
+)]
 pub async fn start(
     State(state): State<AppState>,
     headers: HeaderMap,
     Path(id): Path<Uuid>,
-) -> ApiResult<(StatusCode, Json<OperationStarted>)> {
+) -> ApiResult<crate::provider_operations::Accepted> {
     enqueue(&state, &headers, id, "test").await
 }
 

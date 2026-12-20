@@ -75,6 +75,7 @@ pub enum WatchlistSort {
     Title,
 }
 #[derive(Serialize, Deserialize, ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct CollectionChoice {
     pub target: CollectionTarget,
     pub library_id: Uuid,
@@ -88,6 +89,7 @@ pub struct CollectionChoice {
     pub watchlisted: bool,
 }
 #[derive(Serialize, Deserialize, ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct Collection {
     pub id: Uuid,
     pub library_id: Uuid,
@@ -97,83 +99,99 @@ pub struct Collection {
     pub protected: bool,
 }
 #[derive(Serialize, Deserialize, ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct CollectionPage {
     pub items: Vec<Collection>,
     pub next_cursor: Option<Uuid>,
 }
 #[derive(Serialize, Deserialize, ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct CollectionChoicePage {
     pub items: Vec<CollectionChoice>,
     pub next_cursor: Option<String>,
 }
 #[derive(Serialize, Deserialize, ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct CollectionEntry {
     pub id: Uuid,
     pub position: i32,
     pub choice: CollectionChoice,
 }
 #[derive(Serialize, Deserialize, ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct CollectionEntryPage {
     pub collection: Collection,
     pub items: Vec<CollectionEntry>,
     pub next_cursor: Option<Uuid>,
 }
 #[derive(Deserialize, ToSchema)]
+#[schema(rename_all = "camelCase")]
 #[serde(deny_unknown_fields)]
 pub struct CollectionInput {
     pub library_id: Uuid,
+    #[schema(max_length = 120)]
     pub name: String,
 }
 #[derive(Deserialize, ToSchema)]
+#[schema(rename_all = "camelCase")]
 #[serde(deny_unknown_fields)]
 pub struct CollectionName {
     pub revision: i64,
+    #[schema(max_length = 120)]
     pub name: String,
 }
 #[derive(Deserialize, IntoParams)]
-#[into_params(parameter_in=Query)]
+#[into_params(rename_all = "camelCase", parameter_in=Query)]
 pub struct CollectionQuery {
     pub library_id: Option<Uuid>,
     pub cursor: Option<Uuid>,
     pub limit: Option<u32>,
 }
 #[derive(Deserialize, IntoParams)]
-#[into_params(parameter_in=Query)]
+#[into_params(rename_all = "camelCase", parameter_in=Query)]
 pub struct ChoiceQuery {
     pub library_id: Option<Uuid>,
+    #[param(inline)]
     pub kind: ChoiceKind,
     #[serde(default)]
+    #[param(max_length = 200)]
     pub query: String,
+    #[param(max_length = 500)]
     pub cursor: Option<String>,
     pub limit: Option<u32>,
 }
 #[derive(Deserialize, IntoParams)]
-#[into_params(parameter_in=Query)]
+#[into_params(rename_all = "camelCase", parameter_in=Query)]
 pub struct WatchlistQuery {
     pub library_id: Option<Uuid>,
+    #[param(inline)]
     pub kind: Option<WatchlistKind>,
     #[serde(default)]
+    #[param(max_length = 200)]
     pub query: String,
     #[serde(default)]
     pub available: bool,
     #[serde(default)]
+    #[param(inline)]
     pub sort: WatchlistSort,
     pub cursor: Option<Uuid>,
     pub limit: Option<u32>,
 }
 #[derive(Deserialize, IntoParams)]
-#[into_params(parameter_in=Query)]
+#[into_params(rename_all = "camelCase", parameter_in=Query)]
 pub struct EntryQuery {
     pub cursor: Option<Uuid>,
     pub revision: Option<i64>,
     pub limit: Option<u32>,
 }
 #[derive(Deserialize, ToSchema)]
+#[schema(rename_all = "camelCase")]
 #[serde(deny_unknown_fields)]
 pub struct CollectionRevision {
     pub revision: i64,
 }
 #[derive(Deserialize, ToSchema)]
+#[schema(rename_all = "camelCase")]
 #[serde(deny_unknown_fields)]
 pub struct CollectionEdit {
     pub revision: i64,
@@ -185,26 +203,31 @@ pub enum CollectionAction {
     Add {
         target: CollectionTarget,
     },
+    #[schema(rename_all = "camelCase")]
     Remove {
         entry_id: Uuid,
     },
+    #[schema(rename_all = "camelCase")]
     Move {
         entry_id: Uuid,
         before_id: Option<Uuid>,
     },
 }
-#[derive(Deserialize, ToSchema)]
+#[derive(Deserialize, ToSchema, serde::Serialize)]
+#[schema(rename_all = "camelCase")]
 #[serde(deny_unknown_fields)]
 pub struct WatchlistInput {
     pub target: WatchlistTarget,
     pub saved: bool,
 }
 #[derive(Serialize, Deserialize, ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct WatchlistEntry {
     pub id: Uuid,
     pub choice: CollectionChoice,
 }
 #[derive(Serialize, Deserialize, ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct WatchlistPage {
     pub items: Vec<WatchlistEntry>,
     pub next_cursor: Option<Uuid>,

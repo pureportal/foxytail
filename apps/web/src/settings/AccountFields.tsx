@@ -42,8 +42,8 @@ export function IdentityFields({ account }: { account?: Account }) {
 
 function ChildFields({ account }: { account?: Account }) {
   const currentYear = new Date().getFullYear();
-  const [birthYear, setBirthYear] = useState(account?.birth_year ?? currentYear - 8);
-  const [offset, setOffset] = useState(account?.rating_offset ?? 0);
+  const [birthYear, setBirthYear] = useState(account?.birthYear ?? currentYear - 8);
+  const [offset, setOffset] = useState(account?.ratingOffset ?? 0);
   const valid = birthYear >= 1900 && birthYear <= currentYear;
   return (
     <div className="row">

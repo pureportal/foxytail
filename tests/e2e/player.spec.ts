@@ -111,7 +111,7 @@ async function signIn(page: Page) {
 }
 
 async function createLibrary(page: Page, name: string, root: string) {
-  const identity = await (await page.request.get("/api/v1/auth/me")).json();
+  const identity = await (await page.request.get("/api/v1/me")).json();
   const headers = { "X-CSRF-Token": identity.csrf };
   const created = await page.request.post("/api/v1/libraries", {
     headers,
@@ -122,7 +122,7 @@ async function createLibrary(page: Page, name: string, root: string) {
   await expect
     .poll(
       async () =>
-        (await (await page.request.get(`/api/v1/items?library_id=${library.id}`)).json()).items
+        (await (await page.request.get(`/api/v1/items?libraryId=${library.id}`)).json()).items
           .length,
       { timeout: 60000 },
     )
@@ -151,7 +151,7 @@ async function openTitle(page: Page, title: string) {
 function nextSession(page: Page) {
   return page.waitForResponse(
     (response) =>
-      response.url().endsWith("/api/v1/playback/sessions") &&
+      response.url().endsWith("/api/v1/playback-sessions") &&
       response.request().method() === "POST",
     { timeout: 65000 },
   );
@@ -349,7 +349,7 @@ test.describe("Player", () => {
     let changed = nextSession(page);
     await german.click();
     const audio = await (await changed).json();
-    expect(audio.plan.audio_track).toBe(3);
+    expect(audio.plan.audioTrack).toBe(3);
     expect(audio.plan.mode).toBe("remux");
     await expect(german).toBeChecked();
     await expect(subtitlesOff).toBeEnabled({ timeout: 65000 });
@@ -363,11 +363,11 @@ test.describe("Player", () => {
       .getByRole("radio", { name: /Japanese.*ASS/ })
       .click();
     const captions = await (await changed).json();
-    expect(captions.plan.subtitle_track).toBe(4);
-    expect(captions.plan.subtitle_burn_in).toBe(false);
+    expect(captions.plan.subtitleTrack).toBe(4);
+    expect(captions.plan.subtitleBurnIn).toBe(false);
     await expect(subtitlesOff).toBeEnabled({ timeout: 65000 });
     await expect
-      .poll(async () => (await page.request.get(captions.subtitle_url)).text(), { timeout: 60000 })
+      .poll(async () => (await page.request.get(captions.subtitleUrl)).text(), { timeout: 60000 })
       .toContain("Styled <i>caption</i>");
     await expect(page.locator(".player-captions")).toContainText("Later styled caption", {
       timeout: 15000,
@@ -378,7 +378,7 @@ test.describe("Player", () => {
     const videoTrack = player.getByRole("combobox", { name: "Video track", exact: true });
     await videoTrack.selectOption({ index: 1 });
     const blue = await (await changed).json();
-    expect(blue.plan.video_track).toBe(1);
+    expect(blue.plan.videoTrack).toBe(1);
     expect(blue.plan.reason_codes).toContain("VIDEO_TRACK_SELECTION");
     await expect(videoTrack).toBeEnabled({ timeout: 65000 });
     await expect(videoTrack).toHaveValue("1");
@@ -394,9 +394,9 @@ test.describe("Player", () => {
     await expect
       .poll(async () => (await page.request.get(languages)).json())
       .toEqual({
-        audio_language: "de",
-        subtitle_mode: "always",
-        subtitle_language: "ja",
+        audioLanguage: "de",
+        subtitleMode: "always",
+        subtitleLanguage: "ja",
       });
     await player.getByRole("button", { name: "Close player", exact: true }).click();
     await expect(player).toHaveCount(0);
@@ -404,10 +404,10 @@ test.describe("Player", () => {
     const reopened = nextSession(page);
     await playTitle(page, "Track Lab");
     const remembered = await (await reopened).json();
-    expect(remembered.plan.audio_track).toBe(3);
-    expect(remembered.plan.subtitle_track).toBe(4);
+    expect(remembered.plan.audioTrack).toBe(3);
+    expect(remembered.plan.subtitleTrack).toBe(4);
     await page.getByRole("button", { name: "Close player", exact: true }).click();
-    const { csrf } = await (await page.request.get("/api/v1/auth/me")).json();
+    const { csrf } = await (await page.request.get("/api/v1/me")).json();
     expect(
       (await page.request.delete(languages, { headers: { "X-CSRF-Token": csrf } })).status(),
     ).toBe(204);
@@ -560,7 +560,7 @@ test.describe("Player", () => {
   test("device playback defaults choose tracks, quality and remembered subtitle timing", async ({
     page,
   }, testInfo) => {
-    const defaults = await (await page.request.get("/api/v1/profile/playback-languages")).json();
+    const defaults = await (await page.request.get("/api/v1/settings/playback-languages")).json();
     await openScreen(page, "Settings");
     await openSettingsPage(page, "Playback");
     const settings = page.getByRole("tabpanel", { name: "Playback", exact: true });
@@ -572,7 +572,7 @@ test.describe("Player", () => {
     await movies.getByRole("combobox", { name: "Subtitles", exact: true }).selectOption("always");
     const saved = page.waitForResponse(
       (response) =>
-        response.url().endsWith("/api/v1/profile/playback-languages") &&
+        response.url().endsWith("/api/v1/settings/playback-languages") &&
         response.request().method() === "PUT",
     );
     await movies
@@ -596,8 +596,8 @@ test.describe("Player", () => {
     const chosen = nextSession(page);
     const player = await openTitle(page, "Track Lab");
     const session = await (await chosen).json();
-    expect(session.plan.audio_track).toBe(3);
-    expect(session.plan.subtitle_track).toBe(4);
+    expect(session.plan.audioTrack).toBe(3);
+    expect(session.plan.subtitleTrack).toBe(4);
     await openPlayerTracks(player);
     const later = player.getByRole("button", { name: "Show subtitles later", exact: true });
     await expect(later).toBeEnabled({ timeout: 65000 });
@@ -619,10 +619,10 @@ test.describe("Player", () => {
     await player.getByRole("button", { name: "Settings", exact: true }).click();
     await expect(player.getByRole("combobox", { name: "Quality", exact: true })).toHaveValue("360");
     await player.getByRole("button", { name: "Close player", exact: true }).click();
-    const { csrf } = await (await page.request.get("/api/v1/auth/me")).json();
+    const { csrf } = await (await page.request.get("/api/v1/me")).json();
     expect(
       (
-        await page.request.put("/api/v1/profile/playback-languages", {
+        await page.request.put("/api/v1/settings/playback-languages", {
           data: defaults,
           headers: { "X-CSRF-Token": csrf },
         })
@@ -649,9 +649,9 @@ test.describe("Player", () => {
       .click();
     const session = await (await changed).json();
     expect(session.plan.mode).toBe("video-transcode");
-    expect(session.plan.subtitle_burn_in).toBe(true);
-    expect(session.plan.reason_codes).toContain("SUBTITLE_BURN_IN");
-    expect(session.subtitle_url).toBeNull();
+    expect(session.plan.subtitleBurnIn).toBe(true);
+    expect(session.plan.reasonCodes).toContain("SUBTITLE_BURN_IN");
+    expect(session.subtitleUrl).toBeNull();
     await expect(off).toBeEnabled({ timeout: 120000 });
     await expect(player.getByRole("button", { name: "Show subtitles later" })).toHaveCount(0);
     await page.locator("video").evaluate((video: HTMLVideoElement) => {
@@ -676,7 +676,7 @@ test.describe("Player", () => {
     const player = await openTitle(page, "Tenbit Lab");
     const session = await (await started).json();
     expect(session.plan.mode).toBe("video-transcode");
-    expect(session.plan.video_codec).toBe("h264");
+    expect(session.plan.videoCodec).toBe("h264");
     await expect
       .poll(() => page.locator("video").evaluate((video: HTMLVideoElement) => video.currentTime), {
         timeout: 120000,
@@ -690,12 +690,12 @@ test.describe("Player", () => {
     const sessions: Array<{ id: string; mode: string }> = [];
     page.on("response", async (response) => {
       if (
-        response.url().endsWith("/api/v1/playback/sessions") &&
+        response.url().endsWith("/api/v1/playback-sessions") &&
         response.request().method() === "POST" &&
         response.ok()
       ) {
         const session = await response.json();
-        sessions.push({ id: session.session_id, mode: session.plan.mode });
+        sessions.push({ id: session.sessionId, mode: session.plan.mode });
       }
     });
     await page.route(/\/playback\/sessions\/[^/]+\/original/, (route) =>
@@ -740,7 +740,7 @@ test.describe("Player", () => {
     changed = nextSession(page);
     await player.getByRole("slider", { name: "Playback position" }).fill("280");
     const restarted = await (await changed).json();
-    expect(restarted.plan.start_position).toBeGreaterThanOrEqual(279);
+    expect(restarted.plan.startPosition).toBeGreaterThanOrEqual(279);
     await expect(quality).toBeEnabled({ timeout: 65000 });
     await expect.poll(() => playbackPosition(page), { timeout: 30000 }).toBeGreaterThanOrEqual(279);
     await expect
@@ -759,7 +759,7 @@ test.describe("Player", () => {
   }) => {
     const started = nextSession(page);
     const player = await openTitle(page, "Long Lab");
-    const { preview_url: previewUrl } = await (await started).json();
+    const { previewUrl } = await (await started).json();
     const frame = await page.request.get(`${previewUrl}&at=120`);
     expect(frame.status()).toBe(200);
     expect(frame.headers()["content-type"]).toBe("image/jpeg");

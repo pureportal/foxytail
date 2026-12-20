@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { ScrollView, View } from "react-native";
-import { auth_create_account, auth_update_account, type Api } from "@foxytail/sdk";
+import { create_account, update_account, type Api } from "@foxytail/sdk";
 import type { components } from "@foxytail/contracts";
 import { accountRole, accountRoles } from "@foxytail/features";
 import { Button, Field, useStyles } from "../controls";
@@ -26,8 +26,8 @@ function rolesReady(roles: AccountRoles) {
 function initialRoles(account?: Account): AccountRoles {
   return {
     role: account ? accountRole(account) : "standard",
-    birthYear: String(account?.birth_year ?? new Date().getFullYear() - 8),
-    ratingOffset: account?.rating_offset ?? 0,
+    birthYear: String(account?.birthYear ?? new Date().getFullYear() - 8),
+    ratingOffset: account?.ratingOffset ?? 0,
   };
 }
 
@@ -76,7 +76,7 @@ export function CreateAccount({
           disabled={!ready}
           action={() =>
             submit(async () => {
-              await auth_create_account(api, {
+              await create_account(api, {
                 name: name.trim(),
                 ...rolesInput(roles),
               });
@@ -133,7 +133,7 @@ export function EditAccount({
             disabled={!trimmedName || (!own && !rolesReady(roles))}
             action={() =>
               submit(async () => {
-                await auth_update_account(
+                await update_account(
                   api,
                   { id: account.id },
                   {

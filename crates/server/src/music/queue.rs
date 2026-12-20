@@ -17,11 +17,14 @@ mod navigation;
 use navigation::apply;
 
 #[derive(Deserialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 #[serde(deny_unknown_fields)]
 pub struct QueueInput {
     revision: i64,
+    #[schema(max_items = 10000)]
     items: Vec<Uuid>,
     position: i32,
+    #[schema(max_length = 20)]
     repeat_mode: String,
     shuffle: bool,
 }
@@ -29,13 +32,24 @@ pub struct QueueInput {
 #[derive(Deserialize, utoipa::ToSchema)]
 #[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Navigation {
-    Advance { direction: i32, ended: bool },
-    Select { position: i32 },
-    Repeat { mode: String },
-    Shuffle { enabled: bool },
+    Advance {
+        direction: i32,
+        ended: bool,
+    },
+    Select {
+        position: i32,
+    },
+    Repeat {
+        #[schema(max_length = 20)]
+        mode: String,
+    },
+    Shuffle {
+        enabled: bool,
+    },
 }
 
 #[derive(Deserialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 #[serde(deny_unknown_fields)]
 pub struct NavigateInput {
     revision: i64,
@@ -43,6 +57,7 @@ pub struct NavigateInput {
 }
 
 #[derive(Serialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct NavigationResult {
     pub queue: MusicQueue,
     #[schema(required = true)]
@@ -101,14 +116,33 @@ async fn save(
     visible(tx, identity).await
 }
 
-#[utoipa::path(get,path="/api/v1/music/queue",operation_id="music_queue",tag="music",responses((status=200,body=MusicQueue),(status="default",body=crate::api::models::Error)),security(("bearer"=[]),("cookie"=[])))]
+#[utoipa::path(
+    get,
+    path = "/music-queues/current",
+    operation_id = "get_music_queue",
+    tag = "queues",
+    summary = "Get the music queue",
+    description = "Returns the caller's music queue and the position in it.",
+    responses((status = 200, description = "OK", body = MusicQueue)),
+    extensions(("x-pureportal" = json!({"mcp": "excluded", "area": "playback", "reason": "Streams and sessions are for the caller's own player"})))
+)]
 pub async fn get(State(state): State<AppState>, headers: HeaderMap) -> ApiResult<Json<MusicQueue>> {
     let identity = auth::authenticate(&state, &headers).await?;
     let mut connection = state.db.acquire().await?;
     Ok(Json(visible(&mut connection, &identity).await?))
 }
 
-#[utoipa::path(put,path="/api/v1/music/queue",operation_id="music_set_queue",tag="music",request_body=QueueInput,responses((status=200,body=MusicQueue),(status="default",body=crate::api::models::Error)),security(("bearer"=[]),("cookie"=[],"csrf"=[])))]
+#[utoipa::path(
+    put,
+    path = "/music-queues/current",
+    operation_id = "set_music_queue",
+    tag = "queues",
+    summary = "Replace the music queue",
+    description = "Replaces the caller's music queue.",
+    request_body=QueueInput,
+    responses((status = 200, description = "OK", body = MusicQueue)),
+    extensions(("x-pureportal" = json!({"mcp": "excluded", "area": "playback", "reason": "Streams and sessions are for the caller's own player"})))
+)]
 pub async fn set(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -138,7 +172,17 @@ pub async fn set(
     Ok(Json(queue))
 }
 
-#[utoipa::path(post,path="/api/v1/music/queue/navigate",operation_id="music_navigate_queue",tag="music",request_body=NavigateInput,responses((status=200,body=NavigationResult),(status="default",body=crate::api::models::Error)),security(("bearer"=[]),("cookie"=[],"csrf"=[])))]
+#[utoipa::path(
+    post,
+    path = "/music-queues/navigate",
+    operation_id = "navigate_music_queue",
+    tag = "queues",
+    summary = "Move in the music queue",
+    description = "Moves to the next, previous or a given track of the caller's music queue.",
+    request_body=NavigateInput,
+    responses((status = 200, description = "OK", body = NavigationResult)),
+    extensions(("x-pureportal" = json!({"mcp": "excluded", "area": "playback", "reason": "Streams and sessions are for the caller's own player"})))
+)]
 pub async fn navigate(
     State(state): State<AppState>,
     headers: HeaderMap,

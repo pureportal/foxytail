@@ -15,7 +15,7 @@ test("indirect inputs are unplayable and restored media preserves its catalog id
   await enterCredentials(page);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
-  const identity = await (await page.request.get("/api/v1/auth/me")).json();
+  const identity = await (await page.request.get("/api/v1/me")).json();
   const headers = { "X-CSRF-Token": identity.csrf };
   const root = path.resolve("data", schema, `media-inputs-${randomUUID()}`);
   const movies = sectionFolder(root, "movie");
@@ -34,15 +34,15 @@ test("indirect inputs are unplayable and restored media preserves its catalog id
   const library = await created.json();
   try {
     const items = async () =>
-      (await (await page.request.get(`/api/v1/items?library_id=${library.id}`)).json()).items;
+      (await (await page.request.get(`/api/v1/items?libraryId=${library.id}`)).json()).items;
     const scan = async () => {
       const response = await page.request.post(`/api/v1/libraries/${library.id}/scan`, { headers });
       expect(response.status()).toBe(200);
-      const job = (await response.json()).job_id;
+      const job = (await response.json()).jobId;
       await expect
         .poll(
           async () => {
-            const response = await page.request.get("/api/v1/jobs");
+            const response = await page.request.get("/api/v1/worker-jobs");
             expect(response.status()).toBe(200);
             const jobs = await response.json();
             const current = jobs.find((entry: { id: string }) => entry.id === job);
@@ -59,7 +59,7 @@ test("indirect inputs are unplayable and restored media preserves its catalog id
     const card = await recentlyAdded(page, "movies", title);
     const starting = page.waitForResponse(
       (response) =>
-        response.url().endsWith("/api/v1/playback/sessions") &&
+        response.url().endsWith("/api/v1/playback-sessions") &&
         response.request().method() === "POST",
     );
     await playFromCard(page, card);
@@ -76,7 +76,7 @@ test("indirect inputs are unplayable and restored media preserves its catalog id
     const temporary = path.join(movies, "replacement.tmp");
     await writeFile(temporary, "ffconcat version 1.0\nfile 'Indirect.mp4'\n");
     await rename(temporary, source);
-    expect((await page.request.head(active.media_url)).status()).toBe(409);
+    expect((await page.request.head(active.mediaUrl)).status()).toBe(409);
     await player.getByRole("button", { name: "Close player", exact: true }).click();
     await expect(player).toHaveCount(0);
     await scan();
@@ -84,11 +84,11 @@ test("indirect inputs are unplayable and restored media preserves its catalog id
     const tracks = await page.request.get(`/api/v1/items/${item.id}/tracks`);
     expect(tracks.status()).toBe(200);
     expect(await tracks.json()).toEqual([]);
-    const unavailable = await page.request.post("/api/v1/playback/sessions", {
+    const unavailable = await page.request.post("/api/v1/playback-sessions", {
       headers,
       data: {
-        item_id: item.id,
-        capabilities: { containers: ["mp4"], video_codecs: ["h264"], audio_codecs: ["aac"] },
+        itemId: item.id,
+        capabilities: { containers: ["mp4"], videoCodecs: ["h264"], audioCodecs: ["aac"] },
       },
     });
     expect(unavailable.status()).toBe(404);
@@ -97,7 +97,7 @@ test("indirect inputs are unplayable and restored media preserves its catalog id
     await scan();
     await expect.poll(async () => (await items()).length).toBe(1);
     expect((await items())[0].id).toBe(item.id);
-    expect((await page.request.head(active.media_url)).status()).toBe(404);
+    expect((await page.request.head(active.mediaUrl)).status()).toBe(404);
     await playFromCard(page, await recentlyAdded(page, "movies", title));
     await expect
       .poll(

@@ -1,4 +1,27 @@
-import { watchlist_save, type Api } from "@foxytail/sdk";
+import {
+  allPages,
+  create_episode_order,
+  delete_episode_order,
+  get_episode_order,
+  get_expected_episodes,
+  get_series,
+  get_series_facets,
+  list_episode_order_history,
+  list_episode_orders,
+  list_episodes,
+  list_expected_episode_history,
+  list_series_reviews,
+  mark_episode_watched,
+  match_series,
+  restore_episode_order,
+  restore_expected_episodes,
+  save_watchlist_entry,
+  search_order_members,
+  select_episode_order,
+  update_episode_order,
+  update_expected_episodes,
+  type Api,
+} from "@foxytail/sdk";
 import { withArtwork } from "./artwork.ts";
 import { setTitleFavorite, setTitleWatched } from "./title-state.ts";
 import type {
@@ -12,7 +35,6 @@ import type {
   TelevisionOrderDefinition,
   TelevisionExpectedCatalog,
   TelevisionEpisodeChoice,
-  TelevisionEpisodeChoicePage,
   TelevisionHistoryPage,
   TelevisionFacets,
   ArtworkRef,
@@ -94,7 +116,7 @@ export class TelevisionLibrary {
     this.patchSeries(id, { favorite });
   }
   async setWatchlisted(id: string, watchlisted: boolean) {
-    await watchlist_save(this.api, { target: { type: "series", id }, saved: watchlisted });
+    await save_watchlist_entry(this.api, { target: { type: "series", id }, saved: watchlisted });
     this.patchSeries(id, { watchlisted });
   }
   async setWatched(id: string, watched: boolean) {
@@ -103,7 +125,7 @@ export class TelevisionLibrary {
       this.state.selected?.series.id === id
         ? this.state.selected.series
         : this.state.series.find((entry) => entry.id === id);
-    this.patchSeries(id, { watched_count: watched ? (series?.episode_count ?? 0) : 0 });
+    this.patchSeries(id, { watchedCount: watched ? (series?.episodeCount ?? 0) : 0 });
     if (this.state.selected?.series.id === id)
       await this.filter(this.state.order, this.state.season);
   }
@@ -135,10 +157,10 @@ export class TelevisionLibrary {
     this.listeners.forEach((listener) => listener());
   }
   private seriesPath(cursor?: string) {
-    return `/api/v1/television/series?query=${encodeURIComponent(this.state.query)}${seriesFilterQuery(this.state.filters)}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`;
+    return `/api/v1/series?query=${encodeURIComponent(this.state.query)}${seriesFilterQuery(this.state.filters)}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`;
   }
   async loadFacets() {
-    const facets = await this.api.request<TelevisionFacets>("/api/v1/television/series/facets");
+    const facets = await get_series_facets(this.api);
     this.publish({ facets });
   }
   refresh(query = this.state.query, filters = this.state.filters) {
@@ -154,16 +176,16 @@ export class TelevisionLibrary {
       if (list === this.listGeneration)
         this.publish({
           series: series.items,
-          seriesCursor: series.next_cursor ?? null,
+          seriesCursor: series.nextCursor ?? null,
         });
     });
   }
   reviews() {
     if (!this.admin) return Promise.resolve();
     return this.load(async (generation) => {
-      const page = await this.api.request<TelevisionReviewPage>("/api/v1/television/reviews");
+      const page = await list_series_reviews(this.api);
       if (generation === this.generation)
-        this.publish({ reviews: page.items, reviewCursor: page.next_cursor ?? null });
+        this.publish({ reviews: page.items, reviewCursor: page.nextCursor ?? null });
     });
   }
   moreSeries() {
@@ -172,7 +194,7 @@ export class TelevisionLibrary {
     return this.load(async (generation) => {
       const page = await this.api.request<TelevisionSeriesPage>(this.seriesPath(cursor));
       if (generation !== this.generation) return;
-      if (page.next_cursor === cursor) throw new Error("Refresh series and try again.");
+      if (page.nextCursor === cursor) throw new Error("Refresh series and try again.");
       this.publish({
         series: [
           ...this.state.series,
@@ -180,7 +202,7 @@ export class TelevisionLibrary {
             (item) => !this.state.series.some((existing) => existing.id === item.id),
           ),
         ],
-        seriesCursor: page.next_cursor ?? null,
+        seriesCursor: page.nextCursor ?? null,
       });
     });
   }
@@ -188,11 +210,9 @@ export class TelevisionLibrary {
     const cursor = this.state.reviewCursor;
     if (!cursor || this.state.loading) return Promise.resolve();
     return this.load(async (generation) => {
-      const page = await this.api.request<TelevisionReviewPage>(
-        `/api/v1/television/reviews?cursor=${encodeURIComponent(cursor)}`,
-      );
+      const page = await list_series_reviews(this.api, { cursor });
       if (generation !== this.generation) return;
-      if (page.next_cursor === cursor) throw new Error("Refresh matches and try again.");
+      if (page.nextCursor === cursor) throw new Error("Refresh matches and try again.");
       this.publish({
         reviews: [
           ...this.state.reviews,
@@ -200,7 +220,7 @@ export class TelevisionLibrary {
             (item) => !this.state.reviews.some((existing) => existing.item.id === item.item.id),
           ),
         ],
-        reviewCursor: page.next_cursor ?? null,
+        reviewCursor: page.nextCursor ?? null,
       });
     });
   }
@@ -216,20 +236,16 @@ export class TelevisionLibrary {
     });
     return this.load(async (generation) => {
       const [detail, orders] = await Promise.all([
-        this.api.request<TelevisionSeriesDetail>(
-          `/api/v1/television/series/${encodeURIComponent(id)}`,
-        ),
-        this.api.request<TelevisionOrder[]>(
-          `/api/v1/television/series/${encodeURIComponent(id)}/orders`,
-        ),
+        get_series(this.api, { id }),
+        allPages((query) => list_episode_orders(this.api, { id }, query)),
       ]);
       if (generation !== this.generation) return;
       this.publish({
         selected: detail,
         orders,
-        order: detail.selected_order.order_id ?? detail.selected_order.basis!,
+        order: detail.selectedOrder.orderId ?? detail.selectedOrder.basis!,
         season:
-          detail.selected_order.basis === "aired"
+          detail.selectedOrder.basis === "aired"
             ? ([...detail.seasons]
                 .filter((season) => season.number > 0)
                 .sort((a, b) => a.number - b.number)[0]?.number ??
@@ -237,25 +253,29 @@ export class TelevisionLibrary {
               null)
             : null,
       });
-      const page = await this.api.request<TelevisionEpisodePage>(this.episodePath());
+      const page = await this.episodePage();
       if (generation === this.generation)
-        this.publish({ episodes: page.items, episodeCursor: page.next_cursor ?? null });
+        this.publish({ episodes: page.items, episodeCursor: page.nextCursor ?? null });
     });
   }
   close() {
     this.generation++;
     this.publish({ selected: null, episodes: [], episodeCursor: null, loading: false });
   }
-  private episodePath(cursor?: string) {
+  private episodePage(cursor?: string) {
     const id = this.state.selected!.series.id;
-    return `/api/v1/television/series/${encodeURIComponent(id)}/episodes?${this.orderQuery()}${this.state.season == null ? "" : `&season=${this.state.season}`}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`;
+    return list_episodes(
+      this.api,
+      { id },
+      { ...this.orderQuery(), season: this.state.season ?? undefined, cursor },
+    );
   }
   private orderQuery() {
-    if (this.state.order === "aired" || this.state.order === "absolute")
-      return `order=${this.state.order}`;
-    const order = this.state.orders.find((order) => order.id === this.state.order);
+    const basis = this.state.order;
+    if (basis === "aired" || basis === "absolute") return { order: basis } as const;
+    const order = this.state.orders.find((order) => order.id === basis);
     if (!order) throw new Error("Refresh series and choose an episode order.");
-    return `order_id=${encodeURIComponent(order.id)}&order_revision=${order.revision}`;
+    return { orderId: order.id, orderRevision: order.revision };
   }
   filter(order: string, season: number | null) {
     if (!this.state.selected) return Promise.resolve();
@@ -269,57 +289,48 @@ export class TelevisionLibrary {
           .catch(() => {})
           .then(async () => {
             if (generation !== this.generation) return;
-            await this.api.request(
-              `/api/v1/television/series/${encodeURIComponent(series)}/order`,
-              "PUT",
-              {
-                basis: order === "aired" || order === "absolute" ? order : null,
-                order_id: order === "aired" || order === "absolute" ? null : order,
-              },
+            await select_episode_order(
+              this.api,
+              { id: series },
+              order === "aired" || order === "absolute"
+                ? { basis: order, orderId: null }
+                : { basis: null, orderId: order },
             );
           });
         this.preferenceWrites = write;
         await write;
         if (generation !== this.generation) return;
-        const detail = await this.api.request<TelevisionSeriesDetail>(
-          `/api/v1/television/series/${encodeURIComponent(series)}`,
-        );
+        const detail = await get_series(this.api, { id: series });
         if (generation !== this.generation) return;
         this.publish({ selected: detail });
       }
-      const page = await this.api.request<TelevisionEpisodePage>(this.episodePath());
+      const page = await this.episodePage();
       if (generation === this.generation)
-        this.publish({ episodes: page.items, episodeCursor: page.next_cursor ?? null });
+        this.publish({ episodes: page.items, episodeCursor: page.nextCursor ?? null });
     });
   }
   moreEpisodes() {
     const cursor = this.state.episodeCursor;
     if (!cursor || this.state.loading) return Promise.resolve();
     return this.load(async (generation) => {
-      const page = await this.api.request<TelevisionEpisodePage>(this.episodePath(cursor));
+      const page = await this.episodePage(cursor);
       if (generation !== this.generation) return;
-      if (page.next_cursor === cursor) throw new Error("Refresh episodes and try again.");
+      if (page.nextCursor === cursor) throw new Error("Refresh episodes and try again.");
       this.publish({
         episodes: [
           ...this.state.episodes,
           ...page.items.filter(
             (item) =>
-              !this.state.episodes.some(
-                (existing) => existing.occurrence_id === item.occurrence_id,
-              ),
+              !this.state.episodes.some((existing) => existing.occurrenceId === item.occurrenceId),
           ),
         ],
-        episodeCursor: page.next_cursor ?? null,
+        episodeCursor: page.nextCursor ?? null,
       });
     });
   }
   async assign(item: string, match: TelevisionMatch) {
     return this.load(async (generation) => {
-      await this.api.request(
-        `/api/v1/television/items/${encodeURIComponent(item)}/match`,
-        "PUT",
-        match,
-      );
+      await match_series(this.api, { id: item }, match);
       if (generation !== this.generation) return;
       const refreshGeneration = this.generation + 1;
       await this.refresh();
@@ -328,22 +339,14 @@ export class TelevisionLibrary {
   }
   async watched(id: string, watched: boolean) {
     return this.load(async (generation) => {
-      await this.api.request(
-        `/api/v1/television/episodes/${encodeURIComponent(id)}/watched`,
-        "PUT",
-        {
-          watched,
-        },
-      );
+      await mark_episode_watched(this.api, { id }, { watched });
       if (generation === this.generation) await this.filter(this.state.order, this.state.season);
     });
   }
   async definition(id: string) {
     const generation = this.generation;
     try {
-      const definition = await this.api.request<TelevisionOrderDefinition>(
-        `/api/v1/television/orders/${encodeURIComponent(id)}`,
-      );
+      const definition = await get_episode_order(this.api, { id });
       return generation === this.generation ? definition : null;
     } catch (error) {
       if (generation === this.generation) throw error;
@@ -353,20 +356,15 @@ export class TelevisionLibrary {
   async saveOrder(id: string | null, definition: TelevisionOrderDefinition) {
     const series = this.state.selected!.series.id;
     return this.load(async (generation) => {
-      await this.api.request(
-        id
-          ? `/api/v1/television/orders/${encodeURIComponent(id)}`
-          : `/api/v1/television/series/${encodeURIComponent(series)}/orders`,
-        id ? "PUT" : "POST",
-        definition,
-      );
+      if (id) await update_episode_order(this.api, { id }, definition);
+      else await create_episode_order(this.api, { id: series }, definition);
       if (generation === this.generation) await this.select(series);
     });
   }
   async deleteOrder(id: string) {
     const series = this.state.selected!.series.id;
     return this.load(async (generation) => {
-      await this.api.request(`/api/v1/television/orders/${encodeURIComponent(id)}`, "DELETE");
+      await delete_episode_order(this.api, { id });
       if (generation === this.generation) await this.select(series);
     });
   }
@@ -374,9 +372,7 @@ export class TelevisionLibrary {
     const generation = this.generation;
     const series = this.state.selected!.series.id;
     try {
-      const catalog = await this.api.request<TelevisionExpectedCatalog>(
-        `/api/v1/television/series/${encodeURIComponent(series)}/expected`,
-      );
+      const catalog = await get_expected_episodes(this.api, { id: series });
       return generation === this.generation ? catalog : null;
     } catch (error) {
       if (generation === this.generation) throw error;
@@ -386,22 +382,16 @@ export class TelevisionLibrary {
   async saveExpected(catalog: TelevisionExpectedCatalog) {
     const series = this.state.selected!.series.id;
     return this.load(async (generation) => {
-      await this.api.request(
-        `/api/v1/television/series/${encodeURIComponent(series)}/expected`,
-        "PUT",
-        catalog,
-      );
+      await update_expected_episodes(this.api, { id: series }, catalog);
       if (generation === this.generation) await this.select(series);
     });
   }
   choices() {
     const series = this.state.selected!.series.id;
     return this.load(async (generation) => {
-      const page = await this.api.request<TelevisionEpisodeChoicePage>(
-        `/api/v1/television/series/${encodeURIComponent(series)}/order-members`,
-      );
+      const page = await search_order_members(this.api, { id: series });
       if (generation === this.generation)
-        this.publish({ choices: page.items, choiceCursor: page.next_cursor ?? null });
+        this.publish({ choices: page.items, choiceCursor: page.nextCursor ?? null });
     });
   }
   moreChoices() {
@@ -409,34 +399,29 @@ export class TelevisionLibrary {
     if (!cursor || this.state.loading) return Promise.resolve();
     const series = this.state.selected!.series.id;
     return this.load(async (generation) => {
-      const page = await this.api.request<TelevisionEpisodeChoicePage>(
-        `/api/v1/television/series/${encodeURIComponent(series)}/order-members?cursor=${encodeURIComponent(cursor)}`,
-      );
+      const page = await search_order_members(this.api, { id: series }, { cursor });
       if (generation !== this.generation) return;
-      if (page.next_cursor === cursor) throw new Error("Refresh episode choices and try again.");
+      if (page.nextCursor === cursor) throw new Error("Refresh episode choices and try again.");
       this.publish({
         choices: [
           ...this.state.choices,
           ...page.items.filter((choice) => !this.state.choices.some((old) => old.id === choice.id)),
         ],
-        choiceCursor: page.next_cursor ?? null,
+        choiceCursor: page.nextCursor ?? null,
       });
     });
   }
-  history(orderId: string | null, cursor?: number) {
+  history(orderId: string | null, cursor?: number): Promise<TelevisionHistoryPage> {
     const series = this.state.selected!.series.id;
-    const path = orderId
-      ? `/api/v1/television/orders/${encodeURIComponent(orderId)}/history`
-      : `/api/v1/television/series/${encodeURIComponent(series)}/expected/history`;
-    return this.api.request<TelevisionHistoryPage>(`${path}${cursor ? `?cursor=${cursor}` : ""}`);
+    return orderId
+      ? list_episode_order_history(this.api, { id: orderId }, { cursor })
+      : list_expected_episode_history(this.api, { id: series }, { cursor });
   }
   restore(orderId: string | null, historyId: number, revision: number) {
     const series = this.state.selected!.series.id;
-    const path = orderId
-      ? `/api/v1/television/orders/${encodeURIComponent(orderId)}/history/${historyId}/restore`
-      : `/api/v1/television/series/${encodeURIComponent(series)}/expected/history/${historyId}/restore`;
     return this.load(async (generation) => {
-      await this.api.request(path, "POST", { revision });
+      if (orderId) await restore_episode_order(this.api, { id: orderId }, { historyId, revision });
+      else await restore_expected_episodes(this.api, { id: series }, { historyId, revision });
       if (generation === this.generation) await this.select(series);
     });
   }
@@ -450,13 +435,13 @@ export function seriesOverview(metadata: Record<string, unknown> | null | undefi
 }
 
 export function seriesCardMeta(series: {
-  available_count: number;
-  episode_count: number;
+  availableCount: number;
+  episodeCount: number;
   genres: string[];
 }) {
   const episodes =
-    series.available_count === series.episode_count
-      ? `${series.episode_count} episodes`
-      : `${series.available_count}/${series.episode_count} episodes`;
+    series.availableCount === series.episodeCount
+      ? `${series.episodeCount} episodes`
+      : `${series.availableCount}/${series.episodeCount} episodes`;
   return [episodes, series.genres[0]].filter(Boolean).join(" · ");
 }

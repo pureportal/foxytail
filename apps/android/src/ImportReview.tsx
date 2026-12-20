@@ -28,7 +28,7 @@ export function ImportReview({
   const model = useMemo(() => new AcquisitionImport(api, download), [api, download]);
   useBack(close);
   const state = useSyncExternalStore(model.subscribe, model.getSnapshot);
-  const destination = libraries.find((library) => library.id === state.review?.library_id);
+  const destination = libraries.find((library) => library.id === state.review?.libraryId);
   const [episodes, setEpisodes] = useState(false);
   const { review, busy } = state;
   useEffect(() => {
@@ -56,7 +56,7 @@ export function ImportReview({
             })
           }
         />
-        {review?.can_reinspect && (
+        {review?.canReinspect && (
           <Button
             title="Reinspect files"
             disabled={busy}
@@ -117,7 +117,7 @@ export function ImportReview({
         renderItem={({ item }) => (
           <View style={styles.item}>
             <Text style={styles.text}>
-              {review.episode_numbering === "season" ? `Season ${item.season}, ` : ""}Episode{" "}
+              {review.episodeNumbering === "season" ? `Season ${item.season}, ` : ""}Episode{" "}
               {item.episode}
               {item.title ? `: ${item.title}` : ""}
             </Text>
@@ -131,17 +131,17 @@ export function ImportReview({
         removeClippedSubviews={!Platform.isTV}
         style={{ flex: 1 }}
         data={review?.files ?? []}
-        keyExtractor={(file) => String(file.file_index)}
+        keyExtractor={(file) => String(file.fileIndex)}
         ListHeaderComponent={header}
         renderItem={({ item }) => {
-          const draft = state.files.find((file) => file.index === item.file_index)!;
+          const draft = state.files.find((file) => file.index === item.fileIndex)!;
           return (
             <ImportReviewFile
               file={item}
               draft={draft}
-              numbering={review?.episode_numbering ?? null}
+              numbering={review?.episodeNumbering ?? null}
               busy={busy}
-              edit={(value) => model.edit(item.file_index, value)}
+              edit={(value) => model.edit(item.fileIndex, value)}
             />
           );
         }}

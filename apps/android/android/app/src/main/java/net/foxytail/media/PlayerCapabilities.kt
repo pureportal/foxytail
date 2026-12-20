@@ -154,21 +154,21 @@ internal fun playerCapabilities(context: Context): JSONObject {
     val hdrTypes = displayHdrTypes(display)
     return JSONObject()
         .put("containers", JSONArray(listOf("mp4", "mkv", "webm", "mp3", "flac", "ogg", "wav")))
-        .put("video_codecs", JSONArray(video.values.toList()))
+        .put("videoCodecs", JSONArray(video.values.toList()))
         .put(
-            "audio_codecs",
+            "audioCodecs",
             JSONArray(
                 decodedAudio + surroundAudio(context, decoders.flatMap { it.supportedTypes.toList() })
             ),
         )
         .put("hdr", hdrOutput(hdrTypes, hardware))
-        .put("dolby_vision", JSONArray(dolbyVisionProfiles(hdrTypes, hardware)))
-        .put("max_bitrate", 0)
-        .put("max_width", maxWidth)
-        .put("max_height", maxHeight)
+        .put("dolbyVision", JSONArray(dolbyVisionProfiles(hdrTypes, hardware)))
+        .put("maxBitrate", 0)
+        .put("maxWidth", maxWidth)
+        .put("maxHeight", maxHeight)
 }
 
 internal fun videoCapabilities(context: Context): JSONObject =
     playerCapabilities(context)
-        .put("track_selection", true)
-        .put("subtitle_codecs", JSONArray(embeddedSubtitleCodecs))
+        .put("trackSelection", true)
+        .put("subtitleCodecs", JSONArray(embeddedSubtitleCodecs))

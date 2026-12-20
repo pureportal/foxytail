@@ -211,7 +211,17 @@ async fn source(
     decision.subtitle_offset_ms = input.subtitle_offset_ms;
     Ok((source, decision, subtitle_hash))
 }
-#[utoipa::path(post, path = "/api/v1/playback/plans", operation_id = "playback_plan", tag = "playback", request_body = PlanInput, responses((status = 200, body = Decision), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [], "csrf" = [])))]
+#[utoipa::path(
+    post,
+    path = "/playback-plans",
+    operation_id = "plan_playback",
+    tag = "playback",
+    summary = "Plan playback on this device",
+    description = "Decides whether a file plays directly, remuxed or transcoded on the caller's device, without starting playback.",
+    request_body = PlanInput,
+    responses((status = 200, description = "OK", body = Decision)),
+    extensions(("x-pureportal" = json!({"mcp": "excluded", "area": "playback", "reason": "Streams and sessions are for the caller's own player"})))
+)]
 pub async fn plan(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -340,7 +350,17 @@ pub(crate) async fn open(
     })
 }
 
-#[utoipa::path(post, path = "/api/v1/playback/sessions", operation_id = "playback_create", tag = "playback", request_body = PlanInput, responses((status = 200, body = crate::api::models::PlaybackSession), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [], "csrf" = [])))]
+#[utoipa::path(
+    post,
+    path = "/playback-sessions",
+    operation_id = "start_playback_session",
+    tag = "playback",
+    summary = "Start a playback session",
+    description = "Starts streaming a file to the caller's device and returns its stream addresses.",
+    request_body = PlanInput,
+    responses((status = 200, description = "OK", body = crate::api::models::PlaybackSession)),
+    extensions(("x-pureportal" = json!({"mcp": "excluded", "area": "playback", "reason": "Streams and sessions are for the caller's own player"})))
+)]
 pub async fn create(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -387,7 +407,17 @@ pub async fn create(
         json!({"session_id":id,"file_id":source_id,"source_fingerprint":source_fingerprint,"media_url":media_url,"subtitle_url":subtitle_url,"preview_url":preview_url,"expires_at":expiry,"plan":decision}),
     )
 }
-#[utoipa::path(delete, path = "/api/v1/playback/sessions/{id}", operation_id = "playback_cancel", tag = "playback", params(("id" = Uuid, Path)), responses((status = 204), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [], "csrf" = [])))]
+#[utoipa::path(
+    delete,
+    path = "/playback-sessions/{id}",
+    operation_id = "stop_playback_session",
+    tag = "playback",
+    summary = "Stop a playback session",
+    description = "Ends a playback session and frees its transcoder.",
+    params(("id" = Uuid, Path)),
+    responses((status = 204, description = "No Content")),
+    extensions(("x-pureportal" = json!({"mcp": "excluded", "area": "playback", "reason": "Streams and sessions are for the caller's own player"})))
+)]
 pub async fn cancel(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -402,7 +432,17 @@ pub async fn cancel(
         .await?;
     Ok(StatusCode::NO_CONTENT)
 }
-#[utoipa::path(post, path = "/api/v1/playback/sessions/{id}/renew", operation_id = "playback_renew", tag = "playback", params(("id" = Uuid, Path)), responses((status = 200, body = crate::api::models::Expiry), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [], "csrf" = [])))]
+#[utoipa::path(
+    post,
+    path = "/playback-sessions/{id}/renew",
+    operation_id = "renew_playback_session",
+    tag = "playback",
+    summary = "Keep a playback session alive",
+    description = "Extends a playback session that is still in use.",
+    params(("id" = Uuid, Path)),
+    responses((status = 200, description = "OK", body = crate::api::models::Expiry)),
+    extensions(("x-pureportal" = json!({"mcp": "excluded", "area": "playback", "reason": "Streams and sessions are for the caller's own player"})))
+)]
 pub async fn renew(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -419,6 +459,7 @@ pub async fn renew(
     )
 }
 #[derive(Deserialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct ProgressInput {
     position: f64,
     duration: f64,
@@ -427,7 +468,18 @@ pub struct ProgressInput {
     #[serde(default)]
     telemetry: Option<activity::ClientTelemetry>,
 }
-#[utoipa::path(post, path = "/api/v1/playback/sessions/{id}/progress", operation_id = "playback_progress", tag = "playback", request_body = ProgressInput, params(("id" = Uuid, Path)), responses((status = 200, body = crate::api::models::Revision), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [], "csrf" = [])))]
+#[utoipa::path(
+    post,
+    path = "/playback-sessions/{id}/progress",
+    operation_id = "report_playback_progress",
+    tag = "playback",
+    summary = "Report playback progress",
+    description = "Stores the position reached in a playback session.",
+    params(("id" = Uuid, Path)),
+    request_body = ProgressInput,
+    responses((status = 200, description = "OK", body = crate::api::models::Revision)),
+    extensions(("x-pureportal" = json!({"mcp": "excluded", "area": "playback", "reason": "Streams and sessions are for the caller's own player"})))
+)]
 pub async fn progress(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -720,7 +772,6 @@ pub(crate) async fn ranged_response(
     }
     Ok(response)
 }
-#[utoipa::path(method(get, head), path = "/api/v1/playback/sessions/{id}/original", operation_id = "playback_original", tag = "playback", params(("id" = Uuid, Path), ("ticket" = String, Query), ("Range" = Option<String>, Header), ("If-Range" = Option<String>, Header), ("If-None-Match" = Option<String>, Header), ("If-Modified-Since" = Option<String>, Header)), responses((status = 200, body = String, content_type = "application/octet-stream"), (status = "default", body = crate::api::models::Error), (status = 206, body = String, content_type = "application/octet-stream"), (status = 304), (status = 416)), security(("ticket" = [])))]
 pub async fn original(
     State(state): State<AppState>,
     AxumPath(id): AxumPath<Uuid>,
@@ -773,7 +824,6 @@ fn manifest_response(manifest: &str, ticket: &str, method: &Method) -> Response 
         .insert(header::CONTENT_LENGTH, size.to_string().parse().unwrap());
     response
 }
-#[utoipa::path(method(get, head), path = "/api/v1/playback/sessions/{id}/hls/{asset}", operation_id = "playback_hls", tag = "playback", params(("id" = Uuid, Path), ("asset" = String, Path), ("ticket" = String, Query), ("Range" = Option<String>, Header), ("If-Range" = Option<String>, Header), ("If-None-Match" = Option<String>, Header), ("If-Modified-Since" = Option<String>, Header)), responses((status = 200, body = String, content_type = "application/octet-stream"), (status = "default", body = crate::api::models::Error), (status = 206, body = String, content_type = "application/octet-stream"), (status = 304), (status = 416)), security(("ticket" = [])))]
 pub async fn hls(
     State(state): State<AppState>,
     AxumPath((id, asset)): AxumPath<(Uuid, String)>,

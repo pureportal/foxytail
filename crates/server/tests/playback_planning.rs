@@ -42,7 +42,7 @@ fn four_k_remux_and_conversion_respect_client_resolution() {
 
 #[test]
 fn hdr_is_preserved_when_supported_and_tone_mapped_when_converted() {
-    let source = json!({"streams":[{"index":0,"codec_type":"video","codec_name":"hevc","width":3840,"height":2160,"color_transfer":"smpte2084"}],"format":{"format_name":"matroska,webm"}});
+    let source = json!({"streams":[{"index":0,"codec_type":"video","codec_name":"hevc","width":3840,"height":2160,"colorTransfer":"smpte2084"}],"format":{"format_name":"matroska,webm"}});
     let mut caps = capabilities();
     caps.video_codecs.push("hevc".into());
     caps.max_width = 3840;
@@ -310,7 +310,7 @@ fn converted_audio_keeps_surround_channels() {
 
 #[test]
 fn video_conversion_keeps_audio_the_client_can_play() {
-    let source = |codec: &str| json!({"streams":[{"index":0,"codec_type":"video","codec_name":"hevc","width":3840,"height":2160,"color_transfer":"smpte2084"},{"index":1,"codec_type":"audio","codec_name":codec,"channels":8}],"format":{"format_name":"matroska,webm"}});
+    let source = |codec: &str| json!({"streams":[{"index":0,"codec_type":"video","codec_name":"hevc","width":3840,"height":2160,"colorTransfer":"smpte2084"},{"index":1,"codec_type":"audio","codec_name":codec,"channels":8}],"format":{"format_name":"matroska,webm"}});
     let mut caps = capabilities();
     caps.audio_codecs.extend(["eac3".into(), "truehd".into()]);
     let kept = decide(&source("eac3"), &caps, Selection::default()).unwrap();
@@ -347,7 +347,7 @@ fn video_conversion_keeps_audio_the_client_can_play() {
 
 #[test]
 fn dolby_vision_is_removed_only_when_the_base_layer_plays_on_its_own() {
-    let source = |profile: u8, base_layer: u8| json!({"streams":[{"index":0,"codec_type":"video","codec_name":"hevc","width":3840,"height":2160,"color_transfer":"smpte2084","side_data_list":[{"side_data_type":"DOVI configuration record","dv_profile":profile,"dv_bl_signal_compatibility_id":base_layer}]},{"index":1,"codec_type":"audio","codec_name":"eac3","channels":6}],"format":{"format_name":"matroska,webm"}});
+    let source = |profile: u8, base_layer: u8| json!({"streams":[{"index":0,"codec_type":"video","codec_name":"hevc","width":3840,"height":2160,"colorTransfer":"smpte2084","side_data_list":[{"side_data_type":"DOVI configuration record","dv_profile":profile,"dv_bl_signal_compatibility_id":base_layer}]},{"index":1,"codec_type":"audio","codec_name":"eac3","channels":6}],"format":{"format_name":"matroska,webm"}});
     let mut caps = capabilities();
     caps.containers.push("mkv".into());
     caps.video_codecs.push("hevc".into());

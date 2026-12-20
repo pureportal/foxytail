@@ -1,5 +1,5 @@
 import type { ReleasePage } from "@foxytail/contracts";
-import { request_releases, type Api } from "@foxytail/sdk";
+import { list_releases, type Api } from "@foxytail/sdk";
 
 type State = {
   items: ReleasePage["items"];
@@ -62,17 +62,17 @@ export class ReleaseCatalog {
     const generation = ++this.generation;
     this.publish({ loading: true });
     try {
-      const result = await request_releases(
+      const result = await list_releases(
         this.api,
         { id: this.request },
         {
-          search_id: searchId,
+          searchId: searchId,
           cursor: history.at(-1),
           limit: 50,
         },
       );
       if (generation !== this.generation) return;
-      const cursor = result.next_cursor;
+      const cursor = result.nextCursor;
       if (
         typeof result.cursor !== "string" ||
         !result.cursor ||
@@ -87,7 +87,7 @@ export class ReleaseCatalog {
             cursor === result.cursor ||
             history.includes(cursor))) ||
         (searchId &&
-          (result.items.some((item) => item.search_id !== searchId) ||
+          (result.items.some((item) => item.searchId !== searchId) ||
             (result.search && result.search.id !== searchId)))
       )
         throw new Error("Invalid release page. Reload releases.");

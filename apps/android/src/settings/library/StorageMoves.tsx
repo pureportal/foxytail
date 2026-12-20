@@ -68,7 +68,7 @@ export function StorageMoves({ plan, moves }: { plan: BalancePlan | null; moves:
               source={move.source}
               destination={move.destination}
               bytes={move.bytes}
-              status={`${moveStatus(move)} · ${balanceMoveTime(move.updated_at)}`}
+              status={`${moveStatus(move)} · ${balanceMoveTime(move.updatedAt)}`}
             />
           ))}
         </View>

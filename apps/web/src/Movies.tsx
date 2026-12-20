@@ -175,7 +175,7 @@ export function Movies({
     if (current) void run(() => model.select(current.movie.id));
   }, [model, run]);
   const dropping = useUploadDrop(
-    selectedMovie ? { type: "movie", movie_id: selectedMovie } : null,
+    selectedMovie ? { type: "movie", movieId: selectedMovie } : null,
     selectedTitle ?? "",
     reloadMovie,
   );
@@ -202,7 +202,7 @@ export function Movies({
   const chosenResolution =
     resolution !== null && resolutions.includes(resolution) ? resolution : (resolutions[0] ?? null);
   const editionVersions = state.versions.filter(
-    (version) => !version.extra_type && version.edition_id === state.edition && version.available,
+    (version) => !version.extraType && version.editionId === state.edition && version.available,
   );
   const offlineVersion =
     editionVersions.find((version) => version.resolution === chosenResolution) ??
@@ -215,17 +215,17 @@ export function Movies({
     return play(
       movie,
       {
-        edition_id: version?.extra_type ? null : state.edition,
-        file_id: version?.file_id ?? null,
-        expected_fingerprint: version?.fingerprint ?? null,
+        editionId: version?.extraType ? null : state.edition,
+        fileId: version?.fileId ?? null,
+        expectedFingerprint: version?.fingerprint ?? null,
         resolution: !version && resolutions.length > 1 ? chosenResolution : null,
         resume,
-        start_at: position ?? null,
+        startPosition: position ?? null,
       },
       (request) => model.playback(request),
     );
   };
-  const mainItem = state.versions.find((version) => !version.extra_type)?.item;
+  const mainItem = state.versions.find((version) => !version.extraType)?.item;
   const metadata = state.selected?.metadata;
   const details = state.selected?.details;
   const overview =
@@ -238,7 +238,7 @@ export function Movies({
       !(await confirm(`${version.filename} will be permanently deleted from disk.`, "Delete file"))
     )
       return;
-    await run(() => model.deleteFile(version.file_id));
+    await run(() => model.deleteFile(version.fileId));
   };
   const deleteFiles = async (movie: Movie) => {
     if (
@@ -327,7 +327,7 @@ export function Movies({
               title={{ kind: "movie", id: state.selected.movie.id }}
               onError={(error) => void run(() => Promise.reject(error))}
             />
-            {state.selected.movie.available_count === 0 && (
+            {state.selected.movie.availableCount === 0 && (
               <p className="media-availability">Not on disk</p>
             )}
             {state.selected.editions.length > 0 && (
@@ -358,7 +358,7 @@ export function Movies({
                 )}
                 <button
                   className="primary button-with-icon"
-                  disabled={disabled || !selectedEdition?.available_count}
+                  disabled={disabled || !selectedEdition?.availableCount}
                   onClick={() => void run(() => start())}
                 >
                   {state.busy ? <Spinner /> : <Icon name="play" filled />}
@@ -367,7 +367,7 @@ export function Movies({
                 {offlineVersion && !state.selected.movie.protected && (
                   <DownloadButton
                     items={[offlineVersion.item.id]}
-                    fileId={offlineVersion.file_id}
+                    fileId={offlineVersion.fileId}
                     title={state.selected.movie.title}
                     compact
                   />
@@ -399,7 +399,7 @@ export function Movies({
           <TitleFranchises
             api={api}
             run={run}
-            filter={{ movie_id: state.selected.movie.id }}
+            filter={{ movieId: state.selected.movie.id }}
             onOpen={openFranchise}
           />
           {state.versions.length > 0 && (
@@ -421,7 +421,7 @@ export function Movies({
               )}
             </section>
           )}
-          {state.selected.extra_count > 0 && (
+          {state.selected.extraCount > 0 && (
             <section className="title-section" aria-labelledby="movie-extras">
               <h2 id="movie-extras">Extras</h2>
               {versions(state.extras)}
@@ -620,13 +620,13 @@ export function Movies({
                   ratings={movie.ratings}
                   disabled={state.busy}
                   watched={movie.watched}
-                  unavailable={movie.available_count === 0}
+                  unavailable={movie.availableCount === 0}
                   onOpen={() => onRoute({ detail: movie.id, search: route.search })}
                   actions={() =>
                     movieActions({
                       admin,
                       run,
-                      available: movie.available_count > 0,
+                      available: movie.availableCount > 0,
                       state: {
                         favorite: movie.favorite,
                         watched: movie.watched,
@@ -644,14 +644,14 @@ export function Movies({
                       editArtwork: () =>
                         setArtworkTarget({ kind: "movie", id: movie.id, title: movie.title }),
                       deleteFiles:
-                        movie.version_count > 0 ? () => void deleteFiles(movie) : undefined,
+                        movie.versionCount > 0 ? () => void deleteFiles(movie) : undefined,
                     })
                   }
                 >
                   {(movie.year || movie.genres[0]) && (
                     <span>{[movie.year, movie.genres[0]].filter(Boolean).join(" · ")}</span>
                   )}
-                  {movie.available_count === 0 && <span>Not on disk</span>}
+                  {movie.availableCount === 0 && <span>Not on disk</span>}
                   {movie.watched && <span className="sr-only">Watched</span>}
                 </MediaPoster>
               ))}
@@ -721,7 +721,7 @@ export function Movies({
                           setExtra("");
                           setChoices([]);
                           void run(async () =>
-                            setChoices(await model.movieChoices(item.item.library_id)),
+                            setChoices(await model.movieChoices(item.item.libraryId)),
                           );
                         }}
                       >
@@ -751,9 +751,9 @@ export function Movies({
                   event.preventDefault();
                   void run(async () => {
                     await model.match(review.item.id, {
-                      movie_id: movie,
+                      movieId: movie,
                       edition: extra ? null : edition.trim() || null,
-                      extra_type: extra || null,
+                      extraType: extra || null,
                     });
                     setReview(null);
                   });

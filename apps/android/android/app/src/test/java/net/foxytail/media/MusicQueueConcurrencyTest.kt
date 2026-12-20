@@ -20,7 +20,7 @@ class MusicQueueConcurrencyTest {
             var navigations = 0
             fixture.beforeApi = { chain ->
                 if (
-                    chain.request().url.encodedPath == "/api/v1/music/queue/navigate" &&
+                    chain.request().url.encodedPath == "/api/v1/music-queues/navigate" &&
                         ++navigations == 1
                 )
                     barrier.block(chain)
@@ -62,7 +62,7 @@ class MusicQueueConcurrencyTest {
             val applied = CountDownLatch(1)
             fixture.beforeApi = { chain ->
                 when (chain.request().url.encodedPath) {
-                    "/api/v1/music/queue" -> read.block(chain)
+                    "/api/v1/music-queues/current" -> read.block(chain)
                     "/api/v1/items/$current" -> {
                         if (read.entered.count == 0L) {
                             transition.countDown()

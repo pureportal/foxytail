@@ -45,8 +45,8 @@ class VideoSessionsLiveTest {
         val capabilities =
             JSONObject()
                 .put("containers", JSONArray().put("mp4"))
-                .put("video_codecs", JSONArray().put("h264"))
-                .put("audio_codecs", JSONArray().put("aac"))
+                .put("videoCodecs", JSONArray().put("h264"))
+                .put("audioCodecs", JSONArray().put("aac"))
         val sessions = VideoSessions(api, capabilities, fileDefaultTracks)
         val movie = requireNotNull(System.getenv("FOXYTAIL_NATIVE_TEST_MOVIE_WORK"))
         try {
@@ -113,12 +113,12 @@ class VideoSessionsLiveTest {
         val capabilities =
             JSONObject()
                 .put("containers", JSONArray(listOf("mp4")))
-                .put("video_codecs", JSONArray(listOf("h264")))
-                .put("audio_codecs", JSONArray(listOf("aac")))
+                .put("videoCodecs", JSONArray(listOf("h264")))
+                .put("audioCodecs", JSONArray(listOf("aac")))
                 .put("hdr", false)
-                .put("max_width", 1920)
-                .put("max_height", 1080)
-                .put("max_bitrate", 0)
+                .put("maxWidth", 1920)
+                .put("maxHeight", 1080)
+                .put("maxBitrate", 0)
         val sessions = VideoSessions(api, capabilities, fileDefaultTracks)
         val movie = requireNotNull(System.getenv("FOXYTAIL_NATIVE_TEST_MOVIE"))
         val sensitive = requireNotNull(System.getenv("FOXYTAIL_NATIVE_TEST_SENSITIVE"))
@@ -184,7 +184,7 @@ class VideoSessionsLiveTest {
             }
             assertThrows(PlaybackApiError::class.java) { sessions.prepare(sensitive) }
             api.request(
-                "/api/v1/protected/unlock",
+                "/api/v1/protected-libraries/unlock",
                 "POST",
                 JSONObject().put("pin", requireNotNull(System.getenv("FOXYTAIL_NATIVE_TEST_PIN"))),
             )
@@ -210,7 +210,7 @@ class VideoSessionsLiveTest {
                     protectedCaption,
                 ) {}
             }
-            api.request("/api/v1/protected/lock", "POST")
+            api.request("/api/v1/protected-libraries/lock", "POST")
             assertThrows(PlaybackApiError::class.java) { sessions.renew(protectedCaption) }
             assertThrows(PlaybackApiError::class.java) {
                 PlaybackApi(

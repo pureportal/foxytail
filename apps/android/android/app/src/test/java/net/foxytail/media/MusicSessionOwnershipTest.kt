@@ -27,7 +27,7 @@ class MusicSessionOwnershipTest {
                         object : ForwardingSource(Buffer().writeUtf8(text)) {
                                 override fun read(sink: Buffer, byteCount: Long): Long {
                                     val count = super.read(sink, byteCount)
-                                    if (count == -1L && route == "/api/v1/playback/sessions")
+                                    if (count == -1L && route == "/api/v1/playback-sessions")
                                         scope.cancel()
                                     return count
                                 }

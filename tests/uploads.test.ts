@@ -15,11 +15,11 @@ test("uploads resend lost parts, follow the server offset and report the import"
     size: content.size,
     received: stored.received,
     state: stored.state,
-    error_code: null,
-    item_id: stored.state === "imported" ? "item" : null,
-    target: { type: "series", series_id: "series" },
-    created_at: new Date().toISOString(),
-    chunk_bytes: 8,
+    errorCode: null,
+    itemId: stored.state === "imported" ? "item" : null,
+    target: { type: "series", seriesId: "series" },
+    createdAt: new Date().toISOString(),
+    chunkBytes: 8,
   });
   const json = (value: unknown, status = 200) => ({
     ok: status < 400,
@@ -46,17 +46,17 @@ test("uploads resend lost parts, follow the server offset and report the import"
       if (!skipped && offset === 16) {
         skipped = true;
         stored.received = 18;
-        return json({ error: "upload_offset_mismatch" }, 409);
+        return json({ code: "upload_offset_mismatch" }, 409);
       }
       stored.received = offset + body.size;
       if (stored.received === content.size) stored.state = "queued";
       return json(upload());
     }
-    return json({ error: "not_found" }, 404);
+    return json({ code: "not_found" }, 404);
   });
   const queue = new UploadQueue(api, null);
   const imported = new Promise<UploadEntry>((resolve) => queue.onImported(resolve));
-  await queue.add(content, { type: "series", series_id: "series" }, "Show");
+  await queue.add(content, { type: "series", seriesId: "series" }, "Show");
   const entry = await imported;
   assert.equal(entry.state, "imported");
   assert.equal(entry.itemId, "item");
@@ -69,20 +69,23 @@ test("a resumed upload only accepts the same file", async () => {
   const api = new Api("", null, async () => ({
     ok: true,
     status: 200,
-    json: async () => [
-      {
-        id: "paused",
-        name: "Film.mkv",
-        size: 10,
-        received: 4,
-        state: "receiving",
-        error_code: null,
-        item_id: null,
-        target: { type: "movie", movie_id: "movie" },
-        created_at: new Date().toISOString(),
-        chunk_bytes: 8,
-      },
-    ],
+    json: async () => ({
+      items: [
+        {
+          id: "paused",
+          name: "Film.mkv",
+          size: 10,
+          received: 4,
+          state: "receiving",
+          errorCode: null,
+          itemId: null,
+          target: { type: "movie", movieId: "movie" },
+          createdAt: new Date().toISOString(),
+          chunkBytes: 8,
+        },
+      ],
+      nextCursor: null,
+    }),
   }));
   const queue = new UploadQueue(api, null);
   await queue.sync();

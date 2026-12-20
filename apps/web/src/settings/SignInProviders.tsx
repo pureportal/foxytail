@@ -1,5 +1,11 @@
 import { useCallback, useEffect, useState } from "react";
-import type { Api } from "@foxytail/sdk";
+import {
+  allPages,
+  delete_sign_in_provider,
+  list_sign_in_providers,
+  save_sign_in_provider,
+  type Api,
+} from "@foxytail/sdk";
 import type { components } from "@foxytail/contracts";
 import { ActionDialog } from "../ActionDialog";
 import { ActionForm } from "../ActionForm";
@@ -7,8 +13,6 @@ import { useConfirm } from "../Confirmation";
 import { Icon } from "../Icon";
 
 type SignInProvider = components["schemas"]["SignInProvider"];
-
-const providersPath = "/api/v1/server/sign-in-providers";
 
 export function SignInProviders({
   api,
@@ -20,7 +24,7 @@ export function SignInProviders({
   const confirm = useConfirm();
   const [providers, setProviders] = useState<SignInProvider[]>([]);
   const refresh = useCallback(async () => {
-    setProviders(await api.request<SignInProvider[]>(providersPath));
+    setProviders(await allPages((query) => list_sign_in_providers(api, query)));
   }, [api]);
   useEffect(() => {
     void run(refresh);
@@ -37,10 +41,10 @@ export function SignInProviders({
               reset
               onSaved={close}
               action={async (data) => {
-                await api.request(providersPath, "POST", {
+                await save_sign_in_provider(api, {
                   issuer: String(data.get("issuer")).trim(),
-                  client_id: String(data.get("client_id")).trim(),
-                  client_secret: String(data.get("client_secret")),
+                  clientId: String(data.get("client_id")).trim(),
+                  clientSecret: String(data.get("client_secret")),
                 });
                 await refresh();
               }}
@@ -84,7 +88,7 @@ export function SignInProviders({
                       ))
                     )
                       return;
-                    await api.request(`${providersPath}/${provider.id}`, "DELETE");
+                    await delete_sign_in_provider(api, { id: provider.id });
                     await refresh();
                   })
                 }

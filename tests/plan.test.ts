@@ -4,7 +4,6 @@ import {
   hasFeature,
   offerLabel,
   offerPrice,
-  planChannelQuery,
   planFeatures,
   planLinks,
   planName,
@@ -13,30 +12,30 @@ import {
 } from "../packages/features/src/plan.ts";
 
 const monthly: PlanOffer = {
-  offer_id: "foxytail-plus-monthly",
+  offerId: "foxytail-plus-monthly",
   plan: "plus",
   kind: "subscription",
   interval: "month",
-  amount_minor: 1000,
+  amountMinor: 1000,
   currency: "EUR",
 };
 
 const lifetime: PlanOffer = {
-  offer_id: "foxytail-plus-lifetime",
+  offerId: "foxytail-plus-lifetime",
   plan: "plus",
   kind: "one_time",
   interval: null,
-  amount_minor: 15000,
+  amountMinor: 15000,
   currency: "EUR",
 };
 
 const free: PlanState = {
   plan: "free",
   entitlements: [],
-  valid_until: null,
+  validUntil: null,
   subscription: false,
   linked: false,
-  account_url: "https://account.pureportal.io/",
+  accountUrl: "https://account.pureportal.io/",
   offers: [monthly, lifetime],
 };
 
@@ -80,10 +79,4 @@ test("plan links follow the purchase channel", () => {
   const play = planLinks(plus, "google-play");
   assert.match(play.manage, /^https:\/\/play\.google\.com\/store\/account\/subscriptions/);
   assert.equal(play.cancel, null);
-});
-
-test("plan requests name the offer channel", () => {
-  assert.equal(planChannelQuery("web"), "");
-  assert.equal(planChannelQuery("msstore"), "?channel=msstore");
-  assert.equal(planChannelQuery("google-play"), "?channel=google-play");
 });

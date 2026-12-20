@@ -147,7 +147,7 @@ async fn verify_case(
                 "/api/v1/integrations/{integration}/downloads/{acquisition}/import-review"
             ))
             .await;
-        let confirmed=api.call(Method::POST,&format!("/api/v1/integrations/{integration}/action"),json!({"action":"import","download_id":acquisition.to_string(),"confirmation":{"manifest_hash":review["manifest_hash"],"identity_confirmed":true,"files":[{"file_index":0,"season":case.season,"episodes":[case.episode]}]}})).await;
+        let confirmed=api.call(Method::POST,&format!("/api/v1/integrations/{integration}/action"),json!({"action":"import","downloadId":acquisition.to_string(),"confirmation":{"manifestHash":review["manifestHash"],"identityConfirmed":true,"files":[{"fileIndex":0,"season":case.season,"episodes":[case.episode]}]}})).await;
         assert_eq!(confirmed.status(), 200);
         queued::run(state, &format!("acquisition_import:{acquisition}")).await;
         let detail = api.get(&format!("/api/v1/requests/{request_id}")).await;
@@ -177,14 +177,14 @@ async fn verify_case(
         assert_eq!(review["episodes"].as_array().unwrap().len(), 1);
         assert_eq!(review["episodes"][0]["episode"], case.episode);
         assert_eq!(
-            review["episode_numbering"],
+            review["episodeNumbering"],
             if case.kind == "anime" {
                 "absolute"
             } else {
                 "season"
             }
         );
-        let confirmed=api.call(Method::POST,&format!("/api/v1/integrations/{integration}/action"),json!({"action":"import","download_id":acquisition.to_string(),"confirmation":{"manifest_hash":review["manifest_hash"],"identity_confirmed":true,"files":[{"file_index":0,"season":if case.kind=="anime" {Value::Null}else{json!(case.season)},"episodes":[case.episode]}]}})).await;
+        let confirmed=api.call(Method::POST,&format!("/api/v1/integrations/{integration}/action"),json!({"action":"import","downloadId":acquisition.to_string(),"confirmation":{"manifestHash":review["manifestHash"],"identityConfirmed":true,"files":[{"fileIndex":0,"season":if case.kind=="anime" {Value::Null}else{json!(case.season)},"episodes":[case.episode]}]}})).await;
         assert_eq!(confirmed.status(), 200);
         queued::run(state, &format!("acquisition_import:{acquisition}")).await;
     } else {
@@ -245,7 +245,7 @@ async fn verify_case(
         .call(
             Method::PATCH,
             &format!("/api/v1/items/{item_id}"),
-            json!({"title":"Edited episode","metadata":item["metadata"],"locked_fields":[]}),
+            json!({"title":"Edited episode","metadata":item["metadata"],"lockedFields":[]}),
         )
         .await;
     assert_eq!(edited.status(), 204);
@@ -266,7 +266,7 @@ async fn verify_case(
     .fetch_one(&state.db)
     .await
     .unwrap();
-    assert_eq!(user["provenance"]["request_id"], request_id.to_string());
+    assert_eq!(user["provenance"]["requestId"], request_id.to_string());
     assert!(
         user["catalog"]["series_anchor"]
             .as_str()

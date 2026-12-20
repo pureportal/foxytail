@@ -18,7 +18,7 @@ export function DeviceInvitation({
 }) {
   const model = useMemo(
     () => new DeviceInvitations(api.sessionClient()),
-    [api, identity.session_id, identity.profile_id, identity.permissions_version],
+    [api, identity.sessionId, identity.profileId, identity.permissionsVersion],
   );
   const state = useSyncExternalStore(model.subscribe, model.getSnapshot);
   const [image, setImage] = useState("");
@@ -27,12 +27,8 @@ export function DeviceInvitation({
   const status = state.review?.status ?? "pending";
   const terminal = ["consumed", "denied", "cancelled", "expired"].includes(status);
   const uri =
-    state.invitation &&
-    !state.error &&
-    !terminal &&
-    !state.review?.user_code &&
-    status === "pending"
-      ? state.invitation.invitation_uri
+    state.invitation && !state.error && !terminal && !state.review?.userCode && status === "pending"
+      ? state.invitation.invitationUri
       : "";
   const currentUri = useRef(uri);
   currentUri.current = uri;
@@ -42,8 +38,8 @@ export function DeviceInvitation({
     return () => onBusyChange(false);
   }, [state.busy, onBusyChange]);
   useEffect(() => {
-    onCode(state.review?.user_code ?? undefined);
-  }, [state.review?.user_code, onCode]);
+    onCode(state.review?.userCode ?? undefined);
+  }, [state.review?.userCode, onCode]);
   useEffect(() => {
     let active = true;
     setImage("");
@@ -94,9 +90,9 @@ export function DeviceInvitation({
           <div className="invitation-summary">
             <p role="status">{deviceInvitationStatusLabels[status]}</p>
             {!terminal && (
-              <time dateTime={state.invitation.expires_at}>
+              <time dateTime={state.invitation.expiresAt}>
                 Expires{" "}
-                {new Date(state.invitation.expires_at).toLocaleTimeString([], {
+                {new Date(state.invitation.expiresAt).toLocaleTimeString([], {
                   hour: "2-digit",
                   minute: "2-digit",
                 })}

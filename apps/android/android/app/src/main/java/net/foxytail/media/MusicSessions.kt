@@ -85,21 +85,21 @@ internal class MusicSessions(
             scope.check()
             val session =
                 api.request(
-                    "/api/v1/playback/sessions",
+                    "/api/v1/playback-sessions",
                     "POST",
                     JSONObject()
-                        .put("item_id", id)
-                        .put("music_only", true)
+                        .put("itemId", id)
+                        .put("musicOnly", true)
                         .put("capabilities", capabilities),
                 )
             val sessionId =
-                session.getString("session_id").also {
+                session.getString("sessionId").also {
                     require(UUID.fromString(it).toString() == it)
                 }
             identifiers.add(sessionId)
             try {
                 scope.check()
-                val address = PlaybackAddress(api.origin, session.getString("media_url"))
+                val address = PlaybackAddress(api.origin, session.getString("mediaUrl"))
                 require(address.sessionId == sessionId)
                 if (closed) throw PlaybackApiError("music_stopped")
                 addresses[sessionId] = address
@@ -124,8 +124,8 @@ internal class MusicSessions(
                     position,
                     id,
                     sessionId,
-                    session.getString("file_id"),
-                    session.getString("source_fingerprint"),
+                    session.getString("fileId"),
+                    session.getString("sourceFingerprint"),
                     builder.build(),
                     detail.optLong("revision", 0),
                     session.getJSONObject("plan").getDouble("duration"),
@@ -187,7 +187,7 @@ internal class MusicSessions(
         addresses.computeIfPresent(track.sessionId) { _, address ->
             val result =
                 api.request(
-                    "/api/v1/playback/sessions/${track.sessionId}/progress",
+                    "/api/v1/playback-sessions/${track.sessionId}/progress",
                     "POST",
                     JSONObject()
                         .put("position", position.coerceAtMost(duration))
@@ -208,7 +208,7 @@ internal class MusicSessions(
             addresses.keys.toList().forEach {
                 try {
                     addresses.computeIfPresent(it) { _, address ->
-                        api.request("/api/v1/playback/sessions/$it/renew", "POST", scope = scope)
+                        api.request("/api/v1/playback-sessions/$it/renew", "POST", scope = scope)
                         address
                     }
                 } catch (error: Exception) {
@@ -222,7 +222,7 @@ internal class MusicSessions(
     fun cancel(id: String, scope: PlaybackRequestScope = retirement): Boolean {
         addresses.remove(id)
         return try {
-            api.request("/api/v1/playback/sessions/$id", "DELETE", scope = scope)
+            api.request("/api/v1/playback-sessions/$id", "DELETE", scope = scope)
             identifiers.remove(id)
             true
         } catch (_: Exception) {

@@ -15,6 +15,7 @@ use std::time::Duration;
 use uuid::Uuid;
 
 #[derive(Serialize, Deserialize, FromRow, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct ScanSchedule {
     pub interval_seconds: i32,
     pub next_scan_at: DateTime<Utc>,
@@ -22,6 +23,7 @@ pub struct ScanSchedule {
 }
 
 #[derive(Deserialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 #[serde(deny_unknown_fields)]
 pub struct ScanScheduleInput {
     pub interval_seconds: u32,
@@ -31,7 +33,17 @@ pub struct ScanScheduleInput {
 const COLUMNS: &str =
     "scan_interval_seconds AS interval_seconds,next_scan_at,scan_schedule_revision AS revision";
 
-#[utoipa::path(get,path="/api/v1/libraries/{id}/scan-schedule",operation_id="library_scan_schedule",tag="catalog",params(("id"=Uuid,Path)),responses((status=200,body=ScanSchedule),(status="default",body=crate::api::models::Error)),security(("bearer"=[]),("cookie"=[])))]
+#[utoipa::path(
+    get,
+    path = "/libraries/{id}/scan-schedule",
+    operation_id = "get_scan_schedule",
+    tag = "libraries",
+    summary = "Get a library's scan schedule",
+    description = "Returns how often the server scans a library on its own.",
+    params(("id"=Uuid,Path)),
+    responses((status = 200, description = "OK", body = ScanSchedule)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "server", "synonyms": ["automatic scan", "scan interval"]})))
+)]
 pub async fn inspect(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -51,7 +63,18 @@ pub async fn inspect(
     Ok(Json(schedule))
 }
 
-#[utoipa::path(put,path="/api/v1/libraries/{id}/scan-schedule",operation_id="library_scan_schedule_update",tag="catalog",params(("id"=Uuid,Path)),request_body=ScanScheduleInput,responses((status=200,body=ScanSchedule),(status="default",body=crate::api::models::Error)),security(("bearer"=[]),("cookie"=[],"csrf"=[])))]
+#[utoipa::path(
+    put,
+    path = "/libraries/{id}/scan-schedule",
+    operation_id = "update_scan_schedule",
+    tag = "libraries",
+    summary = "Change a library's scan schedule",
+    description = "Sets how often the server scans a library on its own. Administrators with approved settings access only.",
+    params(("id"=Uuid,Path)),
+    request_body=ScanScheduleInput,
+    responses((status = 200, description = "OK", body = ScanSchedule)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "server", "synonyms": ["automatic scan", "scan interval"]})))
+)]
 pub async fn update(
     State(state): State<AppState>,
     headers: HeaderMap,

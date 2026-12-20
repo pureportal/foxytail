@@ -36,14 +36,14 @@ export function PairingAdministrationPanel({
                 ? { mode: "all" }
                 : {
                     mode: "selected",
-                    account_ids: [...state.policy.approvers.account_ids],
+                    accountIds: [...state.policy.approvers.accountIds],
                   },
           }
         : null,
     );
   }, [state.policy]);
   const busy = state.loading || state.saving;
-  const selected = draft?.approvers.mode === "selected" ? draft.approvers.account_ids : [];
+  const selected = draft?.approvers.mode === "selected" ? draft.approvers.accountIds : [];
   return (
     <FlatList
       removeClippedSubviews={!Platform.isTV}
@@ -77,7 +77,7 @@ export function PairingAdministrationPanel({
                   selected={draft.approvers.mode === "selected"}
                   disabled={busy}
                   action={() =>
-                    setDraft({ ...draft, approvers: { mode: "selected", account_ids: [] } })
+                    setDraft({ ...draft, approvers: { mode: "selected", accountIds: [] } })
                   }
                 />
               </View>
@@ -93,7 +93,7 @@ export function PairingAdministrationPanel({
                         ...draft,
                         approvers: {
                           mode: "selected",
-                          account_ids: checked
+                          accountIds: checked
                             ? [...selected, account.id]
                             : selected.filter((id) => id !== account.id),
                         },
@@ -153,14 +153,14 @@ export function PairingAdministrationPanel({
       }
       renderItem={({ item }) => (
         <View style={styles.item}>
-          <Text style={styles.text}>{item.device_name}</Text>
+          <Text style={styles.text}>{item.deviceName}</Text>
           <Text style={styles.text}>{pairingEventLabels[item.event]}</Text>
-          {item.account_name && <Text style={styles.text}>{item.account_name}</Text>}
-          {item.profile_name && <Text style={styles.text}>{item.profile_name}</Text>}
-          {item.actor_name && item.actor_name !== item.account_name && (
-            <Text style={styles.text}>By {item.actor_name}</Text>
+          {item.accountName && <Text style={styles.text}>{item.accountName}</Text>}
+          {item.profileName && <Text style={styles.text}>{item.profileName}</Text>}
+          {item.actorName && item.actorName !== item.accountName && (
+            <Text style={styles.text}>By {item.actorName}</Text>
           )}
-          <Text style={styles.text}>{new Date(item.occurred_at).toLocaleString()}</Text>
+          <Text style={styles.text}>{new Date(item.occurredAt).toLocaleString()}</Text>
         </View>
       )}
       ListFooterComponent={

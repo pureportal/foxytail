@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { integrations_list, type Api } from "@foxytail/sdk";
+import { allPages, list_integrations, type Api } from "@foxytail/sdk";
 import type { Integration } from "@foxytail/contracts";
 import {
   enableMetadataProvider,
@@ -68,7 +68,7 @@ function ProviderEdit({
               inputMode="url"
               autoComplete="off"
               spellCheck={false}
-              defaultValue={integration?.base_url ?? provider.url}
+              defaultValue={integration?.baseUrl ?? provider.url}
             />
           </label>
           {(provider.kind === "tmdb" || provider.keyUrl) && (
@@ -95,7 +95,7 @@ function ProviderEdit({
                 max={24}
                 step="any"
                 required
-                defaultValue={(integration?.cache_ttl_seconds ?? metadataCacheSeconds) / 3600}
+                defaultValue={(integration?.cacheTtlSeconds ?? metadataCacheSeconds) / 3600}
               />
             </label>
           )}
@@ -209,7 +209,7 @@ export function MetadataSettings({
   const advanced = useAdvanced();
   const [integrations, setIntegrations] = useState<Integration[] | null>(null);
   const refresh = useCallback(async () => {
-    const integrations = await integrations_list(api);
+    const integrations = await allPages((query) => list_integrations(api, query));
     setIntegrations(metadataIntegrations(integrations));
   }, [api]);
   useEffect(() => {

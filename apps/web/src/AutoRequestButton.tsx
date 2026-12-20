@@ -32,7 +32,7 @@ export function AutoRequestButton({
 }) {
   const [open, setOpen] = useState(false);
   const [top, setTop] = useState<number>(rule?.top ?? 10);
-  const [minimumRating, setMinimumRating] = useState<number | null>(rule?.minimum_rating ?? null);
+  const [minimumRating, setMinimumRating] = useState<number | null>(rule?.minimumRating ?? null);
   const [busy, setBusy] = useState(false);
   const enabled = rule?.enabled ?? false;
   const save = (on: boolean) =>
@@ -54,7 +54,7 @@ export function AutoRequestButton({
         aria-haspopup="dialog"
         onClick={() => {
           setTop(rule?.top ?? 10);
-          setMinimumRating(rule?.minimum_rating ?? null);
+          setMinimumRating(rule?.minimumRating ?? null);
           setOpen(true);
         }}
       >
@@ -103,15 +103,15 @@ export function AutoRequestButton({
                 ))}
               </div>
             </div>
-            {rule?.last_run_at && (
+            {rule?.lastRunAt && (
               <p className="auto-request-status">
                 {rule.requested} requested so far · Last checked{" "}
-                {checked.format(new Date(rule.last_run_at))}
+                {checked.format(new Date(rule.lastRunAt))}
               </p>
             )}
-            {rule?.last_error && (
+            {rule?.lastError && (
               <p className="form-error" role="alert">
-                {message(new ApiError(rule.last_error, 400))}
+                {message(new ApiError(rule.lastError, 400))}
               </p>
             )}
             <div className="auto-request-actions">

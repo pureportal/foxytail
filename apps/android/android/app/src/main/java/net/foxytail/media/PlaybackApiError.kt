@@ -31,7 +31,7 @@ internal class PlaybackApiError(val code: String) : IOException(code) {
             if (status == 409) {
                 val code =
                     try {
-                        JSONObject(text).optString("error")
+                        JSONObject(text).optString("code")
                     } catch (_: JSONException) {
                         return PlaybackApiError("playback_response_invalid")
                     }

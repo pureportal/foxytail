@@ -12,10 +12,10 @@ function deferred<T>() {
 }
 const invitation = {
   id: "00000000-0000-4000-8000-000000000001",
-  invitation_uri: `https://media.example/pair#server_id=00000000-0000-4000-8000-000000000002&invitation=${"a".repeat(64)}`,
-  expires_at: "2030-01-01T12:00:00Z",
+  invitationUri: `https://media.example/pair#server_id=00000000-0000-4000-8000-000000000002&invitation=${"a".repeat(64)}`,
+  expiresAt: "2030-01-01T12:00:00Z",
 };
-const review = { ...invitation, status: "claimed", user_code: "1234ABCD", device_name: "Phone" };
+const review = { ...invitation, status: "claimed", userCode: "1234ABCD", deviceName: "Phone" };
 const response = (body: unknown, status = 200) => ({
   ok: status < 400,
   status,
@@ -74,7 +74,7 @@ test("failed invitation cancellation retains the link and retries the same serve
       if (options?.method === "POST") return response(invitation);
       paths.push(url);
       return paths.length === 1
-        ? response({ error: "service_unavailable" }, 503)
+        ? response({ code: "service_unavailable" }, 503)
         : response(null, 204);
     }),
   );
@@ -87,7 +87,7 @@ test("failed invitation cancellation retains the link and retries the same serve
   assert.equal(model.getSnapshot().invitation, null);
   assert.deepEqual(
     paths,
-    [1, 2].map(() => `https://media.example/api/v1/auth/device/invitations/${invitation.id}`),
+    [1, 2].map(() => `https://media.example/api/v1/device-invitations/${invitation.id}`),
   );
 });
 
@@ -105,10 +105,10 @@ test("invitation refreshes serialize and a retry clears a transient read failure
   const pending = model.refresh();
   await model.refresh();
   assert.equal(reads, 1);
-  result.resolve(response({ error: "service_unavailable" }, 503));
+  result.resolve(response({ code: "service_unavailable" }, 503));
   await pending;
   assert.notEqual(model.getSnapshot().error, null);
   await model.refresh();
-  assert.equal(model.getSnapshot().review?.user_code, "1234ABCD");
+  assert.equal(model.getSnapshot().review?.userCode, "1234ABCD");
   assert.equal(model.getSnapshot().error, null);
 });

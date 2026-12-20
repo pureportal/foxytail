@@ -264,11 +264,11 @@ export function AskAi({
                   answer.picks.map((pick, pickIndex) => {
                     const action = conversation.action(
                       pick,
-                      !identity.child && Boolean(answer.integration_id),
+                      !identity.child && Boolean(answer.integrationId),
                     );
                     const target = recommendationTarget(pick);
                     const request = () =>
-                      setRequesting({ pick, integration: answer.integration_id! });
+                      setRequesting({ pick, integration: answer.integrationId! });
                     return (
                       <AskPick
                         key={`${pickIndex}:${pick.kind}:${pick.title}`}

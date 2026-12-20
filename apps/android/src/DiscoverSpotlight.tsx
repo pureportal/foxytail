@@ -44,7 +44,7 @@ export function DiscoverSpotlight({
   const item = slides[index];
   if (!item) return null;
   const step = (direction: number) => setPosition((index + direction + count) % count);
-  const meta = [item.in_library ? "In library" : null, discoverItemMeta(item, kind)]
+  const meta = [item.inLibrary ? "In library" : null, discoverItemMeta(item, kind)]
     .filter(Boolean)
     .join("  ·  ");
   return (

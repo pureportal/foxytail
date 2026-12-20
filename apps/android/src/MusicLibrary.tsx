@@ -118,8 +118,8 @@ export function MusicLibrary({
                 title={selected.title}
                 meta={[
                   selected.edition,
-                  selected.catalog_number,
-                  `${selected.track_count} ${selected.track_count === 1 ? "track" : "tracks"}`,
+                  selected.catalogNumber,
+                  `${selected.trackCount} ${selected.trackCount === 1 ? "track" : "tracks"}`,
                   !state.trackCursor ? albumDuration(state.tracks) : null,
                 ]
                   .filter(Boolean)
@@ -130,11 +130,11 @@ export function MusicLibrary({
                   <View style={styles.row}>
                     {albumCredits.map((credit) => (
                       <Button
-                        key={credit.artist_id}
+                        key={credit.artistId}
                         title={credit.name}
                         icon="users"
                         disabled={state.loading}
-                        action={() => openArtist(credit.artist_id)}
+                        action={() => openArtist(credit.artistId)}
                       />
                     ))}
                   </View>
@@ -190,11 +190,11 @@ export function MusicLibrary({
           }
           renderItem={({ item: track }) => (
             <View style={styles.item}>
-              {track.disc_number != null && state.selected!.discs.length > 1 && (
-                <Text style={styles.text}>Disc {track.disc_number}</Text>
+              {track.discNumber != null && state.selected!.discs.length > 1 && (
+                <Text style={styles.text}>Disc {track.discNumber}</Text>
               )}
               <Text style={styles.text}>
-                {track.position_label ? `${track.position_label} · ` : ""}
+                {track.positionLabel ? `${track.positionLabel} · ` : ""}
                 {track.item.title}
                 {trackDuration(trackSeconds(track.item))
                   ? ` · ${trackDuration(trackSeconds(track.item))}`

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { ScrollView, View } from "react-native";
-import { indexer_priority_update, integrations_list, type Api } from "@foxytail/sdk";
+import { allPages, update_indexer_priority, list_integrations, type Api } from "@foxytail/sdk";
 import type { Integration } from "@foxytail/contracts";
 import { Button, IconButton, listEndPadding, useStyles } from "../controls";
 import { IndexerForm } from "./IndexerForm";
@@ -19,7 +19,7 @@ export function IndexerSettings({
   const [indexers, setIndexers] = useState<Integration[] | null>(null);
   const [editing, setEditing] = useState<Editing>(null);
   const refresh = useCallback(async () => {
-    const integrations = await integrations_list(api);
+    const integrations = await allPages((query) => list_integrations(api, query));
     setIndexers(integrations.filter((integration) => integration.kind === "newznab"));
   }, [api]);
   useEffect(() => {
@@ -29,7 +29,7 @@ export function IndexerSettings({
     void run(async () => {
       const order = list.map((integration) => integration.id);
       [order[index], order[index + offset]] = [order[index + offset]!, order[index]!];
-      await indexer_priority_update(api, { indexer_ids: order });
+      await update_indexer_priority(api, { indexerIds: order });
       await refresh();
     });
   return (
@@ -44,7 +44,7 @@ export function IndexerSettings({
           integration={integration}
           run={run}
           refresh={refresh}
-          detail={integration.base_url}
+          detail={integration.baseUrl}
           actions={
             <>
               {indexers.length > 1 && (

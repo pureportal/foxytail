@@ -1,4 +1,4 @@
-import { Api, ApiError, request_release_submit } from "@foxytail/sdk";
+import { Api, ApiError, download_release } from "@foxytail/sdk";
 import { ProviderTask } from "./provider-task.ts";
 
 export class ReleaseSubmission {
@@ -14,9 +14,9 @@ export class ReleaseSubmission {
     this.task = new ProviderTask(
       api,
       (operation) => {
-        if (operation.result?.type !== "download_queued" || operation.result.request_id !== request)
+        if (operation.result?.type !== "download_queued" || operation.result.requestId !== request)
           throw new ApiError("invalid_provider_response", 502);
-        return operation.result.acquisition_id;
+        return operation.result.acquisitionId;
       },
       delay,
     );
@@ -29,7 +29,7 @@ export class ReleaseSubmission {
   }
   submit(release: string) {
     return this.task.start(() =>
-      request_release_submit(this.api, { id: this.request, release_id: release }),
+      download_release(this.api, { id: this.request }, { releaseId: release }),
     );
   }
   cancel() {

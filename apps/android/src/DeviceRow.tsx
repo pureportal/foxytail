@@ -22,17 +22,17 @@ export function DeviceRow({
   openSettings?: () => void;
 }) {
   const styles = useStyles();
-  const { browser, version, os } = deviceClient(device.user_agent);
+  const { browser, version, os } = deviceClient(device.userAgent);
   const client = [browser, os].filter(Boolean).join(" on ");
   const name = !device.device && device.name === "Browser" && client ? client : device.name;
   const details: [string, string | null | undefined][] = [
     ["Browser", browser && [browser, version].filter(Boolean).join(" ")],
     ["Operating system", os],
-    ["Profile", device.profile_name],
+    ["Profile", device.profileName],
     ["Access", device.administration ? "Administrator" : "Standard"],
     [
       "Connection",
-      device.api_token
+      device.apiToken
         ? "API token"
         : device.shared
           ? "Shared device"
@@ -40,10 +40,10 @@ export function DeviceRow({
             ? "Paired device"
             : "Browser",
     ],
-    ["Signed in", device.created_at && dateTime(device.created_at)],
-    ["Last active", device.current ? dateTime(device.last_seen) : null],
-    ["Expires", device.api_token ? "Never" : dateTime(device.expires_at)],
-    ["User agent", device.user_agent],
+    ["Signed in", device.createdAt && dateTime(device.createdAt)],
+    ["Last active", device.current ? dateTime(device.lastSeen) : null],
+    ["Expires", device.apiToken ? "Never" : dateTime(device.expiresAt)],
+    ["User agent", device.userAgent],
   ];
   return (
     <View style={styles.item}>
@@ -51,12 +51,12 @@ export function DeviceRow({
       <Text style={styles.muted}>
         {device.current
           ? "This device"
-          : device.api_token && device.last_seen === device.created_at
+          : device.apiToken && device.lastSeen === device.createdAt
             ? "Never used"
-            : `Last active ${dateTime(device.last_seen)}`}
+            : `Last active ${dateTime(device.lastSeen)}`}
       </Text>
-      <Text style={styles.muted}>{device.profile_name}</Text>
-      {device.buffer_limited && <Text style={styles.text}>Playback keeps pausing to buffer</Text>}
+      <Text style={styles.muted}>{device.profileName}</Text>
+      {device.bufferLimited && <Text style={styles.text}>Playback keeps pausing to buffer</Text>}
       <Disclosure
         label={`Details for ${name}`}
         summary={<Text style={[styles.text, { flex: 1 }]}>Details</Text>}
@@ -90,7 +90,7 @@ export function DeviceRow({
           {!device.current && (
             <Button
               destructive
-              title={device.api_token ? "Revoke token" : "Revoke device"}
+              title={device.apiToken ? "Revoke token" : "Revoke device"}
               label={`Revoke ${name}`}
               disabled={busy}
               action={revoke}

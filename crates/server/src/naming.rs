@@ -79,6 +79,7 @@ pub(crate) async fn load(
 }
 
 #[derive(Debug, Deserialize, Serialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct NamingProblem {
     pub field: String,
     pub code: String,
@@ -107,12 +108,14 @@ impl NamingProblem {
 }
 
 #[derive(Serialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct NamingToken {
     pub name: String,
     pub episodic: bool,
 }
 
 #[derive(Serialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct NamingScheme {
     pub kind: String,
     pub folder: String,
@@ -123,24 +126,30 @@ pub struct NamingScheme {
 }
 
 #[derive(Serialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct NamingSettings {
     pub schemes: Vec<NamingScheme>,
     pub tokens: Vec<NamingToken>,
 }
 
 #[derive(Deserialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 #[serde(deny_unknown_fields)]
 pub struct NamingInput {
+    #[schema(max_length = 500)]
     pub folder: String,
+    #[schema(max_length = 500)]
     pub file: String,
 }
 
 #[derive(Serialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct NamingSample {
     pub path: String,
 }
 
 #[derive(Serialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct NamingPreview {
     pub samples: Vec<NamingSample>,
     pub problem: Option<NamingProblem>,
@@ -164,7 +173,16 @@ fn tokens() -> Vec<NamingToken> {
         .collect()
 }
 
-#[utoipa::path(get, path = "/api/v1/naming", operation_id = "naming_settings", tag = "acquisition", responses((status = 200, body = NamingSettings), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [])))]
+#[utoipa::path(
+    get,
+    path = "/settings/naming",
+    operation_id = "get_naming_settings",
+    tag = "settings",
+    summary = "Get file naming schemes",
+    description = "Returns the folder and file name templates used when importing each kind of media, with the tokens they may use.",
+    responses((status = 200, description = "OK", body = NamingSettings)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "downloads", "synonyms": ["rename files", "file names", "templates"]})))
+)]
 pub async fn inspect(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -200,13 +218,24 @@ pub async fn inspect(
     }))
 }
 
-#[utoipa::path(put, path = "/api/v1/naming/{kind}", operation_id = "naming_update", tag = "acquisition", params(("kind" = String, Path)), request_body = NamingInput, responses((status = 204), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [], "csrf" = [])))]
+#[utoipa::path(
+    patch,
+    path = "/naming-schemes/{kind}",
+    operation_id = "update_naming_scheme",
+    tag = "settings",
+    summary = "Change a file naming scheme",
+    description = "Sets the folder and file name templates for one kind of media. Preview them first with `preview_naming_scheme`. Administrators with approved settings access only.",
+    params(("kind" = String, Path, max_length = 40)),
+    request_body = NamingInput,
+    responses((status = 200, description = "OK", body = NamingSettings)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "downloads", "synonyms": ["rename files", "templates"]})))
+)]
 pub async fn update(
     State(state): State<AppState>,
     headers: HeaderMap,
     Path(kind): Path<String>,
     Json(input): Json<NamingInput>,
-) -> ApiResult<StatusCode> {
+) -> ApiResult<Json<NamingSettings>> {
     let identity = auth::authenticate(&state, &headers).await?;
     identity.require_settings()?;
     known_kind(&kind)?;
@@ -231,7 +260,7 @@ pub async fn update(
         .execute(&mut *tx)
         .await?;
     tx.commit().await?;
-    Ok(StatusCode::NO_CONTENT)
+    inspect(State(state), headers).await
 }
 
 struct Sample {
@@ -348,7 +377,18 @@ fn render_samples(kind: &str, scheme: &Scheme) -> Vec<NamingSample> {
         .collect()
 }
 
-#[utoipa::path(post, path = "/api/v1/naming/{kind}/preview", operation_id = "naming_preview", tag = "acquisition", params(("kind" = String, Path)), request_body = NamingInput, responses((status = 200, body = NamingPreview), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [], "csrf" = [])))]
+#[utoipa::path(
+    post,
+    path = "/naming-schemes/{kind}/preview",
+    operation_id = "preview_naming_scheme",
+    tag = "settings",
+    summary = "Preview a file naming scheme",
+    description = "Shows sample paths that folder and file name templates would produce, without saving them.",
+    params(("kind" = String, Path, max_length = 40)),
+    request_body = NamingInput,
+    responses((status = 200, description = "OK", body = NamingPreview)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "downloads", "synonyms": ["sample file names"]})))
+)]
 pub async fn preview(
     State(state): State<AppState>,
     headers: HeaderMap,

@@ -4,6 +4,7 @@ use utoipa::ToSchema;
 use uuid::Uuid;
 
 #[derive(Serialize, Deserialize, ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct MusicArtist {
     pub id: Uuid,
     pub library_id: Uuid,
@@ -27,6 +28,7 @@ pub enum MusicRole {
     Producer,
 }
 #[derive(Serialize, Deserialize, ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct MusicCredit {
     pub artist_id: Uuid,
     pub name: String,
@@ -35,6 +37,7 @@ pub struct MusicCredit {
     pub joinphrase: String,
 }
 #[derive(Serialize, Deserialize, ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct MusicRelease {
     pub id: Uuid,
     pub library_id: Uuid,
@@ -53,26 +56,31 @@ pub struct MusicRelease {
     pub artwork: Option<crate::artwork::models::ArtworkRef>,
 }
 #[derive(Serialize, Deserialize, ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct MusicGenre {
     pub name: String,
     pub count: i64,
 }
 #[derive(Serialize, Deserialize, ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct MusicFacets {
     pub genres: Vec<MusicGenre>,
 }
 #[derive(Serialize, Deserialize, ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct MusicDisc {
     pub id: Uuid,
     pub number: Option<i32>,
     pub track_count: i64,
 }
 #[derive(Serialize, Deserialize, ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct MusicReleaseDetail {
     pub release: MusicRelease,
     pub discs: Vec<MusicDisc>,
 }
 #[derive(Serialize, Deserialize, ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct MusicTrack {
     pub item: Item,
     pub recording_id: Uuid,
@@ -87,27 +95,32 @@ pub struct MusicTrack {
     pub credits: Vec<MusicCredit>,
 }
 #[derive(Serialize, Deserialize, ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct MusicArtistPage {
     pub items: Vec<MusicArtist>,
     pub next_cursor: Option<Uuid>,
 }
 #[derive(Serialize, Deserialize, ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct MusicReleasePage {
     pub items: Vec<MusicRelease>,
     pub next_cursor: Option<Uuid>,
 }
 #[derive(Serialize, Deserialize, ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct MusicTrackPage {
     pub items: Vec<MusicTrack>,
     pub next_cursor: Option<Uuid>,
 }
 #[derive(serde::Serialize, serde::Deserialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct LyricLine {
     pub start_ms: Option<u64>,
     pub text: String,
 }
 
 #[derive(serde::Serialize, serde::Deserialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct Lyrics {
     pub file_id: uuid::Uuid,
     pub source_fingerprint: String,

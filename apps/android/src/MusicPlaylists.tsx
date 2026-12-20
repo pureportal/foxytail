@@ -75,7 +75,7 @@ export function MusicPlaylists({
                   state.busy ||
                   state.loading ||
                   !state.selected?.items.length ||
-                  state.selected.has_more
+                  state.selected.hasMore
                 }
                 action={() => void run(() => play(state.selected!.items!.map((item) => item.id)))}
               />
@@ -111,7 +111,7 @@ export function MusicPlaylists({
                 saved={() => setEditingId(undefined)}
               />
             )}
-            {state.selected?.has_more && (
+            {state.selected?.hasMore && (
               <Text style={styles.text}>Add rules to reduce this playlist to 10,000 tracks.</Text>
             )}
           </View>
@@ -122,7 +122,7 @@ export function MusicPlaylists({
             <View style={styles.row}>
               <Button
                 title="Play"
-                disabled={state.busy || state.loading || state.selected?.has_more}
+                disabled={state.busy || state.loading || state.selected?.hasMore}
                 action={() =>
                   void run(() =>
                     play(

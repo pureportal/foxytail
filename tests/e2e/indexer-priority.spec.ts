@@ -22,14 +22,14 @@ test("indexers can be reordered and new ones start last", async ({ page }) => {
     await enterCredentials(page);
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
-    const identity = await (await page.request.get("/api/v1/auth/me")).json();
+    const identity = await (await page.request.get("/api/v1/me")).json();
     for (const name of ["Treasure", "Finder"]) {
       const response = await page.request.post("/api/v1/integrations", {
         headers: { "X-CSRF-Token": identity.csrf },
         data: {
           kind: "newznab",
           name: `${prefix}-${name}`,
-          base_url: fixture.url,
+          baseUrl: fixture.url,
           secret: fixture.secret,
         },
       });
@@ -62,7 +62,7 @@ test("indexers can be reordered and new ones start last", async ({ page }) => {
     ).toBeDisabled();
     const saved = page.waitForResponse(
       (response) =>
-        response.url().endsWith("/api/v1/indexer-priority") &&
+        response.url().endsWith("/api/v1/settings/indexer-priority") &&
         response.request().method() === "PUT",
     );
     await list.getByRole("button", { name: `Move ${prefix}-Finder up`, exact: true }).click();

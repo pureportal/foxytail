@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { View } from "react-native";
-import { storage_disk_folders, type Api } from "@foxytail/sdk";
+import { allPages, list_disk_folders, type Api } from "@foxytail/sdk";
 import { childFolder, parentFolder } from "@foxytail/features";
 import { Button, IconButton, Input, useStyles } from "../../controls";
 import { Text } from "../../ThemedText";
@@ -27,7 +27,7 @@ export function FolderField({
     let active = true;
     setFolders(null);
     setError("");
-    storage_disk_folders(api, { disk, path: folder }).then(
+    allPages((query) => list_disk_folders(api, { disk, path: folder, ...query })).then(
       (found) => active && setFolders(found),
       () => active && setError("Folders could not be read."),
     );

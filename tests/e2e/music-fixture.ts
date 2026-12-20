@@ -18,7 +18,7 @@ export async function withMusicLibrary(
   await mkdir(root, { recursive: true });
   for (const file of ["track.flac", "track.lrc", "second.flac", "second.txt"])
     await copyFile(path.resolve("data", schema, "music", file), path.join(root, file));
-  const identity = await (await page.request.get("/api/v1/auth/me")).json();
+  const identity = await (await page.request.get("/api/v1/me")).json();
   const created = await page.request.post("/api/v1/libraries", {
     headers: { "X-CSRF-Token": identity.csrf },
     data: { name, roots: [{ folder: libraryRoot }] },
@@ -29,8 +29,8 @@ export async function withMusicLibrary(
     await expect
       .poll(
         async () =>
-          (await (await page.request.get(`/api/v1/music/releases?library_id=${library.id}`)).json())
-            .items[0]?.track_count,
+          (await (await page.request.get(`/api/v1/albums?libraryId=${library.id}`)).json()).items[0]
+            ?.trackCount,
         { timeout: 60000 },
       )
       .toBe(2);
@@ -51,7 +51,7 @@ export async function withMusicLibrary(
         [library.id],
       );
       await db.query(`DELETE FROM "${schema}".music_queues WHERE profile_id=$1`, [
-        identity.profile_id,
+        identity.profileId,
       ]);
       await db.query(`DELETE FROM "${schema}".libraries WHERE id=$1`, [library.id]);
     } finally {

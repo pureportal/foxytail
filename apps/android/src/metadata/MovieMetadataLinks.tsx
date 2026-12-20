@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
 import { Keyboard, Linking, Platform, View } from "react-native";
 import {
-  movie_metadata_automatic,
-  movie_metadata_link,
-  movie_metadata_links,
+  reset_movie_metadata_links,
+  update_movie_metadata_links,
+  get_movie_metadata_links,
   type Api,
 } from "@foxytail/sdk";
 import type { components } from "@foxytail/contracts";
@@ -33,8 +33,8 @@ export function MovieMetadataLinks({
   const [failed, setFailed] = useState(false);
   const show = (next: Links) => {
     setLinks(next);
-    setTmdb(next.tmdb_id ?? "");
-    setImdb(next.imdb_id ?? "");
+    setTmdb(next.tmdbId ?? "");
+    setImdb(next.imdbId ?? "");
   };
   const work = (task: () => Promise<void>) =>
     run(async () => {
@@ -51,7 +51,7 @@ export function MovieMetadataLinks({
     run(async () => {
       setFailed(false);
       try {
-        show(await movie_metadata_links(api, { id }));
+        show(await get_movie_metadata_links(api, { id }));
       } catch (error) {
         setFailed(true);
         throw error;
@@ -113,7 +113,7 @@ export function MovieMetadataLinks({
           action={() =>
             void work(async () => {
               const input = movieMetadataLinksInput(tmdb, imdb);
-              await movie_metadata_link(api, { id }, input);
+              await update_movie_metadata_links(api, { id }, input);
               show({ ...input, manual: true });
               setSaved(true);
               await onRefresh();
@@ -126,8 +126,8 @@ export function MovieMetadataLinks({
             disabled={busy}
             action={() =>
               void work(async () => {
-                await movie_metadata_automatic(api, { id });
-                show(await movie_metadata_links(api, { id }));
+                await reset_movie_metadata_links(api, { id });
+                show(await get_movie_metadata_links(api, { id }));
                 await onRefresh();
               })
             }

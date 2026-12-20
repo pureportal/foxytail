@@ -60,14 +60,14 @@ test("naming templates preview live, explain mistakes and fall back to the defau
   await page.screenshot({ path: testInfo.outputPath("naming.png"), fullPage: true });
   await panel.getByRole("button", { name: "Save names", exact: true }).click();
   await expect(panel.getByRole("status")).toHaveText("Saved");
-  let settings = await (await page.request.get("/api/v1/naming")).json();
+  let settings = await (await page.request.get("/api/v1/settings/naming")).json();
   expect(
     settings.schemes.find((scheme: { kind: string }) => scheme.kind === "series").customized,
   ).toBe(true);
   await panel.getByRole("button", { name: "Use Foxytail default", exact: true }).click();
   await panel.getByRole("button", { name: "Save names", exact: true }).click();
   await expect(panel.getByRole("status")).toHaveText("Saved");
-  settings = await (await page.request.get("/api/v1/naming")).json();
+  settings = await (await page.request.get("/api/v1/settings/naming")).json();
   expect(
     settings.schemes.find((scheme: { kind: string }) => scheme.kind === "series").customized,
   ).toBe(false);

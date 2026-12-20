@@ -45,7 +45,7 @@ async fn typed_search_resolution_scope_deduplication_and_session_guards() {
     }
     let server_state = state.clone();
     let server = tokio::spawn(async move {
-        axum::serve(listener, media_server::router(server_state))
+        axum::serve(listener, media_server::router(server_state).unwrap())
             .await
             .unwrap();
     });
@@ -86,6 +86,7 @@ async fn verify_provider_requests(state: &media_server::AppState, origin: &str) 
             .request(method, format!("{origin}/api/v1{path}"))
             .header("Cookie", &logins[who].0)
             .header("X-CSRF-Token", logins[who].1["csrf"].as_str().unwrap())
+            .header("Origin", origin.to_string())
             .json(&body)
             .send()
     };
@@ -129,19 +130,15 @@ async fn verify_provider_requests(state: &media_server::AppState, origin: &str) 
     let episodes = json!([{ "season":1,"episode":1,"provider_id":"4201","title":"First","air_date":"2026-01-01"} ,{ "season":1,"episode":2,"provider_id":"4202","title":"Second","air_date":"2026-01-02"} ]);
     sqlx::query("INSERT INTO provider_scope_cache(integration_id,entity,external_id,locale,scope,expires_at,configuration_signature) VALUES($1,'tv/42/season','1','en',$2,now()+interval '1 hour',$3)").bind(integration).bind(&episodes).bind(&signature).execute(&state.db).await.unwrap();
 
-    let input = json!({ "integration_id":integration,"query":"Film","kind":"movie","locale":"en","page":1} );
+    let input =
+        json!({ "integrationId":integration,"query":"Film","kind":"movie","locale":"en","page":1} );
     let hash = security::digest(&json!(["movie", "movie", "Film", "en", 1]).to_string());
     let page = json!({ "page":1,"next_page":null,"items":[{ "provider":"tmdb","reference":{ "entity":"movie","id":"42","locale":"en"} ,"kind":"movie","title":"Film","original_title":null,"year":2026,"artist":null,"author":null,"disambiguation":null} ]} );
     sqlx::query("INSERT INTO provider_search_cache(integration_id,query_hash,results,expires_at,configuration_signature) VALUES($1,$2,$3,now()+interval '1 hour',$4)").bind(integration).bind(hash).bind(&page).bind(&signature).execute(&state.db).await.unwrap();
 
-    let providers = call(
-        1,
-        Method::GET,
-        "/metadata/search/providers".into(),
-        Value::Null,
-    )
-    .await
-    .unwrap();
+    let providers = call(1, Method::GET, "/title-providers".into(), Value::Null)
+        .await
+        .unwrap();
     assert_eq!(providers.status(), 200);
     let providers: Value = providers.json().await.unwrap();
     assert_eq!(providers[0]["id"], integration.to_string());
@@ -150,36 +147,26 @@ async fn verify_provider_requests(state: &media_server::AppState, origin: &str) 
             && !providers.to_string().contains("controlled-provider.test")
     );
 
-    let started = call(1, Method::POST, "/metadata/search".into(), input)
+    let started = call(1, Method::POST, "/title-searches".into(), input)
         .await
         .unwrap();
     assert_eq!(started.status(), 202);
     let operation: Value = started.json().await.unwrap();
     let operation = operation["id"].as_str().unwrap();
     assert!(job_dispatch::run_next(state).await.unwrap());
-    let result: Value = call(
-        1,
-        Method::GET,
-        format!("/provider-operations/{operation}"),
-        Value::Null,
-    )
-    .await
-    .unwrap()
-    .json()
-    .await
-    .unwrap();
-    assert_eq!(result["state"], "ready");
-    assert_eq!(result["result"]["page"], page);
-    assert_eq!(
-        call(
-            0,
-            Method::GET,
-            format!("/provider-operations/{operation}"),
-            Value::Null
-        )
+    let result: Value = call(1, Method::GET, format!("/jobs/{operation}"), Value::Null)
         .await
         .unwrap()
-        .status(),
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(result["status"], "completed");
+    assert_eq!(result["result"]["page"], page);
+    assert_eq!(
+        call(0, Method::GET, format!("/jobs/{operation}"), Value::Null)
+            .await
+            .unwrap()
+            .status(),
         404
     );
 
@@ -189,7 +176,7 @@ async fn verify_provider_requests(state: &media_server::AppState, origin: &str) 
             who,
             Method::POST,
             "/requests/from-provider".into(),
-            json!({ "integration_id":integration,"reference":{ "entity":"movie","id":"42","locale":"en"} ,"kind":"movie"} ),
+            json!({ "integrationId":integration,"reference":{ "entity":"movie","id":"42","locale":"en"} ,"kind":"movie"} ),
         )
         .await
         .unwrap();
@@ -199,7 +186,7 @@ async fn verify_provider_requests(state: &media_server::AppState, origin: &str) 
         let result: Value = call(
             who,
             Method::GET,
-            format!("/provider-operations/{}", operation["id"].as_str().unwrap()),
+            format!("/jobs/{}", operation["id"].as_str().unwrap()),
             Value::Null,
         )
         .await
@@ -207,7 +194,7 @@ async fn verify_provider_requests(state: &media_server::AppState, origin: &str) 
         .json()
         .await
         .unwrap();
-        assert_eq!(result["state"], "ready");
+        assert_eq!(result["status"], "completed");
         requests.push(result["result"]["request"].clone());
     }
     assert_eq!(requests[0]["id"], requests[1]["id"]);
@@ -222,7 +209,7 @@ async fn verify_provider_requests(state: &media_server::AppState, origin: &str) 
         .unwrap();
     assert_eq!(detail["request"]["title"], "Film");
     assert_eq!(detail["request"]["provider"], "tmdb:movie");
-    assert_eq!(detail["request"]["external_id"], "42");
+    assert_eq!(detail["request"]["externalId"], "42");
     assert!(detail["request"].get("source_metadata").is_none());
 
     for scope in [
@@ -233,7 +220,7 @@ async fn verify_provider_requests(state: &media_server::AppState, origin: &str) 
             0,
             Method::POST,
             "/requests/from-provider".into(),
-            json!({ "integration_id":integration,"reference":{ "entity":"tv","id":"42","locale":"en"} ,"kind":"series","scope":scope} ),
+            json!({ "integrationId":integration,"reference":{ "entity":"tv","id":"42","locale":"en"} ,"kind":"series","scope":scope} ),
         )
         .await
         .unwrap()
@@ -244,7 +231,7 @@ async fn verify_provider_requests(state: &media_server::AppState, origin: &str) 
         let result: Value = call(
             0,
             Method::GET,
-            format!("/provider-operations/{}", response["id"].as_str().unwrap()),
+            format!("/jobs/{}", response["id"].as_str().unwrap()),
             Value::Null,
         )
         .await
@@ -252,7 +239,7 @@ async fn verify_provider_requests(state: &media_server::AppState, origin: &str) 
         .json()
         .await
         .unwrap();
-        assert_eq!(result["state"], "ready");
+        assert_eq!(result["status"], "completed");
         let id = result["result"]["request"]["id"].as_str().unwrap();
         assert_ne!(id, request);
         let detail: Value = call(0, Method::GET, format!("/requests/{id}"), Value::Null)
@@ -280,7 +267,7 @@ async fn verify_provider_requests(state: &media_server::AppState, origin: &str) 
             1,
             Method::POST,
             "/requests".into(),
-            json!({ "title":"Spoof","kind":"movie","provider":"tmdb","external_id":"42"} )
+            json!({ "title":"Spoof","kind":"movie","provider":"tmdb","externalId":"42"} )
         )
         .await
         .unwrap()
@@ -293,7 +280,7 @@ async fn verify_provider_requests(state: &media_server::AppState, origin: &str) 
             1,
             Method::POST,
             "/requests/from-provider".into(),
-            json!({ "integration_id":integration,"reference":{ "entity":"movie","id":"42","locale":"en"} ,"kind":"adult"} )
+            json!({ "integrationId":integration,"reference":{ "entity":"movie","id":"42","locale":"en"} ,"kind":"adult"} )
         )
         .await
         .unwrap()
@@ -305,7 +292,7 @@ async fn verify_provider_requests(state: &media_server::AppState, origin: &str) 
         1,
         Method::POST,
         "/requests/from-provider".into(),
-        json!({ "integration_id":integration,"reference":{ "entity":"movie","id":"42","locale":"en"} ,"kind":"movie"} ),
+        json!({ "integrationId":integration,"reference":{ "entity":"movie","id":"42","locale":"en"} ,"kind":"movie"} ),
     )
     .await
     .unwrap()
@@ -314,49 +301,39 @@ async fn verify_provider_requests(state: &media_server::AppState, origin: &str) 
     .unwrap();
     let operation = started["id"].as_str().unwrap();
     assert_eq!(
-        call(
-            1,
-            Method::DELETE,
-            format!("/provider-operations/{operation}"),
-            Value::Null
-        )
-        .await
-        .unwrap()
-        .status(),
+        call(1, Method::DELETE, format!("/jobs/{operation}"), Value::Null)
+            .await
+            .unwrap()
+            .status(),
         204
     );
     assert!(job_dispatch::run_next(state).await.unwrap());
-    let result: Value = call(
-        1,
-        Method::GET,
-        format!("/provider-operations/{operation}"),
-        Value::Null,
-    )
-    .await
-    .unwrap()
-    .json()
-    .await
-    .unwrap();
-    assert_eq!(result["state"], "cancelled");
+    let result: Value = call(1, Method::GET, format!("/jobs/{operation}"), Value::Null)
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(result["status"], "cancelled");
 
-    let viewer_profile = logins[1].1["profile_id"].as_str().unwrap();
+    let viewer_profile = logins[1].1["profileId"].as_str().unwrap();
     let configured = call(
         0,
         Method::PUT,
         format!("/profiles/{viewer_profile}/request-policy"),
-        json!({"revision":1,"auto_approve":false,"daily_limit":1}),
+        json!({"revision":1,"autoApprove":false,"dailyLimit":1}),
     )
     .await
     .unwrap();
     assert_eq!(configured.status(), 200);
-    let limited = call(1,Method::POST,"/requests/from-provider".into(),json!({"integration_id":integration,"reference":{"entity":"movie","id":"43","locale":"en"},"kind":"movie"})).await.unwrap();
+    let limited = call(1,Method::POST,"/requests/from-provider".into(),json!({"integrationId":integration,"reference":{"entity":"movie","id":"43","locale":"en"},"kind":"movie"})).await.unwrap();
     assert_eq!(limited.status(), 202);
     let limited: Value = limited.json().await.unwrap();
     assert!(job_dispatch::run_next(state).await.unwrap());
     let limited: Value = call(
         1,
         Method::GET,
-        format!("/provider-operations/{}", limited["id"].as_str().unwrap()),
+        format!("/jobs/{}", limited["id"].as_str().unwrap()),
         Value::Null,
     )
     .await
@@ -364,8 +341,8 @@ async fn verify_provider_requests(state: &media_server::AppState, origin: &str) 
     .json()
     .await
     .unwrap();
-    assert_eq!(limited["state"], "failed");
-    assert_eq!(limited["error_code"], "request_quota_reached");
+    assert_eq!(limited["status"], "failed");
+    assert_eq!(limited["error"]["reason"], "request_quota_reached");
     assert_eq!(
         sqlx::query_scalar::<_, i64>("SELECT count(*) FROM requests WHERE external_id='43'")
             .fetch_one(&state.db)
@@ -385,17 +362,17 @@ async fn verify_provider_requests(state: &media_server::AppState, origin: &str) 
         0,
         Method::PUT,
         format!("/profiles/{viewer_profile}/request-policy"),
-        json!({"revision":2,"daily_limit":null,"auto_approve":true}),
+        json!({"revision":2,"dailyLimit":null,"autoApprove":true}),
     )
     .await
     .unwrap();
     assert_eq!(approved.status(), 200);
-    let approved:Value = call(1,Method::POST,"/requests/from-provider".into(),json!({"integration_id":integration,"reference":{"entity":"movie","id":"43","locale":"en"},"kind":"movie"})).await.unwrap().json().await.unwrap();
+    let approved:Value = call(1,Method::POST,"/requests/from-provider".into(),json!({"integrationId":integration,"reference":{"entity":"movie","id":"43","locale":"en"},"kind":"movie"})).await.unwrap().json().await.unwrap();
     assert!(job_dispatch::run_next(state).await.unwrap());
     let approved: Value = call(
         1,
         Method::GET,
-        format!("/provider-operations/{}", approved["id"].as_str().unwrap()),
+        format!("/jobs/{}", approved["id"].as_str().unwrap()),
         Value::Null,
     )
     .await
@@ -403,7 +380,7 @@ async fn verify_provider_requests(state: &media_server::AppState, origin: &str) 
     .json()
     .await
     .unwrap();
-    assert_eq!(approved["state"], "ready");
+    assert_eq!(approved["status"], "completed");
     assert_eq!(
         sqlx::query_scalar::<_, String>("SELECT status FROM requests WHERE external_id='43'")
             .fetch_one(&state.db)
@@ -416,7 +393,7 @@ async fn verify_provider_requests(state: &media_server::AppState, origin: &str) 
         1,
         Method::POST,
         "/requests/from-provider".into(),
-        json!({ "integration_id":integration,"reference":{ "entity":"movie","id":"42","locale":"en"} ,"kind":"movie"} ),
+        json!({ "integrationId":integration,"reference":{ "entity":"movie","id":"42","locale":"en"} ,"kind":"movie"} ),
     )
     .await
     .unwrap()
@@ -426,7 +403,7 @@ async fn verify_provider_requests(state: &media_server::AppState, origin: &str) 
     let operation = started["id"].as_str().unwrap();
     sqlx::query("UPDATE sessions SET revoked=true WHERE id=$1")
         .bind(
-            logins[1].1["session_id"]
+            logins[1].1["sessionId"]
                 .as_str()
                 .unwrap()
                 .parse::<Uuid>()

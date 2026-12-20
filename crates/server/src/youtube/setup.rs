@@ -20,7 +20,16 @@ static CLIENT_ID: LazyLock<Regex> = LazyLock::new(|| {
         .expect("valid client pattern")
 });
 
-#[utoipa::path(get, path = "/api/v1/youtube/setup", operation_id = "youtube_setup", tag = "youtube", responses((status = 200, body = YoutubeSetup), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [])))]
+#[utoipa::path(
+    get,
+    path = "/settings/youtube",
+    operation_id = "get_youtube_setup",
+    tag = "youtube",
+    summary = "Get the YouTube setup",
+    description = "Shows whether YouTube is set up on the server.",
+    responses((status = 200, description = "OK", body = YoutubeSetup)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "youtube"})))
+)]
 pub async fn inspect(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -38,7 +47,17 @@ pub async fn inspect(
     }))
 }
 
-#[utoipa::path(put, path = "/api/v1/youtube/setup", operation_id = "youtube_configure", tag = "youtube", request_body = YoutubeSetupInput, responses((status = 200, body = YoutubeSetup), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [], "csrf" = [])))]
+#[utoipa::path(
+    put,
+    path = "/settings/youtube",
+    operation_id = "update_youtube_setup",
+    tag = "youtube",
+    summary = "Set up YouTube",
+    description = "Stores the Google API credentials the server uses for YouTube.",
+    request_body = YoutubeSetupInput,
+    responses((status = 200, description = "OK", body = YoutubeSetup)),
+    extensions(("x-pureportal" = json!({"mcp": "excluded", "area": "youtube", "reason": "YouTube setup takes Google API credentials"})))
+)]
 pub async fn update(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -110,7 +129,16 @@ async fn disconnect_everyone(state: &AppState) -> ApiResult<()> {
     Ok(())
 }
 
-#[utoipa::path(delete, path = "/api/v1/youtube/setup", operation_id = "youtube_remove_setup", tag = "youtube", responses((status = 204), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [], "csrf" = [])))]
+#[utoipa::path(
+    delete,
+    path = "/settings/youtube",
+    operation_id = "delete_youtube_setup",
+    tag = "youtube",
+    summary = "Remove the YouTube setup",
+    description = "Removes the Google API credentials and signs everyone out of YouTube.",
+    responses((status = 204, description = "No Content")),
+    extensions(("x-pureportal" = json!({"mcp": "excluded", "area": "youtube", "reason": "YouTube setup takes Google API credentials"})))
+)]
 pub async fn remove(State(state): State<AppState>, headers: HeaderMap) -> ApiResult<StatusCode> {
     auth::authenticate(&state, &headers)
         .await?

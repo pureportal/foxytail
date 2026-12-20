@@ -36,7 +36,7 @@ export function DownloaderVpn({
     ],
     [],
   );
-  const keep = settings.has_vpn_secret && settings.vpn === draft.vpn;
+  const keep = settings.hasVpnSecret && settings.vpn === draft.vpn;
   return (
     <View style={styles.form}>
       <Text accessibilityRole="header" style={styles.section}>
@@ -50,7 +50,7 @@ export function DownloaderVpn({
             selected={draft.vpn === choice.id}
             disabled={disabled}
             action={() =>
-              change({ vpn: choice.id, vpnSecret: "", vpnCountry: settings.vpn_country ?? "" })
+              change({ vpn: choice.id, vpnSecret: "", vpnCountry: settings.vpnCountry ?? "" })
             }
           />
         ))}

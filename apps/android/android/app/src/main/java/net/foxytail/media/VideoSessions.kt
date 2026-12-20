@@ -114,19 +114,19 @@ internal class VideoSessions(
         val input =
             JSONObject()
                 .put("capabilities", capabilities)
-                .put("edition_id", editionId ?: JSONObject.NULL)
-                .put("file_id", fileId ?: JSONObject.NULL)
-                .put("expected_fingerprint", fingerprint ?: JSONObject.NULL)
+                .put("editionId", editionId ?: JSONObject.NULL)
+                .put("fileId", fileId ?: JSONObject.NULL)
+                .put("expectedFingerprint", fingerprint ?: JSONObject.NULL)
                 .put("resume", resume)
-                .put("start_at", startAt ?: JSONObject.NULL)
-        val result = api.request("/api/v1/movies/$movieId/playback", "POST", input)
+                .put("startPosition", startAt ?: JSONObject.NULL)
+        val result = api.request("/api/v1/movies/$movieId/play", "POST", input)
         val version = result.getJSONObject("version")
-        val selected = playbackId(version.getString("file_id"))
+        val selected = playbackId(version.getString("fileId"))
         val hash = version.getString("fingerprint")
         require(hash.matches(Regex("[a-f0-9]{64}")))
         require(fileId == null || fileId == selected)
         require(fingerprint == null || fingerprint == hash)
-        require(editionId == null || version.getString("edition_id") == editionId)
+        require(editionId == null || version.getString("editionId") == editionId)
         val position = result.getDouble("position")
         require(position.isFinite() && position >= 0.0)
         return prepare(
@@ -151,7 +151,7 @@ internal class VideoSessions(
         api.verify()
         val detail = api.request("/api/v1/items/$itemId")
         require(detail.getString("kind") != "music")
-        val files = api.requestArray("/api/v1/items/$itemId/tracks")
+        val files = api.request("/api/v1/items/$itemId/tracks").getJSONArray("files")
         require(files.length() in 1..1000)
         val tracks = (0 until files.length()).map { VideoTracks(files.getJSONObject(it)) }
         require(tracks.map { it.fileId }.toSet().size == tracks.size)
@@ -160,34 +160,34 @@ internal class VideoSessions(
         val requested = selection
         if (requested != null) tracks[considered].validate(requested)
         val input = requested?.json() ?: JSONObject()
-        if (preferTracks) input.put("preferred_tracks", true)
+        if (preferTracks) input.put("preferredTracks", true)
         val selectedFingerprint = requested?.let { tracks[considered].fingerprint }
         require(fingerprint == null || fingerprint == selectedFingerprint)
-        if (selectedFingerprint != null) input.put("expected_fingerprint", selectedFingerprint)
+        if (selectedFingerprint != null) input.put("expectedFingerprint", selectedFingerprint)
         val limits =
             quality?.takeIf { it in tracks[considered].qualities }?.let {
                 JSONObject(capabilities.toString())
-                    .put("max_width", it.width)
-                    .put("max_height", it.height)
-                    .put("max_bitrate", it.bitrate)
+                    .put("maxWidth", it.width)
+                    .put("maxHeight", it.height)
+                    .put("maxBitrate", it.bitrate)
             } ?: capabilities
-        input.put("item_id", itemId).put("capabilities", limits)
+        input.put("itemId", itemId).put("capabilities", limits)
         if (conversion != null) input.put("conversion", conversion)
         val resume =
             position ?: if (detail.optBoolean("watched")) 0.0 else detail.optDouble("position", 0.0)
         require(resume.isFinite() && resume >= 0)
-        if (resume > 0) input.put("start_position", resume)
-        val session = api.request("/api/v1/playback/sessions", "POST", input)
-        val id = playbackId(session.getString("session_id"))
+        if (resume > 0) input.put("startPosition", resume)
+        val session = api.request("/api/v1/playback-sessions", "POST", input)
+        val id = playbackId(session.getString("sessionId"))
         identifiers.add(id)
         try {
             val subtitle =
-                if (session.isNull("subtitle_url")) null else session.getString("subtitle_url")
-            val address = PlaybackAddress(api.origin, session.getString("media_url"), subtitle)
+                if (session.isNull("subtitleUrl")) null else session.getString("subtitleUrl")
+            val address = PlaybackAddress(api.origin, session.getString("mediaUrl"), subtitle)
             require(address.sessionId == id)
-            val fileId = playbackId(session.getString("file_id"))
+            val fileId = playbackId(session.getString("fileId"))
             val file = tracks.single { it.fileId == fileId }
-            require(session.getString("source_fingerprint") == file.fingerprint)
+            require(session.getString("sourceFingerprint") == file.fingerprint)
             val plan = session.getJSONObject("plan")
             val chosen = VideoSelection.fromPlan(fileId, plan)
             file.validate(chosen)
@@ -204,8 +204,8 @@ internal class VideoSessions(
             require(
                 (chosen.subtitle != null || chosen.sidecar != null) ==
                     (subtitle != null ||
-                        plan.optBoolean("subtitle_burn_in") ||
-                        plan.getBoolean("subtitle_embedded"))
+                        plan.optBoolean("subtitleBurnIn") ||
+                        plan.getBoolean("subtitleEmbedded"))
             )
             if (stopped) throw PlaybackApiError("playback_stopped")
             addresses[id] = address
@@ -241,7 +241,7 @@ internal class VideoSessions(
             }
             val duration = plan.getDouble("duration")
             require(duration.isFinite() && duration > 0)
-            val start = plan.optDouble("start_position", 0.0)
+            val start = plan.optDouble("startPosition", 0.0)
             require(start.isFinite() && start in 0.0..duration)
             val source =
                 VideoSource(
@@ -256,10 +256,10 @@ internal class VideoSessions(
                     duration,
                     start,
                     detail.optLong("revision", 0),
-                    plan.optBoolean("subtitle_burn_in"),
-                    plan.getBoolean("subtitle_embedded"),
+                    plan.optBoolean("subtitleBurnIn"),
+                    plan.getBoolean("subtitleEmbedded"),
                     plan.getString("mode"),
-                    plan.getBoolean("audio_conversion"),
+                    plan.getBoolean("audioConversion"),
                 )
             queue?.attach(source)
             return source
@@ -288,7 +288,7 @@ internal class VideoSessions(
         )
         val post = {
             api.request(
-                "/api/v1/playback/sessions/${source.sessionId}/progress",
+                "/api/v1/playback-sessions/${source.sessionId}/progress",
                 "POST",
                 JSONObject()
                     .put("position", position.position.coerceAtMost(position.duration))
@@ -313,15 +313,15 @@ internal class VideoSessions(
         if (source.protectedContent) return
         api.request(
             "/api/v1/items/${source.itemId}/languages",
-            "POST",
-            JSONObject(choice.toString()).put("file_id", source.tracks.fileId),
+            "PUT",
+            JSONObject(choice.toString()).put("fileId", source.tracks.fileId),
         )
     }
 
     fun renew(source: VideoSource) {
         api.verify()
         if (!source.revoked)
-            api.request("/api/v1/playback/sessions/${source.sessionId}/renew", "POST")
+            api.request("/api/v1/playback-sessions/${source.sessionId}/renew", "POST")
     }
 
     fun revoke(source: VideoSource) {
@@ -332,7 +332,7 @@ internal class VideoSessions(
     }
 
     private fun cancel(id: String) {
-        api.request("/api/v1/playback/sessions/$id", "DELETE")
+        api.request("/api/v1/playback-sessions/$id", "DELETE")
         addresses.remove(id)
         identifiers.remove(id)
     }

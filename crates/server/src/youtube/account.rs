@@ -114,7 +114,16 @@ async fn overview(state: &AppState, identity: &auth::Identity) -> ApiResult<Yout
     })
 }
 
-#[utoipa::path(get, path = "/api/v1/youtube/account", operation_id = "youtube_account", tag = "youtube", responses((status = 200, body = YoutubeAccount), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [])))]
+#[utoipa::path(
+    get,
+    path = "/settings/youtube-account",
+    operation_id = "get_youtube_account",
+    tag = "youtube",
+    summary = "Get the YouTube account",
+    description = "Shows which YouTube account the caller is signed in with, or the state of a running sign-in.",
+    responses((status = 200, description = "OK", body = YoutubeAccount)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "youtube"})))
+)]
 pub async fn inspect(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -139,7 +148,16 @@ async fn begin(state: &AppState, credentials: &Credentials, profile_id: Uuid) ->
     Ok(())
 }
 
-#[utoipa::path(post, path = "/api/v1/youtube/sign-in", operation_id = "youtube_sign_in", tag = "youtube", responses((status = 200, body = YoutubeAccount), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [], "csrf" = [])))]
+#[utoipa::path(
+    post,
+    path = "/youtube-sign-ins",
+    operation_id = "start_youtube_sign_in",
+    tag = "youtube",
+    summary = "Start signing in to YouTube",
+    description = "Starts a sign-in and returns the code to enter on Google's device page.",
+    responses((status = 200, description = "OK", body = YoutubeAccount)),
+    extensions(("x-pureportal" = json!({"mcp": "excluded", "area": "youtube", "reason": "Signing in to YouTube takes the person's Google account"})))
+)]
 pub async fn start(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -176,7 +194,16 @@ async fn connect(state: &AppState, profile_id: Uuid, tokens: google::Tokens) -> 
     Ok(())
 }
 
-#[utoipa::path(post, path = "/api/v1/youtube/sign-in/poll", operation_id = "youtube_sign_in_poll", tag = "youtube", responses((status = 200, body = YoutubeAccount), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [], "csrf" = [])))]
+#[utoipa::path(
+    post,
+    path = "/youtube-sign-ins/poll",
+    operation_id = "poll_youtube_sign_in",
+    tag = "youtube",
+    summary = "Check a YouTube sign-in",
+    description = "Finishes a running sign-in once the code was entered on Google's device page.",
+    responses((status = 200, description = "OK", body = YoutubeAccount)),
+    extensions(("x-pureportal" = json!({"mcp": "excluded", "area": "youtube", "reason": "Signing in to YouTube takes the person's Google account"})))
+)]
 pub async fn poll(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -234,14 +261,32 @@ async fn cancel_pending(state: &AppState, profile_id: Uuid) -> ApiResult<()> {
     Ok(())
 }
 
-#[utoipa::path(delete, path = "/api/v1/youtube/sign-in", operation_id = "youtube_cancel_sign_in", tag = "youtube", responses((status = 204), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [], "csrf" = [])))]
+#[utoipa::path(
+    delete,
+    path = "/youtube-sign-ins/current",
+    operation_id = "cancel_youtube_sign_in",
+    tag = "youtube",
+    summary = "Cancel signing in to YouTube",
+    description = "Stops a running sign-in.",
+    responses((status = 204, description = "No Content")),
+    extensions(("x-pureportal" = json!({"mcp": "excluded", "area": "youtube", "reason": "Signing in to YouTube takes the person's Google account"})))
+)]
 pub async fn cancel(State(state): State<AppState>, headers: HeaderMap) -> ApiResult<StatusCode> {
     let identity = auth::authenticate(&state, &headers).await?;
     cancel_pending(&state, identity.profile_id).await?;
     Ok(StatusCode::NO_CONTENT)
 }
 
-#[utoipa::path(delete, path = "/api/v1/youtube/account", operation_id = "youtube_sign_out", tag = "youtube", responses((status = 204), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [], "csrf" = [])))]
+#[utoipa::path(
+    delete,
+    path = "/settings/youtube-account",
+    operation_id = "sign_out_youtube",
+    tag = "youtube",
+    summary = "Sign out of YouTube",
+    description = "Signs the caller out of YouTube on this server.",
+    responses((status = 204, description = "No Content")),
+    extensions(("x-pureportal" = json!({"mcp": "excluded", "area": "youtube", "reason": "Signing in to YouTube takes the person's Google account"})))
+)]
 pub async fn sign_out(State(state): State<AppState>, headers: HeaderMap) -> ApiResult<StatusCode> {
     let identity = auth::authenticate(&state, &headers).await?;
     let token: Option<String> = sqlx::query_scalar(

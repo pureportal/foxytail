@@ -13,24 +13,28 @@ use utoipa::ToSchema;
 use uuid::Uuid;
 
 #[derive(Deserialize, utoipa::IntoParams)]
-#[into_params(parameter_in=Query)]
+#[into_params(rename_all = "camelCase", parameter_in=Query)]
 pub struct HistoryQuery {
     pub cursor: Option<i64>,
     pub limit: Option<u32>,
 }
 #[derive(Serialize, Deserialize, ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct HistoryEntry {
     pub id: i64,
     pub changed_at: chrono::DateTime<chrono::Utc>,
 }
 #[derive(Serialize, Deserialize, ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct TelevisionHistoryPage {
     pub items: Vec<HistoryEntry>,
     pub next_cursor: Option<i64>,
 }
 #[derive(Deserialize, ToSchema)]
+#[schema(rename_all = "camelCase")]
 #[serde(deny_unknown_fields)]
 pub struct RevisionCheck {
+    pub history_id: i64,
     pub revision: i64,
 }
 
@@ -76,7 +80,17 @@ async fn page(
     )
 }
 
-#[utoipa::path(get,path="/api/v1/television/orders/{id}/history",operation_id="television_order_history",tag="television",params(("id"=Uuid,Path),HistoryQuery),responses((status=200,body=TelevisionHistoryPage),(status="default",body=crate::api::models::Error)),security(("bearer"=[]),("cookie"=[])))]
+#[utoipa::path(
+    get,
+    path = "/episode-orders/{id}/history",
+    operation_id = "list_episode_order_history",
+    tag = "series",
+    summary = "List changes of an episode order",
+    description = "Lists earlier versions of a custom episode order that can be restored.",
+    params(("id"=Uuid,Path),HistoryQuery),
+    responses((status = 200, description = "OK", body = TelevisionHistoryPage)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "library"})))
+)]
 pub async fn orders(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -89,7 +103,17 @@ pub async fn orders(
     page(&state, id, input, true).await
 }
 
-#[utoipa::path(get,path="/api/v1/television/series/{id}/expected/history",operation_id="television_expected_history",tag="television",params(("id"=Uuid,Path),HistoryQuery),responses((status=200,body=TelevisionHistoryPage),(status="default",body=crate::api::models::Error)),security(("bearer"=[]),("cookie"=[])))]
+#[utoipa::path(
+    get,
+    path = "/series/{id}/expected-history",
+    operation_id = "list_expected_episode_history",
+    tag = "series",
+    summary = "List changes of expected episodes",
+    description = "Lists earlier expected episodes of a series that can be restored.",
+    params(("id"=Uuid,Path),HistoryQuery),
+    responses((status = 200, description = "OK", body = TelevisionHistoryPage)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "library"})))
+)]
 pub async fn expected(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -102,13 +126,25 @@ pub async fn expected(
     page(&state, id, input, false).await
 }
 
-#[utoipa::path(post,path="/api/v1/television/orders/{id}/history/{history_id}/restore",operation_id="television_restore_order",tag="television",params(("id"=Uuid,Path),("history_id"=i64,Path)),request_body=RevisionCheck,responses((status=204),(status="default",body=crate::api::models::Error)),security(("bearer"=[]),("cookie"=[],"csrf"=[])))]
+#[utoipa::path(
+    post,
+    path = "/episode-orders/{id}/restore",
+    operation_id = "restore_episode_order",
+    tag = "series",
+    summary = "Restore an earlier episode order",
+    description = "Puts back a version of a custom episode order from `list_episode_order_history`.",
+    params(("id" = Uuid, Path, description = "Episode order ID")),
+    request_body=RevisionCheck,
+    responses((status = 200, description = "OK", body = super::orders::OrderDefinition)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "library"})))
+)]
 pub async fn restore_order(
     State(state): State<AppState>,
     headers: HeaderMap,
-    Path((id, history_id)): Path<(Uuid, i64)>,
+    Path(id): Path<Uuid>,
     Json(input): Json<RevisionCheck>,
-) -> ApiResult<StatusCode> {
+) -> ApiResult<Json<super::orders::OrderDefinition>> {
+    let history_id = input.history_id;
     let identity = auth::authenticate(&state, &headers).await?;
     identity.require_admin()?;
     let (series, library, _) = super::orders::authorize(&state, &identity, id).await?;
@@ -131,16 +167,28 @@ pub async fn restore_order(
     super::orders::validate(&previous)?;
     super::orders::replace(&mut tx, id, series, library, &previous).await?;
     tx.commit().await?;
-    Ok(StatusCode::NO_CONTENT)
+    super::orders::api::inspect(State(state), headers, Path(id)).await
 }
 
-#[utoipa::path(post,path="/api/v1/television/series/{id}/expected/history/{history_id}/restore",operation_id="television_restore_expected",tag="television",params(("id"=Uuid,Path),("history_id"=i64,Path)),request_body=RevisionCheck,responses((status=204),(status="default",body=crate::api::models::Error)),security(("bearer"=[]),("cookie"=[],"csrf"=[])))]
+#[utoipa::path(
+    post,
+    path = "/series/{id}/restore-expected",
+    operation_id = "restore_expected_episodes",
+    tag = "series",
+    summary = "Restore earlier expected episodes",
+    description = "Puts back expected episodes of a series from `list_expected_episode_history`.",
+    params(("id" = Uuid, Path, description = "Series ID")),
+    request_body=RevisionCheck,
+    responses((status = 200, description = "OK", body = super::expected::ExpectedCatalog)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "library"})))
+)]
 pub async fn restore_expected(
     State(state): State<AppState>,
     headers: HeaderMap,
-    Path((id, history_id)): Path<(Uuid, i64)>,
+    Path(id): Path<Uuid>,
     Json(input): Json<RevisionCheck>,
-) -> ApiResult<StatusCode> {
+) -> ApiResult<Json<super::expected::ExpectedCatalog>> {
+    let history_id = input.history_id;
     let identity = auth::authenticate(&state, &headers).await?;
     identity.require_admin()?;
     let series = super::catalog::authorize(&state, &identity, id).await?;
@@ -167,5 +215,5 @@ pub async fn restore_expected(
         .await
         .map_err(|_| ApiError(StatusCode::CONFLICT, "conflicting_expected_catalog"))?;
     tx.commit().await?;
-    Ok(StatusCode::NO_CONTENT)
+    super::expected::inspect(State(state), headers, Path(id)).await
 }

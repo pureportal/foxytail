@@ -22,6 +22,7 @@ use std::time::Duration;
 use uuid::Uuid;
 
 #[derive(Deserialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 #[serde(deny_unknown_fields)]
 pub struct SearchMonitorInput {
     pub generation: Option<Uuid>,
@@ -31,12 +32,14 @@ pub struct SearchMonitorInput {
     #[serde(default)]
     pub automatic: bool,
     #[serde(default)]
+    #[schema(max_length = 35)]
     pub language: Option<String>,
     #[serde(default)]
     pub format: ReleaseFormat,
 }
 
 #[derive(Deserialize, Serialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct SearchMonitor {
     pub generation: Uuid,
     pub request_id: Uuid,
@@ -57,7 +60,17 @@ async fn read(connection: &mut sqlx::PgConnection, id: Uuid) -> ApiResult<Option
     crate::api::response::<Option<SearchMonitor>>(json!(value)).map(|Json(value)| value)
 }
 
-#[utoipa::path(get, path = "/api/v1/requests/{id}/search-monitor", operation_id = "request_search_monitor", tag = "acquisition", params(("id" = Uuid, Path)), responses((status = 200, body = Option<SearchMonitor>), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [])))]
+#[utoipa::path(
+    get,
+    path = "/requests/{id}/search-monitor",
+    operation_id = "get_search_monitor",
+    tag = "releases",
+    summary = "Get automatic searching of a request",
+    description = "Shows whether and how often the server searches indexers for a request on its own, and which library it imports into.",
+    params(("id" = Uuid, Path)),
+    responses((status = 200, description = "OK", body = Option<SearchMonitor>)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "downloads"})))
+)]
 pub async fn inspect(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -74,7 +87,18 @@ pub async fn inspect(
     Ok(Json(read(&mut *state.db.acquire().await?, id).await?))
 }
 
-#[utoipa::path(put, path = "/api/v1/requests/{id}/search-monitor", operation_id = "request_search_monitor_update", tag = "acquisition", params(("id" = Uuid, Path)), request_body = SearchMonitorInput, responses((status = 200,body=SearchMonitor), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [], "csrf" = [])))]
+#[utoipa::path(
+    put,
+    path = "/requests/{id}/search-monitor",
+    operation_id = "update_search_monitor",
+    tag = "releases",
+    summary = "Change automatic searching of a request",
+    description = "Turns automatic indexer searches for a request on or off and sets the target library and release policy. Administrators only.",
+    params(("id" = Uuid, Path)),
+    request_body = SearchMonitorInput,
+    responses((status = 200, description = "OK", body = SearchMonitor)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "downloads", "synonyms": ["monitor", "auto download"]})))
+)]
 pub async fn update(
     State(state): State<AppState>,
     headers: HeaderMap,

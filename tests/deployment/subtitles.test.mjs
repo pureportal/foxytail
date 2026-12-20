@@ -28,7 +28,9 @@ test("deployed worker prepares scoped SRT and positioned WebVTT captions", async
   const scan = await client.json(`/api/v1/libraries/${library.id}/scan`, { method: "POST" });
   let scanned = false;
   for (let attempt = 0; attempt < 60; attempt++) {
-    const job = (await client.json("/api/v1/jobs")).find((entry) => entry.id === scan.job_id);
+    const job = (await client.json("/api/v1/worker-jobs")).find(
+      (entry) => entry.id === scan.job_id,
+    );
     assert.notEqual(job?.state, "failed");
     if (job?.state === "done") {
       scanned = true;
@@ -37,7 +39,7 @@ test("deployed worker prepares scoped SRT and positioned WebVTT captions", async
     await new Promise((resolve) => setTimeout(resolve, 1000));
   }
   assert.ok(scanned, "The container worker did not scan the fixture");
-  const items = await client.json(`/api/v1/items?library_id=${library.id}`);
+  const items = await client.json(`/api/v1/items?libraryId=${library.id}`);
   assert.equal(items.items.length, 1);
   const item = items.items[0];
   const files = await client.json(`/api/v1/items/${item.id}/tracks`);
@@ -50,7 +52,7 @@ test("deployed worker prepares scoped SRT and positioned WebVTT captions", async
   ]) {
     const subtitle = captions.find((entry) => entry.codec === codec);
     assert.ok(subtitle?.selectable);
-    const session = await client.json("/api/v1/playback/sessions", {
+    const session = await client.json("/api/v1/playback-sessions", {
       method: "POST",
       data: {
         item_id: item.id,
@@ -98,7 +100,7 @@ test("deployed worker prepares scoped SRT and positioned WebVTT captions", async
     } finally {
       assert.equal(
         (
-          await client.request(`/api/v1/playback/sessions/${session.session_id}`, {
+          await client.request(`/api/v1/playback-sessions/${session.session_id}`, {
             method: "DELETE",
           })
         ).status,

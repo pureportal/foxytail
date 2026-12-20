@@ -11,7 +11,7 @@ internal class DeviceAuthorizationInterceptor : Interceptor {
         val authorization = credential.authorization()
         val response = chain.proceed(request.newBuilder().header("Authorization", authorization).build())
         if (response.code != 401) return response
-        val code = try { JSONObject(response.peekBody(4096).string()).optString("error") }
+        val code = try { JSONObject(response.peekBody(4096).string()).optString("code") }
             catch (_: Exception) { return response }
         if (code !in setOf("access_token_expired", "sign_in_required")) return response
         response.close()

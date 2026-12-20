@@ -18,20 +18,26 @@ impl std::fmt::Display for IdentityIssue {
 impl std::error::Error for IdentityIssue {}
 
 #[derive(Clone, Deserialize, Serialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 #[serde(deny_unknown_fields)]
 pub struct ImportChoice {
     pub file_index: u32,
     pub season: Option<u32>,
     #[serde(default)]
+    #[schema(max_items = 100)]
     pub episodes: Vec<u32>,
+    #[schema(max_items = 100)]
     pub members: Option<Vec<crate::television::numbering::EpisodeCoordinates>>,
 }
 
 #[derive(Clone, Deserialize, Serialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 #[serde(deny_unknown_fields)]
 pub struct ImportConfirmation {
+    #[schema(max_length = 128)]
     pub manifest_hash: String,
     pub identity_confirmed: bool,
+    #[schema(max_items = 1000)]
     pub files: Vec<ImportChoice>,
 }
 

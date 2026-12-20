@@ -12,6 +12,7 @@ use axum::{
     extract::{Path, Query, State},
     http::{HeaderMap, StatusCode},
 };
+use pureportal_api::cursor::Page;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use std::path::PathBuf;
@@ -25,14 +26,15 @@ const LARGEST_UPLOAD: u64 = 2 * 1024 * 1024 * 1024 * 1024;
 #[derive(Clone, Debug, Deserialize, Serialize, utoipa::ToSchema)]
 #[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
 pub enum UploadTarget {
-    Movie {
-        movie_id: Uuid,
-    },
-    Series {
-        series_id: Uuid,
-    },
+    #[schema(rename_all = "camelCase")]
+    Movie { movie_id: Uuid },
+    #[schema(rename_all = "camelCase")]
+    Series { series_id: Uuid },
+    #[schema(rename_all = "camelCase")]
     Title {
+        #[schema(max_length = 40)]
         kind: String,
+        #[schema(max_length = 12)]
         tmdb_id: String,
         protected: bool,
     },
@@ -42,14 +44,17 @@ pub enum UploadTarget {
 }
 
 #[derive(Deserialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 #[serde(deny_unknown_fields)]
 pub struct UploadInput {
+    #[schema(max_length = 255)]
     name: String,
     size: u64,
     target: UploadTarget,
 }
 
 #[derive(Serialize, utoipa::ToSchema, sqlx::FromRow)]
+#[schema(rename_all = "camelCase")]
 pub struct Upload {
     pub id: Uuid,
     pub name: String,
@@ -163,12 +168,22 @@ async fn read(state: &AppState, identity: &auth::Identity, id: Uuid) -> ApiResul
     Ok(upload)
 }
 
-#[utoipa::path(post, path = "/api/v1/uploads", operation_id = "uploads_create", tag = "uploads", request_body = UploadInput, responses((status = 200, body = Upload), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [], "csrf" = [])))]
+#[utoipa::path(
+    post,
+    path = "/uploads",
+    operation_id = "create_upload",
+    tag = "uploads",
+    summary = "Start an upload",
+    description = "Starts a resumable upload of a media file into a library.",
+    request_body = UploadInput,
+    responses((status = 201, description = "Created", body = Upload)),
+    extensions(("x-pureportal" = json!({"mcp": "excluded", "area": "downloads", "reason": "Uploads send files from the user's device"})))
+)]
 pub async fn create(
     State(state): State<AppState>,
     headers: HeaderMap,
     Json(input): Json<UploadInput>,
-) -> ApiResult<Json<Upload>> {
+) -> ApiResult<axum::response::Response> {
     let identity = auth::authenticate(&state, &headers).await?;
     identity.require_settings()?;
     let name = input.name.trim().to_owned();
@@ -218,23 +233,26 @@ pub async fn create(
     .bind(protected)
     .execute(&state.db)
     .await?;
-    Ok(Json(read(&state, &identity, id).await?))
+    Ok(crate::api::created(
+        format!("/api/v1/uploads/{id}"),
+        read(&state, &identity, id).await?,
+    ))
 }
 
 #[derive(Deserialize, utoipa::IntoParams)]
+#[into_params(rename_all = "camelCase")]
 #[serde(deny_unknown_fields)]
 pub struct ChunkQuery {
     offset: u64,
 }
 
-#[utoipa::path(put, path = "/api/v1/uploads/{id}/content", operation_id = "uploads_append", tag = "uploads", params(("id" = Uuid, Path), ChunkQuery), request_body(content = Vec<u8>, content_type = "application/octet-stream"), responses((status = 200, body = Upload), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [], "csrf" = [])))]
 pub async fn append(
     State(state): State<AppState>,
     headers: HeaderMap,
     Path(id): Path<Uuid>,
     Query(query): Query<ChunkQuery>,
     body: Bytes,
-) -> ApiResult<Json<Upload>> {
+) -> ApiResult<Json<serde_json::Value>> {
     let identity = auth::authenticate(&state, &headers).await?;
     identity.require_admin()?;
     let mut tx = state.db.begin().await?;
@@ -300,14 +318,26 @@ pub async fn append(
         .await?;
     }
     tx.commit().await?;
-    Ok(Json(read(&state, &identity, id).await?))
+    let upload = read(&state, &identity, id).await?;
+    Ok(Json(crate::api::to_camel(json!(upload))))
 }
 
-#[utoipa::path(get, path = "/api/v1/uploads", operation_id = "uploads_list", tag = "uploads", responses((status = 200, body = Vec<Upload>), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [])))]
+#[utoipa::path(
+    get,
+    path = "/uploads",
+    operation_id = "list_uploads",
+    tag = "uploads",
+    summary = "List uploads",
+    description = "Lists the caller's uploads and their progress.",
+    params(crate::api::Pagination),
+    responses((status = 200, description = "OK", body = Page<Upload>)),
+    extensions(("x-pureportal" = json!({"mcp": "excluded", "area": "downloads", "reason": "Uploads send files from the user's device"})))
+)]
 pub async fn list(
     State(state): State<AppState>,
     headers: HeaderMap,
-) -> ApiResult<Json<Vec<Upload>>> {
+    Query(page): Query<crate::api::Pagination>,
+) -> ApiResult<Json<Page<Upload>>> {
     let identity = auth::authenticate(&state, &headers).await?;
     identity.require_admin()?;
     let sql = format!(
@@ -321,10 +351,20 @@ pub async fn list(
     for upload in &mut uploads {
         upload.chunk_bytes = CHUNK_BYTES;
     }
-    Ok(Json(uploads))
+    Ok(Json(page.apply(uploads, |upload| upload.id)?))
 }
 
-#[utoipa::path(get, path = "/api/v1/uploads/{id}", operation_id = "uploads_inspect", tag = "uploads", params(("id" = Uuid, Path)), responses((status = 200, body = Upload), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [])))]
+#[utoipa::path(
+    get,
+    path = "/uploads/{id}",
+    operation_id = "get_upload",
+    tag = "uploads",
+    summary = "Get an upload",
+    description = "Returns an upload's progress and the offset to continue from.",
+    params(("id" = Uuid, Path)),
+    responses((status = 200, description = "OK", body = Upload)),
+    extensions(("x-pureportal" = json!({"mcp": "excluded", "area": "downloads", "reason": "Uploads send files from the user's device"})))
+)]
 pub async fn inspect(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -336,13 +376,25 @@ pub async fn inspect(
 }
 
 #[derive(Deserialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 #[serde(deny_unknown_fields)]
 pub struct EpisodeInput {
     season: u32,
     episode: u32,
 }
 
-#[utoipa::path(put, path = "/api/v1/uploads/{id}/episode", operation_id = "uploads_episode", tag = "uploads", params(("id" = Uuid, Path)), request_body = EpisodeInput, responses((status = 200, body = Upload), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [], "csrf" = [])))]
+#[utoipa::path(
+    put,
+    path = "/uploads/{id}/episode",
+    operation_id = "set_upload_episode",
+    tag = "uploads",
+    summary = "Set an uploaded episode",
+    description = "Sets which series episode an uploaded file is.",
+    params(("id" = Uuid, Path)),
+    request_body = EpisodeInput,
+    responses((status = 200, description = "OK", body = Upload)),
+    extensions(("x-pureportal" = json!({"mcp": "excluded", "area": "downloads", "reason": "Uploads send files from the user's device"})))
+)]
 pub async fn episode(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -378,7 +430,17 @@ pub async fn episode(
     Ok(Json(read(&state, &identity, id).await?))
 }
 
-#[utoipa::path(delete, path = "/api/v1/uploads/{id}", operation_id = "uploads_cancel", tag = "uploads", params(("id" = Uuid, Path)), responses((status = 204), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [], "csrf" = [])))]
+#[utoipa::path(
+    delete,
+    path = "/uploads/{id}",
+    operation_id = "cancel_upload",
+    tag = "uploads",
+    summary = "Cancel an upload",
+    description = "Stops an upload and deletes what was sent.",
+    params(("id" = Uuid, Path)),
+    responses((status = 204, description = "No Content")),
+    extensions(("x-pureportal" = json!({"mcp": "excluded", "area": "downloads", "reason": "Uploads send files from the user's device"})))
+)]
 pub async fn cancel(
     State(state): State<AppState>,
     headers: HeaderMap,

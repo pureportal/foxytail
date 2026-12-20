@@ -14,20 +14,32 @@ use uuid::Uuid;
 
 #[derive(Deserialize, utoipa::IntoParams)]
 #[serde(deny_unknown_fields)]
-#[into_params(parameter_in=Query)]
+#[into_params(rename_all = "camelCase", parameter_in=Query)]
 pub struct ReviewQuery {
     pub cursor: Option<Uuid>,
     pub limit: Option<u32>,
 }
-#[derive(Deserialize, utoipa::ToSchema)]
+#[derive(Deserialize, utoipa::ToSchema, serde::Serialize)]
+#[schema(rename_all = "camelCase")]
 #[serde(deny_unknown_fields)]
 pub struct MovieMatch {
     pub movie_id: Uuid,
+    #[schema(max_length = 100)]
     pub edition: Option<String>,
     pub extra_type: Option<ExtraType>,
 }
 
-#[utoipa::path(get,path="/api/v1/movies/reviews",operation_id="movies_reviews",tag="movies",params(ReviewQuery),responses((status=200,body=MovieReviewPage),(status="default",body=crate::api::models::Error)),security(("bearer"=[]),("cookie"=[])))]
+#[utoipa::path(
+    get,
+    path = "/movies/reviews",
+    operation_id = "list_movie_reviews",
+    tag = "movies",
+    summary = "List movies to identify",
+    description = "Lists movie files the server could not identify with certainty and that wait for someone to pick the right title.",
+    params(ReviewQuery),
+    responses((status = 200, description = "OK", body = MovieReviewPage)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "library", "synonyms": ["unmatched", "unknown movies", "fix match"]})))
+)]
 pub async fn reviews(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -73,13 +85,24 @@ pub async fn reviews(
     )
 }
 
-#[utoipa::path(put,path="/api/v1/movies/items/{id}/match",operation_id="movies_match",tag="movies",params(("id"=Uuid,Path)),request_body=MovieMatch,responses((status=204),(status="default",body=crate::api::models::Error)),security(("bearer"=[]),("cookie"=[],"csrf"=[])))]
+#[utoipa::path(
+    post,
+    path = "/items/{id}/match-movie",
+    operation_id = "match_movie",
+    tag = "movies",
+    summary = "Identify a movie file",
+    description = "Sets which movie a library item is, using a provider reference from `find_titles`.",
+    params(("id"=Uuid,Path)),
+    request_body=MovieMatch,
+    responses((status = 200, description = "OK", body = MovieMatch)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "library", "synonyms": ["fix match", "identify"]})))
+)]
 pub async fn assign(
     State(state): State<AppState>,
     headers: HeaderMap,
     Path(id): Path<Uuid>,
     Json(input): Json<MovieMatch>,
-) -> ApiResult<StatusCode> {
+) -> ApiResult<Json<MovieMatch>> {
     let identity = auth::authenticate(&state, &headers).await?;
     identity.require_admin()?;
     let item = catalog::authorize_item(&state, &identity, id).await?;
@@ -144,5 +167,5 @@ pub async fn assign(
         return Err(ApiError(StatusCode::CONFLICT, "movie_match_conflict"));
     }
     tx.commit().await?;
-    Ok(StatusCode::NO_CONTENT)
+    Ok(Json(input))
 }

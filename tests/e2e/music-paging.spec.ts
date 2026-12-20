@@ -14,7 +14,7 @@ test("music tracks reach later catalog pages, join playlists and play actual aud
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   expect((await login).status()).toBe(200);
   await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
-  const identity = await (await page.request.get("/api/v1/auth/me")).json();
+  const identity = await (await page.request.get("/api/v1/me")).json();
   const api = async <T>(route: string, method = "GET", body?: unknown): Promise<T> => {
     const response = await page.request.fetch(route, {
       method,
@@ -49,7 +49,7 @@ test("music tracks reach later catalog pages, join playlists and play actual aud
     await form.getByLabel("Playlist name", { exact: true }).fill("Paged tracks");
     const creation = page.waitForResponse(
       (response) =>
-        new URL(response.url()).pathname === "/api/v1/music/playlists" &&
+        new URL(response.url()).pathname === "/api/v1/playlists" &&
         response.request().method() === "POST",
     );
     await form.getByRole("button", { name: "Create playlist", exact: true }).click();

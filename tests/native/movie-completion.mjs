@@ -92,7 +92,7 @@ try {
   ]);
   assert(watched, "The server never marked the movie watched");
   assert.match(output, /OK \(1 test\)/);
-  const progress = (await api("/api/v1/continue-watching")).items ?? [];
+  const progress = (await api("/api/v1/continue-watching-items")).items ?? [];
   assert(!JSON.stringify(progress).includes(title), JSON.stringify(progress));
   await writeFile(
     path.join(directory, "verification.json"),

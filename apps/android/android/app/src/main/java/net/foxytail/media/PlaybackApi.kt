@@ -7,7 +7,6 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import okio.Buffer
-import org.json.JSONArray
 import org.json.JSONObject
 
 internal class PlaybackApi(
@@ -46,8 +45,6 @@ internal class PlaybackApi(
         return if (text.isEmpty()) JSONObject() else JSONObject(text)
     }
 
-    fun requestArray(path: String): JSONArray = JSONArray(response(path, "GET", null, null))
-
     private fun response(
         path: String,
         method: String,
@@ -78,7 +75,7 @@ internal class PlaybackApi(
                     throw PlaybackApiError.response(
                         error.status,
                         "{}",
-                        path.startsWith("/api/v1/television/queue"),
+                        path.startsWith("/api/v1/video-queues"),
                     )
                 }
             response.use { response ->
@@ -95,7 +92,7 @@ internal class PlaybackApi(
                     throw PlaybackApiError.response(
                         response.code,
                         text,
-                        path.startsWith("/api/v1/television/queue"),
+                        path.startsWith("/api/v1/video-queues"),
                     )
                 return text
             }
@@ -105,11 +102,11 @@ internal class PlaybackApi(
     }
 
     fun verify(scope: PlaybackRequestScope? = null) {
-        val identity = request("/api/v1/auth/me", scope = scope)
+        val identity = request("/api/v1/me", scope = scope)
         if (
-            identity.getString("profile_id") != profileId ||
-                identity.getString("session_id") != sessionId ||
-                identity.getString("permissions_version") != permissionsVersion
+            identity.getString("profileId") != profileId ||
+                identity.getString("sessionId") != sessionId ||
+                identity.getString("permissionsVersion") != permissionsVersion
         )
             throw PlaybackApiError("playback_session_changed")
     }

@@ -56,7 +56,7 @@ async fn failed_automatic_downloads_search_again_until_the_retry_limit() {
     });
     let api_listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let api_origin = format!("http://{}", api_listener.local_addr().unwrap());
-    let api_router = media_server::router(state.clone());
+    let api_router = media_server::router(state.clone()).unwrap();
     let api_server = tokio::spawn(async move {
         axum::serve(api_listener, api_router).await.unwrap();
     });
@@ -91,7 +91,7 @@ async fn failed_automatic_downloads_search_again_until_the_retry_limit() {
         let search = Uuid::new_v4();
         sqlx::query("INSERT INTO release_searches(id,request_id,indexer_id,profile_id,policy,total) VALUES($1,$2,$3,$4,'{}',6)")
             .bind(search).bind(request).bind(indexer).bind(profile).execute(&state.db).await.unwrap();
-        let reconcile = jobs::enqueue(&state, "reconcile", json!({"integration_id":downloader}), format!("reconcile:{downloader}")).await.unwrap();
+        let reconcile = jobs::enqueue(&state, "reconcile", json!({"integrationId":downloader}), format!("reconcile:{downloader}")).await.unwrap();
         let fail = |automatic: bool| {
             let state = &state;
             let replies = &replies;
@@ -110,7 +110,7 @@ async fn failed_automatic_downloads_search_again_until_the_retry_limit() {
                 }
                 sqlx::query("UPDATE requests SET status='downloading',reason='download_active' WHERE id=$1")
                     .bind(request).execute(&state.db).await.unwrap();
-                *replies.write().await = json!({"queue":{"slots":[]},"history":{"slots":[{"download_id":nzo,"status":"Failed","loaded":false,"percentage":"0","filename":format!("foxytail-{acquisition}"),"name":format!("foxytail-{acquisition}"),"storage":null}]}});
+                *replies.write().await = json!({"queue":{"slots":[]},"history":{"slots":[{"downloadId":nzo,"status":"Failed","loaded":false,"percentage":"0","filename":format!("foxytail-{acquisition}"),"name":format!("foxytail-{acquisition}"),"storage":null}]}});
                 sqlx::query("UPDATE jobs SET available_at=now() WHERE id=$1").bind(reconcile).execute(&state.db).await.unwrap();
                 assert!(job_dispatch::run_next(state).await.unwrap());
                 let acquisition_status: String = sqlx::query_scalar("SELECT status FROM acquisitions WHERE id=$1")
@@ -140,7 +140,7 @@ async fn failed_automatic_downloads_search_again_until_the_retry_limit() {
         let resumed = client
             .patch(format!("{api_origin}/api/v1/requests/{request}"))
             .header("Cookie", &cookie)
-            .header("X-CSRF-Token", &csrf)
+            .header("X-CSRF-Token", &csrf).header("Origin", api_origin.to_string())
             .json(&json!({"status":"monitoring"}))
             .send()
             .await

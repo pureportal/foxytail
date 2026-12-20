@@ -7,25 +7,25 @@ const summary = {
   name: "Star Wars Collection",
   poster: null,
   backdrop: null,
-  part_count: 4,
-  movie_count: 4,
-  series_count: 0,
-  owned_count: 2,
-  watched_count: 1,
+  partCount: 4,
+  movieCount: 4,
+  seriesCount: 0,
+  ownedCount: 2,
+  watchedCount: 1,
   started: true,
 };
 
 function movie(id: string, title: string, watched: boolean) {
   return {
     id,
-    library_id: "films",
+    libraryId: "films",
     title,
     year: null,
-    external_ids: {},
+    externalIds: {},
     protected: false,
-    edition_count: 1,
-    version_count: 1,
-    available_count: 1,
+    editionCount: 1,
+    versionCount: 1,
+    availableCount: 1,
     watched,
     favorite: false,
     genres: [],
@@ -36,9 +36,9 @@ function part(key: string, title: string, date: string, owned?: ReturnType<typeo
   return {
     key,
     entity: "movie",
-    provider_id: key.split(":")[1],
+    providerId: key.split(":")[1],
     title,
-    release_date: date,
+    releaseDate: date,
     overview: null,
     poster: null,
     backdrop: null,
@@ -51,7 +51,7 @@ function part(key: string, title: string, date: string, owned?: ReturnType<typeo
 const detail = {
   franchise: summary,
   overview: "A galaxy far away.",
-  integration_id: "tmdb",
+  integrationId: "tmdb",
   parts: [
     part("movie:11", "A New Hope", "1977-05-25", movie("design-1", "A New Hope", true)),
     part("movie:1891", "The Empire Strikes Back", "1980-05-20", movie("design-2", "Empire", false)),
@@ -74,7 +74,7 @@ const detail = {
     },
   ],
   related: [{ id: "universe-star-wars", kind: "universe", name: "Star Wars" }],
-  auto_request: { enabled: false, requested: 0, last_run_at: null, last_error: null },
+  autoRequest: { enabled: false, requested: 0, lastRunAt: null, lastError: null },
 };
 
 async function franchiseFixture(page: Page) {
@@ -85,7 +85,7 @@ async function franchiseFixture(page: Page) {
       json: url.pathname.endsWith("/collection-10") ? detail : [summary],
     });
   });
-  await page.route("**/api/v1/discover/details**", (route) =>
+  await page.route("**/api/v1/title-details**", (route) =>
     route.fulfill({
       json: {
         overview: null,
@@ -171,7 +171,7 @@ test("movies offer franchises as a view with progress", async ({ page }) => {
 
 test("an administrator turns on auto download for a whole franchise", async ({ page }) => {
   await franchiseFixture(page);
-  let state = detail.auto_request;
+  let state = detail.autoRequest;
   const saved: unknown[] = [];
   await page.route("**/api/v1/franchises/collection-10/auto-request", async (route) => {
     const body = route.request().postDataJSON() as { enabled: boolean };
@@ -180,7 +180,7 @@ test("an administrator turns on auto download for a whole franchise", async ({ p
     await route.fulfill({ json: state });
   });
   await page.route("**/api/v1/franchises/collection-10", (route) =>
-    route.fulfill({ json: { ...detail, auto_request: state } }),
+    route.fulfill({ json: { ...detail, autoRequest: state } }),
   );
   await page.goto("/franchises/collection-10");
   await page.getByRole("button", { name: "Auto download", exact: true }).click();

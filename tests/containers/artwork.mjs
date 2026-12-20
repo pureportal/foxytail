@@ -63,15 +63,15 @@ make_image orange '${musicFolder}/East Wind/First Light/cover.jpg'
     }
     let movie, series, release, artist, item;
     await until(async () => {
-      movie = (await api(`/api/v1/movies?library_id=${libraries.movie}`)).items[0];
-      series = (await api(`/api/v1/television/series?library_id=${libraries.series}`)).items[0];
-      release = (await api(`/api/v1/music/releases?library_id=${libraries.music}`)).items.find(
+      movie = (await api(`/api/v1/movies?libraryId=${libraries.movie}`)).items[0];
+      series = (await api(`/api/v1/series?libraryId=${libraries.series}`)).items[0];
+      release = (await api(`/api/v1/albums?libraryId=${libraries.music}`)).items.find(
         (value) => value.title === "First Light",
       );
-      artist = (await api(`/api/v1/music/artists?library_id=${libraries.music}`)).items.find(
+      artist = (await api(`/api/v1/artists?libraryId=${libraries.music}`)).items.find(
         (value) => value.name === "East Wind",
       );
-      item = (await api(`/api/v1/items?library_id=${libraries.music}`)).items.find(
+      item = (await api(`/api/v1/items?libraryId=${libraries.music}`)).items.find(
         (value) => value.title === "Opening",
       );
       return [movie, series, release, artist, item].every((value) => value?.artwork);
@@ -98,7 +98,7 @@ make_image orange '${musicFolder}/East Wind/First Light/cover.jpg'
     }
     assert.equal(item.artwork.fingerprint, release.artwork.fingerprint);
     assert.notEqual(artist.artwork.fingerprint, release.artwork.fingerprint);
-    const episodes = await api(`/api/v1/television/series/${series.id}/episodes`);
+    const episodes = await api(`/api/v1/series/${series.id}/episodes`);
     assert.notEqual(episodes.items[0].versions[0].artwork.fingerprint, series.artwork.fingerprint);
     const apiName = `foxytail-cache-api-${run}`;
     for (const [name, writable] of [

@@ -15,7 +15,7 @@ async fn verify_connection_test(fixture: &Fixture) {
         .api(
             Method::POST,
             "/api/v1/integrations",
-            json!({"kind":"openlibrary","name":"Open Library","base_url":"https://openlibrary.org","secret":"","options":{}}),
+            json!({"kind":"openlibrary","name":"Open Library","baseUrl":"https://openlibrary.org","secret":"","options":{}}),
         )
         .await["id"]
         .as_str()
@@ -39,13 +39,13 @@ async fn verify_connection_test(fixture: &Fixture) {
             let result = fixture
                 .api(
                     Method::GET,
-                    &format!("/api/v1/provider-operations/{operation}"),
+                    &format!("/api/v1/jobs/{operation}"),
                     Value::Null,
                 )
                 .await;
             if matches!(
-                result["state"].as_str(),
-                Some("ready" | "failed" | "cancelled")
+                result["status"].as_str(),
+                Some("completed" | "failed" | "cancelled")
             ) {
                 break result;
             }
@@ -56,7 +56,7 @@ async fn verify_connection_test(fixture: &Fixture) {
     })
     .await
     .unwrap();
-    assert_eq!(result["state"], "ready", "{result}");
+    assert_eq!(result["status"], "completed", "{result}");
     assert_eq!(
         result["result"],
         json!({"type":"diagnostic","diagnostic":{"provider":"openlibrary"}})

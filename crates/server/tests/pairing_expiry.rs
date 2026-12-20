@@ -64,7 +64,7 @@ async fn pairing_and_approver_expiry_are_checked_after_database_locks() {
                     &client,
                     &origin,
                     &owner,
-                    json!({"user_code":challenge["user_code"]}),
+                    json!({"userCode":challenge["user_code"]}),
                 )
                 .await;
                 assert_eq!(approved.status(), 200);
@@ -91,8 +91,8 @@ async fn pairing_and_approver_expiry_are_checked_after_database_locks() {
                 ])
             } else {
                 owner
-                    .sign(client.post(format!("{origin}/api/v1/auth/device/approve")))
-                    .json(&json!({"user_code":challenge["user_code"]}))
+                    .sign(client.post(format!("{origin}/api/v1/device-pairings/approve")))
+                    .json(&json!({"userCode":challenge["user_code"]}))
             };
             let response = tokio::spawn(async move { request.send().await.unwrap() });
             waiting(
@@ -130,7 +130,11 @@ async fn pairing_and_approver_expiry_are_checked_after_database_locks() {
             );
             let body: Value = response.json().await.unwrap();
             assert_eq!(
-                body["error"],
+                body[if scenario == "poll" {
+                    "error"
+                } else {
+                    "reason"
+                }],
                 match scenario {
                     "poll" => "expired_token",
                     "challenge" => "invalid_or_expired_code",

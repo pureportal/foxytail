@@ -23,7 +23,7 @@ function format(date: Date, now: Date) {
 export function requestRelease(request: MediaRequest, now = new Date()): RequestRelease | null {
   if (requestSettled(request)) return null;
   const premiere = parse(request.release?.date);
-  const home = parse(request.release?.home_date);
+  const home = parse(request.release?.homeDate);
   const television = request.kind === "series" || request.kind === "anime";
   if (premiere && premiere > now)
     return {
@@ -31,7 +31,7 @@ export function requestRelease(request: MediaRequest, now = new Date()): Request
       upcoming: true,
     };
   if (television) {
-    const summary = request.episode_summary;
+    const summary = request.episodeSummary;
     return summary && summary.total > 0 && summary.released === 0
       ? { label: "Not aired yet", upcoming: true }
       : null;

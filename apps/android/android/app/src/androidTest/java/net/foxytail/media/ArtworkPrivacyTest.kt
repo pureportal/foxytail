@@ -145,7 +145,7 @@ class ArtworkPrivacyTest {
                 }
                 assertEquals(credential, storedCredential(context, serverId, origin))
                 instrumentation.runOnMainSync { assertFalse(ProtectedScope.unlocked) }
-                http.newCall(Request.Builder().url("$origin/api/v1/auth/me").header("Authorization", "Bearer $access").build()).execute().use {
+                http.newCall(Request.Builder().url("$origin/api/v1/me").header("Authorization", "Bearer $access").build()).execute().use {
                     assertTrue(it.isSuccessful)
                     assertFalse(JSONObject(requireNotNull(it.body).string()).getBoolean("unlocked"))
                 }

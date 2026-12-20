@@ -38,7 +38,7 @@ fn modified(path: &Path, time: std::time::SystemTime) {
 }
 
 async fn session(origin: &str, token: &str, item: Uuid) -> Value {
-    let response=call(origin,token,Method::POST,"/api/v1/playback/sessions",json!({"item_id":item,"music_only":true,"capabilities":{"containers":["flac"],"audio_codecs":["flac"],"video_codecs":[]}})).await;
+    let response=call(origin,token,Method::POST,"/api/v1/playback-sessions",json!({"itemId":item,"musicOnly":true,"capabilities":{"containers":["flac"],"audioCodecs":["flac"],"videoCodecs":[]}})).await;
     assert_eq!(response.status(), 200);
     response.json().await.unwrap()
 }
@@ -95,7 +95,9 @@ async fn revision_scans_detect_changes_preserve_item_state_and_invalidate_stale_
     let server = tokio::spawn(
         axum::serve(
             listener,
-            media_server::router(state.clone()).into_make_service(),
+            media_server::router(state.clone())
+                .unwrap()
+                .into_make_service(),
         )
         .into_future(),
     );
@@ -117,7 +119,7 @@ async fn revision_scans_detect_changes_preserve_item_state_and_invalidate_stale_
         sqlx::query("INSERT INTO favorites(profile_id,item_id) VALUES($1,$2)").bind(profile).bind(item).execute(&state.db).await.unwrap();
         sqlx::query("INSERT INTO progress(profile_id,item_id,position,duration,watched,revision) VALUES($1,$2,0.25,1,true,10)").bind(profile).bind(item).execute(&state.db).await.unwrap();
         let first=session(&origin,&token,item).await;
-        let old_url=first["media_url"].as_str().unwrap();
+        let old_url=first["mediaUrl"].as_str().unwrap();
         let old=Client::new().get(old_url).send().await.unwrap();
         assert_eq!(old.status(),200);
         let etag=old.headers()["etag"].clone();
@@ -138,7 +140,7 @@ async fn revision_scans_detect_changes_preserve_item_state_and_invalidate_stale_
         assert_ne!(metadata_only.2,original.2);
         assert_eq!(Client::new().get(old_url).send().await.unwrap().status(),404);
         let refreshed=session(&origin,&token,item).await;
-        let refreshed_url=refreshed["media_url"].as_str().unwrap();
+        let refreshed_url=refreshed["mediaUrl"].as_str().unwrap();
         let changed_etag=Client::new().get(refreshed_url).header("If-None-Match",&etag).header("If-Range",&etag).header("Range","bytes=0-15").send().await.unwrap();
         assert_eq!(changed_etag.status(),200);
         assert_ne!(changed_etag.headers()["etag"],etag);
@@ -163,7 +165,7 @@ async fn revision_scans_detect_changes_preserve_item_state_and_invalidate_stale_
         let saved:(f64,bool,i64,bool)=sqlx::query_as("SELECT position,watched,revision,EXISTS(SELECT 1 FROM favorites WHERE profile_id=$1 AND item_id=$2) FROM progress WHERE profile_id=$1 AND item_id=$2").bind(profile).bind(item).fetch_one(&state.db).await.unwrap();
         assert_eq!(saved,(0.25,true,10,true));
         let second=session(&origin,&token,item).await;
-        let url=second["media_url"].as_str().unwrap();
+        let url=second["mediaUrl"].as_str().unwrap();
         let delivered=Client::new().get(url).send().await.unwrap();
         assert_eq!(delivered.status(),200);
         assert_eq!(delivered.bytes().await.unwrap().as_ref(),edited.as_slice());
@@ -179,7 +181,7 @@ async fn revision_scans_detect_changes_preserve_item_state_and_invalidate_stale_
         assert_ne!(replaced.2,revised.2);
         assert_eq!(Client::new().get(url).send().await.unwrap().status(),404);
         let replacement_session=session(&origin,&token,item).await;
-        let valid=Client::new().get(replacement_session["media_url"].as_str().unwrap()).send().await.unwrap();
+        let valid=Client::new().get(replacement_session["mediaUrl"].as_str().unwrap()).send().await.unwrap();
         assert_eq!(valid.status(),200);
         assert_eq!(valid.bytes().await.unwrap().as_ref(),edited.as_slice());
         let after=tokio::fs::read(&path).await.unwrap();

@@ -21,7 +21,7 @@ test("playback storage pressure recovers and reuses actual rendered captions", a
   await enterCredentials(page);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
-  const identity = await (await page.request.get("/api/v1/auth/me")).json();
+  const identity = await (await page.request.get("/api/v1/me")).json();
   const headers = { "X-CSRF-Token": identity.csrf };
   const libraryRoot = path.resolve("data", schema, `playback-cache-${randomUUID()}`);
   const root = sectionFolder(libraryRoot, "movie");
@@ -50,23 +50,23 @@ test("playback storage pressure recovers and reuses actual rendered captions", a
   let locked = false;
   try {
     const items = async () =>
-      (await (await page.request.get(`/api/v1/items?library_id=${library.id}`)).json()).items;
+      (await (await page.request.get(`/api/v1/items?libraryId=${library.id}`)).json()).items;
     await expect.poll(async () => (await items()).length, { timeout: 30000 }).toBe(1);
     const item = (await items())[0];
     const tracks = await (await page.request.get(`/api/v1/items/${item.id}/tracks`)).json();
-    const file = tracks[0].file_id;
+    const file = tracks[0].fileId;
     await database.query("SELECT pg_advisory_lock(hashtextextended($1,0))", [scope]);
     locked = true;
     let full = false;
     for (let index = 0; index < 16; index++) {
-      const response = await page.request.post("/api/v1/playback/sessions", {
+      const response = await page.request.post("/api/v1/playback-sessions", {
         headers,
         data: {
-          item_id: item.id,
-          file_id: file,
-          subtitle_track: 3,
-          subtitle_offset_ms: (index + 1) * 1000,
-          capabilities: { containers: ["mp4"], video_codecs: ["h264"], audio_codecs: ["aac"] },
+          itemId: item.id,
+          fileId: file,
+          subtitleTrack: 3,
+          subtitleOffsetMs: (index + 1) * 1000,
+          capabilities: { containers: ["mp4"], videoCodecs: ["h264"], audioCodecs: ["aac"] },
         },
       });
       if (response.status() === 503) {
@@ -75,7 +75,7 @@ test("playback storage pressure recovers and reuses actual rendered captions", a
         break;
       }
       expect(response.status()).toBe(200);
-      held.push((await response.json()).session_id);
+      held.push((await response.json()).sessionId);
     }
     expect(full).toBe(true);
     expect(held.length).toBeGreaterThan(0);
@@ -92,7 +92,7 @@ test("playback storage pressure recovers and reuses actual rendered captions", a
     await dialog.getByRole("button", { name: "Close player", exact: true }).click();
     for (const id of held)
       expect(
-        (await page.request.delete(`/api/v1/playback/sessions/${id}`, { headers })).status(),
+        (await page.request.delete(`/api/v1/playback-sessions/${id}`, { headers })).status(),
       ).toBe(204);
     await database.query("SELECT pg_advisory_unlock(hashtextextended($1,0))", [scope]);
     locked = false;
@@ -110,18 +110,18 @@ test("playback storage pressure recovers and reuses actual rendered captions", a
         { timeout: 30000 },
       )
       .toBe(0);
-    const successful: Array<{ session_id: string; subtitle_url: string }> = [];
+    const successful: Array<{ sessionId: string; subtitleUrl: string }> = [];
     for (let attempt = 0; attempt < 2; attempt++) {
       const opened = page.waitForResponse(
         (response) =>
-          response.url().endsWith("/api/v1/playback/sessions") &&
+          response.url().endsWith("/api/v1/playback-sessions") &&
           response.request().method() === "POST",
       );
       await playFromCard(page, card);
       const response = await opened;
       expect(response.status()).toBe(200);
       const session = await response.json();
-      expect(session.subtitle_url).toBeTruthy();
+      expect(session.subtitleUrl).toBeTruthy();
       successful.push(session);
       await openPlayerTracks(dialog);
       await expect(subtitleOff).toBeEnabled({ timeout: 65000 });
@@ -145,20 +145,20 @@ test("playback storage pressure recovers and reuses actual rendered captions", a
           { timeout: 15000 },
         )
         .toBe(true);
-      expect((await page.request.get(session.subtitle_url)).status()).toBe(200);
+      expect((await page.request.get(session.subtitleUrl)).status()).toBe(200);
       const revoked = page.waitForResponse(
         (response) =>
           response.request().method() === "DELETE" &&
-          response.url().endsWith(`/api/v1/playback/sessions/${session.session_id}`),
+          response.url().endsWith(`/api/v1/playback-sessions/${session.sessionId}`),
       );
       await dialog.getByRole("button", { name: "Close player", exact: true }).click();
       expect((await revoked).status()).toBe(204);
       await expect(dialog).toHaveCount(0);
-      expect((await page.request.get(session.subtitle_url)).status()).toBe(404);
+      expect((await page.request.get(session.subtitleUrl)).status()).toBe(404);
     }
     const references = await database.query(
       `SELECT p.artifact_id,a.generation FROM "${schema}".playback_sessions p JOIN "${schema}".playback_artifacts a ON a.id=p.artifact_id WHERE p.id=ANY($1::uuid[])`,
-      [successful.map((session) => session.session_id)],
+      [successful.map((session) => session.sessionId)],
     );
     expect(references.rows).toHaveLength(2);
     expect(references.rows[0]).toEqual(references.rows[1]);

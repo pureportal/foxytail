@@ -33,12 +33,12 @@ function CreditLinks({
   onArtist: (id: string) => void;
 }) {
   return credits.map((credit, index) => (
-    <Fragment key={`${credit.artist_id}:${credit.position}`}>
+    <Fragment key={`${credit.artistId}:${credit.position}`}>
       <button
         type="button"
         className="link-button"
         disabled={disabled}
-        onClick={() => onArtist(credit.artist_id)}
+        onClick={() => onArtist(credit.artistId)}
       >
         {credit.name}
       </button>
@@ -301,11 +301,11 @@ export function MusicLibrary({
                   {selected.label}
                 </button>
               )}
-              {selected.catalog_number && <span>{selected.catalog_number}</span>}
+              {selected.catalogNumber && <span>{selected.catalogNumber}</span>}
               <span>
-                {selected.track_count} {selected.track_count === 1 ? "track" : "tracks"}
+                {selected.trackCount} {selected.trackCount === 1 ? "track" : "tracks"}
               </span>
-              {selected.disc_count > 1 && <span>{selected.disc_count} discs</span>}
+              {selected.discCount > 1 && <span>{selected.discCount} discs</span>}
               {duration && <span>{duration}</span>}
             </div>
             {selected.genres.length > 0 && (
@@ -352,10 +352,10 @@ export function MusicLibrary({
                 key={track.item.id}
                 track={track}
                 number={`${
-                  state.selected!.discs.length > 1 && track.disc_number != null
-                    ? `${track.disc_number}.`
+                  state.selected!.discs.length > 1 && track.discNumber != null
+                    ? `${track.discNumber}.`
                     : ""
-                }${track.number ?? track.position_label}`}
+                }${track.number ?? track.positionLabel}`}
                 albumArtists={albumArtists}
                 disabled={state.loading}
                 onArtist={openArtist}
@@ -391,7 +391,7 @@ export function MusicLibrary({
                   type="button"
                   className="link-button"
                   disabled={state.loading}
-                  onClick={() => openArtist(albumCredits[0]!.artist_id)}
+                  onClick={() => openArtist(albumCredits[0]!.artistId)}
                 >
                   See all
                 </button>

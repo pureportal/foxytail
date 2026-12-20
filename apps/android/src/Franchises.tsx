@@ -320,7 +320,7 @@ function FranchisePage({
   const key = order?.key ?? "release";
   const groups = orderedGroups(detail, key, ownedOnly);
   const next = nextPart(orderedGroups(detail, key));
-  const requestable = !identity.child && Boolean(detail.integration_id);
+  const requestable = !identity.child && Boolean(detail.integrationId);
   const play = (part: FranchisePart) =>
     void run(() =>
       part.movie
@@ -361,7 +361,7 @@ function FranchisePage({
               action={() => play(next)}
             />
           )}
-          {identity.admin && detail.integration_id && (
+          {identity.admin && detail.integrationId && (
             <FranchiseAutoRequest api={api} detail={detail} run={run} saved={reload} />
           )}
           {detail.related.map((link) => (
@@ -418,12 +418,12 @@ function FranchisePage({
           </View>
         );
       })}
-      {requesting && detail.integration_id && (
+      {requesting && detail.integrationId && (
         <DiscoverTitle
           api={api}
           identity={identity}
           item={franchiseDiscoverItem(requesting)}
-          integration={detail.integration_id}
+          integration={detail.integrationId}
           kind={requesting.entity === "movie" ? "movie" : "series"}
           run={run}
           close={() => setRequesting(null)}
@@ -491,7 +491,7 @@ export function Franchises({
   const pullRefresh = usePullToRefresh(run, async () => setList(await loadFranchises(api)));
   const relevant = list ? franchisesWith(list, media) : null;
   const inProgress = (relevant ?? []).filter(
-    (franchise) => franchise.started && franchise.watched_count < franchise.part_count,
+    (franchise) => franchise.started && franchise.watchedCount < franchise.partCount,
   );
   const shown = progress ? inProgress : (relevant ?? []);
   const columns = Math.max(1, Math.floor(listWidth / franchiseCardWidth));

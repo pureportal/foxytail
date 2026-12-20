@@ -10,14 +10,16 @@ import "./downloads.css";
 import { downloadSpeed, downloadsRemaining, holdsKind } from "@foxytail/features";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  downloader_reconnect,
-  downloader_settings,
-  downloads_action,
-  downloads_list,
-  requests_list,
-  catalog_libraries,
-  download_submission_cancel,
-  requests_transition,
+  allPages,
+  reconnect_download_client,
+  get_downloader_settings,
+  control_download,
+  get_download_queue,
+  list_requests,
+  list_libraries,
+  cancel_release_submission,
+  cancel_request,
+  retry_request,
   type Api,
 } from "@foxytail/sdk";
 import type {
@@ -68,9 +70,9 @@ export function Downloads({
     void run(async () => {
       try {
         const [settings, requests, libraries] = await Promise.all([
-          downloader_settings(api),
-          requests_list(api),
-          catalog_libraries(api),
+          get_downloader_settings(api),
+          allPages((query) => list_requests(api, query)),
+          allPages((query) => list_libraries(api, query)),
         ]);
         if (!active) return;
         setSettings(settings);
@@ -90,9 +92,9 @@ export function Downloads({
   const refresh = useCallback(async () => {
     const current = generation.current;
     const [downloads, requests, settings] = await Promise.all([
-      downloads_list(api),
-      requests_list(api),
-      downloader_settings(api),
+      get_download_queue(api),
+      allPages((query) => list_requests(api, query)),
+      get_downloader_settings(api),
     ]);
     if (current !== generation.current) return;
     setDownloads(downloads);
@@ -147,17 +149,17 @@ export function Downloads({
       )
         return;
       change(async () => {
-        await downloads_action(api, { action, download_id: download.download_id });
+        await control_download(api, { action, downloadId: download.downloadId });
       });
     })();
   };
 
   const rows = (entries: Download[], history: boolean) =>
     entries.map((download) => {
-      const request = requests.find((request) => request.id === download.request_id);
+      const request = requests.find((request) => request.id === download.requestId);
       return (
         <DownloadRow
-          key={download.download_id}
+          key={download.downloadId}
           api={api}
           download={download}
           request={request}
@@ -165,15 +167,15 @@ export function Downloads({
           busy={busy}
           onAction={(name) => action(download, name)}
         >
-          {history && download.status === "Completed" && !download.import_state && (
+          {history && download.status === "Completed" && !download.importState && (
             <button
               type="button"
               disabled={busy}
               onClick={() =>
                 change(async () => {
-                  await downloads_action(api, {
+                  await control_download(api, {
                     action: "import",
-                    download_id: download.download_id,
+                    downloadId: download.downloadId,
                   });
                 })
               }
@@ -181,12 +183,12 @@ export function Downloads({
               Import download
             </button>
           )}
-          {history && download.import_state === "needs_attention" && (
+          {history && download.importState === "needs_attention" && (
             <ActionDialog label="Review import">
               {() => (
                 <ImportReview
                   api={api}
-                  download={download.download_id}
+                  download={download.downloadId}
                   libraries={libraries.filter(
                     (library) =>
                       Boolean(request && holdsKind(library, request.kind)) &&
@@ -240,9 +242,9 @@ export function Downloads({
                       return;
                     }
                     change(async () => {
-                      await downloads_action(api, {
+                      await control_download(api, {
                         action: "submit",
-                        request_id: String(data.get("request")),
+                        requestId: String(data.get("request")),
                         nzb: await file.text(),
                       });
                       form.reset();
@@ -307,7 +309,7 @@ export function Downloads({
             onConfigure={configure}
             onReconnect={() =>
               change(async () => {
-                await downloader_reconnect(api);
+                await reconnect_download_client(api);
               })
             }
           />
@@ -326,19 +328,21 @@ export function Downloads({
             <ul className="download-list">
               {submissions.map((submission) => (
                 <SubmissionRow
-                  key={submission.acquisition_id}
+                  key={submission.acquisitionId}
                   api={api}
                   submission={submission}
-                  request={requests.find((request) => request.id === submission.request_id)}
+                  request={requests.find((request) => request.id === submission.requestId)}
                   busy={busy}
                   onCancel={() =>
                     change(async () => {
-                      await download_submission_cancel(api, { id: submission.acquisition_id });
+                      await cancel_release_submission(api, { id: submission.acquisitionId });
                     })
                   }
                   onRequest={(status) =>
                     change(async () => {
-                      await requests_transition(api, { id: submission.request_id }, { status });
+                      const parameters = { id: submission.requestId };
+                      if (status === "monitoring") await retry_request(api, parameters);
+                      else await cancel_request(api, parameters);
                     })
                   }
                 />

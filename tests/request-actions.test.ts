@@ -9,8 +9,8 @@ const request = (change: Partial<MediaRequest> = {}) =>
     kind: "movie",
     status: "needs_attention",
     reason: "import_identity_review",
-    submission_pending: false,
-    download: { download_id: "download" },
+    submissionPending: false,
+    download: { downloadId: "download" },
     activity: null,
     ...change,
   }) as unknown as MediaRequest;
@@ -47,7 +47,7 @@ test("searched requests can search again unless a search is running", () => {
         status: "monitoring",
         reason: null,
         download: null,
-        activity: { searching, last_search_at: "2026-12-01T12:00:00Z" },
+        activity: { searching, lastSearchAt: "2026-12-01T12:00:00Z" },
       } as unknown as Partial<MediaRequest>),
     );
   assert.equal(searched(false).searchAgain, true);

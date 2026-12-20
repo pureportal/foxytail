@@ -6,9 +6,9 @@ import { withLiveSession } from "./session.mjs";
 const output = "test-results/catalog-scale";
 await mkdir(output, { recursive: true });
 await withLiveSession(async ({ api, token }) => {
-  const series = (await api("/api/v1/television/series?query=Fleabag")).items[0];
+  const series = (await api("/api/v1/series?query=Fleabag")).items[0];
   assert(series);
-  const detail = await api(`/api/v1/television/series/${series.id}`);
+  const detail = await api(`/api/v1/series/${series.id}`);
   assert(detail.seasons.length >= 2);
   const browser = await chromium.launch({ channel: "msedge", headless: true });
   const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
@@ -34,7 +34,7 @@ await withLiveSession(async ({ api, token }) => {
       "aria-pressed",
       "true",
     );
-    const first = await api(`/api/v1/television/series/${series.id}/episodes?order=aired&season=1`);
+    const first = await api(`/api/v1/series/${series.id}/episodes?order=aired&season=1`);
     await expect(page.locator(".episode-row")).toHaveCount(first.items.length);
     await seasons.getByRole("button", { name: "Season 2", exact: true }).click();
     await expect(seasons.getByRole("button", { name: "Season 2", exact: true })).toHaveAttribute(
@@ -70,7 +70,7 @@ await withLiveSession(async ({ api, token }) => {
     await expect(page.getByRole("combobox", { name: "Order", exact: true })).toBeEnabled();
     const sessionResponse = page.waitForResponse(
       (response) =>
-        response.url().endsWith("/api/v1/playback/sessions") &&
+        response.url().endsWith("/api/v1/playback-sessions") &&
         response.request().method() === "POST",
     );
     await page.locator(".episode-open").first().click();

@@ -1,11 +1,15 @@
-import { ApiError, books_assistant_answer, books_assistant_ask, type Api } from "@foxytail/sdk";
-import type { BookFile, components } from "@foxytail/contracts";
+import { ApiError, get_book_answer, ask_about_book, type Api } from "@foxytail/sdk";
+import type {
+  AssistantHistory,
+  AssistantOverview,
+  AssistantRun,
+  AssistantTask,
+  BookFile,
+  components,
+} from "@foxytail/contracts";
 import { message } from "./api-errors.ts";
 
-export type AssistantOverview = components["schemas"]["AssistantOverview"];
-export type AssistantRun = components["schemas"]["AssistantRun"];
-export type AssistantHistory = components["schemas"]["AssistantHistory"];
-export type AssistantTask = components["schemas"]["AssistantTask"];
+export type { AssistantHistory, AssistantOverview, AssistantRun, AssistantTask };
 export type AssistanceTask = components["schemas"]["AssistanceTask"];
 export type AssistanceAnswer = components["schemas"]["AssistanceAnswer"];
 export type RequestSearch = components["schemas"]["RequestSearch"];
@@ -202,7 +206,7 @@ export async function askBookAssistant(
 ): Promise<AssistanceResult | null> {
   const { task } = question;
   try {
-    let response = await books_assistant_ask(api, { id: book }, { ...question, file });
+    let response = await ask_about_book(api, { id: book }, { ...question, file });
     const started = Date.now();
     while (
       (response.state === "queued" || response.state === "running") &&
@@ -210,7 +214,7 @@ export async function askBookAssistant(
     ) {
       await new Promise<void>((resolve) => setTimeout(resolve, 800));
       if (!current()) return null;
-      response = await books_assistant_answer(api, { id: book, request: response.id });
+      response = await get_book_answer(api, { id: book, questionId: response.id });
     }
     if (!current()) return null;
     return response.state === "done" && response.answer

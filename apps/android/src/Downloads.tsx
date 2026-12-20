@@ -3,14 +3,16 @@ import { Text } from "./ThemedText";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AppState, FlatList, View, Platform } from "react-native";
 import {
-  downloader_reconnect,
-  downloader_settings,
-  downloads_action,
-  downloads_list,
-  catalog_libraries,
-  requests_list,
-  requests_transition,
-  download_submission_cancel,
+  allPages,
+  reconnect_download_client,
+  get_downloader_settings,
+  control_download,
+  get_download_queue,
+  list_libraries,
+  list_requests,
+  retry_request,
+  cancel_request,
+  cancel_release_submission,
   type Api,
 } from "@foxytail/sdk";
 import { downloadSpeed, downloadsRemaining } from "@foxytail/features";
@@ -74,10 +76,10 @@ export function Downloads({
   const refresh = useCallback(async () => {
     const current = generation.current;
     const [downloads, requests, libraries, settings] = await Promise.all([
-      downloads_list(api),
-      requests_list(api),
-      catalog_libraries(api),
-      downloader_settings(api),
+      get_download_queue(api),
+      allPages((query) => list_requests(api, query)),
+      allPages((query) => list_libraries(api, query)),
+      get_downloader_settings(api),
     ]);
     if (current !== generation.current) return;
     setSettings(settings);
@@ -129,7 +131,7 @@ export function Downloads({
     const current = generation.current;
     const perform = () => {
       if (current !== generation.current) return;
-      change(() => downloads_action(api, { action, download_id: download.download_id }));
+      change(() => control_download(api, { action, downloadId: download.downloadId }));
     };
     if (action === "cancel")
       showDialog("Cancel download?", undefined, [
@@ -139,7 +141,7 @@ export function Downloads({
     else perform();
   }
   function targets(download: Download) {
-    const request = requests.find((request) => request.id === download.request_id);
+    const request = requests.find((request) => request.id === download.requestId);
     return libraries.filter(
       (library) =>
         Boolean(request && library.kinds.includes(request.kind)) &&
@@ -150,9 +152,9 @@ export function Downloads({
   if (review)
     return (
       <ImportReview
-        key={review.download_id}
+        key={review.downloadId}
         api={api}
-        download={review.download_id}
+        download={review.downloadId}
         libraries={targets(review)}
         run={run}
         close={() => setReview(null)}
@@ -165,12 +167,12 @@ export function Downloads({
   rows.push(
     ...downloads.submissions.map((value): Row => ({
       type: "submission",
-      id: value.acquisition_id,
+      id: value.acquisitionId,
       value,
     })),
     ...downloads.queue.map((value): Row => ({
       type: "download",
-      id: value.download_id,
+      id: value.downloadId,
       value,
       history: false,
     })),
@@ -179,7 +181,7 @@ export function Downloads({
   rows.push(
     ...downloads.history.map((value): Row => ({
       type: "download",
-      id: value.download_id,
+      id: value.downloadId,
       value,
       history: true,
     })),
@@ -223,7 +225,7 @@ export function Downloads({
               speed={downloadSpeed(downloads.queue)}
               remaining={downloadsRemaining(downloads.queue)}
               busy={busy}
-              reconnect={() => change(() => downloader_reconnect(api))}
+              reconnect={() => change(() => reconnect_download_client(api))}
             />
           )}
           {settings?.state === "unconfigured" && (
@@ -259,39 +261,31 @@ export function Downloads({
           <SubmissionRow
             api={api}
             submission={item.value}
-            request={requests.find((request) => request.id === item.value.request_id)}
+            request={requests.find((request) => request.id === item.value.requestId)}
             busy={busy}
-            resume={() =>
-              change(() =>
-                requests_transition(api, { id: item.value.request_id }, { status: "monitoring" }),
-              )
-            }
+            resume={() => change(() => retry_request(api, { id: item.value.requestId }))}
             cancel={() =>
-              change(() => download_submission_cancel(api, { id: item.value.acquisition_id }))
+              change(() => cancel_release_submission(api, { id: item.value.acquisitionId }))
             }
-            cancelRequest={() =>
-              change(() =>
-                requests_transition(api, { id: item.value.request_id }, { status: "cancelled" }),
-              )
-            }
+            cancelRequest={() => change(() => cancel_request(api, { id: item.value.requestId }))}
           />
         ) : (
           <DownloadRow
             api={api}
             download={item.value}
-            request={requests.find((request) => request.id === item.value.request_id)}
+            request={requests.find((request) => request.id === item.value.requestId)}
             history={item.history}
             libraries={targets(item.value)}
             busy={busy}
             action={(actionName) => action(item.value, actionName)}
             review={() => {
-              memory.remember(item.value.download_id);
+              memory.remember(item.value.downloadId);
               setReview(item.value);
             }}
-            reviewFocus={memory.focusProps(item.value.download_id)}
+            reviewFocus={memory.focusProps(item.value.downloadId)}
             importFile={() =>
               change(() =>
-                downloads_action(api, { action: "import", download_id: item.value.download_id }),
+                control_download(api, { action: "import", downloadId: item.value.downloadId }),
               )
             }
           />

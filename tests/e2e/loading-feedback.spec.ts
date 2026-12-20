@@ -61,7 +61,7 @@ test("requests show a skeleton until the list arrives", async ({ page }) => {
 
 test("downloads show a centered spinner until the downloader arrives", async ({ page }) => {
   await signIn(page);
-  const release = hold(page, (path) => path === "/api/v1/downloader");
+  const release = hold(page, (path) => path === "/api/v1/settings/downloader");
   await openScreen(page, "Downloads");
   const spinner = page.getByRole("status", { name: "Loading downloads", exact: true });
   await expect(spinner).toBeVisible();

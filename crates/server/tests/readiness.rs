@@ -18,6 +18,7 @@ async fn status(state: &AppState, path: &str) -> StatusCode {
     tokio::time::timeout(
         Duration::from_secs(3),
         media_server::router(state.clone())
+            .unwrap()
             .oneshot(Request::builder().uri(path).body(Body::empty()).unwrap()),
     )
     .await

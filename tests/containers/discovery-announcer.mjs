@@ -59,7 +59,7 @@ export async function verifyDiscoveryAnnouncer({ docker, launch, database, openD
       for (;;) {
         const waiting = (
           await database.query(
-            "SELECT EXISTS(SELECT 1 FROM pg_stat_activity WHERE $1=ANY(pg_blocking_pids(pid)) AND query='SELECT enabled FROM pairing_policy WHERE id') waiting",
+            "SELECT EXISTS(SELECT 1 FROM pg_stat_activity WHERE $1=ANY(pg_blocking_pids(pid)) AND query='SELECT enabled FROM get_pairing_policy WHERE id') waiting",
             [pid],
           )
         ).rows[0].waiting;

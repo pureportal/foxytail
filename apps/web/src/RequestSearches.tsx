@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { request_searches, type Api } from "@foxytail/sdk";
+import { allPages, list_release_searches, type Api } from "@foxytail/sdk";
 import type { MediaRequest } from "@foxytail/contracts";
 import {
   formatBytes,
@@ -44,8 +44,8 @@ function SearchEntry({ search, open }: { search: RequestSearch; open: boolean })
     <li className="search-entry" data-tone={result.tone}>
       <details open={open}>
         <summary>
-          <time dateTime={search.created_at} title={new Date(search.created_at).toLocaleString()}>
-            {requestAge(search.created_at)}
+          <time dateTime={search.createdAt} title={new Date(search.createdAt).toLocaleString()}>
+            {requestAge(search.createdAt)}
           </time>
           <span className="search-entry-indexer">{search.indexer}</span>
           <span className="search-entry-found">
@@ -123,7 +123,7 @@ export function RequestSearches({ api, request }: { api: Api; request: MediaRequ
   useEffect(() => {
     let active = true;
     const load = () =>
-      request_searches(api, { id: request.id }).then(
+      allPages((query) => list_release_searches(api, { id: request.id }, query)).then(
         (found) => {
           if (!active) return;
           setSearches(found);

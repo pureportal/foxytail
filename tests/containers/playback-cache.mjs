@@ -30,7 +30,7 @@ await withCacheContainers(
       name: "Container cache audio",
       roots: [{ folder: "/data/music" }],
     });
-    const items = async (id) => (await api(`/api/v1/items?library_id=${id}`)).items;
+    const items = async (id) => (await api(`/api/v1/items?libraryId=${id}`)).items;
     await until(async () => (await items(music.id)).length === 1);
     const track = (await items(music.id))[0];
     const audioBody = {
@@ -38,7 +38,7 @@ await withCacheContainers(
       music_only: true,
       capabilities: { containers: ["mp4"], audio_codecs: ["aac"], video_codecs: [] },
     };
-    const first = await api("/api/v1/playback/sessions", "POST", audioBody);
+    const first = await api("/api/v1/playback-sessions", "POST", audioBody);
     assert.equal(first.plan.mode, "audio-transcode");
     await until(async () => (await request(route(first.media_url), "HEAD")).status === 200);
     const firstArtifact = await artifact(first);
@@ -51,10 +51,10 @@ await withCacheContainers(
     const range = await request(initRoute, "GET", undefined, { Range: "bytes=0-31" });
     assert.equal(range.status, 206);
     assert.deepEqual(range.body, init.body.subarray(0, 32));
-    const second = await api("/api/v1/playback/sessions", "POST", audioBody);
+    const second = await api("/api/v1/playback-sessions", "POST", audioBody);
     assert.equal((await artifact(second)).id, firstArtifact.id);
     assert.equal((await artifact(second)).generation, firstArtifact.generation);
-    const cancelled = await request(`/api/v1/playback/sessions/${first.session_id}`, "DELETE");
+    const cancelled = await request(`/api/v1/playback-sessions/${first.session_id}`, "DELETE");
     assert.equal(cancelled.status, 204);
     assert.equal((await request(route(first.media_url))).status, 404);
     const manifest = await request(route(second.media_url));
@@ -129,7 +129,7 @@ await withCacheContainers(
     });
     const scan = await api(`/api/v1/libraries/${movies.id}/scan`, "POST");
     await until(async () => {
-      const job = (await api("/api/v1/jobs")).find((job) => job.id === scan.job_id);
+      const job = (await api("/api/v1/worker-jobs")).find((job) => job.id === scan.job_id);
       assert.notEqual(job?.state, "failed");
       return job?.state === "done";
     });
@@ -143,7 +143,7 @@ await withCacheContainers(
       item_id: movie.id,
       capabilities: { containers: ["mp4"], video_codecs: ["h264"], audio_codecs: ["aac"] },
     };
-    const remux = await api("/api/v1/playback/sessions", "POST", videoBody);
+    const remux = await api("/api/v1/playback-sessions", "POST", videoBody);
     assert.equal(remux.plan.mode, "remux");
     await until(async () => (await request(route(remux.media_url), "HEAD")).status === 200);
     const videoArtifact = await artifact(remux);
@@ -166,7 +166,7 @@ await withCacheContainers(
       videoProbe.streams.find((stream) => stream.codec_type === "video").codec_name,
       "h264",
     );
-    const mismatched = await api("/api/v1/playback/sessions", "POST", {
+    const mismatched = await api("/api/v1/playback-sessions", "POST", {
       ...videoBody,
       capabilities: { ...videoBody.capabilities, max_width: 64, max_height: 36 },
     });
@@ -182,7 +182,7 @@ await withCacheContainers(
     assert.equal((await request(route(remux.media_url))).status, 200);
     for (const session of [second, remux, mismatched])
       assert.equal(
-        (await request(`/api/v1/playback/sessions/${session.session_id}`, "DELETE")).status,
+        (await request(`/api/v1/playback-sessions/${session.session_id}`, "DELETE")).status,
         204,
       );
     await db.query(

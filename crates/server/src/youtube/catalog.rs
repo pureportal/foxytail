@@ -170,7 +170,7 @@ pub(super) async fn personalize(
     for video in videos {
         video.channel_avatar = avatars.get(&video.channel_id).cloned().flatten();
         if let Some((position, watched)) = progress.get(&video.id) {
-            video.progress_seconds = Some(*position);
+            video.progress_seconds = Some(position.round() as i64);
             video.watched = *watched;
         }
     }

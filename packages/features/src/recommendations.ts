@@ -1,8 +1,8 @@
 import {
   ApiError,
-  music_create_playlist,
-  recommendations_answer,
-  recommendations_ask,
+  create_playlist,
+  get_recommendations,
+  ask_for_recommendations,
   type Api,
 } from "@foxytail/sdk";
 import type { components } from "@foxytail/contracts";
@@ -176,7 +176,7 @@ export function recommendationTarget(pick: RecommendedTitle): TitleTarget | null
   if (pick.movie) return { type: "movie", id: pick.movie.id };
   if (pick.series) return { type: "series", id: pick.series.id };
   if (pick.book) return { type: "book", id: pick.book.id };
-  if (pick.track?.release_id) return { type: "release", id: pick.track.release_id };
+  if (pick.track?.releaseId) return { type: "release", id: pick.track.releaseId };
   return null;
 }
 
@@ -189,14 +189,14 @@ export function recommendationPoster(pick: RecommendedTitle) {
 export function recommendationWatched(pick: RecommendedTitle) {
   if (pick.movie) return pick.movie.watched;
   if (pick.series)
-    return pick.series.episode_count > 0 && pick.series.watched_count >= pick.series.episode_count;
+    return pick.series.episodeCount > 0 && pick.series.watchedCount >= pick.series.episodeCount;
   if (pick.book) return Boolean(pick.book.progress?.finished);
   return false;
 }
 
 export function recommendationPlayable(pick: RecommendedTitle) {
-  if (pick.movie) return pick.movie.available_count > 0;
-  if (pick.series) return pick.series.available_count > 0;
+  if (pick.movie) return pick.movie.availableCount > 0;
+  if (pick.series) return pick.series.availableCount > 0;
   return Boolean(pick.track);
 }
 
@@ -211,7 +211,7 @@ export function recommendationTracks(answer: RecommendationAnswer) {
 }
 
 export async function saveRecommendationPlaylist(api: Api, name: string, items: string[]) {
-  return music_create_playlist(api, {
+  return create_playlist(api, {
     name: name.trim().slice(0, PLAYLIST_NAME_LIMIT),
     definition: { kind: "manual", items },
   });
@@ -242,7 +242,7 @@ export async function askRecommendations(
   wait: () => Promise<void> = () => new Promise((resolve) => setTimeout(resolve, 1000)),
 ): Promise<RecommendationTurn | null> {
   try {
-    let response = await recommendations_ask(api, {
+    let response = await ask_for_recommendations(api, {
       question,
       kind,
       language,
@@ -253,7 +253,7 @@ export async function askRecommendations(
     while (response.state === "running" && Date.now() - started < 600_000) {
       await wait();
       if (!current()) return null;
-      response = await recommendations_answer(api, { id: response.id });
+      response = await get_recommendations(api, { id: response.id });
     }
     if (!current()) return null;
     return response.state === "done" && response.answer

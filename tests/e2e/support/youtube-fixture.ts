@@ -92,38 +92,38 @@ export async function youtubeFixture(page: Page, initial: Partial<YoutubeFixture
     handle: `@${title.toLowerCase().replace(/[^a-z]/g, "")}`,
     description: `${title} publishes calm, carefully made videos every week. New uploads on Tuesdays and Fridays.`,
     banner: art.banners[index],
-    subscriber_count: [1_250_000, 84_300, 512_000, 9_870, 231_000, 47_500, 3_400_000, 128_000][
+    subscriberCount: [1_250_000, 84_300, 512_000, 9_870, 231_000, 47_500, 3_400_000, 128_000][
       index
     ],
-    video_count: [320, 141, 88, 42, 260, 75, 1_900, 64][index],
+    videoCount: [320, 141, 88, 42, 260, 75, 1_900, 64][index],
   }));
   const videos = titles.map((title, index) => {
     const owner = channels[index % channels.length]!;
     return {
       id: videoId(index),
       title,
-      channel_id: owner.id,
-      channel_title: owner.title,
-      channel_avatar: owner.avatar,
+      channelId: owner.id,
+      channelTitle: owner.title,
+      channelAvatar: owner.avatar,
       thumbnail: art.thumbnails[index],
-      published_at: new Date(Date.now() - (index * 0.6 + 0.1) * day).toISOString(),
-      duration_seconds: title.startsWith("Live") ? null : 180 + ((index * 397) % 3_400),
-      view_count: title.startsWith("Premiere") ? null : 1_200 + ((index * 73_421) % 2_400_000),
+      publishedAt: new Date(Date.now() - (index * 0.6 + 0.1) * day).toISOString(),
+      durationSeconds: title.startsWith("Live") ? null : 180 + ((index * 397) % 3_400),
+      viewCount: title.startsWith("Premiere") ? null : 1_200 + ((index * 73_421) % 2_400_000),
       live: title.startsWith("Live") ? "live" : title.startsWith("Premiere") ? "upcoming" : "none",
-      scheduled_at: title.startsWith("Premiere")
+      scheduledAt: title.startsWith("Premiere")
         ? new Date(Date.now() + 2 * day).toISOString()
         : null,
-      progress_seconds: index === 1 ? 600 : index === 3 ? 240 : index === 5 ? 3_000 : null,
+      progressSeconds: index === 1 ? 600 : index === 3 ? 240 : index === 5 ? 3_000 : null,
       watched: index === 5,
     };
   });
   const playlists = [0, 2, 4, 6].map((index) => ({
     id: `PLfixture${index}`,
     title: ["Focus music", "Weekend cooking", "Long rides", "Space explained"][index / 2]!,
-    channel_id: channels[index]!.id,
-    channel_title: channels[index]!.title,
+    channelId: channels[index]!.id,
+    channelTitle: channels[index]!.title,
     thumbnail: art.thumbnails[index],
-    item_count: [24, 12, 9, 31][index / 2]!,
+    itemCount: [24, 12, 9, 31][index / 2]!,
     description: "A hand-picked collection.",
   }));
   const state: YoutubeFixtureState = {
@@ -140,32 +140,33 @@ export async function youtubeFixture(page: Page, initial: Partial<YoutubeFixture
       body: "<!doctype html><body style='margin:0;background:#0f0f0f'></body>",
     }),
   );
-  await page.route("**/api/v1/youtube/**", async (route) => {
+  await page.route("**/api/v1/**", async (route) => {
     const request = route.request();
     const url = new URL(request.url());
-    const path = url.pathname.replace("/api/v1/youtube", "");
+    const path = url.pathname.replace("/api/v1", "");
+    if (!/^\/(youtube-|settings\/youtube)/.test(path)) return route.fallback();
     const account = () => ({
       configured: state.configured,
       profile: state.signedIn
-        ? { channel_id: channels[2]!.id, name: "Riley Morgan", avatar: art.avatars[2] }
+        ? { channelId: channels[2]!.id, name: "Riley Morgan", avatar: art.avatars[2] }
         : null,
-      sign_in:
+      signIn:
         state.started && !state.signedIn
           ? {
               code: "WXYZ-KLMN",
               url: "https://www.google.com/device",
-              expires_at: new Date(Date.now() + 600_000).toISOString(),
-              interval_seconds: 2,
+              expiresAt: new Date(Date.now() + 600_000).toISOString(),
+              intervalSeconds: 2,
             }
           : null,
     });
-    if (path === "/setup")
+    if (path === "/settings/youtube")
       return route.fulfill({
         json: state.configured
-          ? { configured: true, client_id: "123456789012-abcdefgh.apps.googleusercontent.com" }
-          : { configured: false, client_id: null },
+          ? { configured: true, clientId: "123456789012-abcdefgh.apps.googleusercontent.com" }
+          : { configured: false, clientId: null },
       });
-    if (path === "/account") {
+    if (path === "/settings/youtube-account") {
       if (request.method() === "DELETE") {
         state.signedIn = false;
         state.started = false;
@@ -173,44 +174,49 @@ export async function youtubeFixture(page: Page, initial: Partial<YoutubeFixture
       }
       return route.fulfill({ json: account() });
     }
-    if (path === "/sign-in") {
+    if (path === "/youtube-sign-ins" || path === "/youtube-sign-ins/current") {
       state.started = request.method() !== "DELETE";
       return request.method() === "DELETE"
         ? route.fulfill({ status: 204 })
         : route.fulfill({ json: account() });
     }
-    if (path === "/sign-in/poll") {
+    if (path === "/youtube-sign-ins/poll") {
       state.polls += 1;
       if (state.polls >= 2) state.signedIn = true;
       return route.fulfill({ json: account() });
     }
-    if (path === "/home")
+    if (path === "/youtube-videos/home")
       return route.fulfill({
         json: {
-          continue_watching: [videos[1], videos[3]],
+          continueWatching: [videos[1], videos[3]],
           popular: [...videos.slice(6), ...videos.slice(0, 4)],
         },
       });
-    if (path === "/feed") return route.fulfill({ json: videos });
-    if (path === "/subscriptions")
+    if (path === "/youtube-videos/feed")
+      return route.fulfill({ json: { items: videos, nextCursor: null } });
+    if (path === "/youtube-subscriptions")
       return route.fulfill({
-        json: [...channels].sort((left, right) => left.title.localeCompare(right.title)),
+        json: {
+          items: [...channels].sort((left, right) => left.title.localeCompare(right.title)),
+          nextCursor: null,
+        },
       });
-    if (path === "/library")
+    if (path === "/youtube-videos/library")
       return route.fulfill({
         json: { history: videos.slice(0, 6), liked: videos.slice(4, 12), playlists },
       });
-    if (path === "/history") return route.fulfill({ json: videos.slice(0, 12) });
-    if (path === "/search")
+    if (path === "/youtube-videos/history")
+      return route.fulfill({ json: { items: videos.slice(0, 12), nextCursor: null } });
+    if (path === "/youtube-videos/search")
       return route.fulfill({
         json: {
           channels: channels.slice(0, 3),
           playlists: playlists.slice(0, 2),
           videos: videos.slice(0, 9),
-          next: "next-page",
+          nextCursor: "next-page",
         },
       });
-    const playlistMatch = /^\/playlists\/([^/]+)$/.exec(path);
+    const playlistMatch = /^\/youtube-playlists\/([^/]+)$/.exec(path);
     if (playlistMatch) {
       const id = playlistMatch[1];
       return route.fulfill({
@@ -218,27 +224,32 @@ export async function youtubeFixture(page: Page, initial: Partial<YoutubeFixture
           playlist:
             id === "liked" ? null : (playlists.find((item) => item.id === id) ?? playlists[0]),
           items: videos.slice(0, 9),
-          next: null,
+          nextCursor: null,
         },
       });
     }
-    const channelMatch = /^\/channels\/([^/]+)(\/videos|\/playlists|\/subscription)?$/.exec(path);
+    const channelMatch = /^\/youtube-channels\/([^/]+)(\/videos|\/playlists|\/subscription)?$/.exec(
+      path,
+    );
     if (channelMatch) {
       const [, id, part] = channelMatch;
       const owner = channels.find((item) => item.id === id || item.handle === id) ?? channels[0]!;
-      const uploads = videos.filter((item) => item.channel_id === owner.id);
+      const uploads = videos.filter((item) => item.channelId === owner.id);
       if (part === "/subscription")
         return route.fulfill({ json: { subscribed: request.postDataJSON().subscribed } });
       if (part === "/playlists")
         return route.fulfill({
-          json: { items: playlists.filter((item) => item.channel_id === owner.id), next: null },
+          json: {
+            items: playlists.filter((item) => item.channelId === owner.id),
+            nextCursor: null,
+          },
         });
       if (part === "/videos") {
         const kind = url.searchParams.get("kind");
         return route.fulfill({
           json: {
             items: kind === "videos" ? uploads : kind === "live" ? uploads.slice(0, 1) : [],
-            next: null,
+            nextCursor: null,
           },
         });
       }
@@ -246,42 +257,43 @@ export async function youtubeFixture(page: Page, initial: Partial<YoutubeFixture
         json: {
           channel: owner,
           subscribed: owner.id !== channels[7]!.id,
-          videos: { items: uploads, next: null },
+          videos: { items: uploads, nextCursor: null },
         },
       });
     }
-    const videoMatch = /^\/videos\/([^/]+)(\/progress|\/rating)?$/.exec(path);
+    const videoMatch = /^\/youtube-videos\/([^/]+)(\/progress|\/rating)?$/.exec(path);
     if (videoMatch) {
       const [, id, part] = videoMatch;
       if (part === "/progress") {
         if (request.method() === "PUT") state.progress.push(request.postDataJSON());
         return route.fulfill({ status: 204 });
       }
-      if (part === "/rating") return route.fulfill({ status: 204 });
+      if (part === "/rating")
+        return route.fulfill({ json: { rating: request.postDataJSON().rating } });
       const found = videos.find((item) => item.id === id) ?? videos[0]!;
-      const owner = channels.find((item) => item.id === found.channel_id)!;
+      const owner = channels.find((item) => item.id === found.channelId)!;
       return route.fulfill({
         json: {
           video: found,
           description: `${found.title}, recorded in one take.\n\nTracklist\n0:00 Sunrise\n4:10 Coffee\n8:30 Deep work\n12:05 Wind down\n\nSupport the channel: https://example.com/support\nGear list: https://example.com/gear`,
-          like_count: 3_100 + found.title.length * 97,
-          comment_count: 120,
+          likeCount: 3_100 + found.title.length * 97,
+          commentCount: 120,
           tags: ["lofi", "study", "focus", "calm"],
           chapters: [
-            { start_seconds: 0, title: "Sunrise" },
-            { start_seconds: 250, title: "Coffee" },
-            { start_seconds: 510, title: "Deep work" },
-            { start_seconds: 725, title: "Wind down" },
+            { startSeconds: 0, title: "Sunrise" },
+            { startSeconds: 250, title: "Coffee" },
+            { startSeconds: 510, title: "Deep work" },
+            { startSeconds: 725, title: "Wind down" },
           ],
           embeddable: true,
           channel: owner,
           subscribed: false,
           rating: "none",
-          more_from_channel: videos.filter((item) => item.id !== found.id).slice(0, 8),
+          moreFromChannel: videos.filter((item) => item.id !== found.id).slice(0, 8),
         },
       });
     }
-    return route.fulfill({ status: 501, json: { error: "unhandled_youtube_fixture" } });
+    return route.fulfill({ status: 501, json: { code: "unhandled_youtube_fixture" } });
   });
   return { state, videos, channels, playlists };
 }

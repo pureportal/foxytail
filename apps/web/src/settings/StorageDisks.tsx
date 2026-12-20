@@ -13,9 +13,9 @@ export function StorageDisks({ disks }: { disks: BalanceDisk[] }) {
   return (
     <ul className="storage-disks">
       {disks.map((disk) => {
-        const used = usedShare(disk.total_bytes, disk.free_bytes);
+        const used = usedShare(disk.totalBytes, disk.freeBytes);
         const name = displayPath(disk.mount);
-        const target = disk.target_used;
+        const target = disk.targetUsed;
         return (
           <li key={disk.mount} className="storage-disk">
             <div className="storage-disk-heading">
@@ -34,7 +34,7 @@ export function StorageDisks({ disks }: { disks: BalanceDisk[] }) {
               {target != null && <i style={{ insetInlineStart: `${target * 100}%` }} />}
             </div>
             <p className="storage-disk-capacity">
-              {formatBytes(disk.free_bytes) ?? "0 MB"} free of {formatBytes(disk.total_bytes)}
+              {formatBytes(disk.freeBytes) ?? "0 MB"} free of {formatBytes(disk.totalBytes)}
               {target != null && ` · target ${percentLabel(target)}`}
             </p>
             <ul className="storage-disk-folders">
@@ -42,10 +42,8 @@ export function StorageDisks({ disks }: { disks: BalanceDisk[] }) {
                 const kind = libraryKindLabels[folder.kind as LibraryKind] ?? folder.kind;
                 return (
                   <li key={folder.id} data-excluded={!folder.balanced || undefined}>
-                    <strong>{folder.library_name}</strong>
-                    {kind.toLowerCase() !== folder.library_name.toLowerCase() && (
-                      <span>{kind}</span>
-                    )}
+                    <strong>{folder.libraryName}</strong>
+                    {kind.toLowerCase() !== folder.libraryName.toLowerCase() && <span>{kind}</span>}
                     <code>{displayPath(folder.path)}</code>
                   </li>
                 );

@@ -7,9 +7,9 @@ export async function uiFlowFixture(page: Page) {
   const collections: Collection[] = [
     {
       id: "weekend",
-      library_id: "films",
+      libraryId: "films",
       name: "Weekend films",
-      entry_count: 2,
+      entryCount: 2,
       revision: 1,
       protected: false,
     },
@@ -19,7 +19,7 @@ export async function uiFlowFixture(page: Page) {
       title,
       target: { type: "movie", id: `design-${index}` },
       kind: "movie",
-      library_id: "films",
+      libraryId: "films",
       protected: false,
       available: true,
       watchlisted: false,
@@ -44,7 +44,7 @@ export async function uiFlowFixture(page: Page) {
     kind: string;
     revision: number;
     items: never[];
-    has_more: boolean;
+    hasMore: boolean;
   }[] = [];
   let failCollection = false;
   await page.route("**/api/v1/**", async (route) => {
@@ -56,15 +56,15 @@ export async function uiFlowFixture(page: Page) {
       if (method === "POST") {
         if (failCollection) {
           failCollection = false;
-          await route.fulfill({ status: 503, json: { error: "service_unavailable" } });
+          await route.fulfill({ status: 503, json: { code: "service_unavailable" } });
           return;
         }
         const input = request.postDataJSON();
         const collection: Collection = {
           id: `collection-${collections.length}`,
           name: input.name,
-          library_id: input.library_id,
-          entry_count: 0,
+          libraryId: input.libraryId,
+          entryCount: 0,
           revision: 1,
           protected: false,
         };
@@ -76,10 +76,10 @@ export async function uiFlowFixture(page: Page) {
           json: {
             items: collections.filter(
               (item) =>
-                !url.searchParams.get("library_id") ||
-                item.library_id === url.searchParams.get("library_id"),
+                !url.searchParams.get("libraryId") ||
+                item.libraryId === url.searchParams.get("libraryId"),
             ),
-            next_cursor: null,
+            nextCursor: null,
           },
         });
     } else if (path === "/collections/choices") {
@@ -92,7 +92,7 @@ export async function uiFlowFixture(page: Page) {
                 .toLowerCase()
                 .includes((url.searchParams.get("query") ?? "").toLowerCase()),
           ),
-          next_cursor: null,
+          nextCursor: null,
         },
       });
     } else if (path.startsWith("/collections/")) {
@@ -108,32 +108,32 @@ export async function uiFlowFixture(page: Page) {
               choice: choices.find((choice) => choice.target.id === action.target.id)!,
             });
           else if (action.type === "remove")
-            entries[id] = entries[id]!.filter((entry) => entry.id !== action.entry_id);
+            entries[id] = entries[id]!.filter((entry) => entry.id !== action.entryId);
           else {
             const entry = entries[id]!.splice(
-              entries[id]!.findIndex((entry) => entry.id === action.entry_id),
+              entries[id]!.findIndex((entry) => entry.id === action.entryId),
               1,
             )[0]!;
             entries[id]!.splice(
-              entries[id]!.findIndex((entry) => entry.id === action.before_id),
+              entries[id]!.findIndex((entry) => entry.id === action.beforeId),
               0,
               entry,
             );
           }
-          collection.entry_count = entries[id]!.length;
+          collection.entryCount = entries[id]!.length;
           collection.revision++;
           await route.fulfill({ json: collection });
-        } else await route.fulfill({ json: { collection, items: entries[id], next_cursor: null } });
-      } else if (method === "PUT") {
+        } else await route.fulfill({ json: { collection, items: entries[id], nextCursor: null } });
+      } else if (method === "PATCH") {
         collection.name = request.postDataJSON().name;
         collection.revision++;
         await route.fulfill({ json: collection });
       } else if (method === "DELETE") {
         collections.splice(collections.indexOf(collection), 1);
-        await route.fulfill({ json: {} });
+        await route.fulfill({ status: 204 });
       } else await route.fallback();
-    } else if (path === "/watchlist") {
-      if (method === "PUT") {
+    } else if (path === "/watchlist-items") {
+      if (method === "POST") {
         const input = request.postDataJSON();
         choices.find((choice) => choice.target.id === input.target.id)!.watchlisted = input.saved;
         await route.fulfill({ json: {} });
@@ -143,7 +143,7 @@ export async function uiFlowFixture(page: Page) {
             items: choices
               .filter((choice) => choice.watchlisted)
               .map((choice) => ({ id: choice.target.id, choice })),
-            next_cursor: null,
+            nextCursor: null,
           },
         });
     } else if (path === "/requests") {
@@ -159,8 +159,8 @@ export async function uiFlowFixture(page: Page) {
         };
         requests.push(result);
         await route.fulfill({ json: result });
-      } else await route.fulfill({ json: requests });
-    } else if (path === "/music/playlists") {
+      } else await route.fulfill({ json: { items: requests, nextCursor: null } });
+    } else if (path === "/playlists") {
       if (method === "POST") {
         const result = {
           id: `playlist-${playlists.length}`,
@@ -168,25 +168,25 @@ export async function uiFlowFixture(page: Page) {
           kind: "manual",
           revision: 1,
           items: [],
-          has_more: false,
+          hasMore: false,
         };
         playlists.push(result);
         await route.fulfill({ json: result });
-      } else await route.fulfill({ json: { items: playlists, next_cursor: null } });
-    } else if (path.startsWith("/music/playlists/"))
+      } else await route.fulfill({ json: { items: playlists, nextCursor: null } });
+    } else if (path.startsWith("/playlists/"))
       await route.fulfill({ json: playlists.find((entry) => path.endsWith(entry.id)) });
     else if (/^\/movies\/[^/]+\/metadata-links$/.test(path))
-      await route.fulfill({ json: { manual: false, imdb_id: null, tmdb_id: null } });
-    else if (/^\/artwork\/[^/]+\/[^/]+\/selection$/.test(path))
+      await route.fulfill({ json: { manual: false, imdbId: null, tmdbId: null } });
+    else if (/^\/artworks\/[^/]+\/selection$/.test(path))
       await route.fulfill({ json: { mode: "local", providers: [] } });
-    else if (path === "/music/metadata/release/design-album")
+    else if (path === "/music-entities/design-album/metadata")
       await route.fulfill({
         json: {
           kind: "release",
           id: "design-album",
           revision: 1,
           fields: { title: "Quiet Hours", year: 2025 },
-          source_fields: { title: "Quiet Hours", year: 2025 },
+          sourceFields: { title: "Quiet Hours", year: 2025 },
           overrides: {},
         },
       });

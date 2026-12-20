@@ -11,13 +11,41 @@ pub struct Browser {
     pub cookie: String,
     pub csrf: String,
     pub session_id: Uuid,
+    pub origin: Option<String>,
 }
 
 impl Browser {
     pub fn sign(&self, request: RequestBuilder) -> RequestBuilder {
-        request
+        let request = request
             .header(header::COOKIE, &self.cookie)
-            .header("x-csrf-token", &self.csrf)
+            .header("x-csrf-token", &self.csrf);
+        match &self.origin {
+            Some(origin) => request.header(header::ORIGIN, origin),
+            None => request,
+        }
+    }
+}
+
+fn camel_keys(value: serde_json::Value) -> serde_json::Value {
+    match value {
+        serde_json::Value::Object(object) => object
+            .into_iter()
+            .map(|(key, value)| {
+                let mut parts = key.split('_');
+                let first = parts.next().unwrap_or_default().to_owned();
+                let renamed = parts.fold(first, |mut renamed, part| {
+                    let mut characters = part.chars();
+                    if let Some(initial) = characters.next() {
+                        renamed.extend(initial.to_uppercase());
+                        renamed.push_str(characters.as_str());
+                    }
+                    renamed
+                });
+                (renamed, camel_keys(value))
+            })
+            .collect(),
+        serde_json::Value::Array(items) => items.into_iter().map(camel_keys).collect(),
+        other => other,
     }
 }
 
@@ -45,6 +73,11 @@ pub async fn sign_in_minutes_ago(state: &AppState, account: Uuid, minutes: i32) 
         cookie,
         csrf: identity.csrf,
         session_id: identity.session_id,
+        origin: state
+            .config
+            .public_url
+            .as_ref()
+            .map(|url| url.origin().ascii_serialization()),
     }
 }
 
@@ -61,7 +94,7 @@ pub async fn login(state: &AppState, name: &str) -> reqwest::Response {
     axum::http::Response::builder()
         .header(header::SET_COOKIE, format!("{}; Path=/", browser.cookie))
         .header(header::CONTENT_TYPE, "application/json")
-        .body(serde_json::to_string(&identity).unwrap())
+        .body(camel_keys(serde_json::to_value(&identity).unwrap()).to_string())
         .unwrap()
         .into()
 }

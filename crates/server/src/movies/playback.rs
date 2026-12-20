@@ -17,28 +17,42 @@ use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 #[derive(Deserialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 #[serde(deny_unknown_fields)]
 pub struct MoviePlaybackInput {
     pub edition_id: Option<Uuid>,
     pub file_id: Option<Uuid>,
+    #[schema(max_length = 128)]
     pub expected_fingerprint: Option<String>,
     pub resolution: Option<i16>,
     pub capabilities: Capabilities,
     #[serde(default = "resume_default")]
     pub resume: bool,
-    pub start_at: Option<f64>,
+    pub start_position: Option<f64>,
 }
 fn resume_default() -> bool {
     true
 }
 #[derive(Serialize, Deserialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct MoviePlayback {
     pub version: MovieVersion,
     pub position: f64,
     pub plan: Decision,
 }
 
-#[utoipa::path(post,path="/api/v1/movies/{id}/playback",operation_id="movies_playback",tag="movies",params(("id"=Uuid,Path)),request_body=MoviePlaybackInput,responses((status=200,body=MoviePlayback),(status="default",body=crate::api::models::Error)),security(("bearer"=[]),("cookie"=[],"csrf"=[])))]
+#[utoipa::path(
+    post,
+    path = "/movies/{id}/play",
+    operation_id = "resolve_movie_playback",
+    tag = "movies",
+    summary = "Pick a movie file to play",
+    description = "Chooses the file and edition of a movie to play on the caller's device.",
+    params(("id"=Uuid,Path)),
+    request_body=MoviePlaybackInput,
+    responses((status = 200, description = "OK", body = MoviePlayback)),
+    extensions(("x-pureportal" = json!({"mcp": "excluded", "area": "playback", "reason": "Returns streams for the caller's player"})))
+)]
 pub async fn resolve(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -53,9 +67,9 @@ pub async fn resolve(
         return Err(ApiError(StatusCode::BAD_REQUEST, "invalid_resolution"));
     }
     if input
-        .start_at
+        .start_position
         .is_some_and(|position| !position.is_finite() || position < 0.)
-        || input.start_at.is_some() && input.file_id.is_none()
+        || input.start_position.is_some() && input.file_id.is_none()
     {
         return Err(ApiError(StatusCode::BAD_REQUEST, "invalid_movie_position"));
     }
@@ -115,7 +129,7 @@ pub async fn resolve(
     }
     drop(rows);
     let (row, plan) = chosen.ok_or(ApiError(StatusCode::NOT_FOUND, "unavailable"))?;
-    let position = if let Some(position) = input.start_at {
+    let position = if let Some(position) = input.start_position {
         if position >= plan.duration {
             return Err(ApiError(StatusCode::BAD_REQUEST, "invalid_movie_position"));
         }

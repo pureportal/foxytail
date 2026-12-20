@@ -73,7 +73,16 @@ async fn require_paired(connection: &mut PgConnection, identity: &Identity) -> A
     }
 }
 
-#[utoipa::path(get, path = "/api/v1/device/settings", operation_id = "device_settings_current", tag = "pairing", responses((status = 200, body = Option<DeviceSettings>), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [])))]
+#[utoipa::path(
+    get,
+    path = "/device-settings/current",
+    operation_id = "get_current_device_settings",
+    tag = "devices",
+    summary = "Get this device's settings",
+    description = "Returns the settings set for the calling device.",
+    responses((status = 200, description = "OK", body = Option<DeviceSettings>)),
+    extensions(("x-pureportal" = json!({"mcp": "excluded", "area": "household", "reason": "Changes the caller's own device session"})))
+)]
 pub async fn current(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -88,7 +97,17 @@ pub async fn current(
     Ok(Json(found.map(Into::into)))
 }
 
-#[utoipa::path(put, path = "/api/v1/device/settings", operation_id = "device_settings_report", tag = "pairing", request_body = DeviceSettingsReport, responses((status = 200, body = DeviceSettings), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [], "csrf" = [])))]
+#[utoipa::path(
+    put,
+    path = "/device-settings/current",
+    operation_id = "report_device_settings",
+    tag = "devices",
+    summary = "Report this device's settings",
+    description = "Reports the calling device's capabilities and settings.",
+    request_body = DeviceSettingsReport,
+    responses((status = 200, description = "OK", body = DeviceSettings)),
+    extensions(("x-pureportal" = json!({"mcp": "excluded", "area": "household", "reason": "Changes the caller's own device session"})))
+)]
 pub async fn report(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -116,7 +135,17 @@ pub async fn report(
     Ok(Json(document))
 }
 
-#[utoipa::path(get, path = "/api/v1/devices/{id}/settings", operation_id = "device_settings_inspect", tag = "pairing", params(("id" = Uuid, Path)), responses((status = 200, body = Option<DeviceSettings>), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [])))]
+#[utoipa::path(
+    get,
+    path = "/devices/{id}/settings",
+    operation_id = "get_device_settings",
+    tag = "devices",
+    summary = "Get a device's settings",
+    description = "Returns the playback and display settings a device reported and those set for it.",
+    params(("id" = Uuid, Path)),
+    responses((status = 200, description = "OK", body = Option<DeviceSettings>)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "household"})))
+)]
 pub async fn inspect(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -132,7 +161,18 @@ pub async fn inspect(
     Ok(Json(found.map(Into::into)))
 }
 
-#[utoipa::path(put, path = "/api/v1/devices/{id}/settings", operation_id = "device_settings_update", tag = "pairing", params(("id" = Uuid, Path)), request_body = DeviceSettingsSections, responses((status = 200, body = DeviceSettings), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [], "csrf" = [])))]
+#[utoipa::path(
+    put,
+    path = "/devices/{id}/settings",
+    operation_id = "update_device_settings",
+    tag = "devices",
+    summary = "Change a device's settings",
+    description = "Sets playback and display settings of a device; it applies them the next time it checks in.",
+    params(("id" = Uuid, Path)),
+    request_body = DeviceSettingsSections,
+    responses((status = 200, description = "OK", body = DeviceSettings)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "household"})))
+)]
 pub async fn update(
     State(state): State<AppState>,
     headers: HeaderMap,

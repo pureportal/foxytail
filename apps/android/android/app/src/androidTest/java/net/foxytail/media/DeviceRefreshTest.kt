@@ -55,7 +55,7 @@ class DeviceRefreshTest {
     private fun identity(credential: DeviceCredential): JSONObject {
         val http = OkHttpClient.Builder().followRedirects(false).followSslRedirects(false)
             .callTimeout(10, TimeUnit.SECONDS).build()
-        return http.newCall(Request.Builder().url("$origin/api/v1/auth/me")
+        return http.newCall(Request.Builder().url("$origin/api/v1/me")
             .header("Authorization", "Bearer ${credential.accessToken}").build()).execute().use {
             assertEquals(200, it.code)
             JSONObject(requireNotNull(it.body).string())
@@ -81,10 +81,10 @@ class DeviceRefreshTest {
             assertTrue(device.wait(Until.gone(By.pkg(context.packageName)), 10000))
             record("refresh-ready.json")
             acknowledge("refresh-expired")
-            val api = PlaybackApi(origin, "Bearer ${initial.accessToken}", owner.getString("profile_id"), initial.sessionId, owner.getString("permissions_version"))
-            val current = api.request("/api/v1/auth/me")
-            assertEquals(initial.sessionId, current.getString("session_id"))
-            assertEquals(owner.getString("profile_id"), current.getString("profile_id"))
+            val api = PlaybackApi(origin, "Bearer ${initial.accessToken}", owner.getString("profileId"), initial.sessionId, owner.getString("permissionsVersion"))
+            val current = api.request("/api/v1/me")
+            assertEquals(initial.sessionId, current.getString("sessionId"))
+            assertEquals(owner.getString("profileId"), current.getString("profileId"))
             assertFalse(current.getBoolean("admin"))
             assertFalse(current.getBoolean("unlocked"))
             val saved = storedDeviceCredential(context, serverId, origin)

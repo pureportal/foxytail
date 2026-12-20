@@ -1,6 +1,6 @@
 import { memo, useCallback, useEffect, useRef, useState } from "react";
 import { FlatList, Platform, Pressable, View } from "react-native";
-import { catalog_dismiss_continue_watching, type Api } from "@foxytail/sdk";
+import { dismiss_continue_watching, type Api } from "@foxytail/sdk";
 import type { Item } from "@foxytail/contracts";
 import { cachedContinueWatching, loadContinueWatching } from "@foxytail/features";
 import { themeMetrics } from "@foxytail/design";
@@ -90,7 +90,7 @@ const Card = memo(function Card({
             <ArtworkImage
               api={api}
               artwork={item.artwork}
-              variant={item.artwork.backdrop_fingerprint ? "backdrop" : "poster"}
+              variant={item.artwork.backdropFingerprint ? "backdrop" : "poster"}
               style={artworkFill}
             />
           )}
@@ -258,7 +258,7 @@ export function ContinueWatching({
         generation.current++;
         setItems(items.filter((entry) => entry.id !== item.id));
         try {
-          await catalog_dismiss_continue_watching(api, { id: item.id });
+          await dismiss_continue_watching(api, { id: item.id });
         } catch (error) {
           setItems(items);
           throw error;
@@ -268,7 +268,7 @@ export function ContinueWatching({
     [api, run, items, reload],
   );
   if (items.length === 0) return null;
-  const featured = items.find((item) => item.artwork?.backdrop_fingerprint);
+  const featured = items.find((item) => item.artwork?.backdropFingerprint);
   return (
     <>
       {theme.layout.backdrops && featured && (

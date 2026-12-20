@@ -104,7 +104,7 @@ test("the first owner registers a passkey and signs in with it", async ({ page }
     await expect(page.getByRole("heading", { name: "Sign in", exact: true })).toBeVisible();
     await page.getByRole("button", { name: "Sign in with passkey", exact: true }).click();
     await expect(page.getByRole("navigation", { name: "Main", exact: true })).toBeVisible();
-    const me = await page.request.get(`${origin}/api/v1/auth/me`);
+    const me = await page.request.get(`${origin}/api/v1/me`);
     expect(me.status()).toBe(200);
     expect(await me.json()).toMatchObject({ admin: true });
     const { credentials: used } = await cdp.send("WebAuthn.getCredentials", { authenticatorId });

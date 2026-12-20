@@ -7,7 +7,7 @@ import type {
 } from "@foxytail/contracts";
 import { withArtwork } from "./artwork.ts";
 import { isBookKind } from "./books.ts";
-import { catalog_items, type Api } from "@foxytail/sdk";
+import { search_library, type Api } from "@foxytail/sdk";
 
 export type TitleTarget = { type: "series" | "movie" | "release" | "book"; id: string };
 
@@ -19,9 +19,9 @@ export const titleTargetLabels: Record<TitleTarget["type"], string> = {
 };
 
 export function itemTitle(item: Item): TitleTarget | null {
-  if (item.series_id) return { type: "series", id: item.series_id };
-  if (item.movie_id) return { type: "movie", id: item.movie_id };
-  if (item.release_id) return { type: "release", id: item.release_id };
+  if (item.seriesId) return { type: "series", id: item.seriesId };
+  if (item.movieId) return { type: "movie", id: item.movieId };
+  if (item.releaseId) return { type: "release", id: item.releaseId };
   if (isBookKind(item.kind)) return { type: "book", id: item.id };
   return null;
 }
@@ -47,7 +47,7 @@ export function itemTitles(items: Item[]) {
     const target = itemTitle(item);
     if (!target) continue;
     const key = `${target.type}:${target.id}`;
-    if (!titles.has(key)) titles.set(key, { target, title: item.parent_title ?? item.title });
+    if (!titles.has(key)) titles.set(key, { target, title: item.parentTitle ?? item.title });
   }
   return [...titles.values()];
 }
@@ -72,13 +72,13 @@ export const catalogSortLabels: Record<CatalogSort, string> = {
 
 export type CatalogFilter = {
   query?: string;
-  library_id?: string;
+  libraryId?: string;
   section?: CatalogSection;
   sort?: CatalogSort;
   favorites?: boolean;
-  continue_watching?: boolean;
+  continueWatching?: boolean;
   unwatched?: boolean;
-  group_titles?: boolean;
+  groupTitles?: boolean;
 };
 
 type State = {
@@ -123,7 +123,7 @@ export class Catalog {
   }
 
   private page(result: CatalogPage) {
-    const cursor = result.next_cursor;
+    const cursor = result.nextCursor;
     if (
       result.items.length > pageSize ||
       (cursor !== null &&
@@ -143,20 +143,20 @@ export class Catalog {
     const unchanged = (
       [
         "query",
-        "library_id",
+        "libraryId",
         "section",
         "sort",
         "favorites",
-        "continue_watching",
+        "continueWatching",
         "unwatched",
-        "group_titles",
+        "groupTitles",
       ] as const
     ).every((key) => this.filter[key] === filter[key]);
     this.filter = { ...filter };
     this.cursors.clear();
     this.publish({ ...(unchanged ? this.state : empty()), nextCursor: null, loading: true });
     try {
-      const result = await catalog_items(this.api, { ...this.filter, limit: pageSize });
+      const result = await search_library(this.api, { ...this.filter, limit: pageSize });
       if (generation !== this.generation) return;
       this.publish({ items: result.items, nextCursor: this.page(result) });
     } catch (error) {
@@ -172,7 +172,7 @@ export class Catalog {
     const generation = this.generation;
     this.publish({ loading: true });
     try {
-      const result = await catalog_items(this.api, {
+      const result = await search_library(this.api, {
         ...this.filter,
         limit: pageSize,
         cursor,

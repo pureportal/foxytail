@@ -42,7 +42,7 @@ async fn download(
     }
     let collection = form["mode"].as_str();
     let slots = if collection == "queue" {
-        json!([{"download_id":state.nzo,"status":"Downloading","percentage":"50"}])
+        json!([{"downloadId":state.nzo,"status":"Downloading","percentage":"50"}])
     } else {
         json!([])
     };
@@ -81,12 +81,12 @@ async fn an_enqueue_during_execution_survives_the_workers_completion_update() {
         sqlx::query("INSERT INTO integrations(id,kind,name,base_url,encrypted_secret) VALUES($1,'sabnzbd','Job fixture',$2,$3)").bind(integration).bind(origin).bind(security::encrypt("test-only-key", &state.config.master_key).unwrap()).execute(&state.db).await.unwrap();
         sqlx::query("INSERT INTO acquisitions(id,request_id,integration_id,fingerprint,download_id,status) VALUES($1,$2,$3,'job-fixture',$4,'submitted')").bind(Uuid::new_v4()).bind(request).bind(integration).bind(downloader.nzo.to_string()).execute(&state.db).await.unwrap();
         let key = format!("reconcile:{integration}");
-        let job = jobs::enqueue(&state, "reconcile", json!({"integration_id":integration}), key.clone()).await.unwrap();
+        let job = jobs::enqueue(&state, "reconcile", json!({"integrationId":integration}), key.clone()).await.unwrap();
         let worker_state = state.clone();
         worker = Some(tokio::spawn(async move { job_dispatch::run_next(&worker_state).await.unwrap() }));
         tokio::time::timeout(Duration::from_secs(10), downloader.called.notified()).await.unwrap();
         assert!(!job_dispatch::run_next(&state).await.unwrap());
-        assert_eq!(jobs::enqueue(&state, "reconcile", json!({"integration_id":integration}), key).await.unwrap(), job);
+        assert_eq!(jobs::enqueue(&state, "reconcile", json!({"integrationId":integration}), key).await.unwrap(), job);
         assert!(sqlx::query_scalar::<_, bool>("SELECT reschedule_requested FROM jobs WHERE id=$1").bind(job).fetch_one(&state.db).await.unwrap());
         downloader.released.add_permits(1);
         assert!(tokio::time::timeout(Duration::from_secs(10), worker.as_mut().unwrap()).await.unwrap().as_ref().unwrap());
@@ -140,7 +140,7 @@ async fn completed_failed_and_empty_jobs_release_capacity_before_returning() {
                         jobs::enqueue(
                             &state,
                             kind,
-                            json!({"operation_id": Uuid::new_v4()}),
+                            json!({"operationId": Uuid::new_v4()}),
                             Uuid::new_v4().to_string(),
                         )
                         .await

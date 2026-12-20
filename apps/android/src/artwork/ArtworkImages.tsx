@@ -65,7 +65,7 @@ function Slot({
   const styles = useStyles();
   const palette = usePalette();
   const { theme } = useTheme();
-  const shown = variant === "backdrop" ? artwork?.backdrop_fingerprint : artwork?.fingerprint;
+  const shown = variant === "backdrop" ? artwork?.backdropFingerprint : artwork?.fingerprint;
   return (
     <View style={[styles.row, { gap: 12 }]}>
       <View

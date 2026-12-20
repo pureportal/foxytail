@@ -20,9 +20,9 @@ export function StorageDisks({ disks }: { disks: BalanceDisk[] }) {
   return (
     <View style={{ gap: 8 }}>
       {disks.map((disk) => {
-        const used = usedShare(disk.total_bytes, disk.free_bytes);
+        const used = usedShare(disk.totalBytes, disk.freeBytes);
         const name = displayPath(disk.mount);
-        const target = disk.target_used ?? null;
+        const target = disk.targetUsed ?? null;
         return (
           <View key={disk.mount} style={[styles.item, { gap: 6 }]}>
             <View style={[styles.row, { justifyContent: "space-between", gap: 8 }]}>
@@ -31,7 +31,7 @@ export function StorageDisks({ disks }: { disks: BalanceDisk[] }) {
             </View>
             <UsageBar value={used} target={target} label={`${name} used`} />
             <Text style={styles.muted}>
-              {`${formatBytes(disk.free_bytes) ?? "0 MB"} free of ${formatBytes(disk.total_bytes)}`}
+              {`${formatBytes(disk.freeBytes) ?? "0 MB"} free of ${formatBytes(disk.totalBytes)}`}
               {target !== null && ` · target ${percentLabel(target)}`}
             </Text>
             {disk.folders.map((folder) => {
@@ -48,8 +48,8 @@ export function StorageDisks({ disks }: { disks: BalanceDisk[] }) {
                   }}
                 >
                   <Text style={styles.text}>
-                    {folder.library_name}
-                    {kind.toLowerCase() !== folder.library_name.toLowerCase() && (
+                    {folder.libraryName}
+                    {kind.toLowerCase() !== folder.libraryName.toLowerCase() && (
                       <Text style={styles.muted}>{` · ${kind}`}</Text>
                     )}
                   </Text>

@@ -1,15 +1,22 @@
 use crate::catalog::ITEM_VALUE;
 use crate::{
-    AppState, auth,
+    AppState,
+    api::models::{MediaRequest, RequestDetail, RequestState, RequestSummary},
+    auth::{self, Identity},
     error::{ApiError, ApiResult},
 };
 use axum::{
     Json,
-    extract::{Path, State},
+    extract::{Path, Query, State},
     http::{HeaderMap, StatusCode},
-    response::sse::{Event, KeepAlive, Sse},
+    response::{
+        Response,
+        sse::{Event, KeepAlive, Sse},
+    },
 };
+use chrono::{DateTime, Utc};
 use futures_util::{Stream, stream};
+use pureportal_api::cursor::{Page, page_of};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use std::{convert::Infallible, time::Duration};
@@ -24,24 +31,40 @@ pub(crate) use history::record_change;
 
 #[derive(Deserialize, utoipa::ToSchema)]
 #[serde(deny_unknown_fields)]
+#[schema(rename_all = "camelCase")]
 pub struct RequestInput {
+    #[schema(max_length = 40)]
     kind: String,
+    #[schema(max_length = 300)]
     title: String,
     #[serde(default)]
     scope: scope::RequestScope,
     #[serde(default)]
+    #[schema(max_items = 2000)]
     episode_numbers: Vec<u32>,
     #[serde(default)]
     protected: bool,
     #[serde(default)]
+    #[schema(schema_with = crate::api::languages)]
     languages: Vec<String>,
 }
-#[utoipa::path(post, path = "/api/v1/requests", operation_id = "requests_create", tag = "requests", request_body = RequestInput, responses((status = 200, body = crate::api::models::RequestCreated), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [], "csrf" = [])))]
+
+#[utoipa::path(
+    post,
+    path = "/requests",
+    operation_id = "create_request",
+    tag = "requests",
+    summary = "Request a title by name",
+    description = "Asks the server to find and download a movie, series, music, book or comic that is not in the library yet. Prefer `request_title` with a result from `search_titles`, which identifies the title exactly; use this when no provider knows the title. Depending on the profile's request policy the request may wait for approval.",
+    request_body = RequestInput,
+    responses((status = 201, description = "Created", body = MediaRequest)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "requests", "synonyms": ["wish", "order", "want", "add"]})))
+)]
 pub async fn create(
     State(state): State<AppState>,
     headers: HeaderMap,
     Json(input): Json<RequestInput>,
-) -> ApiResult<Json<crate::api::models::RequestCreated>> {
+) -> ApiResult<Response> {
     let identity = auth::authenticate(&state, &headers).await?;
     identity.require_grown_up()?;
     auth::throttle(&state, &format!("request:{}", identity.profile_id), 20).await?;
@@ -84,7 +107,13 @@ pub async fn create(
         resolution: None,
         upgrade_files: Vec::new(),
     };
-    Ok(Json(creation::create(&state, &identity, &request).await?))
+    let created = creation::create(&state, &identity, &request).await?;
+    let Json(request) =
+        crate::api::response::<MediaRequest>(fetch(&state, &identity, created.id).await?)?;
+    Ok(crate::api::created(
+        format!("/api/v1/requests/{}", created.id),
+        request,
+    ))
 }
 const LIBRARY_LANGUAGES: &str = "ARRAY(SELECT DISTINCT language FROM request_items ri JOIN book_entries b ON b.item_id=ri.item_id CROSS JOIN unnest(b.languages) AS language WHERE ri.request_id=r.id ORDER BY 1)";
 const ASSISTANT_NOTE: &str = "(SELECT jsonb_build_object('task',a.task,'result',a.result,'summary',a.summary,'created_at',a.created_at) FROM ai_runs a WHERE a.request_id=r.id AND a.state='answered' AND a.summary IS NOT NULL AND a.created_at>=coalesce((SELECT max(h.created_at) FROM request_history h WHERE h.request_id=r.id AND h.status='monitoring'),'-infinity') AND ((r.status='monitoring' AND a.task IN ('release_names','release_identity')) OR (r.status='needs_attention' AND ((a.task='request_recovery' AND a.result='waiting') OR (a.task='import_identity' AND a.result IN ('review','rejected') AND r.reason IN ('import_identity_review','import_identity_mismatch')))) OR (r.status IN ('selected','submitted','downloading') AND a.task='release_pick')) ORDER BY a.created_at DESC,a.id DESC LIMIT 1)";
@@ -113,31 +142,83 @@ fn download_sql() -> String {
 }
 const LAST_SEARCH_SUMMARY: &str = "(SELECT jsonb_build_object('found',s.total,'usable',(SELECT count(*) FROM release_candidates c WHERE c.search_id=s.id AND (c.assessment->>'eligible')::boolean),'rejected',(SELECT count(*) FROM release_candidates c WHERE c.search_id=s.id AND NOT (c.assessment->>'eligible')::boolean),'reason',(SELECT rejection.code FROM release_candidates c CROSS JOIN LATERAL jsonb_array_elements_text(c.assessment->'reasons') AS rejection(code) WHERE c.search_id=s.id AND NOT (c.assessment->>'eligible')::boolean AND rejection.code NOT IN ('identity_requires_review','provider_identity_matched','title_year_matched','title_author_matched','title_matched','preferred_book_format','preferred_format','preferred_language','requested_language','preferred_group') GROUP BY rejection.code ORDER BY count(*) DESC,rejection.code LIMIT 1)) FROM release_searches s WHERE s.request_id=r.id ORDER BY s.created_at DESC LIMIT 1)";
 const EPISODE_SUMMARY: &str = "(SELECT jsonb_build_object('total',count(*),'released',count(*) FILTER (WHERE e.air_date IS NULL OR e.air_date<=CURRENT_DATE),'available',count(*) FILTER (WHERE EXISTS(SELECT 1 FROM request_episode_items linked JOIN items i ON i.id=linked.item_id JOIN libraries l ON l.id=i.library_id JOIN media_files f ON f.item_id=i.id WHERE linked.request_id=e.request_id AND linked.season=e.season AND linked.episode=e.episode AND l.available AND f.available AND (r.resolution IS NULL OR video_resolution_class(f.video_resolution)=r.resolution)))) FROM request_episodes e WHERE e.request_id=r.id HAVING count(*)>0)";
-#[utoipa::path(get, path = "/api/v1/requests", operation_id = "requests_list", tag = "requests", responses((status = 200, body = Vec<crate::api::models::MediaRequest>), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [])))]
+const FINISHED: &str = "r.status IN ('available','cancelled','rejected')";
+
+fn finished(status: &str) -> bool {
+    matches!(status, "available" | "cancelled" | "rejected")
+}
+
+#[derive(Deserialize, utoipa::IntoParams)]
+#[serde(deny_unknown_fields)]
+#[into_params(parameter_in = Query, rename_all = "camelCase")]
+pub struct RequestQuery {
+    #[param(max_length = 200)]
+    query: Option<String>,
+    #[param(max_length = 500)]
+    cursor: Option<String>,
+    #[param(minimum = 1, maximum = 100)]
+    limit: Option<u32>,
+}
+
+#[utoipa::path(
+    get,
+    path = "/requests",
+    operation_id = "list_requests",
+    tag = "requests",
+    summary = "List requests",
+    description = "Lists the media requests the caller can see, open ones first, then by last change. Each request shows its status, why it needs attention, download progress and missing episodes. `query` matches words of the title. Use `get_request` for history, episodes and the library items a request brought in.",
+    params(RequestQuery),
+    responses((status = 200, description = "OK", body = Page<MediaRequest>)),
+    extensions(("x-pureportal" = json!({"mcp": "tool", "area": "requests", "synonyms": ["wishes", "orders", "pending", "missing titles"]})))
+)]
 pub async fn list(
     State(state): State<AppState>,
     headers: HeaderMap,
-) -> ApiResult<Json<Vec<crate::api::models::MediaRequest>>> {
+    Query(input): Query<RequestQuery>,
+) -> ApiResult<Json<Page<MediaRequest>>> {
     let identity = auth::authenticate(&state, &headers).await?;
+    let limit = crate::api::limit(input.limit)?;
+    let after: Option<(bool, DateTime<Utc>, Uuid)> = crate::api::cursor(input.cursor.as_deref())?;
+    let text = input.query.unwrap_or_default();
+    if text.chars().count() > 200 || text.chars().any(char::is_control) {
+        return Err(ApiError(StatusCode::BAD_REQUEST, "invalid_request_query"));
+    }
     let query = format!(
-        "SELECT {} FROM requests r WHERE NOT (r.upgrade AND r.status='cancelled') AND (EXISTS(SELECT 1 FROM request_interests interested WHERE interested.request_id=r.id AND interested.profile_id=$1) OR $2) AND (NOT protected OR (profile_id=$1 AND $3)) ORDER BY r.status IN ('available','cancelled','rejected'),r.updated_at DESC,r.id LIMIT 300",
+        "SELECT {} FROM requests r WHERE NOT (r.upgrade AND r.status='cancelled') AND (EXISTS(SELECT 1 FROM request_interests interested WHERE interested.request_id=r.id AND interested.profile_id=$1) OR $2) AND (NOT protected OR (profile_id=$1 AND $3)) AND ($5='' OR strpos(lower(r.title),lower($5))>0) AND ($6::boolean IS NULL OR ({FINISHED})>$6 OR (({FINISHED})=$6 AND (r.updated_at<$7 OR (r.updated_at=$7 AND r.id>$8)))) ORDER BY {FINISHED},r.updated_at DESC,r.id LIMIT $9",
         request_sql("$1", "$2", "$4")
     );
-    crate::api::response(json!(
-        sqlx::query_scalar::<_, Value>(sqlx::AssertSqlSafe(query))
-            .bind(identity.profile_id)
-            .bind(identity.admin)
-            .bind(identity.unlocked)
-            .bind(identity.session_id)
-            .fetch_all(&state.db)
-            .await?
-    ))
+    let rows: Vec<Value> = sqlx::query_scalar(sqlx::AssertSqlSafe(query))
+        .bind(identity.profile_id)
+        .bind(identity.admin)
+        .bind(identity.unlocked)
+        .bind(identity.session_id)
+        .bind(&text)
+        .bind(after.map(|cursor| cursor.0))
+        .bind(after.map(|cursor| cursor.1))
+        .bind(after.map(|cursor| cursor.2))
+        .bind(limit as i64 + 1)
+        .fetch_all(&state.db)
+        .await?;
+    let Json(requests) = crate::api::response::<Vec<MediaRequest>>(json!(rows))?;
+    Ok(Json(page_of(requests, limit, |request| {
+        (finished(&request.status), request.updated_at, request.id)
+    })))
 }
-#[utoipa::path(get, path = "/api/v1/requests/summary", operation_id = "requests_summary", tag = "requests", responses((status = 200, body = crate::api::models::RequestSummary), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [])))]
+
+#[utoipa::path(
+    get,
+    path = "/requests/summary",
+    operation_id = "get_request_summary",
+    tag = "requests",
+    summary = "Count open requests",
+    description = "Counts the caller's active requests, those that need attention and those waiting for approval.",
+    responses((status = 200, description = "OK", body = RequestSummary)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "requests", "synonyms": ["badge", "counts", "overview"]})))
+)]
 pub async fn summary(
     State(state): State<AppState>,
     headers: HeaderMap,
-) -> ApiResult<Json<crate::api::models::RequestSummary>> {
+) -> ApiResult<Json<RequestSummary>> {
     let identity = auth::authenticate(&state, &headers).await?;
     let query = format!(
         "SELECT jsonb_build_object('active',count(*) FILTER (WHERE r.status IN ('submitted','downloading','validating','importing')),'attention',count(*) FILTER (WHERE r.status='needs_attention' AND r.reason IS DISTINCT FROM 'import_quality_check' AND {} IS NULL),'approval',count(*) FILTER (WHERE r.status='awaiting_approval')) FROM requests r WHERE r.status IN ('submitted','downloading','validating','importing','needs_attention','awaiting_approval') AND (EXISTS(SELECT 1 FROM request_interests interested WHERE interested.request_id=r.id AND interested.profile_id=$1) OR $2) AND (NOT protected OR (profile_id=$1 AND $3))",
@@ -152,25 +233,40 @@ pub async fn summary(
             .await?,
     )
 }
-#[utoipa::path(get, path = "/api/v1/requests/{id}", operation_id = "requests_detail", tag = "requests", params(("id" = Uuid, Path)), responses((status = 200, body = crate::api::models::RequestDetail), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [])))]
-pub async fn detail(
-    State(state): State<AppState>,
-    headers: HeaderMap,
-    Path(id): Path<Uuid>,
-) -> ApiResult<Json<crate::api::models::RequestDetail>> {
-    let identity = auth::authenticate(&state, &headers).await?;
+
+async fn fetch(state: &AppState, identity: &Identity, id: Uuid) -> ApiResult<Value> {
     let query = format!(
         "SELECT {} FROM requests r WHERE id=$1 AND (EXISTS(SELECT 1 FROM request_interests interested WHERE interested.request_id=r.id AND interested.profile_id=$2) OR $3) AND (NOT protected OR (profile_id=$2 AND $4))",
         request_sql("$2", "$3", "$5")
     );
-    let request: Value = sqlx::query_scalar(sqlx::AssertSqlSafe(query))
+    Ok(sqlx::query_scalar(sqlx::AssertSqlSafe(query))
         .bind(id)
         .bind(identity.profile_id)
         .bind(identity.admin)
         .bind(identity.unlocked)
         .bind(identity.session_id)
         .fetch_one(&state.db)
-        .await?;
+        .await?)
+}
+
+#[utoipa::path(
+    get,
+    path = "/requests/{id}",
+    operation_id = "get_request",
+    tag = "requests",
+    summary = "Get a request",
+    description = "Returns one request with its status history, the episodes it covers and the library items it brought in.",
+    params(("id" = Uuid, Path, description = "Request ID")),
+    responses((status = 200, description = "OK", body = RequestDetail)),
+    extensions(("x-pureportal" = json!({"mcp": "tool", "area": "requests", "synonyms": ["request status", "progress", "history"]})))
+)]
+pub async fn detail(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<Uuid>,
+) -> ApiResult<Json<RequestDetail>> {
+    let identity = auth::authenticate(&state, &headers).await?;
+    let request = fetch(&state, &identity, id).await?;
     let history: Vec<Value> = sqlx::query_scalar(
         "SELECT to_jsonb(h) FROM request_history h WHERE request_id=$1 ORDER BY id",
     )
@@ -194,19 +290,50 @@ pub async fn detail(
         json!({"request":request,"history":history,"items":items,"episodes":episodes}),
     )
 }
-#[derive(Deserialize, utoipa::ToSchema)]
-pub struct Transition {
-    status: String,
-    reason: Option<String>,
+
+enum Transition {
+    Cancel,
+    Approve,
+    Reject(Option<String>),
+    Retry,
 }
-#[utoipa::path(patch, path = "/api/v1/requests/{id}", operation_id = "requests_transition", tag = "requests", request_body = Transition, params(("id" = Uuid, Path)), responses((status = 204), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [], "csrf" = [])))]
-pub async fn transition(
-    State(state): State<AppState>,
-    headers: HeaderMap,
-    Path(id): Path<Uuid>,
-    Json(input): Json<Transition>,
-) -> ApiResult<StatusCode> {
-    let identity = auth::authenticate(&state, &headers).await?;
+
+impl Transition {
+    fn target(&self) -> &'static str {
+        match self {
+            Transition::Cancel => "cancelled",
+            Transition::Reject(_) => "rejected",
+            Transition::Approve | Transition::Retry => "monitoring",
+        }
+    }
+
+    fn allows(&self, identity: &Identity, old: &str) -> bool {
+        match self {
+            Transition::Cancel => {
+                matches!(old, "awaiting_approval" | "monitoring" | "needs_attention")
+            }
+            Transition::Approve | Transition::Reject(_) => {
+                identity.admin && old == "awaiting_approval"
+            }
+            Transition::Retry => identity.admin && matches!(old, "needs_attention" | "monitoring"),
+        }
+    }
+
+    fn reason(&self) -> Option<&str> {
+        match self {
+            Transition::Reject(reason) => reason.as_deref(),
+            _ => None,
+        }
+    }
+}
+
+async fn change(
+    state: &AppState,
+    headers: &HeaderMap,
+    id: Uuid,
+    transition: Transition,
+) -> ApiResult<Json<RequestState>> {
+    let identity = auth::authenticate(state, headers).await?;
     let mut tx = state.db.begin().await?;
     let (owner, old, protected): (Uuid, String, bool) =
         sqlx::query_as("SELECT profile_id,status,protected FROM requests WHERE id=$1 FOR UPDATE")
@@ -225,30 +352,17 @@ pub async fn transition(
     {
         return Err(ApiError(StatusCode::NOT_FOUND, "unavailable"));
     }
-    let permitted = if input.status == "cancelled" {
-        matches!(
-            old.as_str(),
-            "awaiting_approval" | "monitoring" | "needs_attention"
-        )
-    } else {
-        identity.admin
-            && matches!(
-                (old.as_str(), input.status.as_str()),
-                ("awaiting_approval", "monitoring" | "rejected")
-                    | ("needs_attention" | "monitoring", "monitoring")
-            )
-    };
-    if !permitted {
+    if !transition.allows(&identity, &old) {
         return Err(ApiError(StatusCode::CONFLICT, "invalid_transition"));
     }
-    if input
-        .reason
-        .as_ref()
+    if transition
+        .reason()
         .is_some_and(|reason| reason.len() > 1000 || reason.chars().any(char::is_control))
     {
         return Err(ApiError(StatusCode::BAD_REQUEST, "invalid_reason"));
     }
-    if input.status == "cancelled" && interested {
+    let status = transition.target();
+    if status == "cancelled" && interested {
         let others: bool = sqlx::query_scalar(
             "SELECT EXISTS(SELECT 1 FROM request_interests WHERE request_id=$1 AND profile_id<>$2)",
         )
@@ -268,10 +382,13 @@ pub async fn transition(
             sqlx::query("INSERT INTO audit_events(account_id,action,object_id) VALUES($1,'request_withdrawn',$2)")
                 .bind(identity.account_id).bind(id).execute(&mut *tx).await?;
             tx.commit().await?;
-            return Ok(StatusCode::NO_CONTENT);
+            return Ok(Json(RequestState {
+                id,
+                status: "cancelled".to_owned(),
+            }));
         }
     }
-    if old == "needs_attention" && input.status == "monitoring" {
+    if old == "needs_attention" && status == "monitoring" {
         let reason: Option<String> = sqlx::query_scalar("SELECT reason FROM requests WHERE id=$1")
             .bind(id)
             .fetch_one(&mut *tx)
@@ -282,12 +399,12 @@ pub async fn transition(
         ) && crate::acquisition_import::requeue(&mut tx, id).await?
         {
             tx.commit().await?;
-            return Ok(StatusCode::NO_CONTENT);
+            return current_state(state, id).await;
         }
         crate::acquisition_import::discard_latest(&mut tx, id).await?;
         crate::integrations::indexer::monitor::search_now(&mut tx, id).await?;
     }
-    if old == "monitoring" && input.status == "monitoring" {
+    if old == "monitoring" && status == "monitoring" {
         crate::integrations::indexer::identity::forget_unsure(&mut tx, id).await?;
         if crate::integrations::indexer::monitor::search_now(&mut tx, id).await? {
             crate::jobs::enqueue_in(
@@ -301,16 +418,110 @@ pub async fn transition(
             crate::integrations::indexer::monitor::automate(&mut tx, id).await?;
         }
         tx.commit().await?;
-        return Ok(StatusCode::NO_CONTENT);
+        return current_state(state, id).await;
     }
-    record_change(&mut tx, id, &input.status, input.reason.as_deref()).await?;
-    if input.status == "monitoring" && !coverage::refresh_in(&mut tx, id).await? {
+    record_change(&mut tx, id, status, transition.reason()).await?;
+    if status == "monitoring" && !coverage::refresh_in(&mut tx, id).await? {
         crate::integrations::indexer::monitor::automate(&mut tx, id).await?;
     }
     tx.commit().await?;
-    Ok(StatusCode::NO_CONTENT)
+    current_state(state, id).await
 }
-#[utoipa::path(get, path = "/api/v1/events", operation_id = "requests_events", tag = "requests", params(("Last-Event-ID" = Option<i64>, Header)), responses((status = 200, body = String, content_type = "text/event-stream"), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [])))]
+
+async fn current_state(state: &AppState, id: Uuid) -> ApiResult<Json<RequestState>> {
+    let status: String = sqlx::query_scalar("SELECT status FROM requests WHERE id=$1")
+        .bind(id)
+        .fetch_one(&state.db)
+        .await?;
+    Ok(Json(RequestState { id, status }))
+}
+
+#[utoipa::path(
+    post,
+    path = "/requests/{id}/cancel",
+    operation_id = "cancel_request",
+    tag = "requests",
+    summary = "Cancel a request",
+    description = "Withdraws the caller's request while it waits for approval, is monitored or needs attention. When other profiles asked for the same title, only the caller's interest is removed and the request goes on for them.",
+    params(("id" = Uuid, Path, description = "Request ID")),
+    responses((status = 200, description = "OK", body = RequestState)),
+    extensions(("x-pureportal" = json!({"mcp": "tool", "area": "requests", "synonyms": ["withdraw", "remove", "stop"]})))
+)]
+pub async fn cancel(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<Uuid>,
+) -> ApiResult<Json<RequestState>> {
+    change(&state, &headers, id, Transition::Cancel).await
+}
+
+#[utoipa::path(
+    post,
+    path = "/requests/{id}/approve",
+    operation_id = "approve_request",
+    tag = "requests",
+    summary = "Approve a request",
+    description = "Approves a request that waits for approval, so the server starts looking for releases. Administrators only.",
+    params(("id" = Uuid, Path, description = "Request ID")),
+    responses((status = 200, description = "OK", body = RequestState)),
+    extensions(("x-pureportal" = json!({"mcp": "tool", "area": "requests", "synonyms": ["accept", "allow", "confirm"]})))
+)]
+pub async fn approve(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<Uuid>,
+) -> ApiResult<Json<RequestState>> {
+    change(&state, &headers, id, Transition::Approve).await
+}
+
+#[derive(Deserialize, utoipa::ToSchema)]
+#[serde(deny_unknown_fields)]
+#[schema(rename_all = "camelCase")]
+pub struct Rejection {
+    #[schema(max_length = 1000)]
+    reason: Option<String>,
+}
+
+#[utoipa::path(
+    post,
+    path = "/requests/{id}/reject",
+    operation_id = "reject_request",
+    tag = "requests",
+    summary = "Reject a request",
+    description = "Rejects a request that waits for approval. The optional reason is shown to whoever asked. Administrators only.",
+    params(("id" = Uuid, Path, description = "Request ID")),
+    request_body = Rejection,
+    responses((status = 200, description = "OK", body = RequestState)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "requests", "synonyms": ["decline", "deny", "refuse"]})))
+)]
+pub async fn reject(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<Uuid>,
+    Json(input): Json<Rejection>,
+) -> ApiResult<Json<RequestState>> {
+    change(&state, &headers, id, Transition::Reject(input.reason)).await
+}
+
+#[utoipa::path(
+    post,
+    path = "/requests/{id}/retry",
+    operation_id = "retry_request",
+    tag = "requests",
+    summary = "Search again for a request",
+    description = "Starts a new release search for a request that is monitored or needs attention, for example after a failed download or import. Administrators only.",
+    params(("id" = Uuid, Path, description = "Request ID")),
+    responses((status = 200, description = "OK", body = RequestState)),
+    extensions(("x-pureportal" = json!({"mcp": "tool", "area": "requests", "synonyms": ["search again", "try again", "resume"]})))
+)]
+pub async fn retry(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<Uuid>,
+) -> ApiResult<Json<RequestState>> {
+    change(&state, &headers, id, Transition::Retry).await
+}
+
 pub async fn events(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -367,7 +578,7 @@ pub async fn events(
                     let event = Event::default()
                         .id(id.to_string())
                         .event(kind)
-                        .data(payload.to_string());
+                        .data(crate::api::to_camel(payload).to_string());
                     return Some((Ok(event), (state, identity, headers, cursor)));
                 }
                 tokio::time::sleep(Duration::from_secs(2)).await;

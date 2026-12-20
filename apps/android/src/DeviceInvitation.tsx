@@ -24,13 +24,13 @@ export function DeviceInvitation({
   const status = state.review?.status ?? "pending";
   const terminal = terminalStates.includes(status);
   const uri =
-    state.invitation && !state.error && status === "pending" && !state.review?.user_code
-      ? state.invitation.invitation_uri
+    state.invitation && !state.error && status === "pending" && !state.review?.userCode
+      ? state.invitation.invitationUri
       : "";
   useEffect(() => () => model.clear(), [model]);
   useEffect(() => {
-    onCode(state.review?.user_code ?? undefined);
-  }, [state.review?.user_code, onCode]);
+    onCode(state.review?.userCode ?? undefined);
+  }, [state.review?.userCode, onCode]);
   useEffect(() => {
     let active = true;
     setImage("");
@@ -83,7 +83,7 @@ export function DeviceInvitation({
       <Text accessibilityRole="text" style={styles.text}>
         {deviceInvitationStatusLabels[status]}
         {!terminal &&
-          ` · Expires ${new Date(state.invitation.expires_at).toLocaleTimeString([], {
+          ` · Expires ${new Date(state.invitation.expiresAt).toLocaleTimeString([], {
             hour: "2-digit",
             minute: "2-digit",
           })}`}

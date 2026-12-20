@@ -180,18 +180,11 @@ async fn verify_movies(
         fixtures::status(state, created.id).await.0,
         "awaiting_approval"
     );
-    let transition = crate::requests::Transition {
-        status: "monitoring".into(),
-        reason: None,
-    };
-    crate::requests::transition(
-        State(state.clone()),
-        headers.clone(),
-        Path(created.id),
-        axum::Json(transition),
-    )
-    .await
-    .unwrap();
+    let approved =
+        crate::requests::approve(State(state.clone()), headers.clone(), Path(created.id))
+            .await
+            .unwrap();
+    assert_eq!(approved.0.id, created.id);
     assert_eq!(fixtures::status(state, created.id).await.0, "available");
     sqlx::query("UPDATE libraries SET protected=true WHERE id=$1")
         .bind(library)

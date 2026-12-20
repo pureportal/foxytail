@@ -11,7 +11,7 @@ async function signIn(page: Page) {
   await enterCredentials(page);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
-  return (await (await page.request.get("/api/v1/auth/me")).json()).csrf as string;
+  return (await (await page.request.get("/api/v1/me")).json()).csrf as string;
 }
 
 async function library(page: Page, csrf: string, kind: "movie" | "anime") {
@@ -48,9 +48,7 @@ async function library(page: Page, csrf: string, kind: "movie" | "anime") {
     .poll(
       async () => {
         const route =
-          kind === "anime"
-            ? `/api/v1/television/series?library_id=${id}`
-            : `/api/v1/items?library_id=${id}`;
+          kind === "anime" ? `/api/v1/series?libraryId=${id}` : `/api/v1/items?libraryId=${id}`;
         item = (await (await page.request.get(route)).json()).items[0];
         return item?.artwork?.fingerprint;
       },
@@ -131,7 +129,7 @@ test("AniList artwork search replaces a series poster with an authenticated cred
       data: {
         kind: "anilist",
         name: `Artwork ${randomUUID()}`,
-        base_url: "https://graphql.anilist.co",
+        baseUrl: "https://graphql.anilist.co",
         secret: "",
       },
     });
@@ -174,7 +172,7 @@ test("AniList artwork search replaces a series poster with an authenticated cred
       )
       .toBe(true);
     const selection = await (
-      await page.request.get(`/api/v1/artwork/series/${created.item.id}/selection`)
+      await page.request.get(`/api/v1/artworks/${created.item.id}/selection?kind=series`)
     ).json();
     expect(selection.mode).toBe("provider");
     const result = await page.request.get(
@@ -188,7 +186,7 @@ test("AniList artwork search replaces a series poster with an authenticated cred
     });
   } finally {
     if (integration)
-      await page.request.patch(`/api/v1/integrations/${integration}`, {
+      await page.request.patch(`/api/v1/integrations/${integration}/enabled`, {
         data: { enabled: false },
         headers: { "X-CSRF-Token": csrf },
       });

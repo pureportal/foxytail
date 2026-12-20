@@ -84,11 +84,11 @@ async fn verify(fixture: &Fixture) {
         .await["items"][0]
         .clone();
     let series = fixture
-        .api(Method::GET, "/api/v1/television/series", Value::Null)
+        .api(Method::GET, "/api/v1/series", Value::Null)
         .await["items"][0]
         .clone();
     let albums = fixture
-        .api(Method::GET, "/api/v1/music/releases", Value::Null)
+        .api(Method::GET, "/api/v1/albums", Value::Null)
         .await;
     let first = albums["items"]
         .as_array()
@@ -103,7 +103,7 @@ async fn verify(fixture: &Fixture) {
         .find(|release| release["title"] == "Skyline")
         .unwrap();
     let musician = fixture
-        .api(Method::GET, "/api/v1/music/artists", Value::Null)
+        .api(Method::GET, "/api/v1/artists", Value::Null)
         .await["items"][0]
         .clone();
     for (kind, entity) in [
@@ -143,10 +143,7 @@ async fn verify(fixture: &Fixture) {
     let episodes = fixture
         .api(
             Method::GET,
-            &format!(
-                "/api/v1/television/series/{}/episodes",
-                series["id"].as_str().unwrap()
-            ),
+            &format!("/api/v1/series/{}/episodes", series["id"].as_str().unwrap()),
             Value::Null,
         )
         .await;
@@ -167,10 +164,7 @@ async fn verify(fixture: &Fixture) {
     let tracks = fixture
         .api(
             Method::GET,
-            &format!(
-                "/api/v1/music/releases/{}/tracks",
-                first["id"].as_str().unwrap()
-            ),
+            &format!("/api/v1/albums/{}/tracks", first["id"].as_str().unwrap()),
             Value::Null,
         )
         .await;
@@ -184,17 +178,14 @@ async fn verify(fixture: &Fixture) {
     let playlist = fixture
         .api(
             Method::POST,
-            "/api/v1/music/playlists",
+            "/api/v1/playlists",
             json!({"name":"Artwork selection","definition":{"kind":"manual","items":[track["id"]]}}),
         )
         .await;
     let selection = fixture
         .api(
             Method::GET,
-            &format!(
-                "/api/v1/music/playlists/{}",
-                playlist["id"].as_str().unwrap()
-            ),
+            &format!("/api/v1/playlists/{}", playlist["id"].as_str().unwrap()),
             Value::Null,
         )
         .await;
@@ -256,7 +247,7 @@ async fn verify(fixture: &Fixture) {
             .request(
                 &fixture.owner,
                 Method::PUT,
-                "/api/v1/protected/pin",
+                "/api/v1/settings/protected-pin",
                 json!({"pin":"789123"})
             )
             .await
@@ -285,7 +276,7 @@ async fn verify(fixture: &Fixture) {
             .request(
                 &fixture.owner,
                 Method::POST,
-                "/api/v1/protected/unlock",
+                "/api/v1/protected-libraries/unlock",
                 json!({"pin":"789123"})
             )
             .await
@@ -309,7 +300,7 @@ async fn verify(fixture: &Fixture) {
             .request(
                 &fixture.owner,
                 Method::POST,
-                "/api/v1/protected/lock",
+                "/api/v1/protected-libraries/lock",
                 Value::Null
             )
             .await
@@ -337,7 +328,7 @@ async fn verify(fixture: &Fixture) {
     let removed = fixture
         .api(
             Method::GET,
-            &format!("/api/v1/music/artists/{}", musician["id"].as_str().unwrap()),
+            &format!("/api/v1/artists/{}", musician["id"].as_str().unwrap()),
             Value::Null,
         )
         .await;
@@ -369,7 +360,7 @@ async fn verify(fixture: &Fixture) {
         .await
         .unwrap();
     let ambiguous = fixture
-        .api(Method::GET, "/api/v1/music/artists", Value::Null)
+        .api(Method::GET, "/api/v1/artists", Value::Null)
         .await;
     assert_eq!(ambiguous["items"].as_array().unwrap().len(), 2);
     assert!(

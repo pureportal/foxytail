@@ -21,7 +21,7 @@ export function ImportReview({
 }) {
   const model = useMemo(() => new AcquisitionImport(api, download), [api, download]);
   const state = useSyncExternalStore(model.subscribe, model.getSnapshot);
-  const destination = libraries.find((library) => library.id === state.review?.library_id);
+  const destination = libraries.find((library) => library.id === state.review?.libraryId);
   useEffect(() => {
     void run(() => model.load().then(() => undefined));
     return () => model.clear();
@@ -60,7 +60,7 @@ export function ImportReview({
             });
           }}
         >
-          {review.can_reinspect && (
+          {review.canReinspect && (
             <details>
               <summary>Reinspect files</summary>
               <p>This discards the current approval and checks the source files again.</p>
@@ -81,7 +81,7 @@ export function ImportReview({
             <ul className="import-review-episodes">
               {review.episodes.map((episode) => (
                 <li key={`${episode.season}:${episode.episode}`}>
-                  {review.episode_numbering === "season" ? `Season ${episode.season}, ` : ""}Episode{" "}
+                  {review.episodeNumbering === "season" ? `Season ${episode.season}, ` : ""}Episode{" "}
                   {episode.episode}
                   {episode.title ? `: ${episode.title}` : ""}
                 </li>
@@ -90,9 +90,9 @@ export function ImportReview({
           )}
           <ul className="import-review-files">
             {review.files.map((file) => {
-              const draft = state.files.find((value) => value.index === file.file_index)!;
+              const draft = state.files.find((value) => value.index === file.fileIndex)!;
               return (
-                <li key={file.file_index}>
+                <li key={file.fileIndex}>
                   <div className="import-review-file-info">
                     <label className="import-review-checkbox">
                       <input
@@ -100,7 +100,7 @@ export function ImportReview({
                         checked={draft.selected}
                         disabled={busy}
                         onChange={(event) =>
-                          model.edit(file.file_index, { selected: event.target.checked })
+                          model.edit(file.fileIndex, { selected: event.target.checked })
                         }
                       />
                       <span>{file.path}</span>
@@ -118,11 +118,11 @@ export function ImportReview({
                         ))}
                       </ul>
                     )}
-                    {!!file.metadata_files?.length && (
+                    {!!file.metadataFiles?.length && (
                       <details>
                         <summary>Metadata files</summary>
                         <ul className="import-review-subtitles">
-                          {file.metadata_files.map((metadata) => (
+                          {file.metadataFiles.map((metadata) => (
                             <li key={metadata.path}>{metadata.path}</li>
                           ))}
                         </ul>
@@ -141,7 +141,7 @@ export function ImportReview({
                             checked={member.selected}
                             disabled={busy || !draft.selected}
                             onChange={(event) =>
-                              model.edit(file.file_index, {
+                              model.edit(file.fileIndex, {
                                 members: draft.members!.map((entry, i) =>
                                   i === index
                                     ? { ...entry, selected: event.target.checked }
@@ -157,9 +157,9 @@ export function ImportReview({
                       ))}
                     </div>
                   ) : (
-                    review.episode_numbering && (
+                    review.episodeNumbering && (
                       <div className="import-review-numbering">
-                        {review.episode_numbering === "season" && (
+                        {review.episodeNumbering === "season" && (
                           <label className="import-review-season">
                             Season
                             <input
@@ -170,13 +170,13 @@ export function ImportReview({
                               required
                               disabled={busy || !draft.selected}
                               onChange={(event) =>
-                                model.edit(file.file_index, { season: event.target.value })
+                                model.edit(file.fileIndex, { season: event.target.value })
                               }
                             />
                           </label>
                         )}
                         <label>
-                          {review.episode_numbering === "absolute"
+                          {review.episodeNumbering === "absolute"
                             ? "Absolute episodes"
                             : "Episodes"}
                           <input
@@ -186,7 +186,7 @@ export function ImportReview({
                             maxLength={1000}
                             pattern="[1-9][0-9]{0,4}(\s*,\s*[1-9][0-9]{0,4})*"
                             onChange={(event) =>
-                              model.edit(file.file_index, { episodes: event.target.value })
+                              model.edit(file.fileIndex, { episodes: event.target.value })
                             }
                           />
                         </label>
@@ -197,7 +197,7 @@ export function ImportReview({
               );
             })}
           </ul>
-          {review.episode_numbering && state.files.some((file) => !file.members) && (
+          {review.episodeNumbering && state.files.some((file) => !file.members) && (
             <p>Separate episode numbers with commas.</p>
           )}
           <div className="import-review-confirmation">
@@ -210,7 +210,7 @@ export function ImportReview({
                 onChange={(event) => model.confirm(event.target.checked)}
               />
               <span>
-                {review.episode_numbering
+                {review.episodeNumbering
                   ? "These files match the requested episodes"
                   : "These files match the requested title"}
               </span>

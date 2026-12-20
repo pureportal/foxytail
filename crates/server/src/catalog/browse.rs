@@ -46,15 +46,20 @@ pub enum CatalogSort {
 }
 
 #[derive(Deserialize, Default, utoipa::ToSchema, utoipa::IntoParams)]
+#[schema(rename_all = "camelCase")]
 #[serde(deny_unknown_fields)]
-#[into_params(parameter_in = Query)]
+#[into_params(rename_all = "camelCase", parameter_in = Query)]
 pub struct ItemQuery {
     #[serde(default)]
+    #[param(max_length = 200)]
     query: String,
     library_id: Option<Uuid>,
+    #[param(inline)]
     section: Option<CatalogSection>,
     #[serde(default)]
+    #[param(inline)]
     sort: CatalogSort,
+    #[param(max_length = 500)]
     cursor: Option<String>,
     limit: Option<u32>,
     #[serde(default)]
@@ -127,7 +132,17 @@ fn literal_pattern(query: &str) -> String {
     pattern
 }
 
-#[utoipa::path(get, path = "/api/v1/items", operation_id = "catalog_items", tag = "catalog", params(ItemQuery), responses((status = 200, body = crate::api::models::CatalogPage), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [])))]
+#[utoipa::path(
+    get,
+    path = "/items",
+    operation_id = "search_library",
+    tag = "items",
+    summary = "Search the library",
+    description = "Searches and browses the household library: movies, series, episodes, music, books and comics. `query` matches titles; filter by library or section, show only favorites or titles in progress, and sort by title, date added or release. Use `get_item` for one title and `find_titles` for titles the library does not have.",
+    params(ItemQuery),
+    responses((status = 200, description = "OK", body = crate::api::models::CatalogPage)),
+    extensions(("x-pureportal" = json!({"mcp": "tool", "area": "library", "synonyms": ["find", "browse", "catalogue", "what do we have", "movies", "shows"]})))
+)]
 pub async fn items(
     State(state): State<AppState>,
     headers: HeaderMap,

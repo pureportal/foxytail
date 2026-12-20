@@ -50,7 +50,7 @@ test("the spotlight holds its space while titles load", async ({ page }) => {
   await discoverFixture(page);
   let release!: () => void;
   const held = new Promise<void>((resolve) => (release = resolve));
-  await page.route("**/api/v1/discover?**", async (route) => {
+  await page.route("**/api/v1/featured-titles?**", async (route) => {
     await held;
     await route.fallback();
   });

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { youtube_playlist, type Api } from "@foxytail/sdk";
+import { get_youtube_playlist, type Api } from "@foxytail/sdk";
 import type { YoutubePlaylist as Playlist, YoutubeVideo } from "@foxytail/contracts";
 import { youtubeVideoCount } from "@foxytail/features";
 import { Icon } from "../Icon";
@@ -25,11 +25,11 @@ export function YoutubePlaylist({
     run(async () => {
       setLoading(true);
       try {
-        const found = await youtube_playlist(api, { id: list }, cursor ? { page: cursor } : {});
+        const found = await get_youtube_playlist(api, { id: list }, cursor ? { cursor } : {});
         setListing((current) => ({
           playlist: found.playlist ?? null,
           items: [...(cursor && current ? current.items : []), ...found.items],
-          next: found.next ?? null,
+          next: found.nextCursor ?? null,
         }));
       } finally {
         setLoading(false);
@@ -38,11 +38,11 @@ export function YoutubePlaylist({
   useEffect(() => {
     setListing(null);
     void run(async () => {
-      const found = await youtube_playlist(api, { id: list });
+      const found = await get_youtube_playlist(api, { id: list });
       setListing({
         playlist: found.playlist ?? null,
         items: found.items,
-        next: found.next ?? null,
+        next: found.nextCursor ?? null,
       });
     });
   }, [api, run, list]);
@@ -61,9 +61,9 @@ export function YoutubePlaylist({
           <h1>{title}</h1>
           <p className="yt-channel-facts">
             {[
-              listing.playlist?.channel_title,
-              listing.playlist?.item_count !== null && listing.playlist?.item_count !== undefined
-                ? youtubeVideoCount(listing.playlist.item_count)
+              listing.playlist?.channelTitle,
+              listing.playlist?.itemCount !== null && listing.playlist?.itemCount !== undefined
+                ? youtubeVideoCount(listing.playlist.itemCount)
                 : null,
             ]
               .filter(Boolean)

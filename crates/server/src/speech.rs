@@ -18,6 +18,7 @@ pub enum SpeechState {
 }
 
 #[derive(Debug, Serialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct SpeechStatus {
     pub state: SpeechState,
     pub progress: Option<f64>,

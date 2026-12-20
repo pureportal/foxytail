@@ -23,8 +23,8 @@ const preferences: ReleasePreferences = {
 };
 
 const versions: WantedVersions = {
-  default: { wanted: 1080, fallback: 720, fallback_after_hours: 24 },
-  anime: { wanted: 720, fallback: 480, fallback_after_hours: 0 },
+  default: { wanted: 1080, fallback: 720, fallbackAfterHours: 24 },
+  anime: { wanted: 720, fallback: 480, fallbackAfterHours: 0 },
 };
 
 test("dragging a feature moves it to the dropped position and keeps the rest in order", () => {
@@ -53,7 +53,7 @@ test("lowering the wanted quality never leaves the fallback above it", () => {
   assert.deepEqual(withWanted(versions.default, 720), {
     wanted: 720,
     fallback: 720,
-    fallback_after_hours: 24,
+    fallbackAfterHours: 24,
   });
   assert.deepEqual(withWanted(versions.default, 2160).fallback, 720);
   assert.equal(withVersion(versions, "anime", null).anime, null);

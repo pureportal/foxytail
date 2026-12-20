@@ -1,8 +1,8 @@
 import type { Integration } from "@foxytail/contracts";
 import {
-  integrations_create,
-  integrations_set_enabled,
-  integrations_update,
+  create_integration,
+  set_integration_enabled,
+  update_integration,
   type Api,
 } from "@foxytail/sdk";
 import { integrationUrl } from "./integration-address.ts";
@@ -79,9 +79,9 @@ export function metadataProviderDraft(
   integration?: Integration,
 ): MetadataProviderDraft {
   return {
-    url: integration?.base_url ?? provider.url,
+    url: integration?.baseUrl ?? provider.url,
     secret: "",
-    cacheHours: String((integration?.cache_ttl_seconds ?? metadataCacheSeconds) / 3600),
+    cacheHours: String((integration?.cacheTtlSeconds ?? metadataCacheSeconds) / 3600),
     contact: integration?.contact ?? "",
   };
 }
@@ -93,10 +93,10 @@ function createMetadataProvider(
   options: object,
   secret = "",
 ) {
-  return integrations_create(api, {
+  return create_integration(api, {
     kind: provider.kind,
     name: provider.name,
-    base_url,
+    baseUrl: base_url,
     secret,
     options: {
       ...(provider.keyUrl ? {} : { cache_ttl_seconds: metadataCacheSeconds }),
@@ -129,12 +129,12 @@ export async function saveMetadataProvider(
     ...(provider.kind === "musicbrainz" ? { contact: draft.contact } : {}),
   };
   if (integration) {
-    await integrations_update(
+    await update_integration(
       api,
       { id: integration.id },
       {
         name: integration.name,
-        base_url,
+        baseUrl: base_url,
         ...(draft.secret ? { secret: draft.secret } : {}),
         options,
       },
@@ -142,5 +142,5 @@ export async function saveMetadataProvider(
     return;
   }
   const { id } = await createMetadataProvider(api, provider, base_url, options, draft.secret);
-  await integrations_set_enabled(api, { id }, { enabled: false });
+  await set_integration_enabled(api, { id }, { enabled: false });
 }

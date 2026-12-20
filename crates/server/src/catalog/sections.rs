@@ -2,32 +2,20 @@ use crate::metadata::providers::Patch;
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize, utoipa::ToSchema)]
+#[serde(rename_all = "snake_case")]
 pub enum Section {
-    #[serde(rename = "movies/tv")]
     MoviesTv,
-    #[serde(rename = "movies/anime")]
     MoviesAnime,
-    #[serde(rename = "movies/adult")]
     MoviesAdult,
-    #[serde(rename = "movies/hentai")]
     MoviesHentai,
-    #[serde(rename = "series/tv")]
     SeriesTv,
-    #[serde(rename = "series/anime")]
     SeriesAnime,
-    #[serde(rename = "series/adult")]
     SeriesAdult,
-    #[serde(rename = "series/hentai")]
     SeriesHentai,
-    #[serde(rename = "books/books")]
     BooksBooks,
-    #[serde(rename = "books/children")]
     BooksChildren,
-    #[serde(rename = "books/comics")]
     BooksComics,
-    #[serde(rename = "books/manga")]
     BooksManga,
-    #[serde(rename = "music")]
     Music,
 }
 

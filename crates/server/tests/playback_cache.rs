@@ -30,8 +30,8 @@ async fn shared_output_reuses_bytes_preserves_active_sessions_and_repairs_cache_
                 .call(
                     Method::DELETE,
                     &format!(
-                        "/api/v1/playback/sessions/{}",
-                        first["session_id"].as_str().unwrap()
+                        "/api/v1/playback-sessions/{}",
+                        first["sessionId"].as_str().unwrap()
                     ),
                     Value::Null,
                     &fixture.token
@@ -48,7 +48,7 @@ async fn shared_output_reuses_bytes_preserves_active_sessions_and_repairs_cache_
         assert_eq!(
             fixture
                 .client
-                .get(first["media_url"].as_str().unwrap())
+                .get(first["mediaUrl"].as_str().unwrap())
                 .send()
                 .await
                 .unwrap()
@@ -57,7 +57,7 @@ async fn shared_output_reuses_bytes_preserves_active_sessions_and_repairs_cache_
         );
         let response = fixture
             .client
-            .get(second["media_url"].as_str().unwrap())
+            .get(second["mediaUrl"].as_str().unwrap())
             .send()
             .await
             .unwrap();
@@ -73,7 +73,7 @@ async fn shared_output_reuses_bytes_preserves_active_sessions_and_repairs_cache_
                 .await
                 .unwrap()
         );
-        let initial_url = warm["media_url"]
+        let initial_url = warm["mediaUrl"]
             .as_str()
             .unwrap()
             .replace("index.m3u8", "init.mp4");
@@ -106,11 +106,11 @@ async fn shared_output_reuses_bytes_preserves_active_sessions_and_repairs_cache_
             .await
             .unwrap();
         let mut body = remux();
-        body["item_id"] = json!(copied_item);
+        body["itemId"] = json!(copied_item);
         let copied: Value = fixture
             .call(
                 Method::POST,
-                "/api/v1/playback/sessions",
+                "/api/v1/playback-sessions",
                 body,
                 &fixture.second,
             )
@@ -133,10 +133,10 @@ async fn shared_output_reuses_bytes_preserves_active_sessions_and_repairs_cache_
         cache_only.config = Arc::new(configuration);
         let (_, cache_origin, _cache_server) = serve(cache_only).await;
         let mut cached_body = encoded(160, 90);
-        cached_body["item_id"] = json!(fixture.item);
+        cached_body["itemId"] = json!(fixture.item);
         let cached = fixture
             .client
-            .post(format!("{cache_origin}/api/v1/playback/sessions"))
+            .post(format!("{cache_origin}/api/v1/playback-sessions"))
             .bearer_auth(&fixture.second)
             .json(&cached_body)
             .send()
@@ -148,7 +148,7 @@ async fn shared_output_reuses_bytes_preserves_active_sessions_and_repairs_cache_
         assert_eq!(
             fixture
                 .client
-                .get(cached["media_url"].as_str().unwrap())
+                .get(cached["mediaUrl"].as_str().unwrap())
                 .send()
                 .await
                 .unwrap()
@@ -156,10 +156,10 @@ async fn shared_output_reuses_bytes_preserves_active_sessions_and_repairs_cache_
             200
         );
         let mut cold_body = encoded(80, 46);
-        cold_body["item_id"] = json!(fixture.item);
+        cold_body["itemId"] = json!(fixture.item);
         let cold = fixture
             .client
-            .post(format!("{cache_origin}/api/v1/playback/sessions"))
+            .post(format!("{cache_origin}/api/v1/playback-sessions"))
             .bearer_auth(&fixture.second)
             .json(&cold_body)
             .send()
@@ -167,7 +167,7 @@ async fn shared_output_reuses_bytes_preserves_active_sessions_and_repairs_cache_
             .unwrap();
         assert_eq!(cold.status(), 503);
         assert_eq!(
-            cold.json::<Value>().await.unwrap()["error"],
+            cold.json::<Value>().await.unwrap()["reason"],
             "transcoding_disabled"
         );
         assert_eq!(
@@ -175,8 +175,8 @@ async fn shared_output_reuses_bytes_preserves_active_sessions_and_repairs_cache_
                 .call(
                     Method::DELETE,
                     &format!(
-                        "/api/v1/playback/sessions/{}",
-                        cached["session_id"].as_str().unwrap()
+                        "/api/v1/playback-sessions/{}",
+                        cached["sessionId"].as_str().unwrap()
                     ),
                     Value::Null,
                     &fixture.second
@@ -195,11 +195,11 @@ async fn shared_output_reuses_bytes_preserves_active_sessions_and_repairs_cache_
         limited.config = Arc::new(config);
         let (limited, origin, _server) = serve(limited).await;
         let mut body = encoded(80, 46);
-        body["item_id"] = json!(fixture.item);
+        body["itemId"] = json!(fixture.item);
         let create = || {
             fixture
                 .client
-                .post(format!("{origin}/api/v1/playback/sessions"))
+                .post(format!("{origin}/api/v1/playback-sessions"))
                 .bearer_auth(&fixture.second)
                 .json(&body)
                 .send()
@@ -207,7 +207,7 @@ async fn shared_output_reuses_bytes_preserves_active_sessions_and_repairs_cache_
         let blocked = create().await.unwrap();
         assert_eq!(blocked.status(), 503);
         assert_eq!(
-            blocked.json::<Value>().await.unwrap()["error"],
+            blocked.json::<Value>().await.unwrap()["reason"],
             "playback_cache_full"
         );
         assert!(fixture.directory(warm_artifact).exists());
@@ -217,8 +217,8 @@ async fn shared_output_reuses_bytes_preserves_active_sessions_and_repairs_cache_
                 .call(
                     Method::DELETE,
                     &format!(
-                        "/api/v1/playback/sessions/{}",
-                        different["session_id"].as_str().unwrap()
+                        "/api/v1/playback-sessions/{}",
+                        different["sessionId"].as_str().unwrap()
                     ),
                     Value::Null,
                     &fixture.second
@@ -230,7 +230,7 @@ async fn shared_output_reuses_bytes_preserves_active_sessions_and_repairs_cache_
         let blocked = create().await.unwrap();
         assert_eq!(blocked.status(), 503);
         assert_eq!(
-            blocked.json::<Value>().await.unwrap()["error"],
+            blocked.json::<Value>().await.unwrap()["reason"],
             "playback_cache_cleanup"
         );
         cache::maintain(&limited).await.unwrap();
@@ -272,7 +272,7 @@ async fn shared_output_reuses_bytes_preserves_active_sessions_and_repairs_cache_
             .unwrap()
             .set_times(std::fs::FileTimes::new().set_modified(before))
             .unwrap();
-        let repaired_url = accepted["media_url"]
+        let repaired_url = accepted["mediaUrl"]
             .as_str()
             .unwrap()
             .replace("index.m3u8", "init.mp4");
@@ -358,13 +358,13 @@ async fn unverifiable_encoder_keeps_preparation_pending_for_its_retry() {
         );
         let pending = fixture
             .client
-            .get(session["media_url"].as_str().unwrap())
+            .get(session["mediaUrl"].as_str().unwrap())
             .send()
             .await
             .unwrap();
         assert_eq!(pending.status(), 503);
         assert_eq!(
-            pending.json::<Value>().await.unwrap()["error"],
+            pending.json::<Value>().await.unwrap()["reason"],
             "media_preparing"
         );
         sqlx::query("UPDATE jobs SET available_at=now() WHERE kind='transcode'")
@@ -378,7 +378,7 @@ async fn unverifiable_encoder_keeps_preparation_pending_for_its_retry() {
         );
         let prepared = fixture
             .client
-            .get(session["media_url"].as_str().unwrap())
+            .get(session["mediaUrl"].as_str().unwrap())
             .send()
             .await
             .unwrap();
@@ -404,13 +404,13 @@ async fn cache_requires_the_same_encoder_and_rejects_storage_overlap_before_clea
         );
         let rejected = fixture
             .client
-            .get(session["media_url"].as_str().unwrap())
+            .get(session["mediaUrl"].as_str().unwrap())
             .send()
             .await
             .unwrap();
         assert_eq!(rejected.status(), 422);
         assert_eq!(
-            rejected.json::<Value>().await.unwrap()["error"],
+            rejected.json::<Value>().await.unwrap()["reason"],
             "transcoding_disabled"
         );
         sqlx::query("UPDATE jobs SET available_at=now() WHERE kind='transcode'")
@@ -428,13 +428,13 @@ async fn cache_requires_the_same_encoder_and_rejects_storage_overlap_before_clea
         );
         let rejected = fixture
             .client
-            .get(session["media_url"].as_str().unwrap())
+            .get(session["mediaUrl"].as_str().unwrap())
             .send()
             .await
             .unwrap();
         assert_eq!(rejected.status(), 422);
         assert_eq!(
-            rejected.json::<Value>().await.unwrap()["error"],
+            rejected.json::<Value>().await.unwrap()["reason"],
             "encoder_version_mismatch"
         );
         sqlx::query("UPDATE jobs SET available_at=now() WHERE kind='transcode'")
@@ -470,13 +470,13 @@ async fn cache_requires_the_same_encoder_and_rejects_storage_overlap_before_clea
         );
         let failed = fixture
             .client
-            .get(session["media_url"].as_str().unwrap())
+            .get(session["mediaUrl"].as_str().unwrap())
             .send()
             .await
             .unwrap();
         assert_eq!(failed.status(), 422);
         assert_eq!(
-            failed.json::<Value>().await.unwrap()["error"],
+            failed.json::<Value>().await.unwrap()["reason"],
             "encoder_version_mismatch"
         );
         let pending = fixture.artifact(&session).await;
@@ -496,13 +496,13 @@ async fn cache_requires_the_same_encoder_and_rejects_storage_overlap_before_clea
         assert!(!fixture.directory(pending).exists());
         let rejected = fixture
             .client
-            .get(session["media_url"].as_str().unwrap())
+            .get(session["mediaUrl"].as_str().unwrap())
             .send()
             .await
             .unwrap();
         assert_eq!(rejected.status(), 422);
         assert_eq!(
-            rejected.json::<Value>().await.unwrap()["error"],
+            rejected.json::<Value>().await.unwrap()["reason"],
             "playback_cache_full"
         );
         let retry = fixture.create(encoded(160, 90), &fixture.second).await;
@@ -518,7 +518,7 @@ async fn cache_requires_the_same_encoder_and_rejects_storage_overlap_before_clea
         assert_eq!(
             fixture
                 .client
-                .get(retry["media_url"].as_str().unwrap())
+                .get(retry["mediaUrl"].as_str().unwrap())
                 .send()
                 .await
                 .unwrap()
@@ -536,7 +536,7 @@ async fn cache_requires_the_same_encoder_and_rejects_storage_overlap_before_clea
             .await;
         assert_eq!(rejected.status(), 409);
         assert_eq!(
-            rejected.json::<Value>().await.unwrap()["error"],
+            rejected.json::<Value>().await.unwrap()["reason"],
             "reserved_storage_root"
         );
         sqlx::query("UPDATE library_folders SET path=$2 WHERE library_id=$1")

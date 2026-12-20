@@ -88,7 +88,7 @@ export async function deploymentClient(url, certificate) {
     assert.equal(started.status, 202);
     const { id } = JSON.parse(started.body.toString("utf8"));
     for (let attempt = 0; attempt < 180; attempt++) {
-      const operation = await json(`/api/v1/provider-operations/${id}`);
+      const operation = await json(`/api/v1/jobs/${id}`);
       if (operation.state === "ready") return operation.result;
       assert.ok(
         ["queued", "running"].includes(operation.state),

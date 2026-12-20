@@ -21,7 +21,7 @@ class VideoQueueStateTest {
             .put("position", 0)
             .put("total", 4)
             .put("status", "ready")
-            .put("current", JSONObject().put("item_id", item))
+            .put("current", JSONObject().put("itemId", item))
 
     @Test
     fun missingEpisodesRemainAQueuePositionWithoutInventingAFile() {
@@ -29,7 +29,7 @@ class VideoQueueStateTest {
             state()
                 .put("position", 3)
                 .put("status", "blocked")
-                .put("current", JSONObject().put("item_id", JSONObject.NULL))
+                .put("current", JSONObject().put("itemId", JSONObject.NULL))
         val parsed = VideoQueueState.parse(value)
         assertEquals(3, parsed.position)
         assertEquals(4, parsed.total)
@@ -56,7 +56,7 @@ class VideoQueueStateTest {
         }
         assertThrows(IllegalArgumentException::class.java) {
             VideoQueueState.parse(
-                state().put("current", JSONObject().put("item_id", "$item/other"))
+                state().put("current", JSONObject().put("itemId", "$item/other"))
             )
         }
     }

@@ -1,7 +1,7 @@
 import { Text } from "./ThemedText";
 import { useEffect, useRef, useState } from "react";
 import { View } from "react-native";
-import { ApiError, downloads_action, type Api } from "@foxytail/sdk";
+import { ApiError, control_download, type Api } from "@foxytail/sdk";
 import type { MediaRequest } from "@foxytail/contracts";
 import { Button, useStyles } from "./controls";
 import { Choice } from "./Choice";
@@ -62,9 +62,9 @@ export function NzbUpload({
     const scope = generation.current;
     setWorking(true);
     try {
-      const result = await downloads_action(api, {
+      const result = await control_download(api, {
         action: "submit",
-        request_id: wanted.id,
+        requestId: wanted.id,
         nzb: file.nzb,
       });
       if (

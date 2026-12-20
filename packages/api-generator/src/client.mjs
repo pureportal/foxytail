@@ -1,9 +1,9 @@
 const methods = new Set(["get", "post", "put", "patch", "delete"]);
 
 export function generateClient(schema) {
+  const prefix = schema.servers[0].url;
   const functions = [];
   for (const [route, routes] of Object.entries(schema.paths)) {
-    if (!route.startsWith("/api/v1/")) continue;
     for (const [method, operation] of Object.entries(routes)) {
       if (!methods.has(method)) continue;
       const success = Object.entries(operation.responses).find(([status]) =>
@@ -37,7 +37,7 @@ export function generateClient(schema) {
         status === "204"
           ? "void"
           : `${type}["responses"][${status}]["content"]["application/json"]`;
-      let pathExpression = JSON.stringify(route);
+      let pathExpression = JSON.stringify(prefix + route);
       for (const parameter of path) {
         pathExpression += `.replace(${JSON.stringify(`{${parameter.name}}`)}, encodeURIComponent(String(parameters[${JSON.stringify(parameter.name)}])))`;
       }

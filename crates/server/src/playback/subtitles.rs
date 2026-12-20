@@ -19,7 +19,6 @@ use uuid::Uuid;
 const MAX_SUBTITLE_BYTES: u64 = 8 * 1024 * 1024;
 const UNAVAILABLE_TRACK: &[u8] = b"WEBVTT\n";
 
-#[utoipa::path(method(get, head), path = "/api/v1/playback/sessions/{id}/subtitles.vtt", operation_id = "playback_subtitles", tag = "playback", params(("id" = Uuid, Path), ("ticket" = String, Query), ("Range" = Option<String>, Header)), responses((status = 200, body = String, content_type = "text/vtt"), (status = 206, body = String, content_type = "text/vtt"), (status = 503), (status = "default", body = crate::api::models::Error)), security(("ticket" = [])))]
 pub async fn serve(
     State(state): State<AppState>,
     AxumPath(id): AxumPath<Uuid>,

@@ -32,7 +32,7 @@ class MusicQueueStateTest {
                 JSONObject()
                     .put("items", org.json.JSONArray(listOf("https://foreign.test/song")))
                     .put("position", 0)
-                    .put("repeat_mode", "off")
+                    .put("repeatMode", "off")
                     .put("shuffle", false)
                     .put("revision", 0),
                 MusicQueueState(listOf(first), 0, "off", false, 0).json().put("position", 1),

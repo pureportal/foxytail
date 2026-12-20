@@ -64,7 +64,7 @@ await withLiveSession(async ({ db, token }) => {
     page
       .waitForResponse(
         (response) =>
-          response.url().endsWith("/api/v1/playback/sessions") &&
+          response.url().endsWith("/api/v1/playback-sessions") &&
           response.request().method() === "POST",
       )
       .then(async (response) => {

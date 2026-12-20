@@ -281,7 +281,7 @@ internal class MusicController(
             if (track.position == queue.position) return@submit
             val result =
                 api.request(
-                    "/api/v1/music/queue/navigate",
+                    "/api/v1/music-queues/navigate",
                     "POST",
                     JSONObject()
                         .put("revision", queue.revision)
@@ -320,7 +320,7 @@ internal class MusicController(
             api.verify(requests)
             val result =
                 api.request(
-                    "/api/v1/music/queue/navigate",
+                    "/api/v1/music-queues/navigate",
                     "POST",
                     JSONObject()
                         .put("revision", queue.revision)
@@ -397,7 +397,7 @@ internal class MusicController(
             try {
                 api.verify(requests)
                 val next =
-                    MusicQueueState.parse(api.request("/api/v1/music/queue", scope = requests))
+                    MusicQueueState.parse(api.request("/api/v1/music-queues/current", scope = requests))
                 val applied = CompletableFuture<Void>()
                 main.post {
                     try {

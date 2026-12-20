@@ -19,6 +19,7 @@ pub enum RequestScope {
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct ExpectedEpisode {
     pub season: u32,
     pub episode: u32,
@@ -94,6 +95,7 @@ impl RequestScope {
 }
 
 #[derive(Deserialize, Serialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct EpisodeProgress {
     pub season: u32,
     pub episode: u32,

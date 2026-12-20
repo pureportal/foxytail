@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { library_scan_schedule, library_scan_schedule_update, type Api } from "@foxytail/sdk";
+import { get_scan_schedule, update_scan_schedule, type Api } from "@foxytail/sdk";
 import type { Library, ScanSchedule } from "@foxytail/contracts";
 import { message } from "@foxytail/features";
 import { Button, Field, useStyles } from "../../controls";
@@ -29,11 +29,11 @@ export function LibraryScanSchedule({
   const [saved, setSaved] = useState(false);
   useEffect(() => {
     let active = true;
-    library_scan_schedule(api, { id: library.id }).then(
+    get_scan_schedule(api, { id: library.id }).then(
       (value) => {
         if (!active) return;
         setSchedule(value);
-        setMinutes(String(value.interval_seconds / 60));
+        setMinutes(String(value.intervalSeconds / 60));
       },
       (failure) => active && setLoadError(message(failure)),
     );
@@ -41,7 +41,7 @@ export function LibraryScanSchedule({
       active = false;
     };
   }, [api, library.id]);
-  const dirty = schedule !== null && Number(minutes) * 60 !== schedule.interval_seconds;
+  const dirty = schedule !== null && Number(minutes) * 60 !== schedule.intervalSeconds;
   return (
     <Dialog
       title="Scan schedule"
@@ -71,10 +71,10 @@ export function LibraryScanSchedule({
           void act(async () => {
             if (!schedule) return;
             setSaved(false);
-            const value = await library_scan_schedule_update(
+            const value = await update_scan_schedule(
               api,
               { id: library.id },
-              { revision: schedule.revision, interval_seconds: Number(minutes) * 60 },
+              { revision: schedule.revision, intervalSeconds: Number(minutes) * 60 },
             );
             setSchedule(value);
             setSaved(true);
@@ -88,7 +88,7 @@ export function LibraryScanSchedule({
       )}
       {schedule && (
         <Text style={styles.muted}>
-          {`Next scan: ${new Date(schedule.next_scan_at).toLocaleString()}`}
+          {`Next scan: ${new Date(schedule.nextScanAt).toLocaleString()}`}
         </Text>
       )}
     </Dialog>

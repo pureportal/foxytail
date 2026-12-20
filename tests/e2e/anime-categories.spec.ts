@@ -9,14 +9,14 @@ async function signIn(page: Page) {
 
 const movie = (id: string, title: string) => ({
   id,
-  library_id: "9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d",
+  libraryId: "9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d",
   title,
   year: 2016,
-  external_ids: {},
+  externalIds: {},
   protected: false,
-  edition_count: 1,
-  version_count: 1,
-  available_count: 1,
+  editionCount: 1,
+  versionCount: 1,
+  availableCount: 1,
   watched: false,
   genres: [],
   artwork: null,
@@ -43,9 +43,9 @@ test("movies and series offer the same anime category tabs", async ({ page }) =>
     requested.push(category);
     const items =
       category === "anime" ? [anime] : category === "standard" ? [standard] : [standard, anime];
-    await route.fulfill({ json: { items, next_cursor: null } });
+    await route.fulfill({ json: { items, nextCursor: null } });
   });
-  await page.route("**/api/v1/television/series/facets", (route) =>
+  await page.route("**/api/v1/series/facets", (route) =>
     route.fulfill({
       json: {
         tags: [],
@@ -78,7 +78,7 @@ test("movies and series offer the same anime category tabs", async ({ page }) =>
   await expect(seriesTabs.getByRole("button")).toHaveText(["All", "Series", "Anime"]);
   const seriesRequest = page.waitForRequest(
     (request) =>
-      request.url().includes("/api/v1/television/series?") &&
+      request.url().includes("/api/v1/series?") &&
       new URL(request.url()).searchParams.get("category") === "anime",
   );
   await seriesTabs.getByRole("button", { name: "Anime", exact: true }).click();

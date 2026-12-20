@@ -16,7 +16,7 @@ test("scan schedules persist, discover actual files and reject stale edits", asy
   await enterCredentials(page);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
-  const identity = await (await page.request.get("/api/v1/auth/me")).json();
+  const identity = await (await page.request.get("/api/v1/me")).json();
   const schema = process.env.MEDIA_DB_SCHEMA!;
   if (!/^e2e_[a-f0-9]{16}$/.test(schema)) throw new Error("Invalid schema");
   const libraryRoot = path.resolve("data", schema, "scheduled-scans");
@@ -42,8 +42,7 @@ test("scan schedules persist, discover actual files and reject stale edits", asy
   await db.connect();
   try {
     const count = async () =>
-      (await (await page.request.get(`/api/v1/items?library_id=${library.id}`)).json()).items
-        .length;
+      (await (await page.request.get(`/api/v1/items?libraryId=${library.id}`)).json()).items.length;
     await expect.poll(count, { timeout: 30000 }).toBe(1);
     await openScreen(page, "Settings");
     await showAdvancedSettings(page);
@@ -106,7 +105,7 @@ test("scan schedules persist, discover actual files and reject stale edits", asy
     expect(afterHint).toEqual(next);
     const changed = await page.request.put(`/api/v1/libraries/${library.id}/scan-schedule`, {
       headers: { "X-CSRF-Token": identity.csrf },
-      data: { revision: 1, interval_seconds: 600 },
+      data: { revision: 1, intervalSeconds: 600 },
     });
     expect(changed.status()).toBe(200);
     saved = saving();
@@ -120,7 +119,7 @@ test("scan schedules persist, discover actual files and reject stale edits", asy
     saved = saving();
     await dialog.getByRole("button", { name: "Save scan schedule" }).click();
     const updated = await (await saved).json();
-    expect(updated).toMatchObject({ interval_seconds: 900, revision: 3 });
+    expect(updated).toMatchObject({ intervalSeconds: 900, revision: 3 });
     await expect(dialog.locator("time")).toBeVisible();
     await expect(dialog.getByRole("alert")).toHaveCount(0);
   } finally {

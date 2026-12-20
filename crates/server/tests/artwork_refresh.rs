@@ -71,12 +71,9 @@ async fn verify(fixture: &Fixture) {
     };
 
     let status = fixture
-        .api(Method::GET, "/api/v1/server/artwork-refresh", Value::Null)
+        .api(Method::GET, "/api/v1/settings/artwork-refresh", Value::Null)
         .await;
-    assert_eq!(
-        status["policy"],
-        json!({"interval_days": 30, "revision": 0})
-    );
+    assert_eq!(status["policy"], json!({"intervalDays": 30, "revision": 0}));
     assert_eq!(
         (
             status["refreshing"].as_i64(),
@@ -88,16 +85,16 @@ async fn verify(fixture: &Fixture) {
     let selection = fixture
         .api(
             Method::GET,
-            &format!("/api/v1/artwork/movie/{provider}/selection"),
+            &format!("/api/v1/artworks/{provider}/selection?kind=movie"),
             Value::Null,
         )
         .await;
     assert_eq!(selection["refreshes"], true);
-    assert!(selection["refreshed_at"].is_string());
+    assert!(selection["refreshedAt"].is_string());
     let kept = fixture
         .api(
             Method::GET,
-            &format!("/api/v1/artwork/movie/{custom}/selection"),
+            &format!("/api/v1/artworks/{custom}/selection?kind=movie"),
             Value::Null,
         )
         .await;
@@ -120,29 +117,29 @@ async fn verify(fixture: &Fixture) {
         .request(
             &fixture.viewer,
             Method::PUT,
-            "/api/v1/server/artwork-refresh",
-            json!({"interval_days":0,"revision":0}),
+            "/api/v1/settings/artwork-refresh",
+            json!({"intervalDays":0,"revision":0}),
         )
         .await;
     assert_eq!(denied.status(), 403);
     let disabled = fixture
         .api(
             Method::PUT,
-            "/api/v1/server/artwork-refresh",
-            json!({"interval_days":0,"revision":0}),
+            "/api/v1/settings/artwork-refresh",
+            json!({"intervalDays":0,"revision":0}),
         )
         .await;
     assert_eq!(
         disabled["policy"],
-        json!({"interval_days": 0, "revision": 1})
+        json!({"intervalDays": 0, "revision": 1})
     );
     assert_eq!(disabled["due"], 0);
     let stale = fixture
         .request(
             &fixture.owner,
             Method::PUT,
-            "/api/v1/server/artwork-refresh",
-            json!({"interval_days":7,"revision":0}),
+            "/api/v1/settings/artwork-refresh",
+            json!({"intervalDays":7,"revision":0}),
         )
         .await;
     assert_eq!(stale.status(), 409);
@@ -154,8 +151,8 @@ async fn verify(fixture: &Fixture) {
     fixture
         .api(
             Method::PUT,
-            "/api/v1/server/artwork-refresh",
-            json!({"interval_days":7,"revision":1}),
+            "/api/v1/settings/artwork-refresh",
+            json!({"intervalDays":7,"revision":1}),
         )
         .await;
     sqlx::query("UPDATE artwork_links SET refreshed_at=now() WHERE library_id=$1")
@@ -164,7 +161,7 @@ async fn verify(fixture: &Fixture) {
         .await
         .unwrap();
     let everything = fixture
-        .api(Method::POST, "/api/v1/server/artwork-refresh", Value::Null)
+        .api(Method::POST, "/api/v1/artworks/refresh-all", Value::Null)
         .await;
     assert_eq!(everything["due"], 1);
     let refreshed: Vec<(Uuid, bool)> = sqlx::query_as(
@@ -186,17 +183,17 @@ async fn verify(fixture: &Fixture) {
         .request(
             &fixture.owner,
             Method::POST,
-            &format!("/api/v1/artwork/movie/{provider}/refresh"),
+            &format!("/api/v1/artworks/{provider}/refresh?kind=movie"),
             Value::Null,
         )
         .await;
-    assert_eq!(one.status(), 204);
+    assert_eq!(one.status(), 200);
     for movie in [custom, local] {
         let refused = fixture
             .request(
                 &fixture.owner,
                 Method::POST,
-                &format!("/api/v1/artwork/movie/{movie}/refresh"),
+                &format!("/api/v1/artworks/{movie}/refresh?kind=movie"),
                 Value::Null,
             )
             .await;

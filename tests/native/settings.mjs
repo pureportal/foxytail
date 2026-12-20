@@ -101,7 +101,7 @@ try {
       revoked = await api("/api/v1/auth/device/start", "POST", {
         device_name: "Native revocation target",
       });
-      await api("/api/v1/auth/device/approve", "POST", { user_code: revoked.user_code });
+      await api("/api/v1/device-pairings/approve", "POST", { user_code: revoked.user_code });
       revoked = await api("/api/v1/auth/device/poll", "POST", { device_code: revoked.device_code });
       assert.equal(revoked.status, "approved");
       challenge = await api("/api/v1/auth/device/start", "POST", {
@@ -176,10 +176,10 @@ try {
       "Installed checks passed but diagnostics could not be collected",
     );
     if (method === "enrollmentChangesRequireConsentAndKeepHistory") {
-      const policy = await api("/api/v1/server/pairing-policy");
+      const policy = await api("/api/v1/settings/pairing");
       assert.equal(policy.enabled, true);
       assert.equal(policy.approvers.mode, "all");
-      const history = await api("/api/v1/server/pairing-history");
+      const history = await api("/api/v1/pairing-events");
       const entries = history.items.filter(
         (entry) => entry.device_name === "Native policy pending television",
       );
@@ -201,7 +201,7 @@ try {
         device_code: challenge.device_code,
       });
       assert.equal(issued.status, "approved");
-      const identity = await api("/api/v1/auth/me", "GET", undefined, issued.access_token);
+      const identity = await api("/api/v1/me", "GET", undefined, issued.access_token);
       assert.equal(identity.admin, false);
       assert.equal(identity.unlocked, false);
       const { rows } = await database.query(

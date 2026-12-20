@@ -33,18 +33,18 @@ function track(values: Partial<Track> & Pick<Track, "index" | "kind" | "codec">)
   return {
     default: false,
     forced: false,
-    hearing_impaired: false,
-    visual_impaired: false,
+    hearingImpaired: false,
+    visualImpaired: false,
     commentary: false,
     selectable: true,
-    dolby_vision: false,
+    dolbyVision: false,
     ...values,
   };
 }
 
 function file(tracks: Track[], sidecars: FileTracks["sidecars"] = []): FileTracks {
   return {
-    file_id: "file",
+    fileId: "file",
     fingerprint: "hash",
     container: "matroska",
     bitrate: 12_400_000,
@@ -129,7 +129,7 @@ test("track labels name languages, layouts, codecs and accessibility", () => {
       title: "Film.es.sdh.srt",
       default: false,
       forced: false,
-      hearing_impaired: true,
+      hearingImpaired: true,
       selectable: true,
     }),
     { name: "Spanish", detail: "Film.es.sdh.srt · SDH" },
@@ -142,8 +142,8 @@ test("track labels name languages, layouts, codecs and accessibility", () => {
         codec: "hevc",
         width: 3840,
         height: 1608,
-        frame_rate: 23.976023976,
-        color_transfer: "smpte2084",
+        frameRate: 23.976023976,
+        colorTransfer: "smpte2084",
       }),
       0,
     ),
@@ -205,7 +205,7 @@ test("skip actions name the part being skipped and keep final credits playable",
 
 test("a device quality limit applies only to sources above it", () => {
   const video = track({ index: 0, kind: "video", codec: "h264", width: 1920, height: 1080 });
-  assert.equal(qualityLimit(video, 720)?.max_height, 720);
+  assert.equal(qualityLimit(video, 720)?.maxHeight, 720);
   assert.equal(qualityLimit(video, 1080), null);
   assert.equal(qualityLimit(video, 2160), null);
   assert.equal(qualityLimit(video, 0), null);
@@ -214,7 +214,7 @@ test("a device quality limit applies only to sources above it", () => {
 
 test("episode labels use the numbering a title has", () => {
   assert.equal(episodeLabel({ season: 1, number: 3, title: "Pilot" }), "S01E03 · Pilot");
-  assert.equal(episodeLabel({ absolute_number: 120, title: "Finale" }), "Episode 120 · Finale");
+  assert.equal(episodeLabel({ absoluteNumber: 120, title: "Finale" }), "Episode 120 · Finale");
   assert.equal(episodeLabel({ season: 2, number: 10 }), "S02E10");
   assert.equal(episodeLabel({ title: "Special" }), "Special");
 });
@@ -267,8 +267,8 @@ test("media formats name HDR, codecs and immersive audio of the default tracks",
       index: 0,
       kind: "video",
       codec: "hevc",
-      dolby_vision: true,
-      color_transfer: "smpte2084",
+      dolbyVision: true,
+      colorTransfer: "smpte2084",
     }),
     track({ index: 1, kind: "audio", codec: "aac", channels: 2, language: "jpn" }),
     track({

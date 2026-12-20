@@ -1,6 +1,6 @@
 import { showDialog } from "./ConfirmDialog";
 import { View } from "react-native";
-import { speech_update, type Api } from "@foxytail/sdk";
+import { update_speech_settings, type Api } from "@foxytail/sdk";
 import {
   speechDownloadNotice,
   speechEnabled,
@@ -34,7 +34,7 @@ export function VoiceInput({
         style: enabled ? "default" : "destructive",
         onPress: () =>
           void run(async () => {
-            await speech_update(api, { enabled });
+            await update_speech_settings(api, { enabled });
             await refresh();
           }),
       },

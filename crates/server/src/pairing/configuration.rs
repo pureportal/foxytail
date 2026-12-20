@@ -13,27 +13,46 @@ use uuid::Uuid;
 
 const MAX_VIEWERS: usize = 32;
 
-#[derive(Deserialize, utoipa::ToSchema)]
+#[derive(Clone, Deserialize, serde::Serialize, utoipa::ToSchema)]
 #[serde(tag = "mode", rename_all = "snake_case")]
 pub enum DeviceAccess {
-    Personal { account: Uuid },
-    Shared { viewers: Vec<Uuid> },
+    Personal {
+        account: Uuid,
+    },
+    Shared {
+        #[schema(max_items = 32)]
+        viewers: Vec<Uuid>,
+    },
 }
 
-#[derive(Deserialize, utoipa::ToSchema)]
+#[derive(Clone, Deserialize, utoipa::ToSchema, serde::Serialize)]
+#[schema(rename_all = "camelCase")]
 #[serde(deny_unknown_fields)]
 pub struct DeviceConfiguration {
+    #[schema(max_length = 80)]
     name: String,
     access: DeviceAccess,
 }
 
-#[utoipa::path(put, path = "/api/v1/devices/{id}", operation_id = "pairing_configure_device", tag = "pairing", request_body = DeviceConfiguration, params(("id" = Uuid, Path)), responses((status = 204), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [], "csrf" = [])))]
+#[utoipa::path(
+    patch,
+    path = "/devices/{id}",
+    operation_id = "update_device",
+    tag = "devices",
+    summary = "Change a device",
+    description = "Renames a device or changes whether it is shared or used for administration.",
+    params(("id" = Uuid, Path)),
+    request_body = DeviceConfiguration,
+    responses((status = 200, description = "OK", body = DeviceConfiguration)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "household"})))
+)]
 pub async fn update(
     State(state): State<AppState>,
     headers: HeaderMap,
     Path(id): Path<Uuid>,
     Json(input): Json<DeviceConfiguration>,
-) -> ApiResult<StatusCode> {
+) -> ApiResult<Json<DeviceConfiguration>> {
+    let saved = input.clone();
     let identity = auth::authenticate(&state, &headers).await?;
     identity.require_personal()?;
     identity.require_admin()?;
@@ -79,7 +98,7 @@ pub async fn update(
     .execute(&mut *tx)
     .await?;
     tx.commit().await?;
-    Ok(StatusCode::NO_CONTENT)
+    Ok(Json(saved))
 }
 
 async fn personal(

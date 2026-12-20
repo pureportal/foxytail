@@ -3,7 +3,7 @@ import { test, expect, createAccount, recoveryLink, signInAsAdmin, signOut } fro
 
 test("an operator recovery link signs a household account in once", async ({ page }) => {
   await signInAsAdmin(page);
-  const administrator: Identity = await (await page.request.get("/api/v1/auth/me")).json();
+  const administrator: Identity = await (await page.request.get("/api/v1/me")).json();
   const account = await createAccount(page, administrator.csrf, {
     name: "Recovered account",
     adult: true,
@@ -13,11 +13,11 @@ test("an operator recovery link signs a household account in once", async ({ pag
   await page.goto(link);
   await expect(page).toHaveURL(/\/settings\/account$/);
   await expect(page.getByRole("navigation", { name: "Main", exact: true })).toBeVisible();
-  const recovered: Identity = await (await page.request.get("/api/v1/auth/me")).json();
-  expect(recovered.account_id).toBe(account.id);
-  expect(recovered.profile_id).toBe(account.profile);
+  const recovered: Identity = await (await page.request.get("/api/v1/me")).json();
+  expect(recovered.accountId).toBe(account.id);
+  expect(recovered.profileId).toBe(account.profile);
   await signOut(page);
   await page.goto(link);
   await expect(page.getByRole("alert")).toBeVisible();
-  expect((await page.request.get("/api/v1/auth/me")).status()).toBe(401);
+  expect((await page.request.get("/api/v1/me")).status()).toBe(401);
 });

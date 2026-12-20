@@ -16,7 +16,7 @@ await withLiveSession(async ({ db, api }) => {
   ).rows[0];
   assert(source, "A real HDR source must be available");
   const before = await stat(source.path);
-  const session = await api("/api/v1/playback/sessions", {
+  const session = await api("/api/v1/playback-sessions", {
     item_id: source.id,
     file_id: source.file_id,
     capabilities: {
@@ -85,7 +85,7 @@ await withLiveSession(async ({ db, api }) => {
     await writeFile(`${directory}/results.json`, JSON.stringify(report, null, 2));
     console.log(JSON.stringify(report));
   } finally {
-    await api(`/api/v1/playback/sessions/${session.session_id}`, undefined, "DELETE");
+    await api(`/api/v1/playback-sessions/${session.session_id}`, undefined, "DELETE");
     const after = await stat(source.path);
     assert.equal(before.size, after.size);
     assert.equal(before.mtimeMs, after.mtimeMs);

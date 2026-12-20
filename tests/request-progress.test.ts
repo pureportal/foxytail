@@ -18,17 +18,17 @@ function request(overrides: Partial<MediaRequest>): MediaRequest {
     title: "Title",
     kind: "movie",
     provider: "tmdb:movie",
-    external_id: "1",
+    externalId: "1",
     protected: false,
     status: "monitoring",
     reason: null,
-    created_at: "2026-11-01T00:00:00Z",
-    updated_at: "2026-11-01T00:00:00Z",
+    createdAt: "2026-11-01T00:00:00Z",
+    updatedAt: "2026-11-01T00:00:00Z",
     scope: { type: "title" },
-    automatic_acquisition: true,
+    automaticAcquisition: true,
     automatic: false,
-    submission_pending: false,
-    submission_operation_id: null,
+    submissionPending: false,
+    submissionOperationId: null,
     activity: null,
     download: null,
     poster: null,
@@ -38,17 +38,17 @@ function request(overrides: Partial<MediaRequest>): MediaRequest {
 }
 
 const activity = {
-  monitor_error: null,
-  last_search_at: null,
-  next_search_at: null,
+  monitorError: null,
+  lastSearchAt: null,
+  nextSearchAt: null,
   searching: false,
-  target_library: "Movies",
-  last_search: null,
+  targetLibrary: "Movies",
+  lastSearch: null,
   policy: {
     format: "any",
     resolution: 1080,
-    fallback_resolution: 720,
-    fallback_after_hours: 24,
+    fallbackResolution: 720,
+    fallbackAfterHours: 24,
     language: null,
     preferences: { features: [] },
     upgrade: null,
@@ -58,8 +58,8 @@ const activity = {
 const download = {
   status: "downloading",
   percentage: 42,
-  release_title: "Movie.2026.1080p.WEB-DL.x265-GRP",
-  release_size: 7_200_000_000,
+  releaseTitle: "Movie.2026.1080p.WEB-DL.x265-GRP",
+  releaseSize: 7_200_000_000,
   score: 900,
   traits: null,
   library: "Movies",
@@ -166,9 +166,9 @@ test("summarises what is downloading and what waits", () => {
 test("shows a pending search instead of the previous result", () => {
   const previous = {
     ...activity,
-    last_search_at: "2026-11-01T00:00:00Z",
-    next_search_at: "2026-11-01T00:00:00Z",
-    last_search: { found: 1, usable: 0, rejected: 1, reason: "language_mismatch" },
+    lastSearchAt: "2026-11-01T00:00:00Z",
+    nextSearchAt: "2026-11-01T00:00:00Z",
+    lastSearch: { found: 1, usable: 0, rejected: 1, reason: "language_mismatch" },
     searching: true,
   };
   const resumed = requestProgress(request({ activity: previous }));
@@ -185,8 +185,8 @@ test("explains why nothing is downloading yet", () => {
     request({
       activity: {
         ...activity,
-        last_search_at: "2026-11-01T00:00:00Z",
-        next_search_at: "2026-11-01T01:00:00Z",
+        lastSearchAt: "2026-11-01T00:00:00Z",
+        nextSearchAt: "2026-11-01T01:00:00Z",
       },
     }),
   );
@@ -196,9 +196,9 @@ test("explains why nothing is downloading yet", () => {
     request({
       activity: {
         ...activity,
-        last_search_at: "2026-11-01T00:00:00Z",
-        next_search_at: "2026-11-01T01:00:00Z",
-        last_search: { found: 16, usable: 0, rejected: 16, reason: "language_mismatch" },
+        lastSearchAt: "2026-11-01T00:00:00Z",
+        nextSearchAt: "2026-11-01T01:00:00Z",
+        lastSearch: { found: 16, usable: 0, rejected: 16, reason: "language_mismatch" },
       },
     }),
   );
@@ -210,14 +210,14 @@ test("explains why nothing is downloading yet", () => {
     request({
       activity: {
         ...activity,
-        last_search_at: "2026-11-01T00:00:00Z",
-        last_search: { found: 0, usable: 0, rejected: 0, reason: null },
+        lastSearchAt: "2026-11-01T00:00:00Z",
+        lastSearch: { found: 0, usable: 0, rejected: 0, reason: null },
       },
     }),
   );
   assert.equal(empty.detail, "Nothing found");
   const unconfirmed = requestProgress(
-    request({ activity: { ...activity, monitor_error: "automatic_identity_review" } }),
+    request({ activity: { ...activity, monitorError: "automatic_identity_review" } }),
   );
   assert.equal(unconfirmed.label, "Choose a release");
   assert.equal(unconfirmed.detail, "None could be confirmed automatically.");
@@ -227,7 +227,7 @@ test("requests without a library folder say where to add one", () => {
   const adult = requestProgress(
     request({
       protected: true,
-      automatic_acquisition: false,
+      automaticAcquisition: false,
       reason: "library_folder_unavailable",
     }),
   );
@@ -235,7 +235,7 @@ test("requests without a library folder say where to add one", () => {
   assert.equal(adult.detail, "Add one in Settings → Libraries.");
   assert.equal(adult.tone, "blocked");
   assert.equal(
-    requestProgress(request({ automatic_acquisition: false, reason: "library_folder_unavailable" }))
+    requestProgress(request({ automaticAcquisition: false, reason: "library_folder_unavailable" }))
       .label,
     "No library folder",
   );
@@ -258,14 +258,14 @@ test("stuck automatic requests say when the next try happens", () => {
   const soon = new Date();
   soon.setMinutes(soon.getMinutes() + 30);
   const progress = requestProgress(
-    request({ status: "needs_attention", reason: "download_failed", retry_at: soon.toISOString() }),
+    request({ status: "needs_attention", reason: "download_failed", retryAt: soon.toISOString() }),
   );
   assert.equal(progress.label, "Download failed");
   assert.equal(progress.tone, "blocked");
   assert.match(progress.detail ?? "", /^Trying again in (29|30) min$/);
   const tryAt = (offset: number) =>
     requestProgress(
-      request({ status: "needs_attention", retry_at: new Date(Date.now() + offset).toISOString() }),
+      request({ status: "needs_attention", retryAt: new Date(Date.now() + offset).toISOString() }),
     ).detail ?? "";
   assert.match(tryAt(3 * 86_400_000), /^Trying again on \D+.* at \d{1,2}:\d{2}/);
   assert.match(tryAt(86_400_000), /^Trying again (today|tomorrow) at \d{1,2}:\d{2}/);
@@ -284,15 +284,15 @@ test("stuck automatic requests say when the next try happens", () => {
 
 test("partly finished requests say what is still missing", () => {
   const activity = {
-    monitor_error: null,
-    target_library: "Series",
-    last_search: null,
-    last_search_at: "2026-01-01T10:00:00Z",
-    next_search_at: null,
+    monitorError: null,
+    targetLibrary: "Series",
+    lastSearch: null,
+    lastSearchAt: "2026-01-01T10:00:00Z",
+    nextSearchAt: null,
     policy: {},
   } as never;
-  const label = (episode_summary: object | null) =>
-    requestProgress(request({ status: "monitoring", activity, episode_summary } as never)).label;
+  const label = (episodeSummary: object | null) =>
+    requestProgress(request({ status: "monitoring", activity, episodeSummary } as never)).label;
   assert.equal(label(null), "No matching release yet");
   assert.equal(label({ total: 6, released: 6, available: 0 }), "No matching release yet");
   assert.equal(label({ total: 6, released: 6, available: 5 }), "Looking for 1 missing episode");
@@ -302,21 +302,21 @@ test("partly finished requests say what is still missing", () => {
 
 test("a book still missing a requested language names it", () => {
   const activity = {
-    monitor_error: null,
-    target_library: "Books",
-    last_search: null,
-    last_search_at: "2026-01-01T10:00:00Z",
-    next_search_at: null,
+    monitorError: null,
+    targetLibrary: "Books",
+    lastSearch: null,
+    lastSearchAt: "2026-01-01T10:00:00Z",
+    nextSearchAt: null,
     policy: {},
   } as never;
-  const label = (library_languages: string[]) =>
+  const label = (libraryLanguages: string[]) =>
     requestProgress(
       request({
         kind: "book",
         status: "monitoring",
         activity,
         languages: ["de", "en"],
-        library_languages,
+        libraryLanguages,
       }),
     ).label;
   assert.equal(label([]), "No matching release yet");
@@ -325,10 +325,10 @@ test("a book still missing a requested language names it", () => {
 
 test("names every kind of pack", () => {
   const traits = (value: object) =>
-    ({ season: null, last_season: null, complete_series: false, episodes: [], ...value }) as never;
+    ({ season: null, lastSeason: null, completeSeries: false, episodes: [], ...value }) as never;
   assert.equal(packLabel(traits({ season: 2 })), "Season 2 pack");
-  assert.equal(packLabel(traits({ season: 1, last_season: 3 })), "Seasons 1\u20133");
-  assert.equal(packLabel(traits({ complete_series: true })), "Complete series");
+  assert.equal(packLabel(traits({ season: 1, lastSeason: 3 })), "Seasons 1\u20133");
+  assert.equal(packLabel(traits({ completeSeries: true })), "Complete series");
   assert.equal(packLabel(traits({ season: 1, episodes: [1, 2] })), "2 episodes");
   assert.equal(packLabel(traits({ season: 1, episodes: [4] })), null);
   assert.equal(packLabel(null), null);
@@ -340,8 +340,8 @@ test("describes releases in plain terms", () => {
       title: "movie",
       year: 2026,
       season: null,
-      last_season: null,
-      complete_series: false,
+      lastSeason: null,
+      completeSeries: false,
       episodes: [],
       resolution: 2160,
       source: "remux",
@@ -352,15 +352,15 @@ test("describes releases in plain terms", () => {
       service: null,
       group: "GRP",
       languages: ["en", "de"],
-      includes_original: true,
+      includesOriginal: true,
       subtitled: false,
       edition: "Extended",
       proper: false,
-      disc_image: false,
-      three_d: false,
+      discImage: false,
+      threeD: false,
       hardcoded: false,
       upscaled: false,
-      poor_audio: false,
+      poorAudio: false,
       uncensored: false,
     }),
     ["4K", "Remux", "HEVC", "Dolby Vision + HDR", "Extended", "TrueHD Atmos 7.1", "EN + DE", "GRP"],
@@ -376,7 +376,7 @@ test("the AI note the server attaches is shown as is", () => {
     task: "release_names" as const,
     result: "names_found" as const,
     summary: "Searching for Shingeki no Kyojin.",
-    created_at: "2026-11-12T00:00:00Z",
+    createdAt: "2026-11-12T00:00:00Z",
   };
   assert.equal(requestAssistantNote(request({ assistant })), "Searching for Shingeki no Kyojin.");
   assert.equal(requestAssistantNote(request({})), null);

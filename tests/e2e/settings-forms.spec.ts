@@ -118,7 +118,7 @@ test("failed account saves retain drafts and successful retries reset without du
   const submit = form.getByRole("button", { name: "Create account", exact: true });
   await page.route("**/api/v1/accounts", async (route) => {
     if (route.request().method() === "POST")
-      await route.fulfill({ status: 503, json: { error: "service_unavailable" } });
+      await route.fulfill({ status: 503, json: { code: "service_unavailable" } });
     else await route.continue();
   });
   await submit.click();
@@ -205,7 +205,7 @@ test("child rating bumps save and other form drafts stay protected", async ({ pa
         await page.request.get("/api/v1/accounts")
       ).json();
       const saved = accounts.find((entry) => entry.name === profileName);
-      return [saved?.rating_offset, saved?.allowed_age];
+      return [saved?.ratingOffset, saved?.allowedAge];
     })
     .toEqual([1, 12]);
   await openSettingsPage(page, "Account");

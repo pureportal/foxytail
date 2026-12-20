@@ -15,9 +15,11 @@ import {
   parseDeviceCredential,
   savedServers,
   renameSavedServer,
-  movies_playback,
-  remote_send,
+  resolve_movie_playback,
+  control_playback,
   serverCapabilities,
+  get_item,
+  unlock_protected_content,
   type SavedServer,
   type ServerConnection,
 } from "@foxytail/sdk";
@@ -151,7 +153,7 @@ export function App() {
   const scope = useRef(0);
   const videoAction = useRef(0);
   const [identity, setIdentity] = useState<Identity | null>(null);
-  useProfileAppearance(identity ? api : null, identity?.profile_id ?? null);
+  useProfileAppearance(identity ? api : null, identity?.profileId ?? null);
   const [choosingViewers, setChoosingViewers] = useState(false);
   const [partyOpen, setPartyOpen] = useState(false);
   const [assistant, setAssistant] = useState(false);
@@ -172,9 +174,9 @@ export function App() {
     return () => {
       active = false;
     };
-  }, [api, identity?.session_id, identity?.profile_id]);
+  }, [api, identity?.sessionId, identity?.profileId]);
   const activeSession = useRef<string | null>(null);
-  activeSession.current = identity?.session_id ?? null;
+  activeSession.current = identity?.sessionId ?? null;
   const [loading, setLoading] = useState(true);
   const [signingOut, setSigningOut] = useState(false);
   const [hiding, setHiding] = useState(false);
@@ -263,7 +265,7 @@ export function App() {
   const offlineServer = servers.find((server) => server.origin === api.origin)?.server_id;
   const owner =
     offlineLibrary && identity && offlineServer
-      ? offlineOwner(offlineServer, identity.account_id)
+      ? offlineOwner(offlineServer, identity.accountId)
       : null;
   useEffect(() => {
     if (owner) localStorage.setItem(offlineOwnerKey, owner);
@@ -278,7 +280,7 @@ export function App() {
   );
   const deviceSettings = useDeviceSettingsSync(
     api,
-    identity?.session_id ?? null,
+    identity?.sessionId ?? null,
     offlineLibrary,
     reportBackground,
   );
@@ -308,15 +310,12 @@ export function App() {
     document.addEventListener("keydown", shortcut);
     return () => document.removeEventListener("keydown", shortcut);
   }, [identity, activation, serverChooser, playing]);
-  const musicQueue = useMemo(() => new MusicQueue(api), [api, identity?.profile_id]);
-  const lyrics = useMemo(
-    () => new LyricsView(api),
-    [api, identity?.profile_id, identity?.unlocked],
-  );
+  const musicQueue = useMemo(() => new MusicQueue(api), [api, identity?.profileId]);
+  const lyrics = useMemo(() => new LyricsView(api), [api, identity?.profileId, identity?.unlocked]);
   useEffect(() => () => lyrics.clear(), [lyrics]);
   const sleepTimer = useMemo(
     () => new SleepTimer(() => performance.now()),
-    [api, identity?.profile_id],
+    [api, identity?.profileId],
   );
   useEffect(() => () => sleepTimer.clear(), [sleepTimer]);
   useEffect(() => {
@@ -388,14 +387,14 @@ export function App() {
       window.removeEventListener("focus", check);
       document.removeEventListener("visibilitychange", check);
     };
-  }, [api, identity?.session_id]);
+  }, [api, identity?.sessionId]);
   useEffect(() => {
     setReleaseTarget(null);
     setPlayingFile(null);
-  }, [api, identity?.profile_id, identity?.unlocked]);
+  }, [api, identity?.profileId, identity?.unlocked]);
   useEffect(() => {
     setRemoteTarget(null);
-  }, [api, identity?.session_id, identity?.profile_id]);
+  }, [api, identity?.sessionId, identity?.profileId]);
   const [signInSetup, setSignInSetup] = useState(false);
   useEffect(() => {
     setSignInSetup(false);
@@ -408,13 +407,13 @@ export function App() {
     return () => {
       active = false;
     };
-  }, [identity?.admin, identity?.session_id]);
+  }, [identity?.admin, identity?.sessionId]);
   useEffect(() => {
     if (identity && !identity.admin && screen === "Downloads") show("Home", null, true);
     if (identity && !offlineLibrary && screen === "Offline") show("Home", null, true);
     if (identity?.child && (screen === "Discover" || screen === "Requests" || screen === "YouTube"))
       show("Home", null, true);
-    if (identity?.device_settings === "unavailable" && screen === "Settings")
+    if (identity?.deviceSettings === "unavailable" && screen === "Settings")
       show("Home", null, true);
   }, [identity, screen, show]);
   useEffect(() => {
@@ -425,7 +424,7 @@ export function App() {
   }, [playing]);
   const videoQueue = useMemo(
     () => new VideoQueue(api),
-    [api, identity?.profile_id, identity?.unlocked],
+    [api, identity?.profileId, identity?.unlocked],
   );
   const videoQueueState = useSyncExternalStore(videoQueue.subscribe, videoQueue.getSnapshot);
   useEffect(() => {
@@ -443,7 +442,7 @@ export function App() {
   }, [musicQueue, Boolean(identity), run]);
   async function playRemotely(target: RemoteReceiver, command: RemoteCommand) {
     try {
-      await remote_send(api, { id: target.id }, command);
+      await control_playback(api, { id: target.id }, command);
     } catch (error) {
       if (error instanceof ApiError && error.code === "receiver_unavailable") setRemoteTarget(null);
       throw error;
@@ -458,7 +457,7 @@ export function App() {
           target,
           item.kind === "music"
             ? { type: "music", items: [item.id], position: 0 }
-            : { type: "item", item_id: item.id },
+            : { type: "item", itemId: item.id },
         ),
       );
       return;
@@ -488,7 +487,7 @@ export function App() {
       return;
     }
     const generation = scope.current;
-    const item = await api.request<Item>(`/api/v1/items/${encodeURIComponent(target.id)}`);
+    const item = await get_item(api, { id: target.id });
     if (generation === scope.current) playItem(item);
   }
   function askAi(question: string, spoken = false) {
@@ -505,17 +504,17 @@ export function App() {
     movie: string,
     input: Omit<MoviePlaybackInput, "capabilities">,
     resolve: MoviePlaybackResolver = async (request) =>
-      movies_playback(api, { id: movie }, await request()),
+      resolve_movie_playback(api, { id: movie }, await request()),
   ) {
     if (remoteTarget)
       return playRemotely(remoteTarget, {
         type: "movie",
-        movie_id: movie,
-        edition_id: input.edition_id ?? null,
-        file_id: input.file_id ?? null,
-        expected_fingerprint: input.expected_fingerprint ?? null,
+        movieId: movie,
+        editionId: input.editionId ?? null,
+        fileId: input.fileId ?? null,
+        expectedFingerprint: input.expectedFingerprint ?? null,
         resume: input.resume ?? true,
-        start_at: input.start_at ?? null,
+        startPosition: input.startPosition ?? null,
       });
     const generation = scope.current;
     const action = ++videoAction.current;
@@ -531,7 +530,7 @@ export function App() {
     }
     if (!selected || generation !== scope.current || action !== videoAction.current) return;
     playItem({ ...selected.version.item, position: selected.position });
-    setPlayingFile({ id: selected.version.file_id, fingerprint: selected.version.fingerprint });
+    setPlayingFile({ id: selected.version.fileId, fingerprint: selected.version.fingerprint });
   }
   async function playQueued(id: string | null, generation: number) {
     setPlayingFile(null);
@@ -543,7 +542,7 @@ export function App() {
       sleepTimer.clear();
       return;
     }
-    const item = await api.request<Item>(`/api/v1/items/${encodeURIComponent(id)}`);
+    const item = await get_item(api, { id });
     if (generation !== scope.current) return;
     videoQueue.stop();
     setVideoPlayer(null);
@@ -586,10 +585,10 @@ export function App() {
     if (remoteTarget)
       return playRemotely(remoteTarget, {
         type: "series",
-        series_id: series ?? null,
-        start_episode_id: from?.start_episode_id ?? null,
+        seriesId: series ?? null,
+        startEpisodeId: from?.startEpisodeId ?? null,
         order: from?.order ?? null,
-        order_id: from?.order_id ?? null,
+        orderId: from?.orderId ?? null,
       });
     sleepTimer.clear();
     const generation = scope.current;
@@ -717,7 +716,7 @@ export function App() {
       clearTimeout(timer);
       events.forEach((name) => window.removeEventListener(name, active));
     };
-  }, [identity?.shared, identity?.session_id, playback, returnToViewers, run]);
+  }, [identity?.shared, identity?.sessionId, playback, returnToViewers, run]);
   function cancelBrowserSignIn() {
     scope.current++;
     api.forgetSession();
@@ -923,7 +922,7 @@ export function App() {
             connected={browsing}
             admin={Boolean(identity?.admin)}
             child={Boolean(identity?.child)}
-            settings={identity?.device_settings !== "unavailable"}
+            settings={identity?.deviceSettings !== "unavailable"}
             offline={Boolean(owner)}
             assistant={assistant}
             navigate={(name) => leaveTo(name)}
@@ -955,7 +954,7 @@ export function App() {
                 )}
               </button>
             )}
-            {browsing && identity?.adult && identity.age_limit == null && (
+            {browsing && identity?.adult && identity.ageLimit == null && (
               <ProtectedToggle
                 api={api}
                 unlocked={identity.unlocked}
@@ -994,7 +993,7 @@ export function App() {
               api={api}
               open={searching}
               admin={identity.admin}
-              settings={identity.device_settings !== "unavailable"}
+              settings={identity.deviceSettings !== "unavailable"}
               shared={identity.shared}
               onOpenChange={setSearching}
               onNavigate={leaveTo}
@@ -1126,7 +1125,7 @@ export function App() {
                     if (unlockBusy) return;
                     setUnlockBusy(true);
                     void run(async () => {
-                      await api.request("/api/v1/protected/unlock", "POST", { pin });
+                      await unlock_protected_content(api, { pin });
                       setIdentity(await api.restore());
                       setUnlocking(false);
                       setPin("");
@@ -1158,7 +1157,7 @@ export function App() {
           <div className="app-content">
             {isWindows() && browsing && identity && (
               <WindowsUpdates
-                key={`${api.origin}:${identity.session_id}`}
+                key={`${api.origin}:${identity.sessionId}`}
                 api={api}
                 playback={Boolean(playing || queuePlayback)}
                 mayLeave={mayLeave}
@@ -1267,11 +1266,11 @@ export function App() {
               ) : (
                 <main id="main-content" tabIndex={-1}>
                   <ScreenLoader
-                    key={`${identity.session_id}:${identity.profile_id}:${identity.unlocked}:${identity.party.join()}:${screen}`}
+                    key={`${identity.sessionId}:${identity.profileId}:${identity.unlocked}:${identity.party.join()}:${screen}`}
                   >
                     {screen === "Home" && (
                       <Home
-                        key={`${identity.profile_id}:${identity.unlocked}`}
+                        key={`${identity.profileId}:${identity.unlocked}`}
                         api={api}
                         identity={identity}
                         run={run}
@@ -1289,7 +1288,7 @@ export function App() {
                     )}
                     {screen === "Ask AI" && (
                       <AskAi
-                        key={`${identity.profile_id}:${identity.unlocked}:${route.search}`}
+                        key={`${identity.profileId}:${identity.unlocked}:${route.search}`}
                         api={api}
                         identity={identity}
                         run={run}
@@ -1306,7 +1305,7 @@ export function App() {
                     )}
                     {screen === "Discover" && (
                       <Discover
-                        key={`${identity.profile_id}:${identity.unlocked}`}
+                        key={`${identity.profileId}:${identity.unlocked}`}
                         api={api}
                         identity={identity}
                         run={run}
@@ -1331,7 +1330,7 @@ export function App() {
                     )}
                     {screen === "Requests" && (
                       <Requests
-                        key={`${identity.profile_id}:${identity.unlocked}`}
+                        key={`${identity.profileId}:${identity.unlocked}`}
                         api={api}
                         identity={identity}
                         run={run}
@@ -1342,7 +1341,7 @@ export function App() {
                     )}
                     {screen === "Series" && (
                       <Television
-                        key={`${identity.profile_id}:${identity.unlocked}`}
+                        key={`${identity.profileId}:${identity.unlocked}`}
                         api={api}
                         admin={identity.admin}
                         run={run}
@@ -1367,7 +1366,7 @@ export function App() {
                     )}
                     {screen === "Franchises" && (
                       <Franchises
-                        key={`${identity.profile_id}:${identity.unlocked}`}
+                        key={`${identity.profileId}:${identity.unlocked}`}
                         api={api}
                         identity={identity}
                         run={run}
@@ -1389,7 +1388,7 @@ export function App() {
                     )}
                     {screen === "Movies" && (
                       <Movies
-                        key={`${identity.profile_id}:${identity.unlocked}`}
+                        key={`${identity.profileId}:${identity.unlocked}`}
                         api={api}
                         admin={identity.admin}
                         run={run}
@@ -1410,7 +1409,7 @@ export function App() {
                     {screen === "Music" && (
                       <Music
                         admin={identity.admin}
-                        key={identity.profile_id}
+                        key={identity.profileId}
                         api={api}
                         run={run}
                         mayLeave={mayLeave}
@@ -1434,7 +1433,7 @@ export function App() {
                     )}
                     {screen === "Books" && (
                       <Books
-                        key={`${identity.profile_id}:${identity.unlocked}`}
+                        key={`${identity.profileId}:${identity.unlocked}`}
                         api={api}
                         identity={identity}
                         run={run}
@@ -1445,7 +1444,7 @@ export function App() {
                         onBack={() => back({ screen: "Books", detail: null, search: route.search })}
                         readRemotely={
                           remoteTarget
-                            ? (book) => playRemotely(remoteTarget, { type: "book", book_id: book })
+                            ? (book) => playRemotely(remoteTarget, { type: "book", bookId: book })
                             : null
                         }
                         manage={(page) => show("Settings", page)}
@@ -1460,7 +1459,7 @@ export function App() {
                     )}
                     {screen === "YouTube" && YouTube && !identity.child && (
                       <YouTube
-                        key={identity.profile_id}
+                        key={identity.profileId}
                         api={api}
                         identity={identity}
                         run={run}
@@ -1474,7 +1473,7 @@ export function App() {
                     )}
                     {screen === "Downloads" && identity.admin && (
                       <Downloads
-                        key={`${identity.profile_id}:${identity.unlocked}`}
+                        key={`${identity.profileId}:${identity.unlocked}`}
                         api={api}
                         run={run}
                         configure={() => show("Settings", "downloader")}
@@ -1489,7 +1488,7 @@ export function App() {
                           api={api}
                           syncError={offlineSyncError}
                           wifiSetting={false}
-                          editableSettings={identity.device_settings === "open"}
+                          editableSettings={identity.deviceSettings === "open"}
                           run={run}
                           onPlay={(entry, queue) => setOfflinePlaying({ entry, queue })}
                         />
@@ -1497,7 +1496,7 @@ export function App() {
                     )}
                     {screen === "Collections" && (
                       <Collections
-                        key={`${identity.profile_id}:${identity.unlocked}`}
+                        key={`${identity.profileId}:${identity.unlocked}`}
                         api={api}
                         run={run}
                         open={openSaved}
@@ -1526,7 +1525,7 @@ export function App() {
                               { replace: true },
                             )
                           }
-                          key={`${identity.profile_id}:${identity.unlocked}`}
+                          key={`${identity.profileId}:${identity.unlocked}`}
                           api={api}
                           identity={identity}
                           run={run}
@@ -1542,7 +1541,7 @@ export function App() {
           {editing && identity?.admin && (
             <MetadataEditor
               onArtworkChange={async () => setHomeVersion((value) => value + 1)}
-              key={`${editing.id}:${identity.profile_id}:${identity.unlocked}`}
+              key={`${editing.id}:${identity.profileId}:${identity.unlocked}`}
               api={api}
               item={editing}
               run={run}

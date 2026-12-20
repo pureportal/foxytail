@@ -42,9 +42,9 @@ test("desktop retries secure storage after a real single-use device approval", a
     }
   });
   try {
-    const approved = await page.request.post("/api/v1/auth/device/approve", {
+    const approved = await page.request.post("/api/v1/device-pairings/approve", {
       headers: { "X-CSRF-Token": host.csrf },
-      data: { user_code: connection.challenge().user_code, administration: false },
+      data: { userCode: connection.challenge().userCode, administration: false },
     });
     expect(approved.ok()).toBeTruthy();
     await saving;
@@ -53,10 +53,10 @@ test("desktop retries secure storage after a real single-use device approval", a
       connection.client.getByRole("button", { name: "Retry connection", exact: true }),
     ).toBeVisible();
     await expect(
-      connection.client.getByText(connection.challenge().user_code, { exact: true }),
+      connection.client.getByText(connection.challenge().userCode, { exact: true }),
     ).toHaveCount(0);
     const redeemed = await connection.proxy.post(`${baseURL}/api/v1/auth/device/poll`, {
-      data: { device_code: connection.challenge().device_code },
+      data: { device_code: connection.challenge().deviceCode },
       headers: { Origin: new URL(baseURL!).origin },
     });
     expect(redeemed.status()).toBe(400);
@@ -72,7 +72,7 @@ test("desktop retries secure storage after a real single-use device approval", a
     expect(connection.identity().unlocked).toBe(false);
     const created = (await devices(page.request)).filter((device) => !before.has(device.id));
     expect(created).toHaveLength(1);
-    expect(created[0]!.id).toBe(connection.identity().session_id);
+    expect(created[0]!.id).toBe(connection.identity().sessionId);
     expect(created[0]!.name).toBe("Windows");
   } finally {
     await connection.close();
@@ -100,9 +100,9 @@ test("desktop freezes an open chooser until its approved credential write comple
   });
   try {
     await connection.client.getByRole("button", { name: "Change server", exact: true }).click();
-    const approved = await page.request.post("/api/v1/auth/device/approve", {
+    const approved = await page.request.post("/api/v1/device-pairings/approve", {
       headers: { "X-CSRF-Token": host.csrf },
-      data: { user_code: connection.challenge().user_code, administration: false },
+      data: { userCode: connection.challenge().userCode, administration: false },
     });
     expect(approved.ok()).toBeTruthy();
     await writing;
@@ -176,9 +176,9 @@ test("forgetting during network validation prevents a late credential write", as
     },
   );
   try {
-    const approved = await page.request.post("/api/v1/auth/device/approve", {
+    const approved = await page.request.post("/api/v1/device-pairings/approve", {
       headers: { "X-CSRF-Token": host.csrf },
-      data: { user_code: connection.challenge().user_code, administration: false },
+      data: { userCode: connection.challenge().userCode, administration: false },
     });
     expect(approved.ok()).toBeTruthy();
     await validating;
@@ -192,7 +192,7 @@ test("forgetting during network validation prevents a late credential write", as
     await connection.client.getByRole("button", { name: /^Forget / }).click();
     await removing;
     const rejected = connection.client.waitForResponse(
-      (response) => response.url().endsWith("/api/v1/auth/me") && response.status() === 401,
+      (response) => response.url().endsWith("/api/v1/me") && response.status() === 401,
     );
     releaseNetwork();
     await rejected;
@@ -223,7 +223,7 @@ test("desktop retries an offline cancellation and makes its pending public code 
   });
   let calls = 0;
   await connection.client.route(
-    "https://pairing.example/api/v1/auth/device/cancel",
+    "https://pairing.example/api/v1/device-pairings/cancel",
     async (route) => {
       if (++calls === 1) return route.abort("internetdisconnected");
       return route.fallback();
@@ -235,7 +235,7 @@ test("desktop retries an offline cancellation and makes its pending public code 
       connection.client.getByRole("button", { name: "Retry cancellation", exact: true }),
     ).toBeVisible();
     await expect(
-      connection.client.getByText(connection.challenge().user_code, { exact: true }),
+      connection.client.getByText(connection.challenge().userCode, { exact: true }),
     ).toHaveCount(0);
     await connection.client
       .getByRole("button", { name: "Retry cancellation", exact: true })
@@ -244,13 +244,13 @@ test("desktop retries an offline cancellation and makes its pending public code 
       connection.client.getByRole("heading", { name: "Connect to server", exact: true }),
     ).toBeVisible();
     expect(calls).toBe(2);
-    const approve = await page.request.post("/api/v1/auth/device/approve", {
+    const approve = await page.request.post("/api/v1/device-pairings/approve", {
       headers: { "X-CSRF-Token": host.csrf },
-      data: { user_code: connection.challenge().user_code },
+      data: { userCode: connection.challenge().userCode },
     });
     expect(approve.status()).toBe(404);
     const poll = await connection.proxy.post(`${baseURL}/api/v1/auth/device/poll`, {
-      data: { device_code: connection.challenge().device_code },
+      data: { device_code: connection.challenge().deviceCode },
     });
     expect(await poll.json()).toEqual({ status: "cancelled" });
     expect((await devices(page.request)).filter((device) => !before.has(device.id))).toHaveLength(
@@ -280,9 +280,9 @@ test("cancelling after a failed credential write revokes the already issued sess
     throw new Error("Credential could not be stored");
   });
   try {
-    const approved = await page.request.post("/api/v1/auth/device/approve", {
+    const approved = await page.request.post("/api/v1/device-pairings/approve", {
       headers: { "X-CSRF-Token": host.csrf },
-      data: { user_code: connection.challenge().user_code },
+      data: { userCode: connection.challenge().userCode },
     });
     expect(approved.ok()).toBeTruthy();
     await saving;
@@ -294,10 +294,10 @@ test("cancelling after a failed credential write revokes the already issued sess
       connection.client.getByRole("heading", { name: "Connect to server", exact: true }),
     ).toBeVisible();
     const retired = (await devices(page.request)).find(
-      (device) => device.id === connection.identity().session_id,
+      (device) => device.id === connection.identity().sessionId,
     );
     expect(retired?.revoked).toBe(true);
-    const rejected = await connection.proxy.get(`${baseURL}/api/v1/auth/me`, {
+    const rejected = await connection.proxy.get(`${baseURL}/api/v1/me`, {
       headers: { Authorization: `Bearer ${receivedToken}` },
     });
     expect(rejected.status()).toBe(401);
@@ -320,9 +320,9 @@ test("desktop reconnects to the last server on launch until signing out", async 
   const navigation = client.getByRole("navigation", { name: "Main", exact: true });
   const chooser = client.getByRole("heading", { name: "Connect to server", exact: true });
   try {
-    const approved = await page.request.post("/api/v1/auth/device/approve", {
+    const approved = await page.request.post("/api/v1/device-pairings/approve", {
       headers: { "X-CSRF-Token": host.csrf },
-      data: { user_code: connection.challenge().user_code, administration: false },
+      data: { userCode: connection.challenge().userCode, administration: false },
     });
     expect(approved.ok()).toBeTruthy();
     await expect(navigation).toBeVisible();

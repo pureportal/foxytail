@@ -6,9 +6,10 @@
   "type": "module",
   "scripts": {
     "generate": "node src/index.mjs",
-    "check": "node src/index.mjs --check"
+    "check": "pureportal-api-style lint ../../openapi/foxytail.openapi.json && pureportal-api-style drift ../../openapi/foxytail.openapi.json -- cargo run --locked --quiet --package media-server -- openapi && node src/index.mjs --check"
   },
   "devDependencies": {
+    "@pureportal/api-style": "0.15.1",
     "openapi-typescript": "7.13.0",
     "oxfmt": "0.75.0",
     "typescript": "5.9.3"

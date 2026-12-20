@@ -20,6 +20,7 @@ use serde_json::json;
 use uuid::Uuid;
 
 #[derive(Deserialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 #[serde(deny_unknown_fields)]
 pub struct FranchiseAutoRequestInput {
     pub enabled: bool,
@@ -51,7 +52,18 @@ pub(crate) async fn status(
     })
 }
 
-#[utoipa::path(put, path = "/api/v1/franchises/{id}/auto-request", operation_id = "franchises_auto_request", tag = "franchises", params(("id" = String, Path)), request_body = FranchiseAutoRequestInput, responses((status = 200, body = FranchiseAutoRequest), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [], "csrf" = [])))]
+#[utoipa::path(
+    put,
+    path = "/franchises/{id}/auto-request",
+    operation_id = "update_franchise_auto_request",
+    tag = "franchises",
+    summary = "Request a franchise's new titles automatically",
+    description = "Turns on or off automatic requests for titles of a franchise as they appear.",
+    params(("id" = String, Path, max_length = 100)),
+    request_body = FranchiseAutoRequestInput,
+    responses((status = 200, description = "OK", body = FranchiseAutoRequest)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "requests", "synonyms": ["follow franchise", "auto request"]})))
+)]
 pub async fn update(
     State(state): State<AppState>,
     headers: HeaderMap,

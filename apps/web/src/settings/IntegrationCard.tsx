@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
-import type { Api } from "@foxytail/sdk";
+import { delete_integration, set_integration_enabled, type Api } from "@foxytail/sdk";
 import type { Integration } from "@foxytail/contracts";
 import { IntegrationCheck, message, type IntegrationDiagnostic } from "@foxytail/features";
 import { useConfirm } from "../Confirmation";
@@ -29,7 +29,7 @@ export function IntegrationCard({
   const confirm = useConfirm();
   const check = useMemo(
     () => new IntegrationCheck(api, integration.id, integration.kind),
-    [api, integration.id, integration.kind, integration.enabled, integration.base_url],
+    [api, integration.id, integration.kind, integration.enabled, integration.baseUrl],
   );
   const state = useSyncExternalStore(check.subscribe, check.getSnapshot);
   const [outcome, setOutcome] = useState<{
@@ -55,7 +55,7 @@ export function IntegrationCard({
     setEnabledDraft(enabled);
     await run(async () => {
       try {
-        await api.request(`/api/v1/integrations/${integration.id}`, "PATCH", { enabled });
+        await set_integration_enabled(api, { id: integration.id }, { enabled });
         await refresh();
       } finally {
         setEnabledDraft(null);
@@ -65,7 +65,7 @@ export function IntegrationCard({
   const remove = async () => {
     if (!(await confirm(`${integration.name} will be removed.`, "Remove"))) return;
     await run(async () => {
-      await api.request(`/api/v1/integrations/${integration.id}`, "DELETE");
+      await delete_integration(api, { id: integration.id });
       await refresh();
     });
   };

@@ -18,7 +18,7 @@ export function TitleFranchises({
   open: (id: string) => void;
 }) {
   const [franchises, setFranchises] = useState<FranchiseSummary[]>([]);
-  const key = filter.movie_id ?? filter.series_id;
+  const key = filter.movieId ?? filter.seriesId;
   useEffect(() => {
     let active = true;
     setFranchises([]);

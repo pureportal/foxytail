@@ -16,30 +16,40 @@ use url::Url;
 use uuid::Uuid;
 
 #[derive(Deserialize, utoipa::IntoParams)]
-#[into_params(parameter_in = Query)]
+#[into_params(rename_all = "camelCase", parameter_in = Query)]
 pub struct ClientQuery {
+    #[param(max_length = 128)]
     client_id: String,
+    #[param(max_length = 2048)]
     redirect_uri: String,
 }
 
 #[derive(Serialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct ClientReview {
     pub client_name: String,
 }
 
 #[derive(Deserialize, utoipa::ToSchema)]
+#[schema(as = AuthorizationDecision, rename_all = "camelCase")]
 #[serde(deny_unknown_fields)]
 pub struct Decision {
+    #[schema(max_length = 128)]
     client_id: String,
+    #[schema(max_length = 2048)]
     redirect_uri: String,
+    #[schema(max_length = 43)]
     code_challenge: String,
+    #[schema(max_length = 10)]
     code_challenge_method: String,
+    #[schema(max_length = 512)]
     state: String,
     #[serde(default)]
     deny: bool,
 }
 
 #[derive(Serialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct DecisionRedirect {
     pub redirect_uri: String,
 }
@@ -68,7 +78,17 @@ fn challenge_of(verifier: &str) -> String {
     URL_SAFE_NO_PAD.encode(Sha256::digest(verifier.as_bytes()))
 }
 
-#[utoipa::path(get, path = "/api/v1/auth/authorization", operation_id = "authorization_review", tag = "pairing", params(ClientQuery), responses((status = 200, body = ClientReview), (status = "default", body = crate::api::models::Error)), security(("cookie" = [])))]
+#[utoipa::path(
+    get,
+    path = "/app-authorizations/review",
+    operation_id = "review_app_authorization",
+    tag = "pairing",
+    summary = "Review an app sign-in",
+    description = "Shows which Foxytail app asks to sign in with the caller's account.",
+    params(ClientQuery),
+    responses((status = 200, description = "OK", body = ClientReview)),
+    extensions(("x-pureportal" = json!({"mcp": "excluded", "area": "household", "reason": "Pairing needs the person at the device"})))
+)]
 pub async fn review(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -82,7 +102,17 @@ pub async fn review(
     }))
 }
 
-#[utoipa::path(post, path = "/api/v1/auth/authorization", operation_id = "authorization_decide", tag = "pairing", request_body = Decision, responses((status = 200, body = DecisionRedirect), (status = "default", body = crate::api::models::Error)), security(("cookie" = [], "csrf" = [])))]
+#[utoipa::path(
+    post,
+    path = "/app-authorizations/decide",
+    operation_id = "decide_app_authorization",
+    tag = "pairing",
+    summary = "Allow or deny an app sign-in",
+    description = "Allows or denies a Foxytail app's sign-in with the caller's account.",
+    request_body = Decision,
+    responses((status = 200, description = "OK", body = DecisionRedirect)),
+    extensions(("x-pureportal" = json!({"mcp": "excluded", "area": "household", "reason": "Pairing needs the person at the device"})))
+)]
 pub async fn decide(
     State(state): State<AppState>,
     headers: HeaderMap,

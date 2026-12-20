@@ -51,7 +51,7 @@ function SeriesCard({
   return (
     <MediaPoster
       api={api}
-      id={series.first_id}
+      id={series.firstId}
       title={series.name}
       artwork={series.artwork}
       icon="book"
@@ -241,7 +241,7 @@ export function Books({
                 book={state.selected.book}
                 file={file}
                 editions={bookEditions(state.selected)}
-                rightToLeft={state.selected.right_to_left}
+                rightToLeft={state.selected.rightToLeft}
                 onProgress={(progress) => model.updateProgress(state.selected!.book.id, progress)}
                 onProgressError={(error) => void run(() => Promise.reject(error))}
                 onEdition={switchReader}

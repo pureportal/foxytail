@@ -52,8 +52,8 @@ function VersionCard({
               {format}
             </span>
           ))}
-          {version.extra_type && (
-            <span className="media-badge">{extraTypes[version.extra_type]}</span>
+          {version.extraType && (
+            <span className="media-badge">{extraTypes[version.extraType]}</span>
           )}
           {!version.available && <span className="media-badge">Unavailable</span>}
         </div>
@@ -144,10 +144,10 @@ export function MovieVersions({
     <ul className="movie-versions">
       {rows.map((version) => (
         <VersionCard
-          key={version.file_id}
+          key={version.fileId}
           version={version}
           disabled={disabled}
-          resume={resume(version.edition_id)}
+          resume={resume(version.editionId)}
           play={play}
           onDelete={onDelete}
         />

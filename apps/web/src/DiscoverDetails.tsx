@@ -17,7 +17,14 @@ import {
   type DiscoverKind,
   type LanguageCategory,
 } from "@foxytail/features";
-import { profile_playback_languages, wanted as wantedSettings, type Api } from "@foxytail/sdk";
+import {
+  allPages,
+  get_playback_languages,
+  get_wanted_settings as wantedSettings,
+  list_integrations,
+  list_libraries,
+  type Api,
+} from "@foxytail/sdk";
 import type {
   BookCategory,
   DiscoverDetails as Details,
@@ -25,7 +32,6 @@ import type {
   DiscoverVersion,
   Identity,
   Integration,
-  Library,
 } from "@foxytail/contracts";
 import { DiscoverPlaceholder } from "./DiscoverBrowse";
 import "./chips.css";
@@ -68,7 +74,7 @@ function defaultAudio(saved: string | undefined, preferred: string | undefined) 
 
 function facts(kind: DiscoverKind, item: DiscoverItem, details: Details | null) {
   const rating = item.rating ? `★ ${item.rating.toFixed(1)}` : null;
-  if (kind === "music") return [item.format, item.release_date ?? item.year];
+  if (kind === "music") return [item.format, item.releaseDate ?? item.year];
   if (kind === "books")
     return [
       Object.hasOwn(bookCategoryLabels, item.kind)
@@ -132,17 +138,19 @@ export function DiscoverDetails({
     void run(async () => {
       const [details, libraries, integrations, settings, playbackLanguages] = await Promise.all([
         api.request<Details>(discoverDetailsPath(kind, item)),
-        api.request<Library[]>("/api/v1/libraries"),
-        identity.admin ? api.request<Integration[]>("/api/v1/integrations") : Promise.resolve([]),
+        allPages((query) => list_libraries(api, query)),
+        identity.admin
+          ? allPages((query) => list_integrations(api, query))
+          : Promise.resolve<Integration[]>([]),
         identity.admin && versionCategoryOf(kind) ? wantedSettings(api) : Promise.resolve(null),
-        profile_playback_languages(api),
+        get_playback_languages(api),
       ]);
       if (!active) return;
       setDetails(details);
       setAudio(
         defaultAudio(
           remembered.audio,
-          playbackLanguages[languageCategoryOf(kind)].audio_languages[0],
+          playbackLanguages[languageCategoryOf(kind)].audioLanguages[0],
         ),
       );
       const main = settings && wantedResolution(settings.settings.versions, kind);
@@ -216,7 +224,7 @@ export function DiscoverDetails({
       }
     })();
   };
-  const owned = item.in_library;
+  const owned = item.inLibrary;
   const pending = (item.request && !addingLanguages) || sent;
   const video = Boolean(versionCategoryOf(kind));
   const mainRequest = !(owned && video && item.entity === "movie");

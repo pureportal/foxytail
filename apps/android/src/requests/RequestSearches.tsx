@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { ScrollView, View } from "react-native";
-import { request_searches, type Api } from "@foxytail/sdk";
+import { allPages, list_release_searches, type Api } from "@foxytail/sdk";
 import {
   formatBytes,
   message,
@@ -75,7 +75,7 @@ function SearchEntry({ search, open }: { search: RequestSearch; open: boolean })
             <Text style={{ color: palette[result.tone] }}>{`  ${result.label}`}</Text>
           </Text>
           <Text style={[textStyles.small, { color: palette.muted }]}>
-            {`${requestAge(search.created_at)}  ·  ${found}`}
+            {`${requestAge(search.createdAt)}  ·  ${found}`}
           </Text>
         </View>
       }
@@ -137,7 +137,7 @@ export function RequestSearches({
   useEffect(() => {
     let active = true;
     const load = () =>
-      request_searches(api, { id: request.id }).then(
+      allPages((query) => list_release_searches(api, { id: request.id }, query)).then(
         (found) => {
           if (!active) return;
           setSearches(found);

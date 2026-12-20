@@ -28,7 +28,7 @@ test("deployed canonical movie versions, chapters, edition preference and playba
   await client.json(`/api/v1/libraries/${library.id}/scan`, { method: "POST" });
   let movie;
   for (let attempt = 0; attempt < 80; attempt++) {
-    movie = (await client.json(`/api/v1/movies?library_id=${library.id}`)).items.find(
+    movie = (await client.json(`/api/v1/movies?libraryId=${library.id}`)).items.find(
       (entry) => entry.title === "Deployed Movie",
     );
     if (movie?.version_count === 3) break;
@@ -41,7 +41,7 @@ test("deployed canonical movie versions, chapters, edition preference and playba
   assert.equal(detail.extra_count, 1);
   const edition = detail.editions.find((entry) => entry.name === "Director's Cut");
   assert.ok(edition);
-  const versions = await client.json(`${route}/versions?edition_id=${edition.id}`);
+  const versions = await client.json(`${route}/versions?editionId=${edition.id}`);
   assert.equal(versions.items.length, 1);
   const version = versions.items[0];
   assert.deepEqual(
@@ -78,7 +78,7 @@ test("deployed canonical movie versions, chapters, edition preference and playba
   });
   assert.equal(playback.position, 3);
   assert.equal(playback.plan.mode, "direct");
-  const session = await client.json("/api/v1/playback/sessions", {
+  const session = await client.json("/api/v1/playback-sessions", {
     method: "POST",
     data: {
       item_id: version.item.id,
@@ -99,7 +99,7 @@ test("deployed canonical movie versions, chapters, edition preference and playba
     assert.equal(range.status, 206);
     assert.deepEqual(range.body, media.body.subarray(0, 16));
     const item = await client.json(`/api/v1/items/${version.item.id}`);
-    await client.json(`/api/v1/playback/sessions/${session.session_id}/progress`, {
+    await client.json(`/api/v1/playback-sessions/${session.session_id}/progress`, {
       method: "POST",
       data: {
         position: 1.25,
@@ -113,14 +113,14 @@ test("deployed canonical movie versions, chapters, edition preference and playba
       1.25,
     );
     const works = (
-      await client.json(`/api/v1/collections/choices?library_id=${library.id}&kind=movie`)
+      await client.json(`/api/v1/collections/choices?libraryId=${library.id}&kind=movie`)
     ).items;
     assert.equal(works.length, 1);
     assert.deepEqual(works[0].target, { type: "movie", id: movie.id });
   } finally {
     assert.equal(
       (
-        await client.request(`/api/v1/playback/sessions/${session.session_id}`, {
+        await client.request(`/api/v1/playback-sessions/${session.session_id}`, {
           method: "DELETE",
         })
       ).status,

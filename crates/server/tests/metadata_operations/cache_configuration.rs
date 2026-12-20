@@ -61,26 +61,26 @@ async fn cache_hits_require_the_current_credentials_origin_and_options() {
                 sqlx::query("UPDATE provider_cache SET configuration_signature=$2 WHERE integration_id=$1 AND entity='tv'").bind(fixture.integration).bind(&signature).execute(&fixture.state.db).await.unwrap();
             }
             let (path,body,table,result)=match mode {
-                "metadata"=>(format!("/api/v1/integrations/{}/metadata",fixture.integration),json!(movie),"provider_cache","metadata"),
-                "search"=>("/api/v1/metadata/search".into(),json!({"integration_id":fixture.integration,"query":"Cache search","kind":"movie","locale":"en","page":1}),"provider_search_cache","search"),
-                "scope"=>("/api/v1/requests/from-provider".into(),json!({"integration_id":fixture.integration,"kind":"series","reference":series,"scope":{"type":"season","season":1}}),"provider_scope_cache","request"),
+                "metadata"=>(format!("/api/v1/integrations/{}/fetch-metadata",fixture.integration),json!(movie),"provider_cache","metadata"),
+                "search"=>("/api/v1/title-searches".into(),json!({"integrationId":fixture.integration,"query":"Cache search","kind":"movie","locale":"en","page":1}),"provider_search_cache","search"),
+                "scope"=>("/api/v1/requests/from-provider".into(),json!({"integrationId":fixture.integration,"kind":"series","reference":series,"scope":{"type":"season","season":1}}),"provider_scope_cache","request"),
                 _=>unreachable!(),
             };
             if mode=="search" {tokio::time::sleep(std::time::Duration::from_millis(2200)).await;}
             let rejected=begin(&fixture,&path,body.clone()).await;
             assert!(fixture.worker().await.unwrap());
             let operation=fixture.operation(rejected).await;
-            assert_eq!(operation["state"],"queued","{mode}: {operation}");
-            assert_eq!(operation["error_code"],"provider_unavailable","{mode}: {operation}");
+            assert_eq!(operation["status"],"working","{mode}: {operation}");
+            assert_eq!(operation["error"]["reason"],"provider_unavailable","{mode}: {operation}");
             assert!(operation["result"].is_null());
-            assert_eq!(fixture.call(Method::DELETE,&format!("/api/v1/provider-operations/{rejected}"),Value::Null,&fixture.token).await.status(),204);
+            assert_eq!(fixture.call(Method::DELETE,&format!("/api/v1/jobs/{rejected}"),Value::Null,&fixture.token).await.status(),204);
             sqlx::query("UPDATE jobs SET state='done' WHERE payload->>'operation_id'=$1").bind(rejected.to_string()).execute(&fixture.state.db).await.unwrap();
             let sql=format!("UPDATE {table} SET configuration_signature=$2 WHERE integration_id=$1");
             sqlx::query(sqlx::AssertSqlSafe(sql)).bind(fixture.integration).bind(&signature).execute(&fixture.state.db).await.unwrap();
             let accepted=begin(&fixture,&path,body).await;
             assert!(fixture.worker().await.unwrap());
             let operation=fixture.operation(accepted).await;
-            assert_eq!(operation["state"],"ready","{mode}: {operation}");
+            assert_eq!(operation["status"],"completed","{mode}: {operation}");
             assert_eq!(operation["result"]["type"],result);
         }
         let active=configuration(&fixture).await;

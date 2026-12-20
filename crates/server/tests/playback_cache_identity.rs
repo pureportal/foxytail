@@ -35,10 +35,10 @@ async fn a_running_server_rejects_changed_encoder_bytes_with_restored_size_and_t
         let state = media_server::connect(config, false).await.unwrap();
         let (state, origin, _server) = serve(state).await;
         let create = |mut body: Value| {
-            body["item_id"] = json!(fixture.item);
+            body["itemId"] = json!(fixture.item);
             fixture
                 .client
-                .post(format!("{origin}/api/v1/playback/sessions"))
+                .post(format!("{origin}/api/v1/playback-sessions"))
                 .bearer_auth(&fixture.token)
                 .json(&body)
                 .send()
@@ -74,7 +74,7 @@ async fn a_running_server_rejects_changed_encoder_bytes_with_restored_size_and_t
         let blocked = create(remux()).await.unwrap();
         assert_eq!(blocked.status(), 503);
         assert_eq!(
-            blocked.json::<Value>().await.unwrap()["error"],
+            blocked.json::<Value>().await.unwrap()["reason"],
             "encoder_unavailable"
         );
         assert!(
@@ -84,19 +84,19 @@ async fn a_running_server_rejects_changed_encoder_bytes_with_restored_size_and_t
         );
         let failed = fixture
             .client
-            .get(pending["media_url"].as_str().unwrap())
+            .get(pending["mediaUrl"].as_str().unwrap())
             .send()
             .await
             .unwrap();
         assert_eq!(failed.status(), 422);
         assert_eq!(
-            failed.json::<Value>().await.unwrap()["error"],
+            failed.json::<Value>().await.unwrap()["reason"],
             "encoder_version_mismatch"
         );
         assert_eq!(
             fixture
                 .client
-                .get(ready["media_url"].as_str().unwrap())
+                .get(ready["mediaUrl"].as_str().unwrap())
                 .send()
                 .await
                 .unwrap()

@@ -11,14 +11,14 @@ import {
 function movie(watched: boolean, available = 1): Movie {
   return {
     id: `movie-${watched}-${available}`,
-    library_id: "films",
+    libraryId: "films",
     title: "Owned",
     year: 1977,
-    external_ids: {},
+    externalIds: {},
     protected: false,
-    edition_count: 1,
-    version_count: 1,
-    available_count: available,
+    editionCount: 1,
+    versionCount: 1,
+    availableCount: available,
     watched,
     favorite: false,
     watchlisted: false,
@@ -30,9 +30,9 @@ function part(key: string, overrides: Partial<FranchisePart> = {}): FranchisePar
   return {
     key,
     entity: key.startsWith("tv:") ? "tv" : "movie",
-    provider_id: key.split(":")[1]!,
+    providerId: key.split(":")[1]!,
     title: key,
-    release_date: "2000-01-01",
+    releaseDate: "2000-01-01",
     movie: null,
     series: null,
     request: null,
@@ -45,18 +45,18 @@ const detail: FranchiseDetail = {
     id: "collection-10",
     kind: "collection",
     name: "Saga",
-    part_count: 4,
-    movie_count: 4,
-    series_count: 0,
-    owned_count: 2,
-    watched_count: 1,
+    partCount: 4,
+    movieCount: 4,
+    seriesCount: 0,
+    ownedCount: 2,
+    watchedCount: 1,
     started: true,
   },
   parts: [
     part("movie:1", { movie: movie(true) }),
     part("movie:2", { movie: movie(false) }),
     part("movie:3", { request: { id: "request", status: "monitoring", languages: [] } }),
-    part("movie:4", { release_date: "2999-01-01" }),
+    part("movie:4", { releaseDate: "2999-01-01" }),
   ],
   orders: [
     {
@@ -74,7 +74,7 @@ const detail: FranchiseDetail = {
     },
   ],
   related: [],
-  auto_request: { enabled: false, requested: 0 },
+  autoRequest: { enabled: false, requested: 0 },
 };
 
 test("watch orders resolve parts, filter owned titles and pick the next title", () => {
@@ -102,21 +102,21 @@ test("part states describe library, request and release status", () => {
   assert.equal(partState(part("movie:6")), "missing");
   const series = {
     id: "series",
-    library_id: "shows",
+    libraryId: "shows",
     title: "Show",
     kind: "series",
     protected: false,
-    external_ids: {},
-    episode_count: 4,
-    available_count: 4,
-    watched_count: 2,
+    externalIds: {},
+    episodeCount: 4,
+    availableCount: 4,
+    watchedCount: 2,
     favorite: false,
     watchlisted: false,
     genres: [],
   };
   assert.equal(partState(part("tv:7", { series })), "started");
-  assert.equal(partState(part("tv:7", { series: { ...series, watched_count: 4 } })), "watched");
-  const item = franchiseDiscoverItem(part("tv:7", { title: "Show", release_date: "2019-11-12" }));
+  assert.equal(partState(part("tv:7", { series: { ...series, watchedCount: 4 } })), "watched");
+  const item = franchiseDiscoverItem(part("tv:7", { title: "Show", releaseDate: "2019-11-12" }));
   assert.equal(item.kind, "series");
   assert.equal(item.entity, "tv");
   assert.equal(item.year, 2019);

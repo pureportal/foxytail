@@ -2,7 +2,7 @@ import { expect, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 
 export async function installMultiFilterFixtures(page: Page, screen: "Movies" | "Series") {
-  const base = screen === "Movies" ? "/api/v1/movies" : "/api/v1/television/series";
+  const base = screen === "Movies" ? "/api/v1/movies" : "/api/v1/series";
   const rows = [
     {
       title: "Alpha",
@@ -14,13 +14,13 @@ export async function installMultiFilterFixtures(page: Page, screen: "Movies" | 
   ].map((row, index) => ({
     ...row,
     id: `00000000-0000-4000-8000-00000000000${index + 1}`,
-    library_id: "11111111-1111-4111-8111-111111111111",
+    libraryId: "11111111-1111-4111-8111-111111111111",
     year: 2025,
-    available_count: 0,
-    edition_count: 0,
-    version_count: 0,
-    episode_count: 0,
-    watched_count: 0,
+    availableCount: 0,
+    editionCount: 0,
+    versionCount: 0,
+    episodeCount: 0,
+    watchedCount: 0,
     watched: false,
     protected: false,
     artwork: null,
@@ -54,7 +54,7 @@ export async function installMultiFilterFixtures(page: Page, screen: "Movies" | 
                 row.title.toLowerCase().includes(query) ||
                 row.tags.some((tag) => tag.includes(query))),
           ),
-          next_cursor: null,
+          nextCursor: null,
         },
       });
     }
@@ -76,21 +76,22 @@ export async function installMultiFilterFixtures(page: Page, screen: "Movies" | 
                 details,
                 metadata: {},
                 editions: [],
-                selected_edition_id: null,
-                extra_count: 0,
+                selectedEditionId: null,
+                extraCount: 0,
               }
             : {
                 series: row,
                 details,
                 metadata: {},
                 seasons: [],
-                selected_order: { basis: "aired", order_id: null },
+                selectedOrder: { basis: "aired", orderId: null },
               },
       });
     }
-    if (url.pathname.endsWith("/orders")) return route.fulfill({ json: [] });
+    if (url.pathname.endsWith("/orders"))
+      return route.fulfill({ json: { items: [], nextCursor: null } });
     if (url.pathname.endsWith("/episodes") || url.pathname.endsWith("/versions"))
-      return route.fulfill({ json: { items: [], next_cursor: null } });
+      return route.fulfill({ json: { items: [], nextCursor: null } });
     await route.continue();
   });
 }

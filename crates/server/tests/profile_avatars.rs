@@ -9,7 +9,7 @@ use serde_json::{Value, json};
 use uuid::Uuid;
 
 async fn upload(fixture: &Fixture, bytes: Vec<u8>) -> reqwest::Response {
-    upload_to(fixture, &fixture.owner, "/api/v1/auth/me/avatar", bytes).await
+    upload_to(fixture, &fixture.owner, "/api/v1/avatars/me", bytes).await
 }
 
 async fn upload_to(
@@ -30,9 +30,9 @@ async fn upload_to(
 
 async fn verify(fixture: &Fixture) {
     let empty = fixture
-        .api(Method::GET, "/api/v1/auth/me/avatar", Value::Null)
+        .api(Method::GET, "/api/v1/avatars/me", Value::Null)
         .await;
-    assert!(empty["data_url"].is_null());
+    assert!(empty["dataUrl"].is_null());
 
     assert_eq!(
         upload(fixture, b"not an image".to_vec()).await.status(),
@@ -44,24 +44,24 @@ async fn verify(fixture: &Fixture) {
     let saved = upload(fixture, tokio::fs::read(&path).await.unwrap()).await;
     assert_eq!(saved.status(), 200);
     let saved: Value = saved.json().await.unwrap();
-    let data_url = saved["data_url"].as_str().unwrap();
+    let data_url = saved["dataUrl"].as_str().unwrap();
     assert!(data_url.starts_with("data:image/jpeg;base64,"));
     assert!(!data_url.contains('\n'));
     assert_eq!(
         fixture
-            .api(Method::GET, "/api/v1/auth/me/avatar", Value::Null)
-            .await["data_url"],
-        saved["data_url"]
+            .api(Method::GET, "/api/v1/avatars/me", Value::Null)
+            .await["dataUrl"],
+        saved["dataUrl"]
     );
 
     let removed = fixture
-        .api(Method::DELETE, "/api/v1/auth/me/avatar", Value::Null)
+        .api(Method::DELETE, "/api/v1/avatars/me", Value::Null)
         .await;
-    assert!(removed["data_url"].is_null());
+    assert!(removed["dataUrl"].is_null());
     assert!(
         fixture
-            .api(Method::GET, "/api/v1/auth/me/avatar", Value::Null)
-            .await["data_url"]
+            .api(Method::GET, "/api/v1/avatars/me", Value::Null)
+            .await["dataUrl"]
             .is_null()
     );
 }
@@ -109,12 +109,12 @@ async fn verify_administration(fixture: &Fixture) {
     assert_eq!(saved.status(), 200);
     let saved: Value = saved.json().await.unwrap();
     assert!(
-        saved["data_url"]
+        saved["dataUrl"]
             .as_str()
             .unwrap()
             .starts_with("data:image/jpeg;base64,")
     );
-    assert_eq!(listed(fixture, viewer).await["avatar"], saved["data_url"]);
+    assert_eq!(listed(fixture, viewer).await["avatar"], saved["dataUrl"]);
     let forbidden = format!("/api/v1/accounts/{owner}/avatar");
     assert_eq!(
         upload_to(fixture, &fixture.viewer, &forbidden, bytes)
@@ -123,7 +123,7 @@ async fn verify_administration(fixture: &Fixture) {
         403
     );
     let removed = fixture.api(Method::DELETE, &route, Value::Null).await;
-    assert!(removed["data_url"].is_null());
+    assert!(removed["dataUrl"].is_null());
     assert!(listed(fixture, viewer).await["avatar"].is_null());
 
     assert_eq!(
@@ -145,7 +145,7 @@ async fn verify_administration(fixture: &Fixture) {
         400
     );
 
-    let child_admin = json!({"admin":true,"adult":false,"child":true,"birth_year":2016});
+    let child_admin = json!({"admin":true,"adult":false,"child":true,"birthYear":2016});
     assert_eq!(patch(fixture, viewer, child_admin).await.status(), 400);
 }
 

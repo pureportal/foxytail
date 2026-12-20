@@ -17,8 +17,8 @@ export const DiscoverImage = memo(function DiscoverImage({
   style?: StyleProp<ImageStyle>;
 }) {
   const identity = api.identity;
-  const profile = identity?.profile_id ?? "";
-  const permissions = identity?.permissions_version ?? "";
+  const profile = identity?.profileId ?? "";
+  const permissions = identity?.permissionsVersion ?? "";
   const unlocked = identity?.unlocked ?? false;
   const image = useCachedImage(
     profile && file ? ["discover", profile, permissions, unlocked, size, file].join("|") : "",

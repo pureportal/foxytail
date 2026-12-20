@@ -1,5 +1,12 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
-import { auth_accounts, type Api } from "@foxytail/sdk";
+import {
+  allPages,
+  connectionOptions,
+  list_accounts,
+  list_devices,
+  list_libraries,
+  type Api,
+} from "@foxytail/sdk";
 import type { Identity, Device, Library, components } from "@foxytail/contracts";
 import { Icon } from "./Icon";
 import { useMediaQuery } from "./useMediaQuery";
@@ -60,36 +67,34 @@ export function Settings({
       return;
     }
     const [devices, libraries] = await Promise.all([
-      api.request<Device[]>("/api/v1/devices"),
-      api.request<Library[]>("/api/v1/libraries"),
+      allPages((query) => list_devices(api, query)),
+      allPages((query) => list_libraries(api, query)),
     ]);
     setDevices(devices);
     setLibraries(libraries);
     if (identity.admin) {
       const [connection, accounts] = await Promise.all([
-        api.request<{ public_url: string }>("/api/v1/server/connection-options"),
-        auth_accounts(api),
+        connectionOptions(api),
+        allPages((query) => list_accounts(api, query)),
       ]);
       setPublicUrl(connection.public_url);
       setAccounts(accounts);
     }
     setLoaded(true);
   }, [api, identity.admin, identity.shared]);
-  const approved = identity.shared
-    ? identity.device_settings === "open"
-    : identity.settings_approved;
+  const approved = identity.shared ? identity.deviceSettings === "open" : identity.settingsApproved;
   useEffect(() => {
     if (approved) void run(refresh);
   }, [run, refresh, approved]);
   useEffect(() => {
-    if (!identity.settings_until) return;
-    const remaining = Date.parse(identity.settings_until) - Date.parse(identity.server_time);
+    if (!identity.settingsUntil) return;
+    const remaining = Date.parse(identity.settingsUntil) - Date.parse(identity.serverTime);
     const timer = window.setTimeout(
       () => void run(async () => onIdentity(await api.restore())),
       Math.max(0, remaining) + 500,
     );
     return () => window.clearTimeout(timer);
-  }, [api, run, onIdentity, identity.settings_until, identity.server_time]);
+  }, [api, run, onIdentity, identity.settingsUntil, identity.serverTime]);
   if (!approved)
     return (
       <section className="settings-approval-page">

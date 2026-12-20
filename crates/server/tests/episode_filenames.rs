@@ -114,13 +114,11 @@ async fn verify_catalog(state: &AppState, api: &Api, original: &Path, root: &Pat
     .await
     .unwrap();
     jobs::scan_library(state, id).await.unwrap();
-    let series = api
-        .get(&format!("/api/v1/television/series?library_id={id}"))
-        .await;
+    let series = api.get(&format!("/api/v1/series?libraryId={id}")).await;
     assert_eq!(series["items"].as_array().unwrap().len(), 1);
     let series_id = series["items"][0]["id"].as_str().unwrap();
     let episodes = api
-        .get(&format!("/api/v1/television/series/{series_id}/episodes"))
+        .get(&format!("/api/v1/series/{series_id}/episodes"))
         .await;
     assert_eq!(
         episodes["items"].as_array().unwrap().len(),
@@ -152,20 +150,20 @@ async fn verify_catalog(state: &AppState, api: &Api, original: &Path, root: &Pat
         .find(|(title, _, _)| title == "Explicit special")
         .unwrap();
     assert_eq!(special.1["season"], 0);
-    assert_eq!(special.1["episode_numbers"], json!([7]));
-    assert_eq!(special.2["episode_numbers"]["source"], "nfo");
-    let reviews = api.get("/api/v1/television/reviews").await;
+    assert_eq!(special.1["episodeNumbers"], json!([7]));
+    assert_eq!(special.2["episodeNumbers"]["source"], "nfo");
+    let reviews = api.get("/api/v1/series/reviews").await;
     assert!(
         reviews["items"]
             .as_array()
             .unwrap()
             .iter()
-            .any(|review| review["item"]["library_id"] == id.to_string()
+            .any(|review| review["item"]["libraryId"] == id.to_string()
                 && review["item"]["title"] == "Incomplete numbering")
     );
     jobs::scan_library(state, id).await.unwrap();
     assert_eq!(
-        api.get(&format!("/api/v1/television/series/{series_id}/episodes"))
+        api.get(&format!("/api/v1/series/{series_id}/episodes"))
             .await["items"],
         episodes["items"]
     );
@@ -224,7 +222,7 @@ async fn verify_import(
         .call(
             Method::POST,
             &action,
-            json!({"action":"import","download_id":acquisition}),
+            json!({"action":"import","downloadId":acquisition}),
         )
         .await;
     assert_eq!(start.status(), 200);
@@ -244,14 +242,14 @@ async fn verify_import(
         ))
         .await;
     assert_eq!(review["files"][0]["claims"]["episodes"], json!([]));
-    assert_eq!(review["files"][0]["claims"]["absolute_episodes"], json!([]));
+    assert_eq!(review["files"][0]["claims"]["absoluteEpisodes"], json!([]));
     let numbers = if absolute {
         json!([12, 13])
     } else {
         json!([1, 2])
     };
     assert_eq!(
-        review["files"][0]["numbering_hint"][if absolute {
+        review["files"][0]["numberingHint"][if absolute {
             "absolute_episodes"
         } else {
             "episodes"
@@ -259,7 +257,7 @@ async fn verify_import(
         numbers
     );
     assert_eq!(
-        review["manifest_hash"],
+        review["manifestHash"],
         security::digest(&json!({"manifest":manifest,"revision":0}).to_string())
     );
     assert_eq!(
@@ -272,24 +270,24 @@ async fn verify_import(
         .await
         .unwrap()
     );
-    let mut confirmation = json!({"manifest_hash":review["manifest_hash"],"identity_confirmed":false,
-        "files":[{"file_index":0,"season":if absolute { Value::Null } else { json!(1) },"episodes":numbers}]});
+    let mut confirmation = json!({"manifestHash":review["manifestHash"],"identityConfirmed":false,
+        "files":[{"fileIndex":0,"season":if absolute { Value::Null } else { json!(1) },"episodes":numbers}]});
     assert_eq!(
         api.call(
             Method::POST,
             &action,
-            json!({"action":"import","download_id":acquisition,"confirmation":confirmation})
+            json!({"action":"import","downloadId":acquisition,"confirmation":confirmation})
         )
         .await
         .status(),
         409
     );
-    confirmation["identity_confirmed"] = json!(true);
+    confirmation["identityConfirmed"] = json!(true);
     assert_eq!(
         api.call(
             Method::POST,
             &action,
-            json!({"action":"import","download_id":acquisition,"confirmation":confirmation})
+            json!({"action":"import","downloadId":acquisition,"confirmation":confirmation})
         )
         .await
         .status(),
@@ -319,16 +317,16 @@ async fn verify_import(
     let started = api
         .call(
             Method::POST,
-            "/api/v1/playback/sessions",
-            json!({"item_id":mappings[0],
-        "capabilities":{"containers":["mp4"],"video_codecs":["h264"],"audio_codecs":["aac"]}}),
+            "/api/v1/playback-sessions",
+            json!({"itemId":mappings[0],
+        "capabilities":{"containers":["mp4"],"videoCodecs":["h264"],"audioCodecs":["aac"]}}),
         )
         .await;
     assert_eq!(started.status(), 200);
     let session: Value = started.json().await.unwrap();
     let served = api
         .client
-        .get(session["media_url"].as_str().unwrap())
+        .get(session["mediaUrl"].as_str().unwrap())
         .send()
         .await
         .unwrap();

@@ -82,12 +82,12 @@ async fn provider_cache_merge_authorization_and_shared_circuit_control() {
         kind: "tmdb".into(),
         base_url: format!("https://provider-{}.test", Uuid::new_v4().simple()),
         encrypted_secret: security::encrypt("test-key", &state.config.master_key).unwrap(),
-        options: json!({"cache_ttl_seconds":3600}),
+        options: json!({"cacheTtlSeconds":3600}),
     };
     sqlx::query("INSERT INTO integrations(id,kind,name,base_url,encrypted_secret,options) VALUES($1,$2,'Provider boundary test',$3,$4,$5)").bind(integration.id).bind(&integration.kind).bind(&integration.base_url).bind(&integration.encrypted_secret).bind(&integration.options).execute(&state.db).await.unwrap();
     let server_state = state.clone();
     let server = tokio::spawn(async move {
-        axum::serve(listener, media_server::router(server_state))
+        axum::serve(listener, media_server::router(server_state).unwrap())
             .await
             .unwrap();
     });
@@ -130,14 +130,14 @@ async fn provider_cache_merge_authorization_and_shared_circuit_control() {
         assert_eq!(login.status(),200);
         let cookie = login.headers()["set-cookie"].to_str().unwrap().split(';').next().unwrap().to_owned();
         let identity:Value=login.json().await.unwrap();
-        let call=|method,path:String,body:Value| client.request(method,format!("{origin}{path}")).header("Cookie",&cookie).header("X-CSRF-Token",identity["csrf"].as_str().unwrap()).json(&body).send();
-        let manifests:Value=call(Method::GET,"/api/v1/metadata/providers".into(),Value::Null).await.unwrap().json().await.unwrap();
+        let call=|method,path:String,body:Value| client.request(method,format!("{origin}{path}")).header("Cookie",&cookie).header("X-CSRF-Token",identity["csrf"].as_str().unwrap()).header("Origin", origin.to_string()).json(&body).send();
+        let manifests:Value=call(Method::GET,"/api/v1/metadata-providers".into(),Value::Null).await.unwrap().json().await.unwrap();
         assert_eq!(manifests.as_array().unwrap().len(),4);
         let omdb = manifests.as_array().unwrap().iter().find(|m|m["provider"]=="omdb").unwrap();
         assert_eq!(omdb["search"],false);
         assert_eq!(omdb["artwork"],false);
-        assert!(manifests.as_array().unwrap().iter().filter(|m|m["provider"]!="omdb" && m["provider"]!="mdblist").all(|m| m["episode_orders"]==false && m["artwork"]==true && !m["artwork_entities"].as_array().unwrap().is_empty()));
-        assert!(manifests.as_array().unwrap().iter().all(|m| !m["artwork_entities"].as_array().unwrap().iter().any(|entity|entity=="artist")));
+        assert!(manifests.as_array().unwrap().iter().filter(|m|m["provider"]!="omdb" && m["provider"]!="mdblist").all(|m| m["episodeOrders"]==false && m["artwork"]==true && !m["artworkEntities"].as_array().unwrap().is_empty()));
+        assert!(manifests.as_array().unwrap().iter().all(|m| !m["artworkEntities"].as_array().unwrap().iter().any(|entity|entity=="artist")));
         let library=Uuid::new_v4();
         let item=Uuid::new_v4();
         sqlx::query("WITH library AS (INSERT INTO libraries(id,name) VALUES($1,'Movies') RETURNING id) INSERT INTO library_folders(id,library_id,kind,path,section,root) SELECT gen_random_uuid(),id,'movie','/read-only','movies/tv','/read-only' FROM library").bind(library).execute(&state.db).await.unwrap();
@@ -150,12 +150,12 @@ async fn provider_cache_merge_authorization_and_shared_circuit_control() {
         let patch=decode("tmdb",&reference,json!({"id":42,"adult":false,"title":"Provider title","overview":"Provider overview","release_date":"2026-03-01"}),providers::ContentScope::General).unwrap();
         sqlx::query("INSERT INTO provider_cache(integration_id,entity,external_id,locale,patch,expires_at,configuration_signature) VALUES($1,'movie','42','en',$2,now()+interval '1 hour',$3)").bind(integration.id).bind(json!(patch)).bind(&signature).execute(&state.db).await.unwrap();
         let route=format!("/api/v1/items/{item}/metadata");
-        let body=json!({"integration_id":integration.id,"reference":reference});
+        let body=json!({"integrationId":integration.id,"reference":reference});
         complete_refresh(&state,call(Method::POST,format!("{route}/refresh"),body.clone()).await.unwrap()).await;
         let merged:Value=call(Method::GET,route.clone(),Value::Null).await.unwrap().json().await.unwrap();
         assert_eq!(merged["title"],"Local title");
         assert_eq!(merged["metadata"]["overview"],"Provider overview");
-        assert_eq!(merged["external_ids"]["tmdb:movie"]["entity"],"movie");
+        assert_eq!(merged["externalIds"]["tmdb:movie"]["entity"],"movie");
         assert_eq!(merged["provenance"]["overview"]["provider"],"tmdb");
         assert_eq!(merged["provenance"]["overview"]["locale"],"en");
         assert_eq!(merged["provenance"]["overview"]["confidence"],1.0);
@@ -174,21 +174,21 @@ async fn provider_cache_merge_authorization_and_shared_circuit_control() {
         assert_eq!(sqlx::query_scalar::<_,String>("SELECT title FROM items WHERE id=$1").bind(item).fetch_one(&state.db).await.unwrap(),"Local title");
         assert_eq!(call(Method::PUT,policy_route.clone(),field_rule).await.unwrap().status(),204);
         assert_eq!(sqlx::query_scalar::<_,String>("SELECT state FROM jobs WHERE idempotency_key=$1").bind(format!("metadata_merge:{library}")).fetch_one(&state.db).await.unwrap(),"done");
-        let credits:Value=call(Method::GET,"/api/v1/metadata/credits".into(),Value::Null).await.unwrap().json().await.unwrap();
+        let credits:Value=call(Method::GET,"/api/v1/metadata-providers/credits".into(),Value::Null).await.unwrap().json().await.unwrap();
         assert_eq!(credits[0]["provider"],"tmdb");
         let count:i64=sqlx::query_scalar("SELECT count(*) FROM metadata_history WHERE item_id=$1").bind(item).fetch_one(&state.db).await.unwrap();
         complete_refresh(&state,call(Method::POST,format!("{route}/refresh"),body.clone()).await.unwrap()).await;
         assert_eq!(sqlx::query_scalar::<_,i64>("SELECT count(*) FROM metadata_history WHERE item_id=$1").bind(item).fetch_one(&state.db).await.unwrap(),count);
-        assert_eq!(call(Method::PATCH,format!("/api/v1/items/{item}"),json!({"title":"Manual title","metadata":{"overview":"Manual overview"},"locked_fields":["title","overview"]})).await.unwrap().status(),204);
+        assert_eq!(call(Method::PATCH,format!("/api/v1/items/{item}"),json!({"title":"Manual title","metadata":{"overview":"Manual overview"},"lockedFields":["title","overview"]})).await.unwrap().status(),204);
         complete_refresh(&state,call(Method::POST,format!("{route}/refresh"),body.clone()).await.unwrap()).await;
         let locked:Value=call(Method::GET,route.clone(),Value::Null).await.unwrap().json().await.unwrap();
         assert_eq!(locked["title"],"Manual title");
         assert_eq!(locked["metadata"]["overview"],"Manual overview");
-        assert_eq!(call(Method::PATCH,format!("/api/v1/items/{item}"),json!({"title":"Manual title","metadata":{},"locked_fields":[]})).await.unwrap().status(),204);
+        assert_eq!(call(Method::PATCH,format!("/api/v1/items/{item}"),json!({"title":"Manual title","metadata":{},"lockedFields":[]})).await.unwrap().status(),204);
         complete_refresh(&state,call(Method::POST,format!("{route}/refresh"),body.clone()).await.unwrap()).await;
         let cleared:Value=call(Method::GET,route.clone(),Value::Null).await.unwrap().json().await.unwrap();
         assert!(cleared["metadata"].get("overview").is_none());
-        assert_eq!(call(Method::PATCH,format!("/api/v1/items/{item}"),json!({"title":"Another edit","metadata":{"year":2025},"locked_fields":[]})).await.unwrap().status(),204);
+        assert_eq!(call(Method::PATCH,format!("/api/v1/items/{item}"),json!({"title":"Another edit","metadata":{"year":2025},"lockedFields":[]})).await.unwrap().status(),204);
         complete_refresh(&state,call(Method::POST,format!("{route}/refresh"),body.clone()).await.unwrap()).await;
         let still_cleared:Value=call(Method::GET,route.clone(),Value::Null).await.unwrap().json().await.unwrap();
         assert!(still_cleared["metadata"].get("overview").is_none());
@@ -200,7 +200,7 @@ async fn provider_cache_merge_authorization_and_shared_circuit_control() {
         assert_eq!(call(Method::GET,policy_route.clone(),Value::Null).await.unwrap().status(),404);
         assert_eq!(call(Method::PUT,policy_route,preferred).await.unwrap().status(),404);
         assert_eq!(call(Method::DELETE,format!("{route}/fields/overview/override"),Value::Null).await.unwrap().status(),404);
-        assert_eq!(call(Method::POST,"/api/v1/integrations".into(),json!({"kind":"musicbrainz","name":"Missing contact","base_url":"https://musicbrainz.org","secret":""})).await.unwrap().status(),400);
+        assert_eq!(call(Method::POST,"/api/v1/integrations".into(),json!({"kind":"musicbrainz","name":"Missing contact","baseUrl":"https://musicbrainz.org","secret":""})).await.unwrap().status(),400);
         transport::acquire(&state,&integration).await.unwrap();
         assert_eq!(transport::acquire(&state,&Integration{ id:Uuid::new_v4(), ..integration.clone() }).await.unwrap_err().0,StatusCode::TOO_MANY_REQUESTS);
         let limited=client.get(format!("{response_origin}/limited")).send().await.unwrap();

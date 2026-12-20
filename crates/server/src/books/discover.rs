@@ -137,12 +137,7 @@ pub(crate) async fn browse(
     } else {
         open_library::decode(&value, category, number)
     };
-    let mut page = DiscoverPage {
-        integration_id: integration.id,
-        items,
-        page: number,
-        total_pages: total_pages.min(LAST_PAGE),
-    };
+    let mut page = DiscoverPage::new(integration.id, items, number, total_pages.min(LAST_PAGE));
     annotate(state, identity, &mut page, category).await?;
     Ok(page)
 }

@@ -11,23 +11,28 @@ const CHALLENGE: &str = "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM";
 
 async fn decide(fixture: &Fixture, owner: &Actor, body: Value) -> Response {
     fixture
-        .browser_request(Method::POST, "/api/v1/auth/authorization", owner, body)
+        .browser_request(
+            Method::POST,
+            "/api/v1/app-authorizations/decide",
+            owner,
+            body,
+        )
         .await
 }
 
 fn decision(redirect_uri: &str, deny: bool) -> Value {
     json!({
-        "client_id": ANDROID_CLIENT,
-        "redirect_uri": redirect_uri,
-        "code_challenge": CHALLENGE,
-        "code_challenge_method": "S256",
+        "clientId": ANDROID_CLIENT,
+        "redirectUri": redirect_uri,
+        "codeChallenge": CHALLENGE,
+        "codeChallengeMethod": "S256",
         "state": "state-1",
         "deny": deny,
     })
 }
 
 fn callback(response: &Value) -> HashMap<String, String> {
-    let uri: url::Url = response["redirect_uri"].as_str().unwrap().parse().unwrap();
+    let uri: url::Url = response["redirectUri"].as_str().unwrap().parse().unwrap();
     assert_eq!(uri.scheme(), "net.foxytail.media");
     assert_eq!(uri.path(), "/oauth/callback");
     uri.query_pairs().into_owned().collect()
@@ -61,7 +66,7 @@ async fn native_apps_redeem_a_pkce_bound_single_use_code_and_revoke_their_sessio
             .browser_request(
                 Method::GET,
                 &format!(
-                    "/api/v1/auth/authorization?client_id={ANDROID_CLIENT}&redirect_uri={}",
+                    "/api/v1/app-authorizations/review?clientId={ANDROID_CLIENT}&redirectUri={}",
                     url::form_urlencoded::byte_serialize(ANDROID_REDIRECT.as_bytes())
                         .collect::<String>()
                 ),
@@ -70,7 +75,7 @@ async fn native_apps_redeem_a_pkce_bound_single_use_code_and_revoke_their_sessio
             )
             .await;
         assert!(
-            !response_json(review, 200).await["client_name"]
+            !response_json(review, 200).await["clientName"]
                 .as_str()
                 .unwrap()
                 .is_empty()
@@ -90,7 +95,7 @@ async fn native_apps_redeem_a_pkce_bound_single_use_code_and_revoke_their_sessio
             fixture
                 .request(
                     Method::POST,
-                    "/api/v1/auth/authorization",
+                    "/api/v1/app-authorizations/decide",
                     Some(&owner.token),
                     decision(ANDROID_REDIRECT, false),
                 )
@@ -156,10 +161,10 @@ async fn native_apps_redeem_a_pkce_bound_single_use_code_and_revoke_their_sessio
 
         let access = credential["access_token"].as_str().unwrap();
         let me = fixture
-            .request(Method::GET, "/api/v1/auth/me", Some(access), Value::Null)
+            .request(Method::GET, "/api/v1/me", Some(access), Value::Null)
             .await;
         assert_eq!(
-            response_json(me, 200).await["account_id"],
+            response_json(me, 200).await["accountId"],
             json!(owner.account)
         );
 
@@ -190,12 +195,12 @@ async fn native_apps_redeem_a_pkce_bound_single_use_code_and_revoke_their_sessio
         };
         assert_eq!(revoke("foxytail-tv").await.unwrap().status(), 200);
         let still_signed_in = fixture
-            .request(Method::GET, "/api/v1/auth/me", Some(access), Value::Null)
+            .request(Method::GET, "/api/v1/me", Some(access), Value::Null)
             .await;
         assert_eq!(still_signed_in.status(), 200);
         assert_eq!(revoke(ANDROID_CLIENT).await.unwrap().status(), 200);
         let signed_out = fixture
-            .request(Method::GET, "/api/v1/auth/me", Some(access), Value::Null)
+            .request(Method::GET, "/api/v1/me", Some(access), Value::Null)
             .await;
         assert_eq!(signed_out.status(), 401);
     })

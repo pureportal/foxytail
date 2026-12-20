@@ -1,5 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
-import { youtube_history, youtube_library, youtube_subscriptions, type Api } from "@foxytail/sdk";
+import {
+  allPages,
+  list_youtube_history,
+  get_youtube_library,
+  list_youtube_subscriptions,
+  type Api,
+} from "@foxytail/sdk";
 import type { YoutubeChannel, YoutubeLibrary as Library, YoutubeVideo } from "@foxytail/contracts";
 import { Icon } from "../Icon";
 import { SearchField } from "../SearchField";
@@ -18,7 +24,7 @@ type Run = (work: () => Promise<void>) => Promise<void>;
 export function YoutubeLibrary({ api, open, run }: { api: Api; open: OpenView; run: Run }) {
   const [library, setLibrary] = useState<Library | null>(null);
   useEffect(() => {
-    void run(async () => setLibrary(await youtube_library(api)));
+    void run(async () => setLibrary(await get_youtube_library(api)));
   }, [api, run]);
   if (!library) return <YoutubeSkeleton />;
   const empty = !library.history.length && !library.liked.length && !library.playlists.length;
@@ -71,7 +77,7 @@ export function YoutubeLibrary({ api, open, run }: { api: Api; open: OpenView; r
 export function YoutubeHistory({ api, open, run }: { api: Api; open: OpenView; run: Run }) {
   const [videos, setVideos] = useState<YoutubeVideo[] | null>(null);
   useEffect(() => {
-    void run(async () => setVideos(await youtube_history(api)));
+    void run(async () => setVideos((await list_youtube_history(api)).items));
   }, [api, run]);
   return (
     <Shelf title="History">
@@ -84,7 +90,9 @@ export function YoutubeSubscriptions({ api, open, run }: { api: Api; open: OpenV
   const [channels, setChannels] = useState<YoutubeChannel[] | null>(null);
   const [filter, setFilter] = useState("");
   useEffect(() => {
-    void run(async () => setChannels(await youtube_subscriptions(api)));
+    void run(async () =>
+      setChannels(await allPages((query) => list_youtube_subscriptions(api, query))),
+    );
   }, [api, run]);
   const shown = useMemo(() => {
     const text = filter.trim().toLocaleLowerCase();

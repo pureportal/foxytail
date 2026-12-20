@@ -42,7 +42,7 @@ async function movieLibrary(page: Page, identity: Identity) {
     .poll(
       async () =>
         (
-          await (await page.request.get(`/api/v1/items?library_id=${library!.id}`)).json()
+          await (await page.request.get(`/api/v1/items?libraryId=${library!.id}`)).json()
         ).items.some((item: { title: string }) => item.title.startsWith("Synthetic Movie")),
       { timeout: 30000 },
     )
@@ -69,13 +69,13 @@ async function offlineShell(client: Page) {
         callbacks.get(id)?.({ event: "offline://changed", id, payload: null }),
       );
     const save = (owner: string, download: Record<string, unknown>) => {
-      const existing = state.entries.find((entry) => entry.item_id === download.item_id);
+      const existing = state.entries.find((entry) => entry.item_id === download.itemId);
       const entry: Entry = {
-        item_id: download.item_id as string,
+        item_id: download.itemId as string,
         download_id: download.id,
         owner,
-        file_id: download.file_id,
-        source_fingerprint: download.source_fingerprint,
+        file_id: download.fileId,
+        source_fingerprint: download.sourceFingerprint,
         delivery: download.delivery,
         state: download.state === "ready" ? "downloading" : (download.state as string),
         received: 0,
@@ -92,7 +92,7 @@ async function offlineShell(client: Page) {
       state.entries = [...state.entries.filter((other) => other !== existing), entry];
       emit();
       if (download.state !== "ready") return;
-      void fetch(download.media_url as string)
+      void fetch(download.mediaUrl as string)
         .then((response) => response.blob())
         .then((blob) => {
           Object.assign(entry, {
@@ -178,9 +178,9 @@ test("desktop downloads a movie, manages it and plays it while the server is unr
   );
   const client = connection.client;
   try {
-    const approved = await page.request.post("/api/v1/auth/device/approve", {
+    const approved = await page.request.post("/api/v1/device-pairings/approve", {
       headers: { "X-CSRF-Token": identity.csrf },
-      data: { user_code: connection.challenge().user_code, administration: false },
+      data: { userCode: connection.challenge().userCode, administration: false },
     });
     expect(approved.ok()).toBeTruthy();
     await openScreen(client, "Movies");

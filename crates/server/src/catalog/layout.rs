@@ -18,18 +18,24 @@ use uuid::Uuid;
 const MOST_ROOTS: usize = 16;
 
 #[derive(Deserialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 #[serde(deny_unknown_fields)]
 pub struct LibraryInput {
+    #[schema(max_length = 120)]
     name: String,
+    #[schema(max_items = 16)]
     roots: Vec<LibraryRootInput>,
 }
 
 #[derive(Deserialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 #[serde(deny_unknown_fields)]
 pub struct LibraryRootInput {
     #[serde(default)]
+    #[schema(max_length = 255)]
     disk: Option<String>,
     #[serde(default)]
+    #[schema(max_length = 4096)]
     folder: String,
 }
 
@@ -126,7 +132,17 @@ async fn scan(state: &AppState, libraries: &[Uuid]) -> ApiResult<()> {
     Ok(())
 }
 
-#[utoipa::path(post, path = "/api/v1/libraries", operation_id = "catalog_create_library", tag = "catalog", request_body = LibraryInput, responses((status = 200, body = crate::api::models::Id), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [], "csrf" = [])))]
+#[utoipa::path(
+    post,
+    path = "/libraries",
+    operation_id = "create_library",
+    tag = "libraries",
+    summary = "Create a library",
+    description = "Creates a library from folders on the server's disks and starts the first scan. Administrators with approved settings access only.",
+    request_body = LibraryInput,
+    responses((status = 200, description = "OK", body = crate::api::models::Id)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "server", "synonyms": ["add library", "new library"]})))
+)]
 pub async fn create(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -168,13 +184,24 @@ pub async fn create(
     crate::api::response(json!({"id":id}))
 }
 
-#[utoipa::path(post, path = "/api/v1/libraries/{id}/roots", operation_id = "catalog_add_library_root", tag = "catalog", request_body = LibraryRootInput, params(("id" = Uuid, Path)), responses((status = 204), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [], "csrf" = [])))]
+#[utoipa::path(
+    post,
+    path = "/libraries/{id}/folders",
+    operation_id = "add_library_folder",
+    tag = "libraries",
+    summary = "Add a folder to a library",
+    description = "Adds a folder of the server's disks to a library and scans it. Administrators with approved settings access only.",
+    params(("id" = Uuid, Path)),
+    request_body = LibraryRootInput,
+    responses((status = 200, description = "OK", body = crate::api::models::Library)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "server", "synonyms": ["add path", "add root"]})))
+)]
 pub async fn add_root(
     State(state): State<AppState>,
     headers: HeaderMap,
     Path(id): Path<Uuid>,
     Json(input): Json<LibraryRootInput>,
-) -> ApiResult<StatusCode> {
+) -> ApiResult<Json<crate::api::models::Library>> {
     let identity = auth::authenticate(&state, &headers).await?;
     identity.require_settings()?;
     let root = resolve_root(&state, &input).await?;
@@ -191,5 +218,5 @@ pub async fn add_root(
     insert_sections(&state, &mut tx, id, private, &root).await?;
     tx.commit().await?;
     scan(&state, &[id, private]).await?;
-    Ok(StatusCode::NO_CONTENT)
+    super::libraries::library(&state, &identity, id).await
 }

@@ -27,14 +27,14 @@ class OfflineDownloadsTest {
     private fun preparing(item: String, download: String = UUID.randomUUID().toString()) =
         JSONObject()
             .put("id", download)
-            .put("item_id", item)
-            .put("file_id", UUID.randomUUID().toString())
-            .put("source_fingerprint", "a".repeat(64))
+            .put("itemId", item)
+            .put("fileId", UUID.randomUUID().toString())
+            .put("sourceFingerprint", "a".repeat(64))
             .put("delivery", "converted")
             .put("state", "preparing")
             .put("progress", 0.25)
             .put("size", JSONObject.NULL)
-            .put("media_url", JSONObject.NULL)
+            .put("mediaUrl", JSONObject.NULL)
             .put("subtitles", JSONArray())
             .put(
                 "metadata",
@@ -96,7 +96,7 @@ class OfflineDownloadsTest {
             "$origin/api/v1/offline/downloads/$download/media?ticket=a&next=b",
             "http://media.example/api/v1/offline/downloads/$download/media?ticket=a",
         )) {
-            val ready = JSONObject(preparing(item, download)).put("state", "ready").put("delivery", "original").put("media_url", url)
+            val ready = JSONObject(preparing(item, download)).put("state", "ready").put("delivery", "original").put("mediaUrl", url)
             assertThrows(IllegalArgumentException::class.java) { offline.save(origin, "server:account", ready.toString()) }
         }
         assertEquals(null, entry(offline, item))

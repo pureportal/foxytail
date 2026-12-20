@@ -46,10 +46,13 @@ impl LanguageCategory {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, FromRow, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 #[serde(deny_unknown_fields)]
 pub struct LanguageDefaults {
+    #[schema(schema_with = crate::api::languages)]
     pub audio_languages: Vec<String>,
     pub subtitle_mode: SubtitleMode,
+    #[schema(schema_with = crate::api::languages)]
     pub subtitle_languages: Vec<String>,
     pub hearing_impaired: bool,
 }
@@ -92,6 +95,7 @@ impl LanguageDefaults {
 }
 
 #[derive(Serialize, Deserialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 #[serde(deny_unknown_fields)]
 pub struct PlaybackLanguages {
     pub movies: LanguageDefaults,
@@ -100,6 +104,7 @@ pub struct PlaybackLanguages {
 }
 
 #[derive(Default, Serialize, FromRow, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
 pub struct TitleLanguages {
     pub audio_language: Option<String>,
     pub subtitle_mode: Option<SubtitleMode>,

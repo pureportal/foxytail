@@ -12,6 +12,7 @@ pub struct Numbering {
 #[derive(
     Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Deserialize, Serialize, utoipa::ToSchema,
 )]
+#[schema(rename_all = "camelCase")]
 #[serde(deny_unknown_fields)]
 pub struct EpisodeCoordinates {
     pub season: Option<u32>,

@@ -30,7 +30,7 @@ test("desktop development origin can start, poll, and cancel pairing", async ({ 
     expect(polled.status()).toBe(200);
     expect(await polled.json()).toEqual({ status: "pending" });
   } finally {
-    const cancelled = await request.post("/api/v1/auth/device/cancel", {
+    const cancelled = await request.post("/api/v1/device-pairings/cancel", {
       headers,
       data: { device_code: challenge.device_code },
     });

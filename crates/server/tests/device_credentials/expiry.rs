@@ -30,7 +30,7 @@ async fn expiration_after_session_locks_and_credential_writes_rolls_back_rotatio
     let outcome=std::panic::AssertUnwindSafe(async {
         for phase in ["session","credential-write"] {
             let (_,credential)=paired(&fixture,&format!("expiry-{phase}")).await;
-            let session:Uuid=credential["session_id"].as_str().unwrap().parse().unwrap();
+            let session:Uuid=credential["sessionId"].as_str().unwrap().parse().unwrap();
             let mut hold=fixture.state.db.begin().await.unwrap();
             let pid:i32=sqlx::query_scalar("SELECT pg_backend_pid()").fetch_one(&mut *hold).await.unwrap();
             if phase=="session" {
