@@ -204,7 +204,7 @@ pub async fn inspect(
     params(("id" = Uuid, Path, description = "ID of the movie, series, season, album or artist"), crate::artwork::models::ArtworkTarget),
     request_body=ArtworkSelectionInput,
     responses((status = 200, description = "OK", body = ArtworkSelectionChanged)),
-    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "library"})))
+    extensions(("x-pureportal" = json!({"mcp": "excluded", "area": "library", "reason": "Choosing artwork means looking at the images in the artwork editor"})))
 )]
 pub async fn select(
     State(state): State<AppState>,

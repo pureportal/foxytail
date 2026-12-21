@@ -11,6 +11,14 @@ use uuid::Uuid;
 const AGENT: &str =
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/142.0.0.0 Safari/537.36";
 
+fn token_input() -> Value {
+    json!({
+        "name": "Scripts",
+        "scopes": ["mcp:read"],
+        "expiresAt": (chrono::Utc::now() + chrono::Duration::days(30)).to_rfc3339(),
+    })
+}
+
 #[tokio::test]
 #[ignore = "Uses configured PostgreSQL/Redis and an isolated schema"]
 async fn account_sessions_carry_the_household_context_and_end_with_the_kit_session() {
@@ -37,32 +45,27 @@ async fn account_sessions_carry_the_household_context_and_end_with_the_kit_sessi
         assert_eq!(again["sessionId"], me["sessionId"]);
         let forged = fixture
             .client
-            .post(format!("{}/api/v1/auth/api-tokens", fixture.origin))
+            .post(format!("{}/api/v1/access-tokens", fixture.origin))
             .header("cookie", &owner.browser.cookie)
-            .json(&json!({"name":"Scripts"}))
+            .json(&token_input())
             .send()
             .await
             .unwrap();
         assert_eq!(response_json(forged, 403).await["reason"], "csrf_rejected");
         let foreign = fixture
             .client
-            .post(format!("{}/api/v1/auth/api-tokens", fixture.origin))
+            .post(format!("{}/api/v1/access-tokens", fixture.origin))
             .header("origin", "https://attacker.example")
             .header("cookie", &owner.browser.cookie)
             .header("x-csrf-token", &owner.browser.csrf)
-            .json(&json!({"name":"Scripts"}))
+            .json(&token_input())
             .send()
             .await
             .unwrap();
         assert_eq!(foreign.status(), 403);
         let created = response_json(
             fixture
-                .browser_request(
-                    Method::POST,
-                    "/api/v1/auth/api-tokens",
-                    &owner,
-                    json!({"name":"Scripts"}),
-                )
+                .browser_request(Method::POST, "/api/v1/access-tokens", &owner, token_input())
                 .await,
             201,
         )
@@ -85,9 +88,9 @@ async fn account_sessions_carry_the_household_context_and_end_with_the_kit_sessi
         let bearer = fixture
             .request(
                 Method::POST,
-                "/api/v1/auth/api-tokens",
+                "/api/v1/access-tokens",
                 Some(&owner.token),
-                json!({"name":"Scripts"}),
+                token_input(),
             )
             .await;
         assert_eq!(
@@ -100,11 +103,7 @@ async fn account_sessions_carry_the_household_context_and_end_with_the_kit_sessi
             ..owner.clone()
         };
         for (method, path, body) in [
-            (
-                Method::POST,
-                "/api/v1/auth/api-tokens",
-                json!({"name":"Scripts"}),
-            ),
+            (Method::POST, "/api/v1/access-tokens", token_input()),
             (
                 Method::PUT,
                 "/api/v1/settings/protected-pin",
@@ -202,8 +201,9 @@ async fn device_listing_excludes_account_sessions_and_unusable_grants() {
         let invitation = fixture.invite(&owner).await;
         let challenge = response_json(fixture.claim(&invitation).await, 200).await;
         assert_eq!(fixture.approve(&owner, &challenge).await.status(), 200);
-        let credentials = response_json(fixture.poll(&challenge).await, 200).await;
-        let paired: Uuid = credentials["session_id"].as_str().unwrap().parse().unwrap();
+        response_json(fixture.poll(&challenge).await, 200).await;
+        let paired: Uuid = sqlx::query_scalar("SELECT session_id FROM pairing WHERE status='consumed'")
+            .fetch_one(&fixture.state.db).await.unwrap();
         sqlx::query("UPDATE sessions SET access_expires_at=clock_timestamp()-interval '1 second' WHERE id=$1")
             .bind(paired).execute(&fixture.state.db).await.unwrap();
         sqlx::query("UPDATE sessions SET last_seen=clock_timestamp()-interval '1 hour' WHERE id=$1")

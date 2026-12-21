@@ -1,4 +1,4 @@
-use crate::{AppState, config::Config, security};
+use crate::{AppState, config::Config, oauth::Authorization, security};
 use axum::http::HeaderMap;
 use pureportal_api::{
     actor::{Principal, PrincipalKind},
@@ -13,6 +13,7 @@ pub(crate) struct Access {
     db: PgPool,
     auth: pureportal_auth::Auth,
     config: std::sync::Arc<Config>,
+    authorization: std::sync::Arc<Authorization>,
 }
 
 impl Access {
@@ -21,6 +22,7 @@ impl Access {
             db: state.db.clone(),
             auth: state.auth.clone(),
             config: state.config.clone(),
+            authorization: state.oauth.clone(),
         }
     }
 
@@ -52,6 +54,9 @@ impl Authenticator for Access {
         audience: Audience,
     ) -> BoxFuture<'a, Option<Principal>> {
         Box::pin(async move {
+            if let Some(principal) = self.authorization.verify(token, audience).await {
+                return Some(principal);
+            }
             match audience {
                 Audience::Api => self.device(token).await,
                 Audience::Mcp => None,
@@ -59,8 +64,8 @@ impl Authenticator for Access {
         })
     }
 
-    fn challenge(&self, _challenge: Challenge<'_>) -> String {
-        "Bearer realm=\"foxytail\"".to_owned()
+    fn challenge(&self, challenge: Challenge<'_>) -> String {
+        self.authorization.challenge(challenge)
     }
 }
 

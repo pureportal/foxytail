@@ -273,6 +273,12 @@ pub(super) async fn import(
         .bind(id)
         .execute(&mut *tx)
         .await?;
+    crate::webhooks::queue(
+        &mut tx,
+        crate::webhooks::MEDIA_ADDED,
+        acquisition.request_id,
+    )
+    .await?;
     let missing = requests::coverage::missing_languages(&mut tx, acquisition.request_id)
         .await
         .map_err(|error| anyhow::anyhow!(error.1))?;

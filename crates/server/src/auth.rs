@@ -22,7 +22,6 @@ const ACCOUNT_ROWS: &str = "SELECT jsonb_build_object('id',a.id,'email',u.email,
 
 pub mod access;
 pub mod accounts;
-pub mod api_tokens;
 pub mod appearance;
 pub mod avatar;
 pub mod identity_provider;
@@ -261,6 +260,10 @@ async fn record_activity(
 }
 
 pub async fn csrf(State(state): State<AppState>, request: Request, next: Next) -> Response {
+    let path = request.uri().path();
+    if path.starts_with("/oauth/") || path == "/mcp" {
+        return next.run(request).await;
+    }
     if !matches!(
         *request.method(),
         axum::http::Method::GET | axum::http::Method::HEAD | axum::http::Method::OPTIONS

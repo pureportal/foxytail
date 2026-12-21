@@ -14,7 +14,9 @@ use axum::{
     response::{IntoResponse, Response},
 };
 use pureportal_api::{
-    api::{Api, ApiConfig, DEFAULT_RATE_LIMITS, MemoryIdempotencyStore, finalize_document},
+    api::{
+        Api, ApiConfig, ApiDocument, DEFAULT_RATE_LIMITS, MemoryIdempotencyStore, finalize_document,
+    },
     cursor::{Page, decode_cursor, page_of},
     rate_limit::RateLimiter,
 };
@@ -107,17 +109,25 @@ pub(crate) fn created<T: Serialize>(location: String, body: T) -> Response {
 struct Document;
 
 fn operations() -> OpenApiRouter<AppState> {
-    OpenApiRouter::with_openapi(Document::openapi()).merge(routes::routes())
+    let mut openapi = Document::openapi();
+    openapi.merge(crate::webhooks::webhook_openapi(&crate::webhooks::events()));
+    OpenApiRouter::with_openapi(openapi).merge(routes::routes())
+}
+
+fn finalize(openapi: utoipa::openapi::OpenApi) -> Result<ApiDocument, String> {
+    let mut document = finalize_document(openapi)?;
+    document.json["webhooks"] = crate::webhooks::webhooks_document(&crate::webhooks::events());
+    Ok(document)
 }
 
 pub fn document() -> Result<Value, String> {
     let (_, openapi) = operations().split_for_parts();
-    finalize_document(openapi).map(|document| document.json)
+    finalize(openapi).map(|document| document.json)
 }
 
 pub(crate) fn build(state: &AppState) -> Result<(Api, Router), String> {
     let (routes, openapi) = operations().with_state(state.clone()).split_for_parts();
-    let document = finalize_document(openapi)?;
+    let document = finalize(openapi)?;
     let shapes = Arc::new(document.json.clone());
     let access = Arc::new(Access::new(state));
     let api = Api::new(
@@ -131,10 +141,16 @@ pub(crate) fn build(state: &AppState) -> Result<(Api, Router), String> {
             limiter: Arc::new(RateLimiter::default()),
             limits: DEFAULT_RATE_LIMITS,
         },
-        routes.route_layer(axum::middleware::from_fn_with_state(
-            shapes,
-            case::translate,
-        )),
+        routes
+            .route_layer(axum::middleware::from_fn_with_state(
+                shapes,
+                case::translate,
+            ))
+            .route_layer(axum::middleware::from_fn_with_state(
+                state.clone(),
+                crate::oauth::bridge,
+            ))
+            .merge(crate::webhooks::routes(state)),
     );
     let router = api.router();
     Ok((api, router))

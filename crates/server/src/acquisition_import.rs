@@ -821,6 +821,12 @@ async fn copy(state: &AppState, id: Uuid, inspect_only: bool) -> Result<()> {
         .bind(id)
         .execute(&mut *tx)
         .await?;
+    crate::webhooks::queue(
+        &mut tx,
+        crate::webhooks::MEDIA_ADDED,
+        acquisition.request_id,
+    )
+    .await?;
     let missing:bool=sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM request_episodes e WHERE e.request_id=$1 AND NOT EXISTS(SELECT 1 FROM request_episode_items linked JOIN media_files f ON f.item_id=linked.item_id JOIN items i ON i.id=f.item_id JOIN libraries l ON l.id=i.library_id WHERE linked.request_id=e.request_id AND linked.season=e.season AND linked.episode=e.episode AND f.available AND l.available))").bind(acquisition.request_id).fetch_one(&mut *tx).await?;
     requests::record_change(
         &mut tx,

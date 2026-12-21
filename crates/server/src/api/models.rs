@@ -310,7 +310,6 @@ pub struct Device {
     pub device: bool,
     pub administration: bool,
     pub shared: bool,
-    pub api_token: bool,
     pub viewers: Vec<Uuid>,
     pub settings: Option<crate::pairing::settings::sections::DevicePlatform>,
     pub buffer_limited: bool,

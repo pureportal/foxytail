@@ -25,10 +25,10 @@ libc = "0.2"
 mime_guess = "2"
 notify = { version = "=8.2.0", default-features = false }
 async-trait = "0.1"
-pureportal-api = { git = "https://github.com/pureportal/pureportal-kit", rev = "dc5fdbb1317856068ce0d95278d54479023681f3" }
-pureportal-auth = { git = "https://github.com/pureportal/pureportal-kit", rev = "dc5fdbb1317856068ce0d95278d54479023681f3" }
+pureportal-api = { git = "https://github.com/pureportal/pureportal-kit", rev = "03bfa96efa6561139a41c6dff3133f1beb483f6d" }
+pureportal-auth = { git = "https://github.com/pureportal/pureportal-kit", rev = "03bfa96efa6561139a41c6dff3133f1beb483f6d" }
 pureportal-ai = { git = "https://github.com/pureportal/pureportal-kit", rev = "ebfc0ddfbb3b5cf586c6f272d12387ff79ea4d77", features = ["axum"] }
-pureportal-billing = { git = "https://github.com/pureportal/pureportal-kit", rev = "dc5fdbb1317856068ce0d95278d54479023681f3" }
+pureportal-billing = { git = "https://github.com/pureportal/pureportal-kit", rev = "03bfa96efa6561139a41c6dff3133f1beb483f6d" }
 rand = "0.8"
 redis = { version = "0.32", features = ["tokio-comp", "connection-manager"] }
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json", "multipart"] }
@@ -38,8 +38,9 @@ regex = "1"
 serde_json = "1"
 sha2 = "0.10"
 sherpa-onnx = "=2.0.1"
-sqlx = { version = "=0.9.0", features = ["runtime-tokio", "tls-rustls-ring", "postgres", "uuid", "chrono", "json", "migrate"] }
+sqlx = { version = "=0.9.0", features = ["runtime-tokio", "tls-rustls-ring", "postgres", "uuid", "chrono", "time", "json", "migrate"] }
 tar = { version = "0.4", default-features = false }
+time = "0.3"
 tokio = { version = "1", features = ["full"] }
 tokio-util = { version = "0.7", features = ["io"] }
 tower-http = { version = "0.6", features = ["fs", "cors", "set-header", "limit", "compression-gzip", "compression-br"] }

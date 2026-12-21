@@ -1045,7 +1045,7 @@ export function App() {
   async function playRemotely(target: RemoteReceiver, command: RemoteCommand) {
     if (!api) return;
     try {
-      await control_playback(api, { id: target.id }, command);
+      await control_playback(api, { id: target.id }, { command });
     } catch (error) {
       if (error instanceof ApiError && error.code === "receiver_unavailable") setRemoteTarget(null);
       throw error;

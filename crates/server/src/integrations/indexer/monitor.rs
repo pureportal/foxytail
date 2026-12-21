@@ -68,14 +68,14 @@ async fn read(connection: &mut sqlx::PgConnection, id: Uuid) -> ApiResult<Option
     summary = "Get automatic searching of a request",
     description = "Shows whether and how often the server searches indexers for a request on its own, and which library it imports into.",
     params(("id" = Uuid, Path)),
-    responses((status = 200, description = "OK", body = Option<SearchMonitor>)),
+    responses((status = 200, description = "OK", body = SearchMonitor)),
     extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "downloads"})))
 )]
 pub async fn inspect(
     State(state): State<AppState>,
     headers: HeaderMap,
     Path(id): Path<Uuid>,
-) -> ApiResult<Json<Option<SearchMonitor>>> {
+) -> ApiResult<Json<SearchMonitor>> {
     let identity = auth::authenticate(&state, &headers).await?;
     identity.require_admin()?;
     let (protected, owner): (bool, Uuid) =
@@ -84,7 +84,10 @@ pub async fn inspect(
             .fetch_one(&state.db)
             .await?;
     identity.require_private_access(protected, owner)?;
-    Ok(Json(read(&mut *state.db.acquire().await?, id).await?))
+    read(&mut *state.db.acquire().await?, id)
+        .await?
+        .map(Json)
+        .ok_or(ApiError(StatusCode::NOT_FOUND, "search_monitor_missing"))
 }
 
 #[utoipa::path(

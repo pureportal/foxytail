@@ -9,6 +9,8 @@ import { RequestPolicyAdministration } from "../RequestPolicy";
 import { Appearance } from "../theme/Appearance";
 import { AuthKit } from "../auth/AuthKit";
 import { AccountSettings } from "./Account";
+import { AccessTokenSettings, ConnectAgentSettings, WebhookSettings } from "./AgentSettings";
+import { ConnectedApps } from "./ConnectedApps";
 import { ActivitySettings } from "./Activity";
 import { AmbientSettings } from "./ambient/AmbientSettings";
 import { AssistantSettings } from "./Assistant";
@@ -168,6 +170,14 @@ export function SettingsPanel({
       return <ActivitySettings api={api} accounts={accounts} visible={visible} />;
     case "Monitoring":
       return <MimoriiSettings api={api} />;
+    case "Connect an agent":
+      return <ConnectAgentSettings />;
+    case "Connected apps":
+      return <ConnectedApps run={run} />;
+    case "Access tokens":
+      return <AccessTokenSettings api={api} />;
+    case "Webhooks":
+      return <WebhookSettings api={api} />;
     case "Plan":
       return <PlanSettings api={api} admin={identity.admin} visible={visible} />;
     case "About":

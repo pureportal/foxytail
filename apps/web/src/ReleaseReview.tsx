@@ -9,6 +9,7 @@ import {
   releaseProblems,
   releaseReasonText,
   releaseSearchFresh,
+  orMissing,
   releaseSearchInput,
 } from "@foxytail/features";
 import { ReleaseFilters } from "./ReleaseFilters";
@@ -77,7 +78,7 @@ export function ReleaseReview({
           allPages((query) => list_integrations(api, query)),
           allPages((query) => list_libraries(api, query)),
           catalog.refresh(),
-          get_search_monitor(api, { id: request.id }),
+          orMissing(get_search_monitor(api, { id: request.id })),
         ]);
         if (generation.current !== operation) return;
         setIntegrations(integrations.filter((integration) => integration.enabled));

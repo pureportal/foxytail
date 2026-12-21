@@ -54,6 +54,7 @@ fn auth() -> OpenApiRouter<AppState> {
         ))
         .routes(routes!(crate::auth::me, crate::auth::access::update))
         .routes(routes!(crate::auth::lock))
+        .routes(routes!(crate::oauth::tokens::create_access_token))
         .routes(routes!(crate::auth::unlock))
         .routes(routes!(crate::auth::access::lock))
         .routes(routes!(crate::auth::access::resume))

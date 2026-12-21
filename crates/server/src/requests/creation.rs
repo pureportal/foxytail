@@ -267,6 +267,7 @@ async fn store(
             .bind(&status)
             .execute(&mut *connection)
             .await?;
+        crate::webhooks::queue(&mut *connection, crate::webhooks::REQUEST_CREATED, id).await?;
         (id, status)
     };
     let interested = sqlx::query(

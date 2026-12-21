@@ -23,12 +23,14 @@ pub mod integrations;
 pub mod jobs;
 pub(crate) mod languages;
 pub mod logging;
+mod mcp;
 mod media;
 pub mod metadata;
 pub mod mimorii;
 pub mod movies;
 pub mod music;
 pub mod naming;
+mod oauth;
 pub mod pairing;
 pub mod playback;
 pub mod provider_operations;
@@ -41,6 +43,7 @@ pub mod television;
 mod text;
 pub mod uploads;
 pub mod wanted;
+pub mod webhooks;
 pub mod youtube;
 
 use axum::{
@@ -74,7 +77,18 @@ pub struct AppState {
     pub(crate) ai: pureportal_ai::Service,
     pub licence: Arc<pureportal_billing::LicenceClient>,
     pub auth: pureportal_auth::Auth,
+    pub(crate) oauth: Arc<oauth::Authorization>,
 }
+
+impl AppState {
+    pub fn with_config(mut self, config: Config) -> anyhow::Result<Self> {
+        self.oauth = oauth::server(&config, self.db.clone(), None)?;
+        self.auth = auth::identity_provider::build(&config, self.db.clone(), self.oauth.clone())?;
+        self.config = Arc::new(config);
+        Ok(self)
+    }
+}
+
 pub async fn connect(config: Config, migrate: bool) -> anyhow::Result<AppState> {
     let schema = config.schema.clone();
     let db = PgPoolOptions::new()
@@ -100,7 +114,8 @@ pub async fn connect(config: Config, migrate: bool) -> anyhow::Result<AppState> 
         .await?;
     let redis = ConnectionManager::new(redis::Client::open(config.redis_url.clone())?).await?;
     let licence = Arc::new(billing::client(&config)?);
-    let auth = auth::identity_provider::build(&config, db.clone())?;
+    let oauth = oauth::server(&config, db.clone(), None)?;
+    let auth = auth::identity_provider::build(&config, db.clone(), oauth.clone())?;
     let ai = ai::service(&config, db.clone())?;
     Ok(AppState {
         app_updates: Arc::new(app_updates::ReleaseSource::new(
@@ -116,6 +131,7 @@ pub async fn connect(config: Config, migrate: bool) -> anyhow::Result<AppState> 
         ai,
         licence,
         auth,
+        oauth,
     })
 }
 async fn discovery(
@@ -185,7 +201,13 @@ async fn capabilities(
 pub fn router(state: AppState) -> anyhow::Result<Router> {
     let assets = ServeDir::new(&state.config.web_root)
         .fallback(ServeFile::new(state.config.web_root.join("index.html")));
-    let (_, operations) = api::build(&state).map_err(anyhow::Error::msg)?;
+    let (api, operations) = api::build(&state).map_err(anyhow::Error::msg)?;
+    let mcp = mcp::endpoint(&state, api, state.oauth.clone()).map_err(anyhow::Error::msg)?;
+    let endpoints = oauth::server(
+        &state.config,
+        state.db.clone(),
+        Some(Arc::new(oauth::NativeClients(state.clone()))),
+    )?;
     let cors_config = state.config.clone();
     let origins = AllowOrigin::predicate(move |origin, _| {
         origin
@@ -207,10 +229,7 @@ pub fn router(state: AppState) -> anyhow::Result<Router> {
         .route("/api/v1/ai/history",get(ai::api::history))
         .route_service("/api/v1/ai/settings",ai::api::settings(&state))
         .route_service("/api/v1/ai/settings/{*path}",ai::api::settings(&state))
-        .route("/api/v1/auth/api-tokens",post(auth::api_tokens::create))
         .route("/oauth/device_authorization",post(pairing::grant::authorize))
-        .route("/oauth/token",post(pairing::grant::token))
-        .route("/oauth/revoke",post(pairing::grant::revoke))
         .route("/api/v1/discover/images/{size}/{file}",get(metadata::discover::images::image))
         .route("/api/v1/books/{id}/files/{file}",get(books::reading::file))
         .route("/api/v1/books/{id}/files/{file}/pages/{page}",get(books::reading::page))
@@ -229,11 +248,15 @@ pub fn router(state: AppState) -> anyhow::Result<Router> {
         .route("/api/v1/uploads/{id}/content",put(uploads::append).layer(axum::extract::DefaultBodyLimit::max(uploads::CHUNK_BODY_LIMIT)))
         .route("/api/{*path}",any(|| async { error::ApiError(StatusCode::NOT_FOUND,"not_found") }))
         .merge(operations.with_state(()))
+        .merge(mcp.router().with_state(()))
+        .merge(pureportal_api::oauth::oauth_router(endpoints).with_state(()))
+        .merge(oauth::routes(state.config.web_root.join("index.html")))
         .merge(state.auth.router().with_state(()))
         .fallback_service(assets)
         .layer(axum::extract::DefaultBodyLimit::max(1024*1024))
-        .layer(middleware::from_fn(error::normalize))
         .layer(middleware::from_fn_with_state(state.clone(),auth::csrf))
+        .layer(middleware::from_fn(error::normalize))
+        .layer(middleware::from_fn(oauth::client_address))
         .layer(CorsLayer::new().allow_origin(origins).allow_credentials(true).allow_methods([axum::http::Method::GET,axum::http::Method::HEAD,axum::http::Method::POST,axum::http::Method::PUT,axum::http::Method::PATCH,axum::http::Method::DELETE]).allow_headers([axum::http::header::CONTENT_TYPE,axum::http::header::AUTHORIZATION,axum::http::header::RANGE,axum::http::HeaderName::from_static("x-csrf-token"),axum::http::HeaderName::from_static("x-foxytail-profile"),axum::http::HeaderName::from_static("x-foxytail-permissions")]))
         .layer(middleware::from_fn(delivery::compression_scope))
         .layer(delivery::compression())

@@ -10,6 +10,7 @@ import {
   localOffline,
   localPlayback,
   message,
+  orMissing,
   type DeviceSettings,
   type DeviceSettingsSections,
 } from "@foxytail/features";
@@ -38,7 +39,7 @@ export function RemoteDeviceSettings({
   const saving = useRef<Promise<unknown>>(Promise.resolve());
   useEffect(() => {
     let active = true;
-    get_device_settings(api, { id: device.id }).then(
+    orMissing(get_device_settings(api, { id: device.id })).then(
       (found) => active && setSaved(found),
       (failure: unknown) => active && setError(message(failure)),
     );

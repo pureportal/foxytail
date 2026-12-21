@@ -198,7 +198,7 @@ async fn televisions_receive_commands_only_from_permitted_senders() {
                 "203.0.113.9",
                 Method::POST,
                 &format!("/api/v1/remote-receivers/{}/commands", ids[0]),
-                command.clone(),
+                json!({ "command": command }),
                 404,
             )
             .await;
@@ -209,7 +209,7 @@ async fn televisions_receive_commands_only_from_permitted_senders() {
                 "192.168.1.10",
                 Method::POST,
                 &format!("/api/v1/remote-receivers/{}/commands", ids[0]),
-                command.clone(),
+                json!({ "command": command }),
                 200,
             )
             .await;
@@ -219,7 +219,7 @@ async fn televisions_receive_commands_only_from_permitted_senders() {
                 "192.168.1.10",
                 Method::POST,
                 &format!("/api/v1/remote-receivers/{}/commands", ids[2]),
-                json!({"type":"stop"}),
+                json!({"command":{"type":"stop"}}),
                 200,
             )
             .await;
@@ -229,7 +229,7 @@ async fn televisions_receive_commands_only_from_permitted_senders() {
                 "192.168.1.10",
                 Method::POST,
                 &format!("/api/v1/remote-receivers/{}/commands", ids[2]),
-                json!({"type":"music","items":[],"position":0}),
+                json!({"command":{"type":"music","items":[],"position":0}}),
                 422,
             )
             .await;

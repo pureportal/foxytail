@@ -48,6 +48,7 @@ export function CommandPalette({
   api,
   open,
   admin,
+  child,
   settings,
   shared,
   actions,
@@ -60,6 +61,7 @@ export function CommandPalette({
   api: Api;
   open: boolean;
   admin: boolean;
+  child: boolean;
   settings: boolean;
   shared: boolean;
   actions: PaletteAction[];
@@ -318,7 +320,7 @@ export function CommandPalette({
                 ))}
             </Command.Group>
             <Command.Group heading="Settings">
-              {(settings ? settingsGroups(admin, advanced, shared) : []).flatMap((group) =>
+              {(settings ? settingsGroups(admin, advanced, shared, child) : []).flatMap((group) =>
                 group.pages.map((page) => (
                   <Command.Item
                     key={page.name}

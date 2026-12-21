@@ -1,5 +1,5 @@
 use super::accounts::{self, AccountInput};
-use crate::config::Config;
+use crate::{config::Config, oauth};
 use anyhow::{Context, Result, ensure};
 use async_trait::async_trait;
 use pureportal_auth::{
@@ -16,7 +16,11 @@ const LEGAL_VERSION: &str = "2026-12";
 const PROFILE_NAME_LIMIT: usize = 64;
 const MAINTENANCE_INTERVAL: std::time::Duration = std::time::Duration::from_secs(3600);
 
-pub fn build(config: &Config, db: PgPool) -> Result<Auth> {
+pub(crate) fn build(
+    config: &Config,
+    db: PgPool,
+    authorization: Arc<oauth::Authorization>,
+) -> Result<Auth> {
     let origin = config
         .public_url
         .as_ref()
@@ -53,7 +57,14 @@ pub fn build(config: &Config, db: PgPool) -> Result<Auth> {
         issuer: config.account_url.clone(),
         ..PurePortalFederation::instance()
     });
-    options.hooks = Arc::new(AccountHooks { db: db.clone() });
+    options.hooks = Arc::new(AccountHooks {
+        db: db.clone(),
+        authorization: authorization.clone(),
+    });
+    options.connected_apps = Some(Arc::new(oauth::ConnectedApps {
+        authorization,
+        db: db.clone(),
+    }));
     options.instance_admins = Some(Arc::new(Administrators { db: db.clone() }));
     Auth::new(db, options)
 }
@@ -91,11 +102,16 @@ async fn maintenance(state: &crate::AppState) -> anyhow::Result<()> {
     sqlx::query("DELETE FROM authorization_codes WHERE expires_at<=clock_timestamp()")
         .execute(&state.db)
         .await?;
+    state.oauth.cleanup().await?;
+    sqlx::query("DELETE FROM tool_call_audit WHERE at<clock_timestamp()-interval '30 days'")
+        .execute(&state.db)
+        .await?;
     Ok(())
 }
 
 struct AccountHooks {
     db: PgPool,
+    authorization: Arc<oauth::Authorization>,
 }
 
 fn ends_device_grants(reason: &str) -> bool {
@@ -184,6 +200,14 @@ impl AuthHooks for AccountHooks {
             .execute(&mut *tx)
             .await?;
         tx.commit().await?;
+        Ok(())
+    }
+
+    async fn revoke_grants(&self, user_id: Uuid, _organization_id: Option<Uuid>) -> Result<()> {
+        self.authorization
+            .revoke_user(&user_id.to_string(), None)
+            .await?;
+        oauth::revoke_agent_sessions(&self.db, None, user_id).await?;
         Ok(())
     }
 

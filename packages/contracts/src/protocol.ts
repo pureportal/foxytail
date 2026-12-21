@@ -9,8 +9,6 @@ export type ServerCapabilities = {
 
 export type ConnectionOptions = { server_id: string; public_url: string; local_http: boolean };
 
-export type CreatedApiToken = { id: string; name: string; token: string };
-
 export type DeviceTokens = {
   access_token: string;
   token_type: string;

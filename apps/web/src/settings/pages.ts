@@ -22,13 +22,18 @@ export type SettingsPageName =
   | "YouTube"
   | "Activity"
   | "Monitoring"
+  | "Connect an agent"
+  | "Connected apps"
+  | "Access tokens"
+  | "Webhooks"
   | "Plan"
   | "About";
 
-type Audience = "everyone" | "admin" | "advanced";
+type Audience = "everyone" | "grown-up" | "admin" | "advanced";
 
 type SettingsPage = {
   name: SettingsPageName;
+  slug?: string;
   icon: IconName;
   audience: Audience;
   windowsOnly?: boolean;
@@ -87,9 +92,24 @@ const groups: { name: string; pages: SettingsPage[] }[] = [
       { name: "About", icon: "info", audience: "everyone" },
     ],
   },
+  {
+    name: "Agents",
+    pages: [
+      {
+        name: "Connect an agent",
+        slug: "connect-agent",
+        icon: "link",
+        audience: "grown-up",
+        browserOnly: true,
+      },
+      { name: "Connected apps", icon: "panel", audience: "grown-up", browserOnly: true },
+      { name: "Access tokens", icon: "key", audience: "grown-up", browserOnly: true },
+      { name: "Webhooks", icon: "bell", audience: "grown-up", browserOnly: true },
+    ],
+  },
 ];
 
-export function settingsGroups(admin: boolean, advanced: boolean, shared: boolean) {
+export function settingsGroups(admin: boolean, advanced: boolean, shared: boolean, child: boolean) {
   return groups
     .map((group) => ({
       name: group.name,
@@ -98,12 +118,15 @@ export function settingsGroups(admin: boolean, advanced: boolean, shared: boolea
           (!page.windowsOnly || isWindows()) &&
           (!page.browserOnly || !isWindows()) &&
           (!shared || page.device) &&
-          (page.audience === "everyone" || (admin && (page.audience === "admin" || advanced))),
+          (page.audience === "everyone" ||
+            (page.audience === "grown-up" && !child) ||
+            (admin && (page.audience === "admin" || advanced))),
       ),
     }))
     .filter((group) => group.pages.length);
 }
 
 export function settingsSlug(name: SettingsPageName) {
-  return name.toLowerCase().replaceAll(" ", "-");
+  const page = groups.flatMap((group) => group.pages).find((entry) => entry.name === name);
+  return page?.slug ?? name.toLowerCase().replaceAll(" ", "-");
 }

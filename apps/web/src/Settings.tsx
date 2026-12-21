@@ -47,7 +47,7 @@ export function Settings({
 }) {
   const [advanced, setAdvanced] = useAdvancedPreference();
   const compact = useMediaQuery("(max-width: 760px)");
-  const groups = settingsGroups(identity.admin, advanced, identity.shared);
+  const groups = settingsGroups(identity.admin, advanced, identity.shared, identity.child);
   const pages = groups.flatMap((group) => group.pages.map((entry) => entry.name));
   const page = pages.find((name) => settingsSlug(name) === slug) ?? (compact ? null : pages[0]!);
   const [devices, setDevices] = useState<Device[]>([]);

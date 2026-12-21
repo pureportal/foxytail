@@ -1,5 +1,5 @@
 use media_server::AppState;
-use std::{future::IntoFuture, sync::Arc};
+use std::future::IntoFuture;
 
 pub(crate) struct ApiTask(tokio::task::JoinHandle<()>);
 impl Drop for ApiTask {
@@ -13,8 +13,7 @@ pub(crate) async fn serve(mut state: AppState) -> (AppState, String, ApiTask) {
     let origin = format!("http://{}", listener.local_addr().unwrap());
     let mut config = (*state.config).clone();
     config.public_url = Some(origin.parse().unwrap());
-    state.auth = media_server::auth::identity_provider::build(&config, state.db.clone()).unwrap();
-    state.config = Arc::new(config);
+    state = state.with_config(config).unwrap();
     let service = media_server::router(state.clone()).unwrap();
     let task = tokio::spawn(async move {
         axum::serve(listener, service).into_future().await.unwrap();

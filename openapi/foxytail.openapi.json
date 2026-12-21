@@ -1,6 +1,42 @@
 {
   "components": {
     "schemas": {
+      "AccessScope": {
+        "enum": [
+          "mcp:read",
+          "mcp:write",
+          "mcp:execute"
+        ],
+        "type": "string"
+      },
+      "AccessTokenInput": {
+        "additionalProperties": false,
+        "properties": {
+          "expiresAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          },
+          "scopes": {
+            "items": {
+              "$ref": "#/components/schemas/AccessScope"
+            },
+            "maxItems": 3,
+            "minItems": 1,
+            "type": "array"
+          }
+        },
+        "required": [
+          "name",
+          "scopes",
+          "expiresAt"
+        ],
+        "type": "object"
+      },
       "Account": {
         "properties": {
           "admin": {
@@ -2888,6 +2924,83 @@
         ],
         "type": "string"
       },
+      "CreatedAccessToken": {
+        "properties": {
+          "expiresAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "scopes": {
+            "items": {
+              "$ref": "#/components/schemas/AccessScope"
+            },
+            "type": "array"
+          },
+          "token": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "scopes",
+          "expiresAt",
+          "token"
+        ],
+        "type": "object"
+      },
+      "CreatedWebhookSubscription": {
+        "properties": {
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "disabled": {
+            "type": "boolean"
+          },
+          "eventTypes": {
+            "items": {
+              "enum": [
+                "foxytail.media.added",
+                "foxytail.request.completed",
+                "foxytail.request.created"
+              ],
+              "type": "string"
+            },
+            "maxItems": 3,
+            "type": "array"
+          },
+          "id": {
+            "maxLength": 64,
+            "minLength": 1,
+            "type": "string"
+          },
+          "secret": {
+            "maxLength": 100,
+            "type": "string"
+          },
+          "url": {
+            "format": "uri",
+            "maxLength": 2048,
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "url",
+          "eventTypes",
+          "createdAt",
+          "disabled",
+          "secret"
+        ],
+        "type": "object"
+      },
       "Decision": {
         "properties": {
           "audioCodec": {
@@ -2998,9 +3111,6 @@
           "administration": {
             "type": "boolean"
           },
-          "apiToken": {
-            "type": "boolean"
-          },
           "bufferLimited": {
             "type": "boolean"
           },
@@ -3077,7 +3187,6 @@
           "device",
           "administration",
           "shared",
-          "apiToken",
           "viewers",
           "bufferLimited"
         ],
@@ -3811,6 +3920,18 @@
         ],
         "type": "object"
       },
+      "DownloadControl": {
+        "properties": {
+          "acquisitionId": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
       "DownloadSpace": {
         "properties": {
           "available": {
@@ -4274,6 +4395,27 @@
           "total",
           "available",
           "released"
+        ],
+        "type": "object"
+      },
+      "EventType": {
+        "properties": {
+          "description": {
+            "maxLength": 500,
+            "type": "string"
+          },
+          "type": {
+            "enum": [
+              "foxytail.media.added",
+              "foxytail.request.completed",
+              "foxytail.request.created"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "description"
         ],
         "type": "object"
       },
@@ -8531,6 +8673,27 @@
         ],
         "type": "object"
       },
+      "Page_EventType": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/EventType"
+            },
+            "type": "array"
+          },
+          "nextCursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor"
+        ],
+        "type": "object"
+      },
       "Page_FranchiseSummary": {
         "properties": {
           "items": {
@@ -8935,6 +9098,48 @@
           "items": {
             "items": {
               "$ref": "#/components/schemas/Viewer"
+            },
+            "type": "array"
+          },
+          "nextCursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor"
+        ],
+        "type": "object"
+      },
+      "Page_WebhookDelivery": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/WebhookDelivery"
+            },
+            "type": "array"
+          },
+          "nextCursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor"
+        ],
+        "type": "object"
+      },
+      "Page_WebhookSubscription": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/WebhookSubscription"
             },
             "type": "array"
           },
@@ -9473,6 +9678,18 @@
             ]
           }
         },
+        "type": "object"
+      },
+      "PlaybackCommand": {
+        "additionalProperties": false,
+        "properties": {
+          "command": {
+            "$ref": "#/components/schemas/RemoteCommand"
+          }
+        },
+        "required": [
+          "command"
+        ],
         "type": "object"
       },
       "PlaybackLanguages": {
@@ -15045,6 +15262,139 @@
         ],
         "type": "object"
       },
+      "WebhookDelivery": {
+        "properties": {
+          "attempts": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "eventType": {
+            "enum": [
+              "foxytail.media.added",
+              "foxytail.request.completed",
+              "foxytail.request.created"
+            ],
+            "type": "string"
+          },
+          "id": {
+            "maxLength": 64,
+            "minLength": 1,
+            "type": "string"
+          },
+          "lastAttemptAt": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "lastError": {
+            "maxLength": 500,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "lastStatus": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "status": {
+            "enum": [
+              "pending",
+              "delivered",
+              "failed"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "eventType",
+          "status",
+          "attempts",
+          "createdAt",
+          "lastAttemptAt",
+          "lastStatus",
+          "lastError"
+        ],
+        "type": "object"
+      },
+      "WebhookSubscription": {
+        "properties": {
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "disabled": {
+            "type": "boolean"
+          },
+          "eventTypes": {
+            "items": {
+              "enum": [
+                "foxytail.media.added",
+                "foxytail.request.completed",
+                "foxytail.request.created"
+              ],
+              "type": "string"
+            },
+            "maxItems": 3,
+            "type": "array"
+          },
+          "id": {
+            "maxLength": 64,
+            "minLength": 1,
+            "type": "string"
+          },
+          "url": {
+            "format": "uri",
+            "maxLength": 2048,
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "url",
+          "eventTypes",
+          "createdAt",
+          "disabled"
+        ],
+        "type": "object"
+      },
+      "WebhookSubscriptionInput": {
+        "additionalProperties": false,
+        "properties": {
+          "eventTypes": {
+            "items": {
+              "enum": [
+                "foxytail.media.added",
+                "foxytail.request.completed",
+                "foxytail.request.created"
+              ],
+              "type": "string"
+            },
+            "maxItems": 3,
+            "minItems": 1,
+            "type": "array"
+          },
+          "url": {
+            "format": "uri",
+            "maxLength": 2048,
+            "type": "string"
+          }
+        },
+        "required": [
+          "url",
+          "eventTypes"
+        ],
+        "type": "object"
+      },
       "WorkerJob": {
         "properties": {
           "attempts": {
@@ -15719,6 +16069,81 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/access-tokens": {
+      "post": {
+        "description": "Creates a personal access token for scripts and agents that cannot sign in through a browser. The token is shown once.",
+        "operationId": "create_access_token",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "maxLength": 255,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AccessTokenInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreatedAccessToken"
+                }
+              }
+            },
+            "description": "Created",
+            "headers": {
+              "Location": {
+                "schema": {
+                  "maxLength": 2048,
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Problem details"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "summary": "Create an access token",
+        "tags": [
+          "access-tokens"
+        ],
+        "x-pureportal": {
+          "area": "household",
+          "mcp": "excluded",
+          "reason": "Only the account owner creates tokens, in settings",
+          "scope": "mcp:write"
+        }
+      }
+    },
     "/accounts": {
       "get": {
         "description": "Lists the household's accounts with their roles and profiles. Administrators only.",
@@ -17416,7 +17841,8 @@
         ],
         "x-pureportal": {
           "area": "library",
-          "mcp": "catalog",
+          "mcp": "excluded",
+          "reason": "Choosing artwork means looking at the images in the artwork editor",
           "scope": "mcp:write"
         }
       }
@@ -19996,14 +20422,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "oneOf": [
-                    {
-                      "$ref": "#/components/schemas/DeviceSettings"
-                    },
-                    {
-                      "type": "null"
-                    }
-                  ]
+                  "$ref": "#/components/schemas/DeviceSettings"
                 }
               }
             },
@@ -20405,7 +20824,9 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/DownloadControl"
+                }
               }
             },
             "description": "OK"
@@ -20910,6 +21331,76 @@
         }
       }
     },
+    "/event-types": {
+      "get": {
+        "description": "Lists the events this app can send to a webhook subscription, with what each one means.",
+        "operationId": "list_event_types",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "maxLength": 500,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_EventType"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Problem details"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "summary": "List event types",
+        "tags": [
+          "webhooks"
+        ],
+        "x-pureportal": {
+          "area": "webhooks",
+          "mcp": "tool",
+          "scope": "mcp:read",
+          "synonyms": [
+            "events",
+            "triggers"
+          ]
+        }
+      }
+    },
     "/featured-titles": {
       "get": {
         "description": "Lists trending, popular, new, upcoming or top-rated movies, series, books and comics from the metadata providers, or titles matching a genre, year or text. Each title says whether it is already in the library or requested.",
@@ -21042,7 +21533,7 @@
         ],
         "x-pureportal": {
           "area": "requests",
-          "mcp": "catalog",
+          "mcp": "tool",
           "openWorld": true,
           "scope": "mcp:read",
           "synonyms": [
@@ -22090,8 +22581,8 @@
         ],
         "x-pureportal": {
           "area": "library",
-          "mcp": "catalog",
-          "openWorld": true,
+          "mcp": "excluded",
+          "reason": "Previews a provider's metadata in the match editor; agents match titles directly",
           "scope": "mcp:write"
         }
       }
@@ -28487,7 +28978,7 @@
     },
     "/remote-receivers/{id}/commands": {
       "post": {
-        "description": "Sends a command to a device from `list_playback_devices`: play a title from the library, pause, resume, seek or stop. Find titles with `search_library`.",
+        "description": "Sends a command to a device from `list_playback_devices`: play a movie, a series, a book, a list of tracks or any library title, or stop playback. Find titles with `search_library`.",
         "operationId": "control_playback",
         "parameters": [
           {
@@ -28513,7 +29004,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/RemoteCommand"
+                "$ref": "#/components/schemas/PlaybackCommand"
               }
             }
           },
@@ -28524,7 +29015,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/RemoteCommand"
+                  "$ref": "#/components/schemas/PlaybackCommand"
                 }
               }
             },
@@ -29828,14 +30319,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "oneOf": [
-                    {
-                      "$ref": "#/components/schemas/SearchMonitor"
-                    },
-                    {
-                      "type": "null"
-                    }
-                  ]
+                  "$ref": "#/components/schemas/SearchMonitor"
                 }
               }
             },
@@ -34643,6 +35127,357 @@
         }
       }
     },
+    "/webhook-deliveries/{id}/redeliver": {
+      "post": {
+        "description": "Sends a past delivery again as a new delivery with a new ID.",
+        "operationId": "redeliver_webhook_delivery",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "maxLength": 255,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebhookDelivery"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Problem details"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "summary": "Redeliver a webhook delivery",
+        "tags": [
+          "webhooks"
+        ],
+        "x-pureportal": {
+          "area": "webhooks",
+          "mcp": "catalog",
+          "openWorld": true,
+          "scope": "mcp:write"
+        }
+      }
+    },
+    "/webhook-subscriptions": {
+      "get": {
+        "description": "Lists the webhook subscriptions of the signed-in user with their URL, event types and whether delivery is disabled.",
+        "operationId": "list_webhook_subscriptions",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "maxLength": 500,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_WebhookSubscription"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Problem details"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "summary": "List webhook subscriptions",
+        "tags": [
+          "webhooks"
+        ],
+        "x-pureportal": {
+          "area": "webhooks",
+          "mcp": "tool",
+          "scope": "mcp:read"
+        }
+      },
+      "post": {
+        "description": "Sends the chosen events to an HTTPS URL, signed with Standard Webhooks. Returns the signing secret once; store it to verify deliveries. Find event types with list_event_types.",
+        "operationId": "create_webhook_subscription",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "maxLength": 255,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WebhookSubscriptionInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreatedWebhookSubscription"
+                }
+              }
+            },
+            "description": "Created",
+            "headers": {
+              "Location": {
+                "schema": {
+                  "maxLength": 2048,
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Problem details"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "summary": "Create a webhook subscription",
+        "tags": [
+          "webhooks"
+        ],
+        "x-pureportal": {
+          "area": "webhooks",
+          "confirm": true,
+          "mcp": "tool",
+          "openWorld": true,
+          "scope": "mcp:execute",
+          "synonyms": [
+            "subscribe",
+            "notify me",
+            "callback"
+          ]
+        }
+      }
+    },
+    "/webhook-subscriptions/{id}": {
+      "delete": {
+        "description": "Stops sending events to the subscription's URL and deletes it.",
+        "operationId": "delete_webhook_subscription",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "If-Match",
+            "required": false,
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Problem details"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "summary": "Delete a webhook subscription",
+        "tags": [
+          "webhooks"
+        ],
+        "x-pureportal": {
+          "area": "webhooks",
+          "destructive": true,
+          "mcp": "tool",
+          "scope": "mcp:write",
+          "synonyms": [
+            "unsubscribe"
+          ]
+        }
+      }
+    },
+    "/webhook-subscriptions/{id}/deliveries": {
+      "get": {
+        "description": "Lists recent deliveries of one subscription, newest first, with status, attempts and the last error.",
+        "operationId": "list_webhook_deliveries",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "maxLength": 500,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_WebhookDelivery"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Problem details"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "summary": "List webhook deliveries",
+        "tags": [
+          "webhooks"
+        ],
+        "x-pureportal": {
+          "area": "webhooks",
+          "mcp": "catalog",
+          "scope": "mcp:read"
+        }
+      }
+    },
     "/worker-jobs": {
       "get": {
         "description": "Lists the server's recent background work, such as scans, imports and transcodes, with their state.",
@@ -35847,5 +36682,299 @@
     {
       "url": "/api/v1"
     }
-  ]
+  ],
+  "webhooks": {
+    "foxytail.media.added": {
+      "post": {
+        "description": "A download for a request was imported into the library.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "data": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "kind": {
+                        "type": "string"
+                      },
+                      "requestId": {
+                        "format": "uuid",
+                        "type": "string"
+                      },
+                      "title": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "requestId",
+                      "title",
+                      "kind"
+                    ],
+                    "type": "object"
+                  },
+                  "id": {
+                    "maxLength": 64,
+                    "type": "string"
+                  },
+                  "occurredAt": {
+                    "format": "date-time",
+                    "type": "string"
+                  },
+                  "subject": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "title": {
+                        "maxLength": 500,
+                        "type": "string"
+                      },
+                      "uri": {
+                        "maxLength": 300,
+                        "type": "string"
+                      },
+                      "webUrl": {
+                        "format": "uri",
+                        "maxLength": 2048,
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "uri",
+                      "webUrl",
+                      "title"
+                    ],
+                    "type": "object"
+                  },
+                  "tenant": {
+                    "maxLength": 64,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "type": {
+                    "const": "foxytail.media.added",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "type",
+                  "id",
+                  "occurredAt",
+                  "tenant",
+                  "subject",
+                  "data"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Received"
+          }
+        },
+        "summary": "foxytail.media.added"
+      }
+    },
+    "foxytail.request.completed": {
+      "post": {
+        "description": "A requested title is in the library and can be played.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "data": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "kind": {
+                        "type": "string"
+                      },
+                      "requestId": {
+                        "format": "uuid",
+                        "type": "string"
+                      },
+                      "title": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "requestId",
+                      "title",
+                      "kind"
+                    ],
+                    "type": "object"
+                  },
+                  "id": {
+                    "maxLength": 64,
+                    "type": "string"
+                  },
+                  "occurredAt": {
+                    "format": "date-time",
+                    "type": "string"
+                  },
+                  "subject": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "title": {
+                        "maxLength": 500,
+                        "type": "string"
+                      },
+                      "uri": {
+                        "maxLength": 300,
+                        "type": "string"
+                      },
+                      "webUrl": {
+                        "format": "uri",
+                        "maxLength": 2048,
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "uri",
+                      "webUrl",
+                      "title"
+                    ],
+                    "type": "object"
+                  },
+                  "tenant": {
+                    "maxLength": 64,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "type": {
+                    "const": "foxytail.request.completed",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "type",
+                  "id",
+                  "occurredAt",
+                  "tenant",
+                  "subject",
+                  "data"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Received"
+          }
+        },
+        "summary": "foxytail.request.completed"
+      }
+    },
+    "foxytail.request.created": {
+      "post": {
+        "description": "Someone asked for a title. `status` is `awaiting_approval` when an administrator has to approve it first.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "data": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "kind": {
+                        "type": "string"
+                      },
+                      "requestId": {
+                        "format": "uuid",
+                        "type": "string"
+                      },
+                      "status": {
+                        "type": "string"
+                      },
+                      "title": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "requestId",
+                      "title",
+                      "kind",
+                      "status"
+                    ],
+                    "type": "object"
+                  },
+                  "id": {
+                    "maxLength": 64,
+                    "type": "string"
+                  },
+                  "occurredAt": {
+                    "format": "date-time",
+                    "type": "string"
+                  },
+                  "subject": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "title": {
+                        "maxLength": 500,
+                        "type": "string"
+                      },
+                      "uri": {
+                        "maxLength": 300,
+                        "type": "string"
+                      },
+                      "webUrl": {
+                        "format": "uri",
+                        "maxLength": 2048,
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "uri",
+                      "webUrl",
+                      "title"
+                    ],
+                    "type": "object"
+                  },
+                  "tenant": {
+                    "maxLength": 64,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "type": {
+                    "const": "foxytail.request.created",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "type",
+                  "id",
+                  "occurredAt",
+                  "tenant",
+                  "subject",
+                  "data"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Received"
+          }
+        },
+        "summary": "foxytail.request.created"
+      }
+    }
+  }
 }

@@ -30,30 +30,17 @@ export function DeviceRow({
     ["Operating system", os],
     ["Profile", device.profileName],
     ["Access", device.administration ? "Administrator" : "Standard"],
-    [
-      "Connection",
-      device.apiToken
-        ? "API token"
-        : device.shared
-          ? "Shared device"
-          : device.device
-            ? "Paired device"
-            : "Browser",
-    ],
+    ["Connection", device.shared ? "Shared device" : device.device ? "Paired device" : "Browser"],
     ["Signed in", device.createdAt && dateTime(device.createdAt)],
     ["Last active", device.current ? dateTime(device.lastSeen) : null],
-    ["Expires", device.apiToken ? "Never" : dateTime(device.expiresAt)],
+    ["Expires", dateTime(device.expiresAt)],
     ["User agent", device.userAgent],
   ];
   return (
     <View style={styles.item}>
       <Text style={styles.text}>{name}</Text>
       <Text style={styles.muted}>
-        {device.current
-          ? "This device"
-          : device.apiToken && device.lastSeen === device.createdAt
-            ? "Never used"
-            : `Last active ${dateTime(device.lastSeen)}`}
+        {device.current ? "This device" : `Last active ${dateTime(device.lastSeen)}`}
       </Text>
       <Text style={styles.muted}>{device.profileName}</Text>
       {device.bufferLimited && <Text style={styles.text}>Playback keeps pausing to buffer</Text>}
@@ -90,7 +77,7 @@ export function DeviceRow({
           {!device.current && (
             <Button
               destructive
-              title={device.apiToken ? "Revoke token" : "Revoke device"}
+              title="Revoke device"
               label={`Revoke ${name}`}
               disabled={busy}
               action={revoke}

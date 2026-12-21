@@ -8,7 +8,6 @@ import { useConfirm } from "../Confirmation";
 import { ActionDialog } from "../ActionDialog";
 import { Icon } from "../Icon";
 import { Advanced } from "./advanced";
-import { ApiTokenCreation } from "./ApiTokenCreation";
 import { DeviceRow } from "./DeviceRow";
 import { DeviceConfiguration } from "./DeviceConfiguration";
 import { RemoteDeviceSettings } from "./RemoteDeviceSettings";
@@ -45,24 +44,15 @@ export function DeviceSettings({
   }, []);
   const activeDevices = devices.filter((device) => !device.revoked);
   const own = (device: Device) => !device.shared && device.accountId === identity.accountId;
-  const apiTokens = activeDevices.filter((device) => device.apiToken);
-  const signedInDevices = activeDevices.filter((device) => !device.apiToken);
-  const ownDevices = signedInDevices.filter(own);
-  const householdDevices = signedInDevices.filter((device) => !own(device));
+  const ownDevices = activeDevices.filter(own);
+  const householdDevices = activeDevices.filter((device) => !own(device));
   const otherDevices = ownDevices.filter((device) => !device.current);
   async function revokeDevices(targets: Device[]) {
     const message =
       targets.length > 1
         ? `${targets.length} other devices will be signed out and will need to reconnect. This device will stay signed in.`
-        : targets[0]!.apiToken
-          ? `Apps using ${targets[0]!.name} lose access immediately.`
-          : `${targets[0]!.name} will be signed out and will need to reconnect.`;
-    const title =
-      targets.length > 1
-        ? "Revoke other devices"
-        : targets[0]!.apiToken
-          ? "Revoke token"
-          : "Revoke device";
+        : `${targets[0]!.name} will be signed out and will need to reconnect.`;
+    const title = targets.length > 1 ? "Revoke other devices" : "Revoke device";
     if (!(await confirm(message, title))) return;
     setRevoking(true);
     await run(async () => {
@@ -187,15 +177,6 @@ export function DeviceSettings({
           {deviceList(householdDevices)}
         </section>
       )}
-      <section className="settings-list">
-        <div className="section-heading">
-          <h2 className="settings-page-title">API tokens</h2>
-          <ActionDialog label="Create token" title="Create API token" icon="plus">
-            {() => <ApiTokenCreation api={api} onCreated={refresh} />}
-          </ActionDialog>
-        </div>
-        {apiTokens.length > 0 && deviceList(apiTokens)}
-      </section>
       {identity.admin && (
         <Advanced>
           <PairingAdministrationPanel api={api} run={run} onBusyChange={setPairingBusy} />

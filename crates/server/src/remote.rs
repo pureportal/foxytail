@@ -7,7 +7,7 @@ use axum::{
     extract::{Path, Query, State},
     http::{Extensions, HeaderMap, StatusCode},
 };
-use models::{ReceiverPresence, RemoteCommand, RemoteCommands, RemoteReceiver};
+use models::{PlaybackCommand, ReceiverPresence, RemoteCommands, RemoteReceiver};
 use pureportal_api::cursor::Page;
 use serde_json::{Value, json};
 use std::{
@@ -17,7 +17,7 @@ use std::{
 use uuid::Uuid;
 
 pub mod models;
-mod network;
+pub(crate) mod network;
 
 const RECEIVE_WINDOW: Duration = Duration::from_secs(15);
 const RECEIVE_INTERVAL: Duration = Duration::from_millis(500);
@@ -71,18 +71,18 @@ pub async fn receivers(
     operation_id = "control_playback",
     tag = "remote",
     summary = "Play or control playback on a device",
-    description = "Sends a command to a device from `list_playback_devices`: play a title from the library, pause, resume, seek or stop. Find titles with `search_library`.",
+    description = "Sends a command to a device from `list_playback_devices`: play a movie, a series, a book, a list of tracks or any library title, or stop playback. Find titles with `search_library`.",
     params(("id" = Uuid, Path)),
-    request_body = RemoteCommand,
-    responses((status = 200, description = "OK", body = RemoteCommand)),
+    request_body = PlaybackCommand,
+    responses((status = 200, description = "OK", body = PlaybackCommand)),
     extensions(("x-pureportal" = json!({"mcp": "tool", "area": "playback", "synonyms": ["play", "cast", "pause", "stop", "seek", "put on"]})))
 )]
 pub async fn send(
     State(state): State<AppState>,
     headers: HeaderMap,
     Path(id): Path<Uuid>,
-    Json(command): Json<RemoteCommand>,
-) -> ApiResult<Json<RemoteCommand>> {
+    Json(PlaybackCommand { command }): Json<PlaybackCommand>,
+) -> ApiResult<Json<PlaybackCommand>> {
     let identity = auth::authenticate(&state, &headers).await?;
     command.validate()?;
     auth::throttle(&state, &format!("remote_send:{}", identity.session_id), 60).await?;
@@ -111,7 +111,7 @@ pub async fn send(
         return Err(ApiError(StatusCode::NOT_FOUND, "receiver_unavailable"));
     }
     tx.commit().await?;
-    Ok(Json(command))
+    Ok(Json(PlaybackCommand { command }))
 }
 
 #[utoipa::path(

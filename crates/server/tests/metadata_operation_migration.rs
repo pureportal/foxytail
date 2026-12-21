@@ -103,7 +103,7 @@ async fn operation_upgrade_retires_unfenced_work_and_preserves_results_catalog_a
             assert!(sqlx::query_scalar::<_,bool>("SELECT revoked FROM sessions WHERE id=$1").bind(session).fetch_one(&state.db).await.unwrap());
             let token=security::token();
             let current=Uuid::new_v4();
-            sqlx::query("INSERT INTO sessions(id,account_id,profile_id,token_hash,csrf,device_name,device,administration,api_token,expires_at,access_expires_at) VALUES($1,$2,$3,$4,$5,'Current client',false,true,true,now()+interval '1 day',now()+interval '1 day')").bind(current).bind(account).bind(profile).bind(security::digest(&token)).bind(security::token()).execute(&state.db).await.unwrap();
+            sqlx::query("INSERT INTO sessions(id,account_id,profile_id,token_hash,csrf,device_name,device,administration,expires_at,access_expires_at) VALUES($1,$2,$3,$4,$5,'Current client',false,true,now()+interval '1 day',now()+interval '1 day')").bind(current).bind(account).bind(profile).bind(security::digest(&token)).bind(security::token()).execute(&state.db).await.unwrap();
             sqlx::query("UPDATE provider_operations SET session_id=$1").bind(current).execute(&state.db).await.unwrap();
             let client=reqwest::Client::new();
             let response=client.get(format!("{origin}/api/v1/jobs/{ready}")).bearer_auth(&token).send().await.unwrap();

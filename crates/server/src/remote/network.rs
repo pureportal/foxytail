@@ -4,7 +4,7 @@ use axum::{
 };
 use std::net::{IpAddr, SocketAddr};
 
-pub(super) fn client_address(headers: &HeaderMap, extensions: &Extensions) -> Option<IpAddr> {
+pub(crate) fn client_address(headers: &HeaderMap, extensions: &Extensions) -> Option<IpAddr> {
     ["x-forwarded-for", "x-real-ip"]
         .into_iter()
         .find_map(|name| {

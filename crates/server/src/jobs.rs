@@ -219,7 +219,8 @@ pub async fn run(state: AppState) -> Result<()> {
         crate::ai::history::run(&state),
         crate::books::assistant::run(&state),
         crate::acquisition_import::autopilot::schedule(&state),
-        crate::downloader::run(&state)
+        crate::downloader::run(&state),
+        crate::webhooks::run(&state)
     )?;
     Ok(())
 }

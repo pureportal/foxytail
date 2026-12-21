@@ -2319,6 +2319,7 @@ dependencies = [
  "sqlx",
  "tar",
  "tempfile",
+ "time",
  "tokio",
  "tokio-util",
  "tower",
@@ -2754,7 +2755,7 @@ dependencies = [
 [[package]]
 name = "pureportal-api"
 version = "0.1.0"
-source = "git+https://github.com/pureportal/pureportal-kit?rev=dc5fdbb1317856068ce0d95278d54479023681f3#dc5fdbb1317856068ce0d95278d54479023681f3"
+source = "git+https://github.com/pureportal/pureportal-kit?rev=03bfa96efa6561139a41c6dff3133f1beb483f6d#03bfa96efa6561139a41c6dff3133f1beb483f6d"
 dependencies = [
  "axum",
  "base64 0.22.1",
@@ -2762,7 +2763,7 @@ dependencies = [
  "http",
  "jsonschema",
  "pureportal-discovery",
- "pureportal-net 0.1.0 (git+https://github.com/pureportal/pureportal-kit?rev=dc5fdbb1317856068ce0d95278d54479023681f3)",
+ "pureportal-net 0.1.0 (git+https://github.com/pureportal/pureportal-kit?rev=03bfa96efa6561139a41c6dff3133f1beb483f6d)",
  "rand 0.9.5",
  "reqwest 0.13.5",
  "rmcp",
@@ -2782,7 +2783,7 @@ dependencies = [
 [[package]]
 name = "pureportal-auth"
 version = "0.1.0"
-source = "git+https://github.com/pureportal/pureportal-kit?rev=dc5fdbb1317856068ce0d95278d54479023681f3#dc5fdbb1317856068ce0d95278d54479023681f3"
+source = "git+https://github.com/pureportal/pureportal-kit?rev=03bfa96efa6561139a41c6dff3133f1beb483f6d#03bfa96efa6561139a41c6dff3133f1beb483f6d"
 dependencies = [
  "anyhow",
  "argon2",
@@ -2821,7 +2822,7 @@ dependencies = [
 [[package]]
 name = "pureportal-billing"
 version = "0.1.0"
-source = "git+https://github.com/pureportal/pureportal-kit?rev=dc5fdbb1317856068ce0d95278d54479023681f3#dc5fdbb1317856068ce0d95278d54479023681f3"
+source = "git+https://github.com/pureportal/pureportal-kit?rev=03bfa96efa6561139a41c6dff3133f1beb483f6d#03bfa96efa6561139a41c6dff3133f1beb483f6d"
 dependencies = [
  "axum",
  "base64 0.22.1",
@@ -2838,7 +2839,7 @@ dependencies = [
 [[package]]
 name = "pureportal-billing-catalog"
 version = "0.1.0"
-source = "git+https://github.com/pureportal/pureportal-kit?rev=dc5fdbb1317856068ce0d95278d54479023681f3#dc5fdbb1317856068ce0d95278d54479023681f3"
+source = "git+https://github.com/pureportal/pureportal-kit?rev=03bfa96efa6561139a41c6dff3133f1beb483f6d#03bfa96efa6561139a41c6dff3133f1beb483f6d"
 dependencies = [
  "serde",
  "serde_json",
@@ -2847,7 +2848,7 @@ dependencies = [
 [[package]]
 name = "pureportal-discovery"
 version = "0.1.0"
-source = "git+https://github.com/pureportal/pureportal-kit?rev=dc5fdbb1317856068ce0d95278d54479023681f3#dc5fdbb1317856068ce0d95278d54479023681f3"
+source = "git+https://github.com/pureportal/pureportal-kit?rev=03bfa96efa6561139a41c6dff3133f1beb483f6d#03bfa96efa6561139a41c6dff3133f1beb483f6d"
 dependencies = [
  "base64 0.22.1",
  "serde_json",
@@ -2856,7 +2857,7 @@ dependencies = [
 [[package]]
 name = "pureportal-net"
 version = "0.1.0"
-source = "git+https://github.com/pureportal/pureportal-kit?rev=dc5fdbb1317856068ce0d95278d54479023681f3#dc5fdbb1317856068ce0d95278d54479023681f3"
+source = "git+https://github.com/pureportal/pureportal-kit?rev=03bfa96efa6561139a41c6dff3133f1beb483f6d#03bfa96efa6561139a41c6dff3133f1beb483f6d"
 dependencies = [
  "reqwest 0.13.5",
  "tokio",
@@ -3841,6 +3842,7 @@ dependencies = [
  "sha2 0.10.9",
  "smallvec",
  "thiserror",
+ "time",
  "tokio",
  "tokio-stream",
  "tracing",
@@ -3912,6 +3914,7 @@ dependencies = [
  "sha2 0.11.0",
  "sqlx-core",
  "thiserror",
+ "time",
  "tracing",
  "uuid",
 ]
@@ -3946,6 +3949,7 @@ dependencies = [
  "sqlx-core",
  "stringprep",
  "thiserror",
+ "time",
  "tracing",
  "uuid",
  "whoami",
@@ -3972,6 +3976,7 @@ dependencies = [
  "serde",
  "sqlx-core",
  "thiserror",
+ "time",
  "tracing",
  "url",
  "uuid",

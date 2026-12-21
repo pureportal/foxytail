@@ -442,7 +442,7 @@ export function App() {
   }, [musicQueue, Boolean(identity), run]);
   async function playRemotely(target: RemoteReceiver, command: RemoteCommand) {
     try {
-      await control_playback(api, { id: target.id }, command);
+      await control_playback(api, { id: target.id }, { command });
     } catch (error) {
       if (error instanceof ApiError && error.code === "receiver_unavailable") setRemoteTarget(null);
       throw error;
@@ -993,6 +993,7 @@ export function App() {
               api={api}
               open={searching}
               admin={identity.admin}
+              child={identity.child}
               settings={identity.deviceSettings !== "unavailable"}
               shared={identity.shared}
               onOpenChange={setSearching}

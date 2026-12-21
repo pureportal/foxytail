@@ -101,7 +101,7 @@ pub async fn credits(
     params(("id" = Uuid, Path)),
     request_body = Reference,
     responses((status = 202, description = "Accepted", body = crate::provider_operations::models::Job)),
-    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "library", "openWorld": true})))
+    extensions(("x-pureportal" = json!({"mcp": "excluded", "area": "library", "reason": "Previews a provider's metadata in the match editor; agents match titles directly"})))
 )]
 pub async fn fetch(
     State(state): State<AppState>,

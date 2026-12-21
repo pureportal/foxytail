@@ -3,7 +3,6 @@ import type {
   AssistantOverview,
   AssistantTask,
   ConnectionOptions,
-  CreatedApiToken,
   Lyrics,
   ServerCapabilities,
 } from "@foxytail/contracts";
@@ -23,14 +22,6 @@ export function connectionOptions(api: Api, options?: RequestOptions): Promise<C
     undefined,
     options,
   );
-}
-
-export function auth_create_api_token(
-  api: Api,
-  body: { name: string },
-  options?: RequestOptions,
-): Promise<CreatedApiToken> {
-  return api.request<CreatedApiToken>("/api/v1/auth/api-tokens", "POST", body, options);
 }
 
 export function playback_lyrics(

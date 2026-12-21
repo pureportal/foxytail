@@ -1,4 +1,20 @@
 export interface paths {
+  "/access-tokens": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations["create_access_token"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/accounts": {
     parameters: {
       query?: never;
@@ -888,6 +904,22 @@ export interface paths {
     };
     get?: never;
     put: operations["mark_episode_watched"];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/event-types": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations["list_event_types"];
+    put?: never;
     post?: never;
     delete?: never;
     options?: never;
@@ -3343,6 +3375,70 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/webhook-deliveries/{id}/redeliver": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations["redeliver_webhook_delivery"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/webhook-subscriptions": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations["list_webhook_subscriptions"];
+    put?: never;
+    post: operations["create_webhook_subscription"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/webhook-subscriptions/{id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    delete: operations["delete_webhook_subscription"];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/webhook-subscriptions/{id}/deliveries": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations["list_webhook_deliveries"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/worker-jobs": {
     parameters: {
       query?: never;
@@ -3632,9 +3728,170 @@ export interface paths {
     trace?: never;
   };
 }
-export type webhooks = Record<string, never>;
+export interface webhooks {
+  "foxytail.media.added": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          "application/json": {
+            data: {
+              kind: string;
+              requestId: string;
+              title: string;
+            };
+            id: string;
+            occurredAt: string;
+            subject: {
+              title: string;
+              uri: string;
+              webUrl: string;
+            };
+            tenant: string | null;
+            type: "foxytail.media.added";
+          };
+        };
+      };
+      responses: {
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "foxytail.request.completed": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          "application/json": {
+            data: {
+              kind: string;
+              requestId: string;
+              title: string;
+            };
+            id: string;
+            occurredAt: string;
+            subject: {
+              title: string;
+              uri: string;
+              webUrl: string;
+            };
+            tenant: string | null;
+            type: "foxytail.request.completed";
+          };
+        };
+      };
+      responses: {
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "foxytail.request.created": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          "application/json": {
+            data: {
+              kind: string;
+              requestId: string;
+              status: string;
+              title: string;
+            };
+            id: string;
+            occurredAt: string;
+            subject: {
+              title: string;
+              uri: string;
+              webUrl: string;
+            };
+            tenant: string | null;
+            type: "foxytail.request.created";
+          };
+        };
+      };
+      responses: {
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+}
 export interface components {
   schemas: {
+    AccessScope: "mcp:read" | "mcp:write" | "mcp:execute";
+    AccessTokenInput: {
+      expiresAt: string;
+      name: string;
+      scopes: components["schemas"]["AccessScope"][];
+    };
     Account: {
       admin: boolean;
       adult: boolean;
@@ -4211,6 +4468,25 @@ export interface components {
       reportProblems: boolean;
     };
     Conversion: "auto" | "audio" | "video";
+    CreatedAccessToken: {
+      expiresAt: string;
+      id: string;
+      name: string;
+      scopes: components["schemas"]["AccessScope"][];
+      token: string;
+    };
+    CreatedWebhookSubscription: {
+      createdAt: string;
+      disabled: boolean;
+      eventTypes: (
+        | "foxytail.media.added"
+        | "foxytail.request.completed"
+        | "foxytail.request.created"
+      )[];
+      id: string;
+      secret: string;
+      url: string;
+    };
     Decision: {
       audioCodec: string;
       audioConversion: boolean;
@@ -4235,7 +4511,6 @@ export interface components {
     Device: {
       accountId: string;
       administration: boolean;
-      apiToken: boolean;
       bufferLimited: boolean;
       createdAt?: string | null;
       current: boolean;
@@ -4393,6 +4668,9 @@ export interface components {
       status: string;
       title: string;
     };
+    DownloadControl: {
+      acquisitionId?: string | null;
+    };
     DownloadSpace: {
       available: number;
       buffer: number;
@@ -4480,6 +4758,10 @@ export interface components {
       available: number;
       released: number;
       total: number;
+    };
+    EventType: {
+      description: string;
+      type: "foxytail.media.added" | "foxytail.request.completed" | "foxytail.request.created";
     };
     ExpectedCatalog: {
       episodes: components["schemas"]["TelevisionExpectedEpisode"][];
@@ -5347,6 +5629,10 @@ export interface components {
       items: components["schemas"]["DiscoverGenre"][];
       nextCursor: string | null;
     };
+    Page_EventType: {
+      items: components["schemas"]["EventType"][];
+      nextCursor: string | null;
+    };
     Page_FranchiseSummary: {
       items: components["schemas"]["FranchiseSummary"][];
       nextCursor: string | null;
@@ -5425,6 +5711,14 @@ export interface components {
     };
     Page_Viewer: {
       items: components["schemas"]["Viewer"][];
+      nextCursor: string | null;
+    };
+    Page_WebhookDelivery: {
+      items: components["schemas"]["WebhookDelivery"][];
+      nextCursor: string | null;
+    };
+    Page_WebhookSubscription: {
+      items: components["schemas"]["WebhookSubscription"][];
       nextCursor: string | null;
     };
     Page_WorkerJob: {
@@ -5540,6 +5834,9 @@ export interface components {
     };
     PlayPurchaseInput: {
       offerId?: string | null;
+    };
+    PlaybackCommand: {
+      command: components["schemas"]["RemoteCommand"];
     };
     PlaybackLanguages: {
       anime: components["schemas"]["LanguageDefaults"];
@@ -6675,6 +6972,35 @@ export interface components {
       title: string;
       url: string;
     };
+    WebhookDelivery: {
+      attempts: number;
+      createdAt: string;
+      eventType: "foxytail.media.added" | "foxytail.request.completed" | "foxytail.request.created";
+      id: string;
+      lastAttemptAt: string | null;
+      lastError: string | null;
+      lastStatus: number | null;
+      status: "pending" | "delivered" | "failed";
+    };
+    WebhookSubscription: {
+      createdAt: string;
+      disabled: boolean;
+      eventTypes: (
+        | "foxytail.media.added"
+        | "foxytail.request.completed"
+        | "foxytail.request.created"
+      )[];
+      id: string;
+      url: string;
+    };
+    WebhookSubscriptionInput: {
+      eventTypes: (
+        | "foxytail.media.added"
+        | "foxytail.request.completed"
+        | "foxytail.request.created"
+      )[];
+      url: string;
+    };
     WorkerJob: {
       attempts: number;
       errorCode?: string | null;
@@ -6814,6 +7140,40 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+  create_access_token: {
+    parameters: {
+      query?: never;
+      header?: {
+        "Idempotency-Key"?: string;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["AccessTokenInput"];
+      };
+    };
+    responses: {
+      201: {
+        headers: {
+          Location?: string;
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CreatedAccessToken"];
+        };
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+    };
+  };
   list_accounts: {
     parameters: {
       query?: {
@@ -8728,7 +9088,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "application/json": components["schemas"]["DeviceSettings"] | null;
+          "application/json": components["schemas"]["DeviceSettings"];
         };
       };
       default: {
@@ -8912,7 +9272,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "application/json": unknown;
+          "application/json": components["schemas"]["DownloadControl"];
         };
       };
       default: {
@@ -9135,6 +9495,36 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["TelevisionWatched"];
+        };
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+    };
+  };
+  list_event_types: {
+    parameters: {
+      query?: {
+        cursor?: string;
+        limit?: number;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Page_EventType"];
         };
       };
       default: {
@@ -12538,7 +12928,7 @@ export interface operations {
     };
     requestBody: {
       content: {
-        "application/json": components["schemas"]["RemoteCommand"];
+        "application/json": components["schemas"]["PlaybackCommand"];
       };
     };
     responses: {
@@ -12547,7 +12937,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "application/json": components["schemas"]["RemoteCommand"];
+          "application/json": components["schemas"]["PlaybackCommand"];
         };
       };
       default: {
@@ -13115,7 +13505,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "application/json": components["schemas"]["SearchMonitor"] | null;
+          "application/json": components["schemas"]["SearchMonitor"];
         };
       };
       default: {
@@ -15449,6 +15839,162 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["WatchlistInput"];
+        };
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+    };
+  };
+  redeliver_webhook_delivery: {
+    parameters: {
+      query?: never;
+      header?: {
+        "Idempotency-Key"?: string;
+      };
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["WebhookDelivery"];
+        };
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+    };
+  };
+  list_webhook_subscriptions: {
+    parameters: {
+      query?: {
+        cursor?: string;
+        limit?: number;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Page_WebhookSubscription"];
+        };
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+    };
+  };
+  create_webhook_subscription: {
+    parameters: {
+      query?: never;
+      header?: {
+        "Idempotency-Key"?: string;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["WebhookSubscriptionInput"];
+      };
+    };
+    responses: {
+      201: {
+        headers: {
+          Location?: string;
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CreatedWebhookSubscription"];
+        };
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+    };
+  };
+  delete_webhook_subscription: {
+    parameters: {
+      query?: never;
+      header?: {
+        "If-Match"?: string;
+      };
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+    };
+  };
+  list_webhook_deliveries: {
+    parameters: {
+      query?: {
+        cursor?: string;
+        limit?: number;
+      };
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Page_WebhookDelivery"];
         };
       };
       default: {

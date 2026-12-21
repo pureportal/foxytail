@@ -387,7 +387,7 @@ pub(crate) async fn tmdb_get(
     description = "Lists trending, popular, new, upcoming or top-rated movies, series, books and comics from the metadata providers, or titles matching a genre, year or text. Each title says whether it is already in the library or requested.",
     params(DiscoverQuery),
     responses((status = 200, description = "OK", body = DiscoverPage)),
-    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "requests", "synonyms": ["trending", "popular", "browse", "explore"], "openWorld": true})))
+    extensions(("x-pureportal" = json!({"mcp": "tool", "area": "requests", "synonyms": ["trending", "popular", "browse", "explore"], "openWorld": true})))
 )]
 pub async fn browse(
     State(state): State<AppState>,

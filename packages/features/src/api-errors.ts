@@ -1,5 +1,14 @@
 import { ApiError } from "@foxytail/sdk";
 
+export async function orMissing<T>(request: Promise<T>): Promise<T | null> {
+  try {
+    return await request;
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 404) return null;
+    throw error;
+  }
+}
+
 const errorText: Record<string, string> = {
   invalid_downloader_configuration: "Check the news server address, port and connections.",
   downloader_password_required: "Enter the news server password.",

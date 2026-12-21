@@ -368,6 +368,19 @@ export function count_removed_titles(
   >(route, "GET", undefined, options);
 }
 
+export function create_access_token(
+  api: Api,
+  body: NonNullable<
+    operations["create_access_token"]["requestBody"]
+  >["content"]["application/json"],
+  options?: RequestOptions,
+): Promise<operations["create_access_token"]["responses"][201]["content"]["application/json"]> {
+  const route = "/api/v1/access-tokens";
+  return api.request<
+    operations["create_access_token"]["responses"][201]["content"]["application/json"]
+  >(route, "POST", body, options);
+}
+
 export function create_account(
   api: Api,
   body: NonNullable<operations["create_account"]["requestBody"]>["content"]["application/json"],
@@ -537,6 +550,21 @@ export function create_upload(
     body,
     options,
   );
+}
+
+export function create_webhook_subscription(
+  api: Api,
+  body: NonNullable<
+    operations["create_webhook_subscription"]["requestBody"]
+  >["content"]["application/json"],
+  options?: RequestOptions,
+): Promise<
+  operations["create_webhook_subscription"]["responses"][201]["content"]["application/json"]
+> {
+  const route = "/api/v1/webhook-subscriptions";
+  return api.request<
+    operations["create_webhook_subscription"]["responses"][201]["content"]["application/json"]
+  >(route, "POST", body, options);
 }
 
 export function decide_app_authorization(
@@ -762,6 +790,18 @@ export function delete_sign_in_provider(
   options?: RequestOptions,
 ): Promise<void> {
   const route = "/api/v1/sign-in-providers/{id}".replace(
+    "{id}",
+    encodeURIComponent(String(parameters["id"])),
+  );
+  return api.request<void>(route, "DELETE", undefined, options);
+}
+
+export function delete_webhook_subscription(
+  api: Api,
+  parameters: operations["delete_webhook_subscription"]["parameters"]["path"],
+  options?: RequestOptions,
+): Promise<void> {
+  const route = "/api/v1/webhook-subscriptions/{id}".replace(
     "{id}",
     encodeURIComponent(String(parameters["id"])),
   );
@@ -2232,6 +2272,21 @@ export function list_episodes(
   );
 }
 
+export function list_event_types(
+  api: Api,
+  query?: operations["list_event_types"]["parameters"]["query"],
+  options?: RequestOptions,
+): Promise<operations["list_event_types"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/event-types";
+  const search = new URLSearchParams();
+  for (const [name, value] of Object.entries(query ?? {})) {
+    if (value !== undefined && value !== null) search.set(name, String(value));
+  }
+  return api.request<
+    operations["list_event_types"]["responses"][200]["content"]["application/json"]
+  >(search.size ? `${route}?${search}` : route, "GET", undefined, options);
+}
+
 export function list_expected_episode_history(
   api: Api,
   parameters: operations["list_expected_episode_history"]["parameters"]["path"],
@@ -2716,6 +2771,42 @@ export function list_watchlist(
   );
 }
 
+export function list_webhook_deliveries(
+  api: Api,
+  parameters: operations["list_webhook_deliveries"]["parameters"]["path"],
+  query?: operations["list_webhook_deliveries"]["parameters"]["query"],
+  options?: RequestOptions,
+): Promise<operations["list_webhook_deliveries"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/webhook-subscriptions/{id}/deliveries".replace(
+    "{id}",
+    encodeURIComponent(String(parameters["id"])),
+  );
+  const search = new URLSearchParams();
+  for (const [name, value] of Object.entries(query ?? {})) {
+    if (value !== undefined && value !== null) search.set(name, String(value));
+  }
+  return api.request<
+    operations["list_webhook_deliveries"]["responses"][200]["content"]["application/json"]
+  >(search.size ? `${route}?${search}` : route, "GET", undefined, options);
+}
+
+export function list_webhook_subscriptions(
+  api: Api,
+  query?: operations["list_webhook_subscriptions"]["parameters"]["query"],
+  options?: RequestOptions,
+): Promise<
+  operations["list_webhook_subscriptions"]["responses"][200]["content"]["application/json"]
+> {
+  const route = "/api/v1/webhook-subscriptions";
+  const search = new URLSearchParams();
+  for (const [name, value] of Object.entries(query ?? {})) {
+    if (value !== undefined && value !== null) search.set(name, String(value));
+  }
+  return api.request<
+    operations["list_webhook_subscriptions"]["responses"][200]["content"]["application/json"]
+  >(search.size ? `${route}?${search}` : route, "GET", undefined, options);
+}
+
 export function list_worker_jobs(
   api: Api,
   query?: operations["list_worker_jobs"]["parameters"]["query"],
@@ -2991,6 +3082,22 @@ export function reconnect_download_client(
   const route = "/api/v1/download-clients/reconnect";
   return api.request<
     operations["reconnect_download_client"]["responses"][200]["content"]["application/json"]
+  >(route, "POST", undefined, options);
+}
+
+export function redeliver_webhook_delivery(
+  api: Api,
+  parameters: operations["redeliver_webhook_delivery"]["parameters"]["path"],
+  options?: RequestOptions,
+): Promise<
+  operations["redeliver_webhook_delivery"]["responses"][200]["content"]["application/json"]
+> {
+  const route = "/api/v1/webhook-deliveries/{id}/redeliver".replace(
+    "{id}",
+    encodeURIComponent(String(parameters["id"])),
+  );
+  return api.request<
+    operations["redeliver_webhook_delivery"]["responses"][200]["content"]["application/json"]
   >(route, "POST", undefined, options);
 }
 

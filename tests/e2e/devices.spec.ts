@@ -6,25 +6,6 @@ for (const width of [1280, 390]) {
   test(`device details and revocation keep the current browser at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await layoutFixture(page);
-    const token: Device = {
-      id: "hearth",
-      name: "Hearth",
-      current: false,
-      device: false,
-      revoked: false,
-      administration: true,
-      accountId: "layout-account",
-      profileName: "Family",
-      shared: false,
-      apiToken: true,
-      viewers: [],
-      settings: null,
-      bufferLimited: false,
-      userAgent: null,
-      createdAt: "2026-11-05T10:00:00Z",
-      lastSeen: "2026-11-05T10:00:00Z",
-      expiresAt: "9999-12-31T00:00:00Z",
-    };
     let devices: Device[] = ["current", "other", "tv"].map((id) => ({
       id,
       name: id === "tv" ? "Living room TV" : "Browser",
@@ -35,7 +16,6 @@ for (const width of [1280, 390]) {
       accountId: "layout-account",
       profileName: "Family",
       shared: false,
-      apiToken: false,
       viewers: [],
       settings: null,
       bufferLimited: false,
@@ -47,7 +27,6 @@ for (const width of [1280, 390]) {
       lastSeen: "2026-11-05T11:00:00Z",
       expiresAt: "2026-11-12T10:00:00Z",
     }));
-    devices.push(token);
     const revoked: string[] = [];
     await page.route("**/api/v1/devices**", async (route) => {
       if (route.request().method() === "DELETE") {
@@ -55,19 +34,13 @@ for (const width of [1280, 390]) {
         revoked.push(id);
         devices = devices.filter((device) => device.id !== id);
         await route.fulfill({ status: 204 });
-      } else await route.fulfill({ json: devices });
+      } else await route.fulfill({ json: { items: devices, nextCursor: null } });
     });
     await page.goto("/");
     await openScreen(page, "Settings");
     await openSettingsPage(page, "Devices");
     const rows = page.locator(".device-list > li");
-    await expect(rows).toHaveCount(4);
-    const tokenRow = rows.filter({ hasText: "Hearth" });
-    await expect(tokenRow).toContainText("Never used");
-    await expect(tokenRow.getByRole("button", { name: "Revoke token", exact: true })).toBeVisible();
-    await tokenRow.locator("summary").click();
-    await expect(tokenRow.locator("dl")).toContainText("API token");
-    await expect(tokenRow.locator("dl")).toContainText("Never");
+    await expect(rows).toHaveCount(3);
     const current = rows.filter({ hasText: "This device" });
     await expect(current).toContainText("Chrome on Windows");
     await expect(current).toContainText("alex · Family");
@@ -87,9 +60,8 @@ for (const width of [1280, 390]) {
     expect(revoked).toEqual([]);
     await page.getByRole("button", { name: "Revoke other devices", exact: true }).click();
     await respondToConfirmation(page, true);
-    await expect(rows).toHaveCount(2);
+    await expect(rows).toHaveCount(1);
     await expect(current).toBeVisible();
-    await expect(tokenRow).toBeVisible();
     expect(revoked).toEqual(["other", "tv"]);
     await expect(
       page.getByRole("button", { name: "Revoke other devices", exact: true }),
@@ -120,7 +92,6 @@ test("administrators reassign a paired device of another account to shared use",
     accountId: "sam",
     profileName: "Sam",
     shared: false,
-    apiToken: false,
     viewers: [],
     settings: null,
     bufferLimited: false,
@@ -130,12 +101,14 @@ test("administrators reassign a paired device of another account to shared use",
     expiresAt: "2026-11-12T10:00:00Z",
   };
   const saved: unknown[] = [];
-  await page.route("**/api/v1/accounts", (route) => route.fulfill({ json: accounts }));
+  await page.route("**/api/v1/accounts", (route) =>
+    route.fulfill({ json: { items: accounts, nextCursor: null } }),
+  );
   await page.route("**/api/v1/devices**", async (route) => {
     if (route.request().method() === "PUT") {
       saved.push(route.request().postDataJSON());
       await route.fulfill({ status: 204 });
-    } else await route.fulfill({ json: [tv] });
+    } else await route.fulfill({ json: { items: [tv], nextCursor: null } });
   });
   await page.goto("/");
   await openScreen(page, "Settings");
@@ -172,7 +145,6 @@ test("administrators fix buffering on a paired TV from its remote settings", asy
     accountId: "sam",
     profileName: "Sam",
     shared: true,
-    apiToken: false,
     viewers: ["sam"],
     settings: "android_tv",
     bufferLimited: true,
@@ -202,7 +174,8 @@ test("administrators fix buffering on a paired TV from its remote settings", asy
   const saved: unknown[] = [];
   await page.route("**/api/v1/devices**", async (route) => {
     const request = route.request();
-    if (!request.url().endsWith("/settings")) return route.fulfill({ json: [tv] });
+    if (!request.url().endsWith("/settings"))
+      return route.fulfill({ json: { items: [tv], nextCursor: null } });
     if (request.method() === "PUT") {
       const changes = request.postDataJSON();
       saved.push(changes);

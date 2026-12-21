@@ -9,7 +9,7 @@ use axum::{
     http::{HeaderMap, StatusCode},
 };
 use serde::{Deserialize, Serialize};
-use serde_json::{Value, json};
+use serde_json::Value;
 use uuid::Uuid;
 
 #[derive(Deserialize, Serialize, utoipa::ToSchema)]
@@ -111,6 +111,12 @@ pub struct Action {
     confirmation: Option<crate::acquisition_import::ImportConfirmation>,
 }
 
+#[derive(Serialize, utoipa::ToSchema)]
+#[schema(rename_all = "camelCase")]
+pub struct DownloadControl {
+    acquisition_id: Option<Uuid>,
+}
+
 #[utoipa::path(
     post,
     path = "/downloads/control",
@@ -119,14 +125,14 @@ pub struct Action {
     summary = "Pause, resume, remove or import a download",
     description = "Controls one download of the download client: `pause`, `resume`, `delete`, or confirm an import review. Identify it with `downloadId` from `get_download_queue`.",
     request_body = Action,
-    responses((status = 200, description = "OK", body = Value)),
+    responses((status = 200, description = "OK", body = DownloadControl)),
     extensions(("x-pureportal" = json!({"mcp": "tool", "area": "downloads", "synonyms": ["pause", "resume", "cancel download", "remove download", "stop"]})))
 )]
 pub async fn action(
     State(state): State<AppState>,
     headers: HeaderMap,
     Json(input): Json<Action>,
-) -> ApiResult<(StatusCode, Json<Value>)> {
+) -> ApiResult<Json<DownloadControl>> {
     let identity = auth::authenticate(&state, &headers).await?;
     identity.require_admin()?;
     if input.action == "submit" {
@@ -144,7 +150,7 @@ pub async fn action(
                 Err(error) => return Err(error),
             }
         };
-        return super::submissions::submit(
+        let started = super::submissions::submit(
             &state,
             &headers,
             super::submissions::Submission {
@@ -155,7 +161,10 @@ pub async fn action(
                 release_id: None,
             },
         )
-        .await;
+        .await?;
+        return Ok(Json(DownloadControl {
+            acquisition_id: Some(started.acquisition_id),
+        }));
     }
     let download = input
         .download_id
@@ -170,11 +179,12 @@ pub async fn action(
         }
         action => {
             download_controls::perform(&state, &identity, action, download).await?;
-            return Ok((StatusCode::OK, Json(json!({"status":true}))));
+            return Ok(Json(DownloadControl {
+                acquisition_id: None,
+            }));
         }
     };
-    Ok((
-        StatusCode::OK,
-        Json(json!({"acquisition_id":acquisition,"status":true})),
-    ))
+    Ok(Json(DownloadControl {
+        acquisition_id: Some(acquisition),
+    }))
 }

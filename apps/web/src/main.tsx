@@ -20,10 +20,12 @@ const Authorize = lazy(() =>
 const AuthAction = lazy(() =>
   import("./auth/AuthAction").then(({ AuthAction }) => ({ default: AuthAction })),
 );
+const Consent = lazy(() => import("./auth/Consent").then(({ Consent }) => ({ default: Consent })));
 const browserPages: Record<string, ReactNode> = {
   "/pair": <InvitationLink />,
   "/authorize": <Authorize />,
   "/auth-action": <AuthAction />,
+  "/oauth/consent": <Consent />,
 };
 const browserPage = isWindows() ? undefined : browserPages[window.location.pathname];
 installImageStore(indexedImageStore());

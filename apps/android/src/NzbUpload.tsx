@@ -1,7 +1,7 @@
 import { Text } from "./ThemedText";
 import { useEffect, useRef, useState } from "react";
 import { View } from "react-native";
-import { ApiError, control_download, type Api } from "@foxytail/sdk";
+import { control_download, type Api } from "@foxytail/sdk";
 import type { MediaRequest } from "@foxytail/contracts";
 import { Button, useStyles } from "./controls";
 import { Choice } from "./Choice";
@@ -62,18 +62,11 @@ export function NzbUpload({
     const scope = generation.current;
     setWorking(true);
     try {
-      const result = await control_download(api, {
+      await control_download(api, {
         action: "submit",
         requestId: wanted.id,
         nzb: file.nzb,
       });
-      if (
-        typeof result !== "object" ||
-        result === null ||
-        !("acquisition_id" in result) ||
-        typeof result.acquisition_id !== "string"
-      )
-        throw new ApiError("invalid_provider_response", 502);
       selection.clear(file);
       if (scope !== generation.current) return;
       close();

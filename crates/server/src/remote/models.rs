@@ -32,6 +32,13 @@ pub struct RemoteCommands {
 }
 
 #[derive(Serialize, Deserialize, ToSchema)]
+#[schema(rename_all = "camelCase")]
+#[serde(deny_unknown_fields)]
+pub struct PlaybackCommand {
+    pub command: RemoteCommand,
+}
+
+#[derive(Serialize, Deserialize, ToSchema)]
 #[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
 pub enum RemoteCommand {
     #[schema(rename_all = "camelCase")]

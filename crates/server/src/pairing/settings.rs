@@ -143,14 +143,14 @@ pub async fn report(
     summary = "Get a device's settings",
     description = "Returns the playback and display settings a device reported and those set for it.",
     params(("id" = Uuid, Path)),
-    responses((status = 200, description = "OK", body = Option<DeviceSettings>)),
+    responses((status = 200, description = "OK", body = DeviceSettings)),
     extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "household"})))
 )]
 pub async fn inspect(
     State(state): State<AppState>,
     headers: HeaderMap,
     Path(id): Path<Uuid>,
-) -> ApiResult<Json<Option<DeviceSettings>>> {
+) -> ApiResult<Json<DeviceSettings>> {
     let identity = auth::authenticate(&state, &headers).await?;
     identity.require_personal()?;
     identity.require_admin()?;
@@ -158,7 +158,9 @@ pub async fn inspect(
         .bind(id)
         .fetch_optional(&state.db)
         .await?;
-    Ok(Json(found.map(Into::into)))
+    found
+        .map(|saved| Json(saved.into()))
+        .ok_or(ApiError(StatusCode::NOT_FOUND, "device_settings_missing"))
 }
 
 #[utoipa::path(

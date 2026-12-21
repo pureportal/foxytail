@@ -10,12 +10,9 @@ use crate::{
     error::{ApiError, ApiResult},
     jobs, requests, security,
 };
-use axum::{
-    Json,
-    http::{HeaderMap, StatusCode},
-};
+use axum::http::{HeaderMap, StatusCode};
 use serde::{Deserialize, Serialize};
-use serde_json::{Value, json};
+use serde_json::json;
 use uuid::Uuid;
 
 pub(crate) use delivery::{fail_exhausted, run};
@@ -196,12 +193,12 @@ pub(super) async fn submit(
     state: &AppState,
     headers: &HeaderMap,
     input: Submission,
-) -> ApiResult<(StatusCode, Json<Value>)> {
+) -> ApiResult<SubmissionStarted> {
     let identity = auth::authenticate(state, headers).await?;
     let mut tx = state.db.begin().await?;
     let identity =
         auth::session_identity(&mut tx, identity.session_id, identity.profile_id).await?;
     let started = stage(state, &mut tx, &identity, input).await?;
     tx.commit().await?;
-    Ok((StatusCode::ACCEPTED, Json(json!(started))))
+    Ok(started)
 }

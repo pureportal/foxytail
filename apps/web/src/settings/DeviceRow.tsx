@@ -25,13 +25,7 @@ export function DeviceRow({
       <Icon name="devices" />
       <div className="device-name">
         <strong>{name}</strong>
-        <span>
-          {device.current
-            ? "This device"
-            : device.apiToken && device.lastSeen === device.createdAt
-              ? "Never used"
-              : `Last active ${dateTime(device.lastSeen)}`}
-        </span>
+        <span>{device.current ? "This device" : `Last active ${dateTime(device.lastSeen)}`}</span>
         <span>{device.profileName}</span>
         {device.bufferLimited && (
           <span className="device-warning">Playback keeps pausing to buffer</span>
@@ -58,15 +52,7 @@ export function DeviceRow({
             <dt>Access</dt>
             <dd>{device.administration ? "Administrator" : "Standard"}</dd>
             <dt>Connection</dt>
-            <dd>
-              {device.apiToken
-                ? "API token"
-                : device.shared
-                  ? "Shared device"
-                  : device.device
-                    ? "Paired device"
-                    : "Browser"}
-            </dd>
+            <dd>{device.shared ? "Shared device" : device.device ? "Paired device" : "Browser"}</dd>
             {device.createdAt && (
               <>
                 <dt>Signed in</dt>
@@ -80,7 +66,7 @@ export function DeviceRow({
               </>
             )}
             <dt>Expires</dt>
-            <dd>{device.apiToken ? "Never" : dateTime(device.expiresAt)}</dd>
+            <dd>{dateTime(device.expiresAt)}</dd>
             {device.userAgent && (
               <>
                 <dt>User agent</dt>
@@ -93,7 +79,7 @@ export function DeviceRow({
       {actions}
       {!device.current && (
         <button className="danger" disabled={busy} onClick={revoke}>
-          {device.apiToken ? "Revoke token" : "Revoke device"}
+          Revoke device
         </button>
       )}
     </li>
