@@ -50,7 +50,7 @@ function mediaAction(kind: string): { icon: IconName; label: string } {
 function scopeLabel(scope: MediaRequest["scope"]) {
   if (scope.type === "season") return `Season ${scope.season}`;
   if (scope.type === "episode") return `Season ${scope.season}, episode ${scope.episode}`;
-  if (scope.type === "absolute_episode") return `Episode ${scope.episode}`;
+  if (scope.type === "absolute_episode") return `Absolute episode ${scope.episode}`;
   return null;
 }
 
