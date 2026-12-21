@@ -51,13 +51,15 @@ const browserTransport: Transport = (url, { body, ...options }) => {
   return fetch(url, { ...options, body });
 };
 const monotonicClock = (globalThis as unknown as { performance: { now(): number } }).performance;
-const problemCode = (value: unknown) => {
+const problemCode = (status: number, value: unknown) => {
   if (!value || typeof value !== "object") return "request_failed";
   if ("reason" in value && typeof value.reason === "string") return value.reason;
-  return "code" in value && typeof value.code === "string" ? value.code : "request_failed";
+  if (!("code" in value) || typeof value.code !== "string") return "request_failed";
+  return status === 401 && value.code === "unauthorized" ? "sign_in_required" : value.code;
 };
-const expiredAccess = (value: unknown) =>
-  ["access_token_expired", "sign_in_required"].includes(problemCode(value));
+const expiredAccess = (status: number, value: unknown) =>
+  status === 401 &&
+  ["access_token_expired", "sign_in_required"].includes(problemCode(status, value));
 export type SessionInvalidation = "expired" | "changed";
 export class Api {
   identity: Identity | null = null;
@@ -196,7 +198,7 @@ export class Api {
       current();
       failure = response.ok ? undefined : await response.json().catch(() => null);
       current();
-      if (response.status === 401 && deviceSession && expiredAccess(failure)) {
+      if (deviceSession && expiredAccess(response.status, failure)) {
         token = await deviceSession.authorization(token ?? undefined);
         current();
         response = await send(token);
@@ -220,7 +222,7 @@ export class Api {
     }
   }
   private rejected(status: number, value: unknown): never {
-    const code = problemCode(value);
+    const code = problemCode(status, value);
     if (
       status === 401 &&
       [
