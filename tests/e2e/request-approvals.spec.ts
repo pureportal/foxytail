@@ -67,7 +67,7 @@ test("an account's saved auto-approval policy advances its requests to monitorin
   );
   await form.getByRole("button", { name: "Request", exact: true }).click();
   const response = await submitted;
-  expect(response.status()).toBe(200);
+  expect(response.status()).toBe(201);
   expect((await response.json()).status).toBe("monitoring");
   const card = page.getByRole("listitem").filter({
     has: page.getByRole("heading", { name: "Approved by profile policy", exact: true }),

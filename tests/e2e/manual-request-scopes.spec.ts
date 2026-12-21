@@ -29,7 +29,7 @@ test("manual episode requests require explicit numbers and preserve their displa
   );
   await form.getByRole("button", { name: "Request", exact: true }).click();
   const response = await created;
-  expect(response.status()).toBe(200);
+  expect(response.status()).toBe(201);
   const series: MediaRequest = await response.json();
   await expect(form).toHaveCount(0);
   const card = page
@@ -49,7 +49,7 @@ test("manual episode requests require explicit numbers and preserve their displa
       response.request().method() === "POST",
   );
   await form.getByRole("button", { name: "Request", exact: true }).click();
-  expect((await absolute).status()).toBe(200);
+  expect((await absolute).status()).toBe(201);
   const anime = page
     .getByRole("listitem")
     .filter({ has: page.getByRole("heading", { name: "Manual browser anime", exact: true }) });

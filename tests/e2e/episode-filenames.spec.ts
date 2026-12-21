@@ -47,7 +47,7 @@ for (const kind of ["series", "anime"] as const) {
         headers,
         data: { name: title, roots: [{ folder: root }] },
       });
-      expect(createdLibrary.status()).toBe(200);
+      expect(createdLibrary.status()).toBe(201);
       const library = (await createdLibrary.json()).id;
       const createdIntegration = await page.request.post("/api/v1/integrations", {
         headers,
@@ -59,7 +59,7 @@ for (const kind of ["series", "anime"] as const) {
           options: { download_path: { remote_root: "/downloads", local_root: incoming } },
         },
       });
-      expect(createdIntegration.status()).toBe(200);
+      expect(createdIntegration.status()).toBe(201);
       integration = (await createdIntegration.json()).id;
       await db.connect();
       connected = true;

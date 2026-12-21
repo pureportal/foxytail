@@ -37,13 +37,13 @@ test("saved release selections reject changed indexers and recover with a new se
       headers,
       data: { kind: "newznab", name: title, baseUrl: indexer.url, secret: indexer.secret },
     });
-    expect(created.status()).toBe(200);
+    expect(created.status()).toBe(201);
     integration = (await created.json()).id;
     const library = await page.request.post("/api/v1/libraries", {
       headers,
       data: { name: title, roots: [{ folder: root }] },
     });
-    expect(library.status()).toBe(200);
+    expect(library.status()).toBe(201);
     await openScreen(page, "Requests");
     const requestForm = await openRequestForm(page);
     await requestForm.getByLabel("Title", { exact: true }).fill(title);

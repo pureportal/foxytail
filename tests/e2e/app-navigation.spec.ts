@@ -41,7 +41,7 @@ test("navigation supports keyboard use, retains the session and fits narrow scre
     headers: { "X-CSRF-Token": identity.csrf },
     data: { name: "Navigation films", roots: [{ folder: root }] },
   });
-  expect(created.status()).toBe(200);
+  expect(created.status()).toBe(201);
   const library = (await created.json()).id;
   try {
     await expect

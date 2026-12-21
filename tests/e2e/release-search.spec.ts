@@ -22,7 +22,7 @@ test("scheduled release searches persist preferences and respect future starts a
         secret: indexer.secret,
       },
     });
-    expect(create.status()).toBe(200);
+    expect(create.status()).toBe(201);
     const indexerId = (await create.json()).id;
     await openScreen(page, "Requests");
     const requestForm = await openRequestForm(page);

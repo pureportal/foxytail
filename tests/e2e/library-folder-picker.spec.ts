@@ -36,7 +36,7 @@ test("adds a library from a folder chosen in the picker", async ({ page }) => {
   );
   await form.getByRole("button", { name: "Add library", exact: true }).click();
   const response = await created;
-  expect(response.status()).toBe(200);
+  expect(response.status()).toBe(201);
   const { id } = (await response.json()) as { id: string };
   try {
     const card = page.locator(".library-card").filter({ hasText: name });

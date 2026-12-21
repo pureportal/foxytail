@@ -32,7 +32,7 @@ test("a file dropped on a movie page is uploaded and filed as another version", 
       headers,
       data: { name: "Uploads", roots: [{ disk: disk.path, folder: libraryFolder }] },
     });
-    expect(created.status()).toBe(200);
+    expect(created.status()).toBe(201);
     const { id: library } = await created.json();
     const folder = path.join(root, "Movies", "TV", "Upload Target (2024) [tmdbid=424242]");
     await mkdir(folder, { recursive: true });

@@ -35,7 +35,7 @@ test("storage balancing shows disks, saves its schedule and rejects stale edits"
     headers,
     data: { name: "Balanced films", roots: [{ folder: firstRoot }, { folder: secondRoot }] },
   });
-  expect(created.status()).toBe(200);
+  expect(created.status()).toBe(201);
 
   await openScreen(page, "Settings");
   await showAdvancedSettings(page);

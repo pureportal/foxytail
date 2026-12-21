@@ -59,7 +59,7 @@ test("import review copies selected video captions and plays their original cues
       headers,
       data: { name: "Acquired caption library", roots: [{ folder: libraryRoot }] },
     });
-    expect(createdLibrary.status()).toBe(200);
+    expect(createdLibrary.status()).toBe(201);
     const library = (await createdLibrary.json()).id;
     const createdIntegration = await page.request.post("/api/v1/integrations", {
       headers,
@@ -71,7 +71,7 @@ test("import review copies selected video captions and plays their original cues
         options: { download_path: { remote_root: "/downloads", local_root: incoming } },
       },
     });
-    expect(createdIntegration.status()).toBe(200);
+    expect(createdIntegration.status()).toBe(201);
     integration = (await createdIntegration.json()).id;
     await db.connect();
     expect(process.env.MEDIA_DB_SCHEMA).toMatch(/^e2e_[a-f0-9]{16}$/);

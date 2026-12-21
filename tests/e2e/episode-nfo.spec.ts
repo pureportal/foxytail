@@ -56,7 +56,7 @@ test("mixed season NFO review reinspects changed files and imports individual ep
       headers,
       data: { name: title, roots: [{ folder: root }] },
     });
-    expect(created.status()).toBe(200);
+    expect(created.status()).toBe(201);
     const library = (await created.json()).id;
     const createdIntegration = await page.request.post("/api/v1/integrations", {
       headers,
@@ -68,7 +68,7 @@ test("mixed season NFO review reinspects changed files and imports individual ep
         options: { download_path: { remote_root: "/downloads", local_root: incoming } },
       },
     });
-    expect(createdIntegration.status()).toBe(200);
+    expect(createdIntegration.status()).toBe(201);
     integration = (await createdIntegration.json()).id;
     await db.connect();
     connected = true;

@@ -33,7 +33,7 @@ test("provider search resolves canonical requests and keeps season and episode i
         options: { cacheTtlSeconds: 3600 },
       },
     });
-    expect(configured.status()).toBe(200);
+    expect(configured.status()).toBe(201);
     integration = (await configured.json()).id;
     const signature = await providerCacheSignature(database, schema, integration!);
     for (const [kind, entity, title] of [

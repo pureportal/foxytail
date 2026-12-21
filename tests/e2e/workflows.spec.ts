@@ -87,7 +87,7 @@ test.describe.serial("Real server workflows", () => {
         headers: { "X-CSRF-Token": csrf },
         data: { name, roots: [{ folder: root }] },
       });
-      expect(created.status()).toBe(200);
+      expect(created.status()).toBe(201);
     }
     await openScreen(page, "Settings");
     await openSettingsPage(page, "Libraries");

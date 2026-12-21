@@ -61,7 +61,7 @@ test("TV queue saves its cursor, attaches replacement tracks, advances combined 
     headers: { "X-CSRF-Token": identity.csrf },
     data: { name: "Queue Series", roots: [{ folder: await seriesRoot(schema) }] },
   });
-  expect(created.status()).toBe(200);
+  expect(created.status()).toBe(201);
   const library = await created.json();
   try {
     let series: string;
@@ -209,7 +209,7 @@ test("series seasons combined episodes next-up matching and actual playback", as
     headers: { "X-CSRF-Token": identity.csrf },
     data: { name: "E2E Series", roots: [{ folder: await seriesRoot(schema) }] },
   });
-  expect(created.status()).toBe(200);
+  expect(created.status()).toBe(201);
   const library = await created.json();
   try {
     await expect
@@ -324,7 +324,7 @@ test("custom orders persist per profile and expected gaps retain dates and rever
     headers: { "X-CSRF-Token": identity.csrf },
     data: { name: "E2E Orders", roots: [{ folder: await seriesRoot(schema) }] },
   });
-  expect(created.status()).toBe(200);
+  expect(created.status()).toBe(201);
   const library = await created.json();
   try {
     await expect

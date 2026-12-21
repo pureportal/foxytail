@@ -38,7 +38,7 @@ test("movie paging, search and favorites reach actual media and keep multilingua
     headers: { "X-CSRF-Token": identity.csrf },
     data: { name: "Paged movies", roots: [{ folder: root }] },
   });
-  expect(created.status()).toBe(200);
+  expect(created.status()).toBe(201);
   const library = await created.json();
   try {
     await expect

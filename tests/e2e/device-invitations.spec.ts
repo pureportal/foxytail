@@ -36,7 +36,7 @@ test("an invitation requires explicit consent before a Windows renderer saves th
   );
   await page.getByRole("button", { name: "Create invitation", exact: true }).click();
   const response = await created;
-  expect(response.status()).toBe(200);
+  expect(response.status()).toBe(201);
   const invitation: { id: string; invitationUri: string; expiresAt: string } =
     await response.json();
   await expect(page.getByAltText("Device invitation QR code")).toBeVisible();

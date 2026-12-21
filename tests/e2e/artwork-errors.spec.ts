@@ -35,7 +35,7 @@ test("invalid provider references show a recovery action and preserve the select
     headers: { "X-CSRF-Token": csrf },
     data: { name: "Artwork recovery", roots: [{ folder: root }] },
   });
-  expect(created.status()).toBe(200);
+  expect(created.status()).toBe(201);
   const library = (await created.json()).id as string;
   let integration: string | undefined;
   try {
@@ -56,7 +56,7 @@ test("invalid provider references show a recovery action and preserve the select
         secret: "",
       },
     });
-    expect(configured.status()).toBe(200);
+    expect(configured.status()).toBe(201);
     integration = (await configured.json()).id;
     await page.getByRole("button", { name: "Series", exact: true }).click();
     const section = page.getByRole("region", { name: "Series library" });

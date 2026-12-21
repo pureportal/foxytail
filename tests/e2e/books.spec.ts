@@ -51,7 +51,7 @@ test("books, comics and manga are browsed, read and resumed across formats", asy
     headers: { "X-CSRF-Token": identity.csrf },
     data: { name: "Reading room", roots: [{ folder: root }] },
   });
-  expect(created.status()).toBe(200);
+  expect(created.status()).toBe(201);
   const library = (await created.json()) as { id: string };
   const scan = await page.request.post(`/api/v1/libraries/${library.id}/scan`, {
     headers: { "X-CSRF-Token": identity.csrf },

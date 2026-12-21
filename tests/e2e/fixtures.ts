@@ -163,7 +163,7 @@ export async function createAccount(
       child: account.child ?? false,
     },
   });
-  expect(created.status()).toBe(200);
+  expect(created.status()).toBe(201);
   const { id } = (await created.json()) as { id: string };
   const directory = (await (
     await page.request.get(`/api/v1/profiles?query=${encodeURIComponent(account.name)}`)

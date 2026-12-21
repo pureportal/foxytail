@@ -154,7 +154,7 @@ test("mobile rule editing preserves conflicting input and reloads the accepted r
       headers: { "X-CSRF-Token": identity.csrf },
       data: { name: "Mobile rules", definition: { kind: "smart", rules } },
     });
-    expect(created.status()).toBe(200);
+    expect(created.status()).toBe(201);
     const { id } = await created.json();
     try {
       await openScreen(page, "Music");
@@ -246,7 +246,7 @@ test("a late smart playlist response cannot restore another account's tracks", a
         },
       },
     });
-    expect(created.status()).toBe(200);
+    expect(created.status()).toBe(201);
     const { id } = await created.json();
     const child = await createAccount(page, identity.csrf, {
       name: "Playlist child",

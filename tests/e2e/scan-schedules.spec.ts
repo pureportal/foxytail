@@ -30,7 +30,7 @@ test("scan schedules persist, discover actual files and reject stale edits", asy
     headers: { "X-CSRF-Token": identity.csrf },
     data: { name: "Scheduled scan library", roots: [{ folder: libraryRoot }] },
   });
-  expect(response.status()).toBe(200);
+  expect(response.status()).toBe(201);
   const library = await response.json();
   const db = new pg.Client({
     host: process.env.DB_HOST,

@@ -34,7 +34,7 @@ test("release review pages stored results and recovers after automatic history r
         secret: indexer.secret,
       },
     });
-    expect(integration.status()).toBe(200);
+    expect(integration.status()).toBe(201);
     const indexerId = (await integration.json()).id;
     await openScreen(page, "Requests");
     const requestForm = await openRequestForm(page);

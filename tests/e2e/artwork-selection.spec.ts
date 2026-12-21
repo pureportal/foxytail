@@ -41,7 +41,7 @@ async function library(page: Page, csrf: string, kind: "movie" | "anime") {
     headers: { "X-CSRF-Token": csrf },
     data: { name: `Artwork ${kind}`, roots: [{ folder: root }] },
   });
-  expect(created.status()).toBe(200);
+  expect(created.status()).toBe(201);
   const id = (await created.json()).id as string;
   let item!: { id: string; artwork: { fingerprint: string } };
   await expect
@@ -133,7 +133,7 @@ test("AniList artwork search replaces a series poster with an authenticated cred
         secret: "",
       },
     });
-    expect(configured.status()).toBe(200);
+    expect(configured.status()).toBe(201);
     integration = (await configured.json()).id;
     await page.getByRole("button", { name: "Series", exact: true }).click();
     const section = page.getByRole("region", { name: "Series library" });

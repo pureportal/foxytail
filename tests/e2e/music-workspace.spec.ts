@@ -101,7 +101,7 @@ test("a long selected playlist name fits the mobile track destination", async ({
     headers: { "X-CSRF-Token": identity.csrf },
     data: { name, definition: { kind: "manual", items: [] } },
   });
-  expect(response.status()).toBe(200);
+  expect(response.status()).toBe(201);
   const { id } = await response.json();
   try {
     await withMusicLibrary(page, "Long playlist music", async () => {

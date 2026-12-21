@@ -24,7 +24,7 @@ test("manual release searches queue, cancel pending provider reads and finish af
         secret: indexer.secret,
       },
     });
-    expect(created.status()).toBe(200);
+    expect(created.status()).toBe(201);
     const indexerId = (await created.json()).id;
     removeIndexer = async () => {
       await page.request.delete(`/api/v1/integrations/${indexerId}`, { headers });

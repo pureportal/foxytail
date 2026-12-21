@@ -89,7 +89,7 @@ test("owners pick a release below the minimum and search their own words", async
         secret: indexer.secret,
       },
     });
-    expect(created.status()).toBe(200);
+    expect(created.status()).toBe(201);
     const indexerId = (await created.json()).id;
     disableIndexer = async () => {
       const disabled = await page.request.patch(`/api/v1/integrations/${indexerId}/enabled`, {
@@ -104,7 +104,7 @@ test("owners pick a release below the minimum and search their own words", async
       headers,
       data: { name: `Movies ${title}`, roots: [{ folder }] },
     });
-    expect(library.status()).toBe(200);
+    expect(library.status()).toBe(201);
     await openScreen(page, "Requests");
     const requestForm = await openRequestForm(page);
     await requestForm.getByLabel("Title", { exact: true }).fill(title);

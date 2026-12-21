@@ -86,7 +86,7 @@ test("movie editions, quality versions, chapters, extras, matching and saved wor
     headers: { "X-CSRF-Token": identity.csrf },
     data: { name: "Catalog films", roots: [{ folder: libraryRoot }] },
   });
-  expect(created.status()).toBe(200);
+  expect(created.status()).toBe(201);
   const library = await created.json();
   try {
     await expect

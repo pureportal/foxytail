@@ -30,7 +30,7 @@ test("indirect inputs are unplayable and restored media preserves its catalog id
     headers,
     data: { name: title, roots: [{ folder: root }] },
   });
-  expect(created.status()).toBe(200);
+  expect(created.status()).toBe(201);
   const library = await created.json();
   try {
     const items = async () =>

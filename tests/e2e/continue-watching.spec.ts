@@ -71,7 +71,7 @@ async function createLibrary(page: Page, name: string, root: string) {
     headers: await csrf(page),
     data: { name, roots: [{ folder: root }] },
   });
-  expect(created.status()).toBe(200);
+  expect(created.status()).toBe(201);
   return (await created.json()).id as string;
 }
 

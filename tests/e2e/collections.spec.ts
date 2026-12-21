@@ -36,7 +36,7 @@ test("saved canonical series and music releases open their actual catalog views"
         headers: { "X-CSRF-Token": identity.csrf },
         data: { name, roots: [{ folder: root }] },
       });
-      expect(response.status()).toBe(200);
+      expect(response.status()).toBe(201);
       const library = await response.json();
       libraries.push(library.id);
       await expect
@@ -111,7 +111,7 @@ test("collections edit ordered entries, resume actual playback, and persist watc
     headers: { "X-CSRF-Token": identity.csrf },
     data: { name: "Collection films", roots: [{ folder: root }] },
   });
-  expect(created.status()).toBe(200);
+  expect(created.status()).toBe(201);
   const library = await created.json();
   try {
     await expect
@@ -211,7 +211,7 @@ test("protected collections clear when the library is locked", async ({ page }) 
     headers: { "X-CSRF-Token": identity.csrf },
     data: { name: "Private saved library", roots: [{ folder: root }] },
   });
-  expect(created.status()).toBe(200);
+  expect(created.status()).toBe(201);
   const parent: { id: string } = await created.json();
   let library: { id: string } | undefined;
   try {

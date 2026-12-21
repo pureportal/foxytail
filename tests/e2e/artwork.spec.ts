@@ -65,7 +65,7 @@ async function library(page: Page, csrf: string, access: "public" | "protected")
     headers: { "X-CSRF-Token": csrf },
     data: { name: `Artwork ${access}`, roots: [{ folder: root }] },
   });
-  expect(created.status()).toBe(200);
+  expect(created.status()).toBe(201);
   return { id: (await created.json()).id as string, folder };
 }
 

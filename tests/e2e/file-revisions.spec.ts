@@ -24,7 +24,7 @@ test("same-size media edits with restored timestamps repair the catalog and play
     headers: { "X-CSRF-Token": identity.csrf },
     data: { name: "File revisions", roots: [{ folder: root }] },
   });
-  expect(response.status()).toBe(200);
+  expect(response.status()).toBe(201);
   const library = await response.json();
   try {
     const items = async () =>

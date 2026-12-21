@@ -140,7 +140,7 @@ test("a limited account enforces its saved request limit and cannot create a byp
         response.request().method() === "POST",
     );
     await form.getByRole("button", { name: "Request", exact: true }).click();
-    expect((await response).status()).toBe(200);
+    expect((await response).status()).toBe(201);
     await expect(
       page.getByRole("heading", { name: `Quota request ${index}`, exact: true }),
     ).toBeVisible();
@@ -236,7 +236,7 @@ test("quota account pages find other accounts and keep the selected limit outsid
     headers: { "X-CSRF-Token": identity.csrf },
     data: { name: "quota-directory-user", adult: false, admin: false },
   });
-  expect(created.status()).toBe(200);
+  expect(created.status()).toBe(201);
   const account: { id: string } = await created.json();
   const schema = process.env.MEDIA_DB_SCHEMA!;
   if (!/^e2e_[a-f0-9]{16}$/.test(schema)) throw new Error("Invalid quota directory fixture schema");

@@ -35,7 +35,7 @@ test("playback storage pressure recovers and reuses actual rendered captions", a
     headers,
     data: { name: "Cache pressure", roots: [{ folder: libraryRoot }] },
   });
-  expect(created.status()).toBe(200);
+  expect(created.status()).toBe(201);
   const library = await created.json();
   const database = new pg.Client({
     host: process.env.DB_HOST,

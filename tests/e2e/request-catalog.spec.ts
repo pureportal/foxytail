@@ -41,7 +41,7 @@ test("library scans fulfill existing requests, recover missing media and play or
       headers,
       data: { kind: "movie", title },
     });
-    expect(created.status()).toBe(200);
+    expect(created.status()).toBe(201);
     const request = (await created.json()).id;
     const patch = {
       provider: "tmdb",
@@ -56,7 +56,7 @@ test("library scans fulfill existing requests, recover missing media and play or
       headers,
       data: { name: title, roots: [{ folder: root }] },
     });
-    expect(libraryResponse.status()).toBe(200);
+    expect(libraryResponse.status()).toBe(201);
     const library = (await libraryResponse.json()).id;
     const detail = async () => {
       const response = await page.request.get(`/api/v1/requests/${request}`);

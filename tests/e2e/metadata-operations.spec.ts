@@ -45,7 +45,7 @@ test("metadata refresh queues, cancels and finishes after its editor closes with
     headers,
     data: { name, roots: [{ folder: root }] },
   });
-  expect(created.status()).toBe(200);
+  expect(created.status()).toBe(201);
   const library = await created.json();
   let integration: string | undefined;
   let locked = false;
@@ -61,7 +61,7 @@ test("metadata refresh queues, cancels and finishes after its editor closes with
         options: { cacheTtlSeconds: 3600 },
       },
     });
-    expect(configured.status()).toBe(200);
+    expect(configured.status()).toBe(201);
     integration = (await configured.json()).id;
     const signature = await providerCacheSignature(database, schema, integration!);
     const patch = {

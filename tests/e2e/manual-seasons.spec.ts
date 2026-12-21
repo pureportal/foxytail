@@ -26,7 +26,7 @@ test("manual seasons retain their expected episodes through partial imports and 
     headers,
     data: { name: title, roots: [{ folder: root }] },
   });
-  expect(libraryResponse.status()).toBe(200);
+  expect(libraryResponse.status()).toBe(201);
   const library = (await libraryResponse.json()).id;
   await openScreen(page, "Requests");
   const form = await openRequestForm(page);
@@ -49,7 +49,7 @@ test("manual seasons retain their expected episodes through partial imports and 
   );
   await form.getByRole("button", { name: "Request", exact: true }).click();
   const response = await created;
-  expect(response.status()).toBe(200);
+  expect(response.status()).toBe(201);
   const request = (await response.json()).id;
   const row = page.locator(`li[data-request-id="${request}"]`);
   await expect(row.getByText("Season 0", { exact: true })).toBeVisible();
@@ -109,7 +109,7 @@ test("manual seasons retain their expected episodes through partial imports and 
           options: { download_path: { remote_root: "/downloads", local_root: incoming } },
         },
       });
-      expect(integrationResponse.status()).toBe(200);
+      expect(integrationResponse.status()).toBe(201);
       const integration = (await integrationResponse.json()).id;
       integrations.push(integration);
       await db.query("UPDATE requests SET status='validating' WHERE id=$1", [request]);

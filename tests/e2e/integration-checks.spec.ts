@@ -39,7 +39,7 @@ test("integration checks queue, cancel, recover and keep each row's result separ
           secret: fixture.secret,
         },
       });
-      expect(created.status()).toBe(200);
+      expect(created.status()).toBe(201);
       integrations.push((await created.json()).id);
     }
     await openScreen(page, "Settings");

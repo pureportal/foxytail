@@ -23,7 +23,7 @@ export async function withMusicLibrary(
     headers: { "X-CSRF-Token": identity.csrf },
     data: { name, roots: [{ folder: libraryRoot }] },
   });
-  expect(created.status()).toBe(200);
+  expect(created.status()).toBe(201);
   const library: Library = await created.json();
   try {
     await expect

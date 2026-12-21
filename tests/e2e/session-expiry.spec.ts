@@ -88,7 +88,7 @@ for (const change of ["session expires", "PIN resets"] as const) {
       headers,
       data: { name: "Session private library", roots: [{ folder: root }] },
     });
-    expect(created.status()).toBe(200);
+    expect(created.status()).toBe(201);
     const parent: { id: string } = await created.json();
     const library = (
       (await (await page.request.get("/api/v1/libraries")).json()) as {

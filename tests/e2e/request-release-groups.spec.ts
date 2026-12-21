@@ -102,7 +102,7 @@ test("album requests require one complete edition and recover playable catalog t
       headers,
       data: { name: title, roots: [{ folder: root }] },
     });
-    expect(libraryResponse.status()).toBe(200);
+    expect(libraryResponse.status()).toBe(201);
     const library = (await libraryResponse.json()).id;
     const created = await page.request.post("/api/v1/requests/from-provider", {
       headers,

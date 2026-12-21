@@ -117,7 +117,7 @@ async function createLibrary(page: Page, name: string, root: string) {
     headers,
     data: { name, roots: [{ folder: root }] },
   });
-  expect(created.status()).toBe(200);
+  expect(created.status()).toBe(201);
   const library = await created.json();
   await expect
     .poll(

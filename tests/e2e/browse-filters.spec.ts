@@ -71,7 +71,7 @@ test.describe.serial("Title filters and navigation", () => {
         headers: { "X-CSRF-Token": identity.csrf },
         data: { name, roots: [{ folder: root }] },
       });
-      expect(response.status()).toBe(200);
+      expect(response.status()).toBe(201);
       libraries.push((await response.json()).id);
     }
     await expect

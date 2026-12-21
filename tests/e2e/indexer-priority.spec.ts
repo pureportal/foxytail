@@ -33,7 +33,7 @@ test("indexers can be reordered and new ones start last", async ({ page }) => {
           secret: fixture.secret,
         },
       });
-      expect(response.status()).toBe(200);
+      expect(response.status()).toBe(201);
       created.push((await response.json()).id);
     }
     const order = async () =>

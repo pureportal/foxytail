@@ -115,7 +115,7 @@ test("movie, series, album and artist artwork render their own assets in lists a
         headers: { "X-CSRF-Token": identity.csrf },
         data: { name: `Artwork ${kind}`, roots: [{ folder: directory }] },
       });
-      expect(created.status()).toBe(200);
+      expect(created.status()).toBe(201);
       libraries.push((await created.json()).id);
     }
     let movie!: Movie, show!: TelevisionSeries, release!: MusicRelease, musician!: MusicArtist;

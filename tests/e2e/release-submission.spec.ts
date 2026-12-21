@@ -59,7 +59,7 @@ test("release submission resumes after navigation, cancels retrieval, and queues
         headers,
         data: { kind, name: title, baseUrl: url, secret, options },
       });
-      expect(response.status()).toBe(200);
+      expect(response.status()).toBe(201);
       return (await response.json()).id as string;
     };
     downloaderId = await create("sabnzbd", downloader.url, downloader.secret, {
@@ -69,7 +69,7 @@ test("release submission resumes after navigation, cancels retrieval, and queues
       headers,
       data: { name: title, roots: [{ folder: root }] },
     });
-    expect(library.status()).toBe(200);
+    expect(library.status()).toBe(201);
     await openScreen(page, "Requests");
     const requestForm = await openRequestForm(page);
     await requestForm.getByLabel("Title", { exact: true }).fill(title);
