@@ -48,10 +48,12 @@ pub struct PlaylistInput {
 
 #[derive(Deserialize, ToSchema)]
 #[schema(rename_all = "camelCase")]
+#[serde(deny_unknown_fields)]
 pub struct PlaylistUpdate {
     revision: i64,
-    #[serde(flatten)]
-    input: PlaylistInput,
+    #[schema(max_length = 120)]
+    name: String,
+    definition: PlaylistDefinition,
 }
 
 impl PlaylistInput {
@@ -210,29 +212,33 @@ pub async fn update(
     headers: HeaderMap,
     entitlements: pureportal_billing::Entitlements,
     Path(id): Path<Uuid>,
-    Json(mut input): Json<PlaylistUpdate>,
+    Json(update): Json<PlaylistUpdate>,
 ) -> ApiResult<Json<crate::api::models::Playlist>> {
     let identity = auth::authenticate(&state, &headers).await?;
-    input.input.validate()?;
-    if input.input.rules().is_some() {
+    let mut input = PlaylistInput {
+        name: update.name,
+        definition: update.definition,
+    };
+    input.validate()?;
+    if input.rules().is_some() {
         entitlements.require(crate::billing::SMART_PLAYLISTS)?;
     }
     let mut tx = state.db.begin().await?;
     let (revision, smart): (i64,bool) = sqlx::query_as("SELECT revision,smart_rule IS NOT NULL FROM playlists WHERE id=$1 AND profile_id=$2 FOR UPDATE")
         .bind(id).bind(identity.profile_id).fetch_optional(&mut *tx).await?
         .ok_or(ApiError(StatusCode::NOT_FOUND,"unavailable"))?;
-    if input.revision != revision {
+    if update.revision != revision {
         return Err(ApiError(StatusCode::CONFLICT, "playlist_changed"));
     }
-    if smart != input.input.rules().is_some() {
+    if smart != input.rules().is_some() {
         return Err(ApiError(StatusCode::BAD_REQUEST, "playlist_kind_changed"));
     }
-    if let PlaylistDefinition::Manual { items } = &input.input.definition {
+    if let PlaylistDefinition::Manual { items } = &input.definition {
         super::validate_tracks_in(&mut tx, &identity, items).await?;
     }
     sqlx::query("UPDATE playlists SET name=$1,smart_rule=$2,revision=revision+1 WHERE id=$3")
-        .bind(&input.input.name)
-        .bind(input.input.rules())
+        .bind(&input.name)
+        .bind(input.rules())
         .bind(id)
         .execute(&mut *tx)
         .await?;
@@ -240,7 +246,7 @@ pub async fn update(
         .bind(id)
         .execute(&mut *tx)
         .await?;
-    if let PlaylistDefinition::Manual { items } = &input.input.definition {
+    if let PlaylistDefinition::Manual { items } = &input.definition {
         save_items(&mut tx, id, items).await?;
     }
     tx.commit().await?;

@@ -1056,8 +1056,7 @@
           "book_chapter",
           "book_question",
           "recommendations",
-          "request_recovery",
-          "connection_test"
+          "request_recovery"
         ],
         "type": "string"
       },
@@ -10014,23 +10013,26 @@
         "type": "object"
       },
       "PlaylistUpdate": {
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/PlaylistInput"
+        "additionalProperties": false,
+        "properties": {
+          "definition": {
+            "$ref": "#/components/schemas/PlaylistDefinition"
           },
-          {
-            "properties": {
-              "revision": {
-                "format": "int64",
-                "type": "integer"
-              }
-            },
-            "required": [
-              "revision"
-            ],
-            "type": "object"
+          "name": {
+            "maxLength": 120,
+            "type": "string"
+          },
+          "revision": {
+            "format": "int64",
+            "type": "integer"
           }
-        ]
+        },
+        "required": [
+          "revision",
+          "name",
+          "definition"
+        ],
+        "type": "object"
       },
       "Policy": {
         "additionalProperties": false,
@@ -15813,7 +15815,7 @@
           "required": true
         },
         "responses": {
-          "200": {
+          "201": {
             "content": {
               "application/json": {
                 "schema": {
@@ -15821,7 +15823,15 @@
                 }
               }
             },
-            "description": "OK"
+            "description": "Created",
+            "headers": {
+              "Location": {
+                "schema": {
+                  "maxLength": 2048,
+                  "type": "string"
+                }
+              }
+            }
           },
           "default": {
             "content": {
@@ -17165,15 +17175,8 @@
           }
         ],
         "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ArtworkRef"
-                }
-              }
-            },
-            "description": "OK"
+          "204": {
+            "description": "No Content"
           },
           "default": {
             "content": {
@@ -18631,7 +18634,7 @@
           "required": true
         },
         "responses": {
-          "200": {
+          "201": {
             "content": {
               "application/json": {
                 "schema": {
@@ -18639,7 +18642,15 @@
                 }
               }
             },
-            "description": "OK"
+            "description": "Created",
+            "headers": {
+              "Location": {
+                "schema": {
+                  "maxLength": 2048,
+                  "type": "string"
+                }
+              }
+            }
           },
           "default": {
             "content": {
@@ -21453,7 +21464,7 @@
           "required": true
         },
         "responses": {
-          "200": {
+          "201": {
             "content": {
               "application/json": {
                 "schema": {
@@ -21461,7 +21472,15 @@
                 }
               }
             },
-            "description": "OK"
+            "description": "Created",
+            "headers": {
+              "Location": {
+                "schema": {
+                  "maxLength": 2048,
+                  "type": "string"
+                }
+              }
+            }
           },
           "default": {
             "content": {
@@ -21662,7 +21681,7 @@
           "required": true
         },
         "responses": {
-          "200": {
+          "201": {
             "content": {
               "application/json": {
                 "schema": {
@@ -21670,7 +21689,15 @@
                 }
               }
             },
-            "description": "OK"
+            "description": "Created",
+            "headers": {
+              "Location": {
+                "schema": {
+                  "maxLength": 2048,
+                  "type": "string"
+                }
+              }
+            }
           },
           "default": {
             "content": {
@@ -23509,7 +23536,7 @@
           "required": true
         },
         "responses": {
-          "200": {
+          "201": {
             "content": {
               "application/json": {
                 "schema": {
@@ -23517,7 +23544,15 @@
                 }
               }
             },
-            "description": "OK"
+            "description": "Created",
+            "headers": {
+              "Location": {
+                "schema": {
+                  "maxLength": 2048,
+                  "type": "string"
+                }
+              }
+            }
           },
           "default": {
             "content": {

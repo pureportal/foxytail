@@ -341,7 +341,7 @@ pub async fn upload(
     summary = "Remove a poster or backdrop",
     description = "Removes a title's chosen poster or backdrop so the provider's default applies.",
     params(("id" = Uuid, Path, description = "ID of the movie, series, season, album or artist"), ("variant" = crate::artwork::models::ArtworkVariant, Path), crate::artwork::models::ArtworkTarget),
-    responses((status = 200, description = "OK", body = ArtworkRef)),
+    responses((status = 204, description = "No Content")),
     extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "library"})))
 )]
 pub async fn remove(
@@ -349,7 +349,7 @@ pub async fn remove(
     headers: HeaderMap,
     Path((id, variant)): Path<(Uuid, ArtworkVariant)>,
     Query(artwork): Query<super::models::ArtworkTarget>,
-) -> ApiResult<Json<ArtworkRef>> {
+) -> ApiResult<StatusCode> {
     let kind = artwork.kind;
     let identity = auth::authenticate(&state, &headers).await?;
     identity.require_admin()?;
@@ -361,7 +361,6 @@ pub async fn remove(
         let mut connection = state.db.acquire().await?;
         access::authorize(&mut connection, &identity, target).await?
     };
-    Ok(Json(
-        replace(&state, target, library, variant, None, None).await?,
-    ))
+    replace(&state, target, library, variant, None, None).await?;
+    Ok(StatusCode::NO_CONTENT)
 }

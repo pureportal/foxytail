@@ -27,7 +27,7 @@ notify = { version = "=8.2.0", default-features = false }
 async-trait = "0.1"
 pureportal-api = { git = "https://github.com/pureportal/pureportal-kit", rev = "dc5fdbb1317856068ce0d95278d54479023681f3" }
 pureportal-auth = { git = "https://github.com/pureportal/pureportal-kit", rev = "dc5fdbb1317856068ce0d95278d54479023681f3" }
-pureportal-ai = { git = "https://github.com/pureportal/pureportal-kit", rev = "dc5fdbb1317856068ce0d95278d54479023681f3", features = ["axum"] }
+pureportal-ai = { git = "https://github.com/pureportal/pureportal-kit", rev = "ebfc0ddfbb3b5cf586c6f272d12387ff79ea4d77", features = ["axum"] }
 pureportal-billing = { git = "https://github.com/pureportal/pureportal-kit", rev = "dc5fdbb1317856068ce0d95278d54479023681f3" }
 rand = "0.8"
 redis = { version = "0.32", features = ["tokio-comp", "connection-manager"] }

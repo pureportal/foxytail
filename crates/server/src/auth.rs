@@ -364,17 +364,20 @@ pub async fn me(State(state): State<AppState>, headers: HeaderMap) -> ApiResult<
     summary = "Create an account",
     description = "Adds an account to the household.",
     request_body = AccountInput,
-    responses((status = 200, description = "OK", body = crate::api::models::Id)),
+    responses((status = 201, description = "Created", body = crate::api::models::Id)),
     extensions(("x-pureportal" = json!({"mcp": "excluded", "area": "household", "reason": "Accounts are created by a person in the app"})))
 )]
 pub async fn create_account(
     State(state): State<AppState>,
     headers: HeaderMap,
     Json(input): Json<AccountInput>,
-) -> ApiResult<Json<crate::api::models::Id>> {
+) -> ApiResult<axum::response::Response> {
     authenticate(&state, &headers).await?.require_settings()?;
     let id = insert_account(&state, input).await?;
-    crate::api::response(json!({"id":id}))
+    Ok(crate::api::created(
+        format!("/api/v1/accounts/{id}"),
+        crate::api::models::Id { id },
+    ))
 }
 
 #[utoipa::path(

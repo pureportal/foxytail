@@ -140,14 +140,14 @@ async fn scan(state: &AppState, libraries: &[Uuid]) -> ApiResult<()> {
     summary = "Create a library",
     description = "Creates a library from folders on the server's disks and starts the first scan. Administrators with approved settings access only.",
     request_body = LibraryInput,
-    responses((status = 200, description = "OK", body = crate::api::models::Id)),
+    responses((status = 201, description = "Created", body = crate::api::models::Id)),
     extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "server", "synonyms": ["add library", "new library"]})))
 )]
 pub async fn create(
     State(state): State<AppState>,
     headers: HeaderMap,
     Json(input): Json<LibraryInput>,
-) -> ApiResult<Json<crate::api::models::Id>> {
+) -> ApiResult<axum::response::Response> {
     let identity = auth::authenticate(&state, &headers).await?;
     identity.require_settings()?;
     if !super::libraries::valid_name(&input.name)
@@ -181,7 +181,10 @@ pub async fn create(
     }
     tx.commit().await?;
     scan(&state, &[id, private]).await?;
-    crate::api::response(json!({"id":id}))
+    Ok(crate::api::created(
+        format!("/api/v1/libraries/{id}"),
+        crate::api::models::Id { id },
+    ))
 }
 
 #[utoipa::path(

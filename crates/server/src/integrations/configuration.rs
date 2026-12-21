@@ -65,14 +65,14 @@ pub struct IntegrationInput {
     summary = "Add an integration",
     description = "Connects a metadata provider, indexer or download client. Administrators with approved settings access only.",
     request_body = IntegrationInput,
-    responses((status = 200, description = "OK", body = crate::api::models::Id)),
+    responses((status = 201, description = "Created", body = crate::api::models::Id)),
     extensions(("x-pureportal" = json!({"mcp": "excluded", "area": "server", "reason": "Integrations take service credentials"})))
 )]
 pub async fn create(
     State(state): State<AppState>,
     headers: HeaderMap,
     Json(input): Json<IntegrationInput>,
-) -> ApiResult<Json<crate::api::models::Id>> {
+) -> ApiResult<axum::response::Response> {
     auth::authenticate(&state, &headers)
         .await?
         .require_settings()?;
@@ -98,7 +98,10 @@ pub async fn create(
         crate::metadata::ratings::enqueue_libraries(&mut tx).await?;
     }
     tx.commit().await?;
-    crate::api::response(json!({"id":id}))
+    Ok(crate::api::created(
+        format!("/api/v1/integrations/{id}"),
+        crate::api::models::Id { id },
+    ))
 }
 
 #[derive(Deserialize, utoipa::ToSchema)]

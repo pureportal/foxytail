@@ -277,7 +277,7 @@ export function ArtworkImages({
   uploads: boolean;
   disabled: boolean;
   run: (work: () => Promise<void>) => Promise<void>;
-  onChange: (artwork: ArtworkRef) => Promise<void>;
+  onChange: (artwork: ArtworkRef | null) => Promise<void>;
 }) {
   const styles = useStyles();
   const source = artworkGallerySource(selection);
@@ -287,7 +287,7 @@ export function ArtworkImages({
   const [busy, setBusy] = useState<ArtworkVariant | null>(null);
   const [choosing, setChoosing] = useState<string | null>(null);
   const locked = disabled || busy !== null;
-  const change = (variant: ArtworkVariant, work: () => Promise<ArtworkRef>, file?: string) =>
+  const change = (variant: ArtworkVariant, work: () => Promise<ArtworkRef | null>, file?: string) =>
     void run(async () => {
       setBusy(variant);
       setChoosing(file ?? null);

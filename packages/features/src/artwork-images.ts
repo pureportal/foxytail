@@ -4,6 +4,7 @@ import {
   get_artwork_candidates,
   choose_artwork,
   delete_artwork,
+  get_artwork_selection,
   type Api,
 } from "@foxytail/sdk";
 
@@ -76,8 +77,9 @@ export function uploadArtworkImage(
   );
 }
 
-export function removeArtworkImage(api: Api, kind: ArtworkKind, id: string) {
-  return delete_artwork(api, { id, variant: "backdrop" }, { kind });
+export async function removeArtworkImage(api: Api, kind: ArtworkKind, id: string) {
+  await delete_artwork(api, { id, variant: "backdrop" }, { kind });
+  return (await get_artwork_selection(api, { id }, { kind })).artwork ?? null;
 }
 
 export function candidateLanguages(candidates: readonly ArtworkCandidate[], preferred: string) {

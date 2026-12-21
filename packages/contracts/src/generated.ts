@@ -3845,8 +3845,7 @@ export interface components {
       | "book_chapter"
       | "book_question"
       | "recommendations"
-      | "request_recovery"
-      | "connection_test";
+      | "request_recovery";
     AuthorizationDecision: {
       clientId: string;
       codeChallenge: string;
@@ -5652,7 +5651,9 @@ export interface components {
       name: string;
       revision: number;
     };
-    PlaylistUpdate: components["schemas"]["PlaylistInput"] & {
+    PlaylistUpdate: {
+      definition: components["schemas"]["PlaylistDefinition"];
+      name: string;
       revision: number;
     };
     Policy: {
@@ -6858,8 +6859,9 @@ export interface operations {
       };
     };
     responses: {
-      200: {
+      201: {
         headers: {
+          Location?: string;
           [name: string]: unknown;
         };
         content: {
@@ -7456,13 +7458,11 @@ export interface operations {
     };
     requestBody?: never;
     responses: {
-      200: {
+      204: {
         headers: {
           [name: string]: unknown;
         };
-        content: {
-          "application/json": components["schemas"]["ArtworkRef"];
-        };
+        content?: never;
       };
       default: {
         headers: {
@@ -8097,8 +8097,9 @@ export interface operations {
       };
     };
     responses: {
-      200: {
+      201: {
         headers: {
+          Location?: string;
           [name: string]: unknown;
         };
         content: {
@@ -9356,8 +9357,9 @@ export interface operations {
       };
     };
     responses: {
-      200: {
+      201: {
         headers: {
+          Location?: string;
           [name: string]: unknown;
         };
         content: {
@@ -9450,8 +9452,9 @@ export interface operations {
       };
     };
     responses: {
-      200: {
+      201: {
         headers: {
+          Location?: string;
           [name: string]: unknown;
         };
         content: {
@@ -10264,8 +10267,9 @@ export interface operations {
       };
     };
     responses: {
-      200: {
+      201: {
         headers: {
+          Location?: string;
           [name: string]: unknown;
         };
         content: {

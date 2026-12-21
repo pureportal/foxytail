@@ -79,14 +79,14 @@ pub async fn list(
     summary = "Create a collection",
     description = "Creates an empty collection in a library. Add titles with `change_collection_entries`.",
     request_body=CollectionInput,
-    responses((status = 200, description = "OK", body = Collection)),
+    responses((status = 201, description = "Created", body = Collection)),
     extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "library", "synonyms": ["new list", "group titles"]})))
 )]
 pub async fn create(
     State(state): State<AppState>,
     headers: HeaderMap,
     Json(input): Json<CollectionInput>,
-) -> ApiResult<Json<Collection>> {
+) -> ApiResult<axum::response::Response> {
     let identity = auth::authenticate(&state, &headers).await?;
     let name = name(&input.name)?;
     let mut tx = state.db.begin().await?;
@@ -110,7 +110,11 @@ pub async fn create(
         .await?;
     let value = summary(&mut tx, id).await?;
     tx.commit().await?;
-    crate::api::response(value)
+    let Json(collection): Json<Collection> = crate::api::response(value)?;
+    Ok(crate::api::created(
+        format!("/api/v1/collections/{id}"),
+        collection,
+    ))
 }
 
 #[utoipa::path(

@@ -372,9 +372,9 @@ export function create_account(
   api: Api,
   body: NonNullable<operations["create_account"]["requestBody"]>["content"]["application/json"],
   options?: RequestOptions,
-): Promise<operations["create_account"]["responses"][200]["content"]["application/json"]> {
+): Promise<operations["create_account"]["responses"][201]["content"]["application/json"]> {
   const route = "/api/v1/accounts";
-  return api.request<operations["create_account"]["responses"][200]["content"]["application/json"]>(
+  return api.request<operations["create_account"]["responses"][201]["content"]["application/json"]>(
     route,
     "POST",
     body,
@@ -386,10 +386,10 @@ export function create_collection(
   api: Api,
   body: NonNullable<operations["create_collection"]["requestBody"]>["content"]["application/json"],
   options?: RequestOptions,
-): Promise<operations["create_collection"]["responses"][200]["content"]["application/json"]> {
+): Promise<operations["create_collection"]["responses"][201]["content"]["application/json"]> {
   const route = "/api/v1/collections";
   return api.request<
-    operations["create_collection"]["responses"][200]["content"]["application/json"]
+    operations["create_collection"]["responses"][201]["content"]["application/json"]
   >(route, "POST", body, options);
 }
 
@@ -426,9 +426,9 @@ export function create_import(
   api: Api,
   body: NonNullable<operations["create_import"]["requestBody"]>["content"]["application/json"],
   options?: RequestOptions,
-): Promise<operations["create_import"]["responses"][200]["content"]["application/json"]> {
+): Promise<operations["create_import"]["responses"][201]["content"]["application/json"]> {
   const route = "/api/v1/imports";
-  return api.request<operations["create_import"]["responses"][200]["content"]["application/json"]>(
+  return api.request<operations["create_import"]["responses"][201]["content"]["application/json"]>(
     route,
     "POST",
     body,
@@ -440,10 +440,10 @@ export function create_integration(
   api: Api,
   body: NonNullable<operations["create_integration"]["requestBody"]>["content"]["application/json"],
   options?: RequestOptions,
-): Promise<operations["create_integration"]["responses"][200]["content"]["application/json"]> {
+): Promise<operations["create_integration"]["responses"][201]["content"]["application/json"]> {
   const route = "/api/v1/integrations";
   return api.request<
-    operations["create_integration"]["responses"][200]["content"]["application/json"]
+    operations["create_integration"]["responses"][201]["content"]["application/json"]
   >(route, "POST", body, options);
 }
 
@@ -451,9 +451,9 @@ export function create_library(
   api: Api,
   body: NonNullable<operations["create_library"]["requestBody"]>["content"]["application/json"],
   options?: RequestOptions,
-): Promise<operations["create_library"]["responses"][200]["content"]["application/json"]> {
+): Promise<operations["create_library"]["responses"][201]["content"]["application/json"]> {
   const route = "/api/v1/libraries";
-  return api.request<operations["create_library"]["responses"][200]["content"]["application/json"]>(
+  return api.request<operations["create_library"]["responses"][201]["content"]["application/json"]>(
     route,
     "POST",
     body,
@@ -595,7 +595,7 @@ export function delete_artwork(
   parameters: operations["delete_artwork"]["parameters"]["path"],
   query: operations["delete_artwork"]["parameters"]["query"],
   options?: RequestOptions,
-): Promise<operations["delete_artwork"]["responses"][200]["content"]["application/json"]> {
+): Promise<void> {
   const route = "/api/v1/artworks/{id}/images/{variant}"
     .replace("{id}", encodeURIComponent(String(parameters["id"])))
     .replace("{variant}", encodeURIComponent(String(parameters["variant"])));
@@ -603,7 +603,7 @@ export function delete_artwork(
   for (const [name, value] of Object.entries(query ?? {})) {
     if (value !== undefined && value !== null) search.set(name, String(value));
   }
-  return api.request<operations["delete_artwork"]["responses"][200]["content"]["application/json"]>(
+  return api.request<void>(
     search.size ? `${route}?${search}` : route,
     "DELETE",
     undefined,

@@ -48,7 +48,7 @@ use axum::{
     extract::State,
     http::{HeaderValue, StatusCode},
     middleware,
-    routing::{any, delete, get, post, put},
+    routing::{any, get, post, put},
 };
 use config::Config;
 use redis::aio::ConnectionManager;

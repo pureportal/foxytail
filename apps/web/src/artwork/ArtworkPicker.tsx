@@ -227,7 +227,7 @@ export function ArtworkPicker({
   square: boolean;
   disabled: boolean;
   run: (work: () => Promise<void>) => Promise<void>;
-  onChange: (artwork: ArtworkRef) => Promise<void>;
+  onChange: (artwork: ArtworkRef | null) => Promise<void>;
 }) {
   const [browsing, setBrowsing] = useState<ArtworkVariant | null>(null);
   const [candidates, setCandidates] = useState<ArtworkCandidates | null>(null);
@@ -239,7 +239,7 @@ export function ArtworkPicker({
     setBrowsing(null);
   }, [sourceKey]);
   const locked = disabled || busy !== null;
-  const change = (variant: ArtworkVariant, work: () => Promise<ArtworkRef>, file?: string) =>
+  const change = (variant: ArtworkVariant, work: () => Promise<ArtworkRef | null>, file?: string) =>
     void run(async () => {
       setBusy(variant);
       setChoosing(file ?? null);

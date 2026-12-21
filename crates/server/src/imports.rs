@@ -128,14 +128,14 @@ pub struct ImportInput {
     summary = "Import files into a library",
     description = "Moves or copies files from a folder on the server into a library. Administrators with approved settings access only.",
     request_body = ImportInput,
-    responses((status = 200, description = "OK", body = crate::api::models::Id)),
+    responses((status = 201, description = "Created", body = crate::api::models::Id)),
     extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "downloads", "synonyms": ["add files", "move into library"]})))
 )]
 pub async fn create(
     State(state): State<AppState>,
     headers: HeaderMap,
     Json(input): Json<ImportInput>,
-) -> ApiResult<Json<crate::api::models::Id>> {
+) -> ApiResult<axum::response::Response> {
     let identity = auth::authenticate(&state, &headers).await?;
     identity.require_admin()?;
     let protected: bool = sqlx::query_scalar("SELECT protected FROM libraries WHERE id=$1")
@@ -196,7 +196,10 @@ pub async fn create(
     )
     .await?;
     tx.commit().await?;
-    crate::api::response(json!({"id":id}))
+    Ok(crate::api::created(
+        format!("/api/v1/imports/{id}"),
+        crate::api::models::Id { id },
+    ))
 }
 #[utoipa::path(
     post,
