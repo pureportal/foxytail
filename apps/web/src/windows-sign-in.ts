@@ -1,9 +1,13 @@
 import {
   ApiError,
   authorizationCode,
+  claim_device_invitation,
   credentialFromTokens,
+  invitationChallenge,
   type Api,
   type AuthorizationSecrets,
+  type DeviceChallenge,
+  type ServerConnection,
 } from "@foxytail/sdk";
 import type { Identity } from "@foxytail/contracts";
 import { invoke } from "./native";
@@ -23,6 +27,20 @@ async function createAuthorizationSecrets(): Promise<AuthorizationSecrets> {
   const verifier = random(32);
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier));
   return { verifier, challenge: base64Url(new Uint8Array(digest)), state: random(16) };
+}
+
+export async function claimInvitation(
+  api: Api,
+  invitation: NonNullable<ServerConnection["invitation"]>,
+  serverId: string,
+): Promise<DeviceChallenge> {
+  const claimed = await claim_device_invitation(api, {
+    clientId: windowsClient,
+    deviceName: "Windows",
+    invitationCode: invitation.code,
+    serverId: invitation.serverId,
+  });
+  return invitationChallenge(claimed, windowsClient, serverId, import.meta.env.DEV);
 }
 
 export async function signInWithBrowser(

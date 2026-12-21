@@ -127,6 +127,38 @@ export function deviceChallenge(
   };
 }
 
+export interface ClaimedInvitation {
+  serverId: string;
+  deviceCode: string;
+  userCode: string;
+  interval: number;
+  expiresIn: number;
+  verificationUri: string;
+  verificationUriComplete: string;
+}
+
+export function invitationChallenge(
+  claimed: ClaimedInvitation,
+  clientId: OAuthClient,
+  serverId: string,
+  allowLoopback = false,
+): DeviceChallenge {
+  return deviceChallenge(
+    {
+      server_id: claimed.serverId,
+      device_code: claimed.deviceCode,
+      user_code: claimed.userCode,
+      interval: claimed.interval,
+      expires_in: claimed.expiresIn,
+      verification_uri: claimed.verificationUri,
+      verification_uri_complete: claimed.verificationUriComplete,
+    },
+    clientId,
+    serverId,
+    allowLoopback,
+  );
+}
+
 export function credentialFromTokens(
   value: unknown,
   client: OAuthClient,

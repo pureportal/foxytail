@@ -30,6 +30,7 @@ import {
   serverConnection,
   serverConnectionFromQr,
   deviceChallenge,
+  invitationChallenge,
   parseDeviceCredential,
   type DeviceChallenge,
   type SavedServer,
@@ -866,19 +867,7 @@ export function App() {
       invitationCode: proposed.code,
       serverId: proposed.serverId,
     });
-    return deviceChallenge(
-      {
-        server_id: claimed.serverId,
-        device_code: claimed.deviceCode,
-        user_code: claimed.userCode,
-        interval: claimed.interval,
-        expires_in: claimed.expiresIn,
-        verification_uri: claimed.verificationUri,
-        verification_uri_complete: claimed.verificationUriComplete,
-      },
-      deviceClient,
-      server,
-    );
+    return invitationChallenge(claimed, deviceClient, server);
   }
   async function labelAccount(
     server: string,
