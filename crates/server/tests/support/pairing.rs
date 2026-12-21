@@ -33,12 +33,17 @@ pub(super) struct Actor {
 
 impl Fixture {
     pub(super) async fn new() -> Self {
+        Self::configured(|_| {}).await
+    }
+
+    pub(super) async fn configured(adjust: impl FnOnce(&mut Config)) -> Self {
         dotenvy::dotenv().ok();
         let directory = tempfile::tempdir().unwrap();
         let mut config = Config::load().unwrap();
         config.schema = format!("test_{}", Uuid::new_v4().simple());
         config.data_root = directory.path().into();
         config.local_http = true;
+        adjust(&mut config);
         let schema = config.schema.clone();
         let state = media_server::connect(config, true).await.unwrap();
         let (state, origin, task) = server::serve(state).await;

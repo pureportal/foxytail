@@ -29,6 +29,9 @@ importers:
       '@pureportal/conformance':
         specifier: 0.28.0
         version: 0.28.0(supports-color@10.2.2)(vitest@5.1.2(@types/node@24.19.2)(vite@8.3.5(@types/node@24.19.2)(jiti@2.7.0)(terser@5.51.2)(yaml@2.9.1)))(zod@4.6.7)
+      '@pureportal/evals':
+        specifier: 0.28.0
+        version: 0.28.0
       '@pureportal/parity':
         specifier: 0.28.0
         version: 0.28.0(@playwright/test@1.64.1)
@@ -1145,6 +1148,10 @@ packages:
     hasBin: true
     peerDependencies:
       vitest: ^5.1.2
+
+  '@pureportal/evals@0.28.0':
+    resolution: {integrity: sha512-lvV94L02W6MK6+4MYifQdxJC+x2KJujnrxaWBkqdBu/rdMSyJWHL9lAhbqajpIRdKRTUDCm+p8oJNTDj+ONwAQ==, tarball: https://npm.pkg.github.com/download/@pureportal/evals/0.28.0/198e7cda5acac020d0096676617c3a18ba8ca5c9}
+    hasBin: true
 
   '@pureportal/integrations-react@0.28.0':
     resolution: {integrity: sha512-FjGSQusKqLIXDQ5/L7IsP2p2ijqFZDTUxXbd30AsnUwiK7FfhiTO3qeegUNx99ux5qMTIGfDNOojtqvE89vgcw==, tarball: https://npm.pkg.github.com/download/@pureportal/integrations-react/0.28.0/e6e2fa5cd38608d82e658add2b7e3785ce97094a}
@@ -5609,6 +5616,10 @@ snapshots:
       - supports-color
       - zod
 
+  '@pureportal/evals@0.28.0':
+    dependencies:
+      '@pureportal/catalog': 0.28.0
+
   '@pureportal/integrations-react@0.28.0(@pureportal/auth-react@0.28.0(cors@2.8.6)(express@5.3.0(supports-color@10.2.2))(hono@4.13.27)(react@19.3.1))(react@19.3.1)':
     dependencies:
       '@pureportal/auth-react': 0.28.0(cors@2.8.6)(express@5.3.0(supports-color@10.2.2))(hono@4.13.27)(react@19.3.1)
@@ -7249,7 +7260,7 @@ snapshots:
       once: 1.4.0
       parseurl: 1.3.3
       proxy-addr: 2.0.8
-      qs: 6.16.0
+      qs: 6.17.2
       range-parser: 1.2.1
       router: 2.3.0(supports-color@10.2.2)
       send: 1.2.1(supports-color@10.2.2)
