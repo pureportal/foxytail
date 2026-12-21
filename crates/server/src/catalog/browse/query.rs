@@ -103,6 +103,7 @@ pub(super) fn page(
             WHERE {ACCESS} AND {AGE_ALLOWED}
                 AND ($4='' OR i.search_document @@ websearch_to_tsquery('simple',$4)
                     OR i.title ILIKE $5 OR i.metadata->>'series_title' ILIKE $5
+                    OR i.metadata->>'album' ILIKE $5
                     OR i.search_aliases ILIKE $5 OR i.id IN (
                         SELECT item_id FROM tv_episode_metadata
                         WHERE to_tsvector('simple',search_text) @@ websearch_to_tsquery('simple',$4)

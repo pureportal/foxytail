@@ -53,8 +53,8 @@ pub(super) async fn verify(state: &AppState, client: &CatalogClient, identity: &
         assert_eq!(ids(&page).len(), 1);
         let item = &page["items"][0];
         let (kind, fingerprint) = match item["title"].as_str().unwrap() {
-            "Episode 6" => ("item", '2'),
-            "movie-card" => ("movie", '3'),
+            "Series 2" => ("item", '2'),
+            "Movie" => ("movie", '3'),
             _ => ("series", '1'),
         };
         assert_eq!(item["artwork"]["kind"], kind);
@@ -78,7 +78,7 @@ pub(super) async fn verify(state: &AppState, client: &CatalogClient, identity: &
     let mut titled = base.to_vec();
     titled.extend([("group_titles", "true".into()), ("sort", "title".into())]);
     let page = client.page(&titled).await;
-    let names: Vec<(&str, Option<&str>)> = page["items"]
+    let names: Vec<(&str, Option<&str>, i64)> = page["items"]
         .as_array()
         .unwrap()
         .iter()
@@ -86,16 +86,17 @@ pub(super) async fn verify(state: &AppState, client: &CatalogClient, identity: &
             (
                 item["title"].as_str().unwrap(),
                 item["parentTitle"].as_str(),
+                item["groupSize"].as_i64().unwrap(),
             )
         })
         .collect();
     assert_eq!(
         names,
         [
-            ("Episode 3", Some("Series 1")),
-            ("Episode 6", Some("Series 2")),
-            ("import-card", None),
-            ("movie-card", Some("Movie")),
+            ("Series 1", Some("Series 1"), 3),
+            ("Series 2", Some("Series 2"), 3),
+            ("import-card", None, 1),
+            ("Movie", Some("Movie"), 1),
         ]
     );
     for (section, expected) in [("series", 2), ("movies", 2), ("music", 0)] {
@@ -111,7 +112,8 @@ pub(super) async fn verify(state: &AppState, client: &CatalogClient, identity: &
     parameters.push(("query", "Episode 1".into()));
     let searched = client.page(&parameters).await;
     assert_eq!(ids(&searched).len(), 1);
-    assert_eq!(searched["items"][0]["title"], "Episode 1");
+    assert_eq!(searched["items"][0]["title"], "Series 1");
+    assert_eq!(searched["items"][0]["groupSize"], 1);
     assert_eq!(searched["items"][0]["metadata"]["series_title"], "Series 1");
     let older = ids(&searched)[0];
     sqlx::query("INSERT INTO favorites(profile_id,item_id) VALUES($1,$2)")
