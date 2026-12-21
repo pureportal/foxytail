@@ -23,7 +23,7 @@ async function connectedDevice(
   browser: Browser,
   playwright: PlaywrightWorkerArgs["playwright"],
   baseURL: string,
-  faults?: Parameters<typeof renderer>[4],
+  faults?: Parameters<typeof renderer>[5],
 ) {
   await page.goto("/");
   await enterCredentials(page);
@@ -32,8 +32,10 @@ async function connectedDevice(
       response.url().endsWith("/auth/password/sign-in") && response.request().method() === "POST",
   );
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
-  const owner = await (await signedIn).json();
-  const connection = await renderer(browser, playwright, baseURL, async () => {}, faults);
+  expect((await signedIn).status()).toBe(200);
+  await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
+  const owner = await (await page.request.get("/api/v1/me")).json();
+  const connection = await renderer(browser, playwright, baseURL, page, async () => {}, faults);
   const catalogReady = connection.client.waitForResponse(
     (response) =>
       response.url().startsWith(`${connection.origin}/api/v1/items`) &&
@@ -41,21 +43,19 @@ async function connectedDevice(
       response.status() === 200,
   );
   const issued = connection.client.waitForResponse(
-    async (response) =>
-      response.url().endsWith("/auth/device/poll") &&
-      response.status() === 200 &&
-      (await response.json()).status === "approved",
+    (response) =>
+      response.url() === `${connection.origin}/oauth/token` && response.status() === 200,
   );
   const approval = await page.request.post("/api/v1/device-pairings/approve", {
     headers: { "X-CSRF-Token": owner.csrf },
-    data: { userCode: connection.challenge().userCode, administration: false },
+    data: { userCode: connection.challenge().userCode },
   });
   expect(approval.status()).toBe(200);
   await issued;
   await expect(connection.client.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
   await catalogReady;
   await expect(connection.client.locator(".media-skeleton")).toHaveCount(0);
-  expect(connection.identity().admin).toBe(false);
+  expect(connection.identity().admin).toBe(true);
   expect(connection.identity().unlocked).toBe(false);
   return connection;
 }
@@ -119,7 +119,7 @@ test("desktop recovers a lost refresh reply and restores the rotated credential 
     expect(stored.rows[0].token_hash).toBe(
       createHash("sha256").update(current.access_token).digest("hex"),
     );
-    expect(stored.rows[0].administration).toBe(false);
+    expect(stored.rows[0].administration).toBe(true);
     expect(stored.rows[0].unlocked_until).toBeNull();
     const addresses = await connection.client.evaluate(() =>
       localStorage.getItem("foxytail.servers"),
@@ -176,16 +176,16 @@ test("desktop retries a failed rotated credential write and clears access after 
     expect(connection.refreshes[1]!.request).toEqual(connection.refreshes[0]!.request);
     const current = JSON.parse(connection.stored()!) as DeviceCredential;
     expect(current.refresh_token).not.toBe(original.refresh_token);
-    const replay = await connection.proxy.post(`${baseURL}/api/v1/auth/device/refresh`, {
-      headers: { Origin: new URL(baseURL!).origin },
-      data: {
-        server_id: original.server_id,
+    const replay = await connection.proxy.post(`${baseURL}/oauth/token`, {
+      form: {
+        grant_type: "refresh_token",
+        client_id: original.client_id,
         refresh_token: original.refresh_token,
         request_id: randomUUID(),
       },
     });
-    expect(replay.status()).toBe(401);
-    expect((await replay.json()).error).toBe("refresh_credential_reused");
+    expect(replay.status()).toBe(400);
+    expect((await replay.json()).error).toBe("invalid_grant");
     await openScreen(connection.client, "Movies");
     await expect(
       connection.client.getByRole("heading", { name: "Connect to server", exact: true }),

@@ -18,6 +18,7 @@ test("release review pages stored results and recovers after automatic history r
     user: process.env.DB_USERNAME,
     password: process.env.DB_PASSWORD,
   });
+  let indexerId: string | undefined;
   try {
     await database.connect();
     await page.goto("/");
@@ -35,7 +36,7 @@ test("release review pages stored results and recovers after automatic history r
       },
     });
     expect(integration.status()).toBe(201);
-    const indexerId = (await integration.json()).id;
+    indexerId = (await integration.json()).id as string;
     await openScreen(page, "Requests");
     const requestForm = await openRequestForm(page);
     await requestForm.getByLabel("Title", { exact: true }).fill(title);
@@ -155,6 +156,10 @@ test("release review pages stored results and recovers after automatic history r
     expect(indexer.stats()).toEqual({ offsets: [0, 100, 200, 300, 400, 500, 600, 0], errors: [] });
   } finally {
     try {
+      if (indexerId)
+        await database.query(`UPDATE "${schema}".integrations SET enabled=false WHERE id=$1`, [
+          indexerId,
+        ]);
       await indexer.close();
     } finally {
       await database.end();

@@ -115,19 +115,24 @@ test("command palette finds franchises, filters by category and scrolls long res
   await page.route("**/api/v1/franchises?**", (route) => {
     franchiseQueries.push(new URL(route.request().url()).searchParams.get("query") ?? "");
     return route.fulfill({
-      json: [
-        {
-          id: "tmdb:10",
-          kind: "collection",
-          name: "Star Wars Collection",
-          poster: null,
-          backdrop: null,
-          partCount: 9,
-          ownedCount: 6,
-          watchedCount: 2,
-          started: true,
-        },
-      ],
+      json: {
+        items: [
+          {
+            id: "tmdb:10",
+            kind: "collection",
+            name: "Star Wars Collection",
+            poster: null,
+            backdrop: null,
+            partCount: 9,
+            movieCount: 9,
+            seriesCount: 0,
+            ownedCount: 6,
+            watchedCount: 2,
+            started: true,
+          },
+        ],
+        nextCursor: null,
+      },
     });
   });
   await page.goto("/");

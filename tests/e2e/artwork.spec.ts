@@ -43,7 +43,7 @@ async function unlockProtected(page: Page, csrf: string) {
         data: { pin: "654321" },
       })
     ).status(),
-  ).toBe(204);
+  ).toBe(200);
   await page.getByRole("button", { name: "Unlock protected libraries", exact: true }).click();
   await page.getByLabel("PIN", { exact: true }).fill("654321");
   await page.getByRole("button", { name: "Unlock", exact: true }).click();
@@ -70,7 +70,9 @@ async function library(page: Page, csrf: string, access: "public" | "protected")
 }
 
 async function privateLibrary(page: Page, parent: string) {
-  const libraries: Library[] = await (await page.request.get("/api/v1/libraries")).json();
+  const libraries: Library[] = (
+    await (await page.request.get("/api/v1/libraries?limit=100")).json()
+  ).items;
   return libraries.find((library) => library.parentId === parent)!.id;
 }
 

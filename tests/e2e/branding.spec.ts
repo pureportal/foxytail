@@ -4,7 +4,7 @@ import { test, expect, type Page } from "@playwright/test";
 async function mockServer(page: Page, waitForIdentity: Promise<void> = Promise.resolve()) {
   await page.route("**/api/v1/**", async (route) => {
     const path = new URL(route.request().url()).pathname;
-    let body: unknown = [];
+    let body: unknown = { items: [], nextCursor: null };
     if (path === "/api/v1/me") {
       await waitForIdentity;
       body = {
@@ -21,18 +21,18 @@ async function mockServer(page: Page, waitForIdentity: Promise<void> = Promise.r
         settingsApproved: true,
         settingsUntil: new Date(Date.now() + 3_600_000).toISOString(),
         deviceSettings: "open",
-        temporary: false,
+        shared: false,
+        ageLimit: null,
+        party: [],
         unlockMinutes: 15,
         unlocked: false,
         unlockedUntil: null,
         serverTime: new Date().toISOString(),
       };
-    } else if (path === "/api/v1/items") {
-      body = { items: [], nextCursor: null };
+    } else if (path === "/api/v1/requests/summary") {
+      body = { active: 0, approval: 0, attention: 0 };
     } else if (path === "/api/v1/server/connection-options") {
       body = { public_url: "https://media.example.com" };
-    } else if (path === "/api/v1/profiles") {
-      body = { items: [], nextCursor: null };
     } else if (path === "/api/v1/profiles/brand-profile/request-policy") {
       body = {
         profileId: "brand-profile",

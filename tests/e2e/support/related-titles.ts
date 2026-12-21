@@ -54,6 +54,7 @@ export async function installRelatedTitleFixtures(page: Page, screen: "Movies" |
       const details = {
         keywords: [],
         genres: ["Drama"],
+        ratings: [],
         cast: [
           { name: "Another actor", role: "Lead", profile: null },
           { name: actor, role: "Nakia", profile: null },
@@ -95,8 +96,13 @@ export async function installRelatedTitleFixtures(page: Page, screen: "Movies" |
               },
       });
     }
-    if (url.pathname.endsWith("/orders")) return route.fulfill({ json: [] });
-    if (url.pathname.endsWith("/episodes") || url.pathname.endsWith("/versions"))
+    if (url.pathname.endsWith("/languages")) return route.fulfill({ json: {} });
+    if (url.pathname.endsWith("/metadata-links")) return route.fulfill({ json: { manual: false } });
+    if (
+      url.pathname.endsWith("/orders") ||
+      url.pathname.endsWith("/episodes") ||
+      url.pathname.endsWith("/versions")
+    )
       return route.fulfill({ json: { items: [], nextCursor: null } });
     await route.continue();
   });

@@ -25,7 +25,7 @@ export async function createMusicCatalog(schema: string, api: FixtureApi, count:
   try {
     let scanned = false;
     for (let attempt = 0; attempt < 120; attempt++) {
-      const libraries = await api<Library[]>("/api/v1/libraries");
+      const libraries = (await api<{ items: Library[] }>("/api/v1/libraries")).items;
       if (libraries.find((entry) => entry.id === library.id)?.count === count) {
         scanned = true;
         break;

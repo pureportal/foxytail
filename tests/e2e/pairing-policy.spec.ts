@@ -6,7 +6,8 @@ import {
   enterCredentials,
 } from "./fixtures";
 import type { APIRequestContext } from "@playwright/test";
-import type { Identity, DeviceAuthorization, components } from "@foxytail/contracts";
+import type { Identity, components } from "@foxytail/contracts";
+import { deviceCodeGrant } from "@foxytail/sdk";
 import {
   test,
   expect,
@@ -46,10 +47,17 @@ async function settings(page: Page) {
   return identity;
 }
 
-async function start(request: APIRequestContext, name: string): Promise<DeviceAuthorization> {
-  const response = await request.post("/api/v1/auth/device/start", { data: { device_name: name } });
+function authorize(request: APIRequestContext, name: string) {
+  return request.post("/oauth/device_authorization", {
+    form: { client_id: "foxytail-tv", device_name: name, scope: "playback" },
+  });
+}
+
+async function start(request: APIRequestContext, name: string) {
+  const response = await authorize(request, name);
   expect(response.status()).toBe(200);
-  return response.json();
+  const challenge: { device_code: string; user_code: string } = await response.json();
+  return { deviceCode: challenge.device_code, userCode: challenge.user_code };
 }
 
 test("disabling enrollment needs consent, cancels pending codes and preserves established devices", async ({
@@ -73,11 +81,9 @@ test("disabling enrollment needs consent, cancels pending codes and preserves es
   expect((await (await request.get("/.well-known/media-platform")).json()).pairing_supported).toBe(
     false,
   );
-  const blocked = await request.post("/api/v1/auth/device/start", {
-    data: { device_name: "Blocked" },
-  });
-  expect(blocked.status()).toBe(403);
-  expect(await blocked.json()).toEqual({ error: "pairing_disabled" });
+  const blocked = await authorize(request, "Blocked");
+  expect(blocked.status()).toBe(400);
+  expect(await blocked.json()).toEqual({ error: "unauthorized_client" });
   expect((await page.request.get("/api/v1/me")).status()).toBe(200);
   const history = page.getByRole("button", { name: "Pairing history", exact: true });
   await history.click();
@@ -92,11 +98,15 @@ test("disabling enrollment needs consent, cancels pending codes and preserves es
   await toggle.check();
   await save.click();
   await expect(save).toBeDisabled();
-  const cancelled = await request.post("/api/v1/auth/device/poll", {
-    data: { device_code: challenge.deviceCode },
+  const cancelled = await request.post("/oauth/token", {
+    form: {
+      client_id: "foxytail-tv",
+      grant_type: deviceCodeGrant,
+      device_code: challenge.deviceCode,
+    },
   });
-  expect(cancelled.status()).toBe(200);
-  expect(await cancelled.json()).toEqual({ status: "cancelled" });
+  expect(cancelled.status()).toBe(400);
+  expect(await cancelled.json()).toEqual({ error: "access_denied" });
 });
 
 test("selected approvers persist and stale settings recover without overwriting a newer policy", async ({
@@ -136,9 +146,9 @@ test("pairing controls and lazy history fit a narrow viewport", async ({ page, r
   await settings(page);
   const challenge = await start(request, "Living room television with a longer name");
   const cancelled = await request.post("/api/v1/device-pairings/cancel", {
-    data: { device_code: challenge.deviceCode },
+    data: { deviceCode: challenge.deviceCode },
   });
-  expect(cancelled.status()).toBe(204);
+  expect(cancelled.status()).toBe(200);
   await page.getByRole("button", { name: "Pairing history", exact: true }).click();
   await expect(page.locator(".pairing-history")).toContainText(
     "Living room television with a longer name",

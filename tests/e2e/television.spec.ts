@@ -84,7 +84,7 @@ test("TV queue saves its cursor, attaches replacement tracks, advances combined 
         episodes: [{ season: 1, number: 4, title: "Missing fourth", airDate: "2100-01-01" }],
       },
     });
-    expect(expected.status()).toBe(204);
+    expect(expected.status()).toBe(200);
     await page.getByRole("button", { name: "Series", exact: true }).click();
     const catalog = page.getByRole("region", { name: "Series library" });
     await catalog.getByRole("button", { name: "Synthetic Series", exact: true }).click();
@@ -225,7 +225,8 @@ test("series seasons combined episodes next-up matching and actual playback", as
     await expect
       .poll(
         async () => {
-          const libraries = await (await page.request.get("/api/v1/libraries")).json();
+          const libraries = (await (await page.request.get("/api/v1/libraries?limit=100")).json())
+            .items;
           return (
             libraries.find(
               (entry: { id: string; scannedAt?: string | null }) => entry.id === library.id,
@@ -330,7 +331,8 @@ test("custom orders persist per profile and expected gaps retain dates and rever
     await expect
       .poll(
         async () => {
-          const libraries = await (await page.request.get("/api/v1/libraries")).json();
+          const libraries = (await (await page.request.get("/api/v1/libraries?limit=100")).json())
+            .items;
           return (
             libraries.find(
               (entry: { id: string; scannedAt?: string | null }) => entry.id === library.id,

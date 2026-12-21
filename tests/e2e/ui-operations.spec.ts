@@ -169,8 +169,10 @@ for (const width of [1440, 390]) {
     await page.route("**/api/v1/**", async (route) => {
       const path = new URL(route.request().url()).pathname.replace("/api/v1", "");
       if (path === "/settings/downloader") await route.fulfill({ json: settings });
-      else if (path === "/libraries") await route.fulfill({ json: [library] });
-      else if (path === "/requests") await route.fulfill({ json: [request] });
+      else if (path === "/libraries")
+        await route.fulfill({ json: { items: [library], nextCursor: null } });
+      else if (path === "/requests")
+        await route.fulfill({ json: { items: [request], nextCursor: null } });
       else if (path === "/downloads")
         await route.fulfill({
           json: {
@@ -306,10 +308,17 @@ test("request search selects an available provider without requiring metadata se
   page,
 }) => {
   const { unhandled } = await uiFlowFixture(page);
-  await page.route("**/api/v1/title-providers", (route) =>
-    route.fulfill({
-      json: [{ id: "musicbrainz", name: "MusicBrainz", provider: "musicbrainz", kinds: ["music"] }],
-    }),
+  await page.route(
+    (url) => url.pathname === "/api/v1/title-providers",
+    (route) =>
+      route.fulfill({
+        json: {
+          items: [
+            { id: "musicbrainz", name: "MusicBrainz", provider: "musicbrainz", kinds: ["music"] },
+          ],
+          nextCursor: null,
+        },
+      }),
   );
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
@@ -338,11 +347,14 @@ test("request search selects an available provider without requiring metadata se
 test("request options can recover from a failed load inside the dialog", async ({ page }) => {
   const { unhandled } = await uiFlowFixture(page);
   let attempts = 0;
-  await page.route("**/api/v1/title-providers", async (route) => {
-    if (++attempts === 1)
-      await route.fulfill({ status: 503, json: { code: "service_unavailable" } });
-    else await route.fulfill({ json: [] });
-  });
+  await page.route(
+    (url) => url.pathname === "/api/v1/title-providers",
+    async (route) => {
+      if (++attempts === 1)
+        await route.fulfill({ status: 503, json: { code: "service_unavailable" } });
+      else await route.fulfill({ json: { items: [], nextCursor: null } });
+    },
+  );
   await page.goto("/");
   await navigate(page, "Requests");
   await page.getByRole("button", { name: "Request a title", exact: true }).click();

@@ -28,7 +28,7 @@ test("provider search resolves canonical requests and keeps season and episode i
       data: {
         kind: "tmdb",
         name: "Requester provider verification",
-        base_url: "https://api.themoviedb.org",
+        baseUrl: "https://api.themoviedb.org",
         secret: "Controlled cache fixture",
         options: { cacheTtlSeconds: 3600 },
       },
@@ -47,7 +47,7 @@ test("provider search resolves canonical requests and keeps season and episode i
           reference,
           kind,
           title,
-          originalTitle: null,
+          original_title: null,
           year: 2026,
           artist: null,
           disambiguation: null,
@@ -58,7 +58,7 @@ test("provider search resolves canonical requests and keeps season and episode i
         .digest("hex");
       await database.query(
         `INSERT INTO ${schema}.provider_search_cache(integration_id,query_hash,results,expires_at,configuration_signature) VALUES($1,$2,$3,now()+interval '1 hour',$4)`,
-        [integration, hash, { page: 1, nextPage: null, items }, signature],
+        [integration, hash, { page: 1, next_page: null, items }, signature],
       );
       await database.query(
         `INSERT INTO ${schema}.provider_cache(integration_id,entity,external_id,locale,patch,expires_at,configuration_signature) VALUES($1,$2,'42000','en',$3,now()+interval '1 hour',$4)`,
@@ -73,8 +73,8 @@ test("provider search resolves canonical requests and keeps season and episode i
               year: 2026,
               ...(kind === "series" ? { seasons: [{ number: 1 }] } : {}),
             },
-            externalIds: { [`tmdb:${entity}`]: { entity, id: "42000" } },
-            fetchedAt: new Date().toISOString(),
+            external_ids: { [`tmdb:${entity}`]: { entity, id: "42000" } },
+            fetched_at: new Date().toISOString(),
             attribution: "This product uses the TMDB API but is not endorsed or certified by TMDB.",
           },
           signature,
@@ -86,8 +86,8 @@ test("provider search resolves canonical requests and keeps season and episode i
       [
         integration,
         JSON.stringify([
-          { season: 1, episode: 1, providerId: "420001", title: "First", airDate: "2026-01-01" },
-          { season: 1, episode: 2, providerId: "420002", title: "Second", airDate: "2026-01-02" },
+          { season: 1, episode: 1, provider_id: "420001", title: "First", air_date: "2026-01-01" },
+          { season: 1, episode: 2, provider_id: "420002", title: "Second", air_date: "2026-01-02" },
         ]),
         signature,
       ],
@@ -132,7 +132,7 @@ test("provider search resolves canonical requests and keeps season and episode i
         .locator(".request-list")
         .getByRole("heading", { name: "Provider Series (2026)", exact: true }),
     ).toHaveCount(2);
-    const requests = await (await page.request.get("/api/v1/requests")).json();
+    const requests = (await (await page.request.get("/api/v1/requests?limit=100")).json()).items;
     const scoped = requests.filter(
       (request: { provider: string }) => request.provider === "tmdb:tv",
     );

@@ -38,7 +38,7 @@ test("indexers can be reordered and new ones start last", async ({ page }) => {
     }
     const order = async () =>
       (
-        (await (await page.request.get("/api/v1/integrations")).json()) as {
+        (await (await page.request.get("/api/v1/integrations?limit=100")).json()).items as {
           id: string;
           kind: string;
         }[]

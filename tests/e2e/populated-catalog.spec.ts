@@ -20,9 +20,9 @@ test.describe.serial("Live TMDB catalog", () => {
       storageState: process.env.CATALOG_AUTH_STATE,
     });
     try {
-      const response = await client.get("/api/v1/libraries");
+      const response = await client.get("/api/v1/libraries?limit=100");
       if (!response.ok()) throw new Error(`Catalog session unavailable (${response.status()}).`);
-      const libraries = await response.json();
+      const libraries = (await response.json()).items;
       const populated = await Promise.all(
         [
           ["TMDB movies", "/api/v1/movies", 52],
@@ -66,7 +66,7 @@ test.describe.serial("Live TMDB catalog", () => {
 
   test("bundled TMDB supports title search without credential setup", async ({ page }) => {
     await page.goto("/");
-    const providers = await (await page.request.get("/api/v1/title-providers")).json();
+    const providers = (await (await page.request.get("/api/v1/title-providers")).json()).items;
     const tmdb = providers.find(
       (entry: { id: string }) => entry.id === "18d277f9-f095-4ca3-a92e-deca44446e19",
     );
@@ -99,7 +99,7 @@ test.describe.serial("Live TMDB catalog", () => {
 
   test("64 real titles have TMDB artwork and no playable files", async ({ page }) => {
     await page.goto("/");
-    const libraries = await (await page.request.get("/api/v1/libraries")).json();
+    const libraries = (await (await page.request.get("/api/v1/libraries?limit=100")).json()).items;
     for (const [name, route, count] of [
       ["TMDB movies", "/api/v1/movies", 52],
       ["TMDB series", "/api/v1/series", 12],

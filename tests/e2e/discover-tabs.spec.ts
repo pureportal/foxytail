@@ -28,7 +28,7 @@ async function mockDiscover(page: Page, hold?: (search: URLSearchParams) => Prom
   const browsed: URLSearchParams[] = [];
   await page.route("**/api/v1/discover/images/**", (route) => route.fulfill({ status: 404 }));
   await page.route("**/api/v1/genres?**", (route) =>
-    route.fulfill({ json: [{ id: "18", name: "Drama" }] }),
+    route.fulfill({ json: { items: [{ id: "18", name: "Drama" }], nextCursor: null } }),
   );
   await page.route("**/api/v1/featured-titles?**", async (route) => {
     const search = new URL(route.request().url()).searchParams;
@@ -38,7 +38,7 @@ async function mockDiscover(page: Page, hold?: (search: URLSearchParams) => Prom
       return;
     }
     await route.fulfill({
-      json: { integrationId: integrationId, page: 1, total_pages: 1, items: [item(search)] },
+      json: { integrationId: integrationId, items: [item(search)], nextCursor: null },
     });
   });
   return browsed;

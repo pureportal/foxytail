@@ -76,7 +76,7 @@ for (const change of ["session expires", "PIN resets"] as const) {
           data: { pin },
         })
       ).status(),
-    ).toBe(204);
+    ).toBe(200);
     const root = path.resolve("data", schema, `session-private-${randomUUID()}`);
     const folder = sectionFolder(root, "adult");
     await mkdir(folder, { recursive: true });
@@ -90,12 +90,6 @@ for (const change of ["session expires", "PIN resets"] as const) {
     });
     expect(created.status()).toBe(201);
     const parent: { id: string } = await created.json();
-    const library = (
-      (await (await page.request.get("/api/v1/libraries")).json()) as {
-        id: string;
-        parentId?: string | null;
-      }[]
-    ).find((entry) => entry.parentId === parent.id)!;
     try {
       await page.getByRole("button", { name: "Unlock protected libraries", exact: true }).click();
       await page.getByLabel("PIN", { exact: true }).fill(pin);
@@ -103,6 +97,11 @@ for (const change of ["session expires", "PIN resets"] as const) {
       await expect(
         page.getByRole("button", { name: "Hide protected libraries", exact: true }),
       ).toBeVisible();
+      const library = (
+        (await (await page.request.get("/api/v1/libraries?limit=100")).json()) as {
+          items: { id: string; parentId?: string | null }[];
+        }
+      ).items.find((entry) => entry.parentId === parent.id)!;
       await expect
         .poll(
           async () =>
@@ -134,7 +133,7 @@ for (const change of ["session expires", "PIN resets"] as const) {
               data: { pin },
             })
           ).status(),
-        ).toBe(204);
+        ).toBe(200);
         const relocked = await page.request.get("/api/v1/me");
         expect(relocked.status()).toBe(200);
         const relockedIdentity = await relocked.json();
@@ -169,11 +168,10 @@ for (const change of ["session expires", "PIN resets"] as const) {
       await database.connect();
       try {
         await database.query(
-          `DELETE FROM "${schema}".jobs WHERE payload->>'library_id' IN ($1,$2)`,
-          [library.id, parent.id],
+          `DELETE FROM "${schema}".jobs WHERE payload->>'library_id' IN (SELECT id::text FROM "${schema}".libraries WHERE id=$1 OR parent_id=$1)`,
+          [parent.id],
         );
-        await database.query(`DELETE FROM "${schema}".libraries WHERE id IN ($1,$2)`, [
-          library.id,
+        await database.query(`DELETE FROM "${schema}".libraries WHERE id=$1 OR parent_id=$1`, [
           parent.id,
         ]);
       } finally {
@@ -194,9 +192,6 @@ test.describe("phone", () => {
     await page.getByRole("button", { name: "Change PIN", exact: true }).click();
     const pin = page.getByLabel("New PIN", { exact: true });
     await pin.fill("12");
-    await page
-      .getByLabel("Account password", { exact: true })
-      .fill(process.env.E2E_ADMIN_PASSWORD!);
     await page.getByRole("button", { name: "Save PIN", exact: true }).click();
     await expect(page.getByRole("alert")).toContainText("Use 4 to 12 digits.");
     await pin.fill("2468");
@@ -205,7 +200,7 @@ test.describe("phone", () => {
         response.url().endsWith("/settings/protected-pin") && response.request().method() === "PUT",
     );
     await page.getByRole("button", { name: "Save PIN", exact: true }).click();
-    expect((await saved).status()).toBe(204);
+    expect((await saved).status()).toBe(200);
     await page.getByRole("button", { name: "Unlock protected libraries", exact: true }).click();
     const sheet = page.getByRole("dialog", { name: "Unlock protected libraries", exact: true });
     await expect(sheet).toBeVisible();

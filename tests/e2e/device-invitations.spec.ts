@@ -82,12 +82,12 @@ test("an invitation requires explicit consent before a Windows renderer saves th
     const headers: Record<string, string> = { ...response.headers(), ...cors };
     delete headers["content-length"];
     delete headers["set-cookie"];
-    if (url.pathname.endsWith("/invitations/claim") && response.ok()) {
+    if (url.pathname.endsWith("/device-invitations/claim") && response.ok()) {
       challenge = await response.json();
       return route.fulfill({
         status: 200,
         headers,
-        json: { ...challenge!, verification_uri: `${remote}/activate` },
+        json: { ...challenge!, verificationUri: `${remote}/activate` },
       });
     }
     if (url.pathname.endsWith("/me") && response.ok()) paired = await response.json();
@@ -101,20 +101,17 @@ test("an invitation requires explicit consent before a Windows renderer saves th
     await page.bringToFront();
     await expect(page.getByRole("heading", { name: "Windows", exact: true })).toBeVisible();
     await expect(page.getByAltText("Device invitation QR code")).toHaveCount(0);
-    await expect(page.getByLabel("Administration", { exact: true })).not.toBeChecked();
     await expect(page.getByLabel("Device code", { exact: true })).toHaveValue(challenge!.userCode);
     expect(writes).toHaveLength(0);
     const saved = await client.evaluate(() => localStorage.getItem("foxytail.servers"));
     expect(saved).not.toContain(fragment.get("invitation")!);
     const approved = page.waitForResponse(
       (response) =>
-        response.url().endsWith("/device/approve") && response.request().method() === "POST",
+        response.url().endsWith("/device-pairings/approve") &&
+        response.request().method() === "POST",
     );
     const issued = client.waitForResponse(
-      async (response) =>
-        response.url() === `${remote}/api/v1/auth/device/poll` &&
-        response.status() === 200 &&
-        (await response.json()).status === "approved",
+      (response) => response.url() === `${remote}/oauth/token` && response.status() === 200,
     );
     await page.getByRole("button", { name: "Approve device", exact: true }).click();
     expect((await approved).status()).toBe(200);
@@ -123,7 +120,7 @@ test("an invitation requires explicit consent before a Windows renderer saves th
     expect(writes).toHaveLength(1);
     expect(writes[0]!.origin).toBe(remote);
     expect(writes[0]!.serverId).toBe(fragment.get("server_id"));
-    expect(paired!.admin).toBe(false);
+    expect(paired!.admin).toBe(true);
     expect(paired!.unlocked).toBe(false);
   } finally {
     await clientContext.close();
@@ -166,7 +163,7 @@ test("invitation links remain out of browser requests and history and cancellati
     await receiver.screenshot({ path: "test-results/invitation-link-phone.png" });
     const cancelled = page.waitForResponse(
       (response) =>
-        response.url().endsWith(`/invitations/${invitation.id}`) &&
+        response.url().endsWith(`/device-invitations/${invitation.id}`) &&
         response.request().method() === "DELETE",
     );
     await page.getByRole("button", { name: "Cancel invitation", exact: true }).click();
@@ -177,9 +174,10 @@ test("invitation links remain out of browser requests and history and cancellati
     ).toBeEnabled();
     const rejected = await receiver.request.post(`${baseURL}/api/v1/device-invitations/claim`, {
       data: {
-        server_id: fragment.get("server_id"),
+        clientId: "foxytail-windows",
+        serverId: fragment.get("server_id"),
         invitationCode: fragment.get("invitation"),
-        device_name: `Cancelled ${randomUUID()}`,
+        deviceName: `Cancelled ${randomUUID()}`,
       },
     });
     expect(rejected.ok()).toBe(false);

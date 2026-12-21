@@ -24,7 +24,9 @@ async function signIn(page: Page) {
 }
 
 async function libraryId(page: Page, name: string) {
-  const libraries: Library[] = await (await page.request.get("/api/v1/libraries")).json();
+  const libraries: Library[] = (
+    await (await page.request.get("/api/v1/libraries?limit=100")).json()
+  ).items;
   return libraries.find((library) => library.name === name)!.id;
 }
 

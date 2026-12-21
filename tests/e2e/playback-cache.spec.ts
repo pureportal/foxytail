@@ -54,7 +54,7 @@ test("playback storage pressure recovers and reuses actual rendered captions", a
     await expect.poll(async () => (await items()).length, { timeout: 30000 }).toBe(1);
     const item = (await items())[0];
     const tracks = await (await page.request.get(`/api/v1/items/${item.id}/tracks`)).json();
-    const file = tracks[0].fileId;
+    const file = tracks.files[0].fileId;
     await database.query("SELECT pg_advisory_lock(hashtextextended($1,0))", [scope]);
     locked = true;
     let full = false;

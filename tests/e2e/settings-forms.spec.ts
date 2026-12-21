@@ -164,9 +164,9 @@ test("failed account saves retain drafts and successful retries reset without du
     release();
     await expect(form).toHaveCount(0);
     expect(writes).toBe(1);
-    const accounts: components["schemas"]["Account"][] = await (
-      await page.request.get("/api/v1/accounts")
-    ).json();
+    const accounts: components["schemas"]["Account"][] = (
+      await (await page.request.get("/api/v1/accounts?limit=100")).json()
+    ).items;
     expect(accounts.filter((account) => account.name === profileName)).toHaveLength(1);
     await page.getByRole("button", { name: "Create account", exact: true }).click();
     await expect(name).toHaveValue("");
@@ -201,9 +201,9 @@ test("child rating bumps save and other form drafts stay protected", async ({ pa
   await dialog.getByRole("button", { name: "Save", exact: true }).click();
   await expect
     .poll(async () => {
-      const accounts: components["schemas"]["Account"][] = await (
-        await page.request.get("/api/v1/accounts")
-      ).json();
+      const accounts: components["schemas"]["Account"][] = (
+        await (await page.request.get("/api/v1/accounts?limit=100")).json()
+      ).items;
       const saved = accounts.find((entry) => entry.name === profileName);
       return [saved?.ratingOffset, saved?.allowedAge];
     })

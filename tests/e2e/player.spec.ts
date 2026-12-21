@@ -379,7 +379,7 @@ test.describe("Player", () => {
     await videoTrack.selectOption({ index: 1 });
     const blue = await (await changed).json();
     expect(blue.plan.videoTrack).toBe(1);
-    expect(blue.plan.reason_codes).toContain("VIDEO_TRACK_SELECTION");
+    expect(blue.plan.reasonCodes).toContain("VIDEO_TRACK_SELECTION");
     await expect(videoTrack).toBeEnabled({ timeout: 65000 });
     await expect(videoTrack).toHaveValue("1");
     await expect

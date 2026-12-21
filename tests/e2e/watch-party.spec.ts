@@ -26,13 +26,21 @@ test("the watch party button shows who is watching and saves only changes", asyn
     serverTime: new Date().toISOString(),
   };
   await page.route("**/api/v1/me", (route) => route.fulfill({ json: identity }));
-  await page.route("**/api/v1/sessions/viewers", async (route) => {
-    if (route.request().method() === "GET")
-      return route.fulfill({ json: [{ id: "child", name: "Mia", child: true, avatar: null }] });
-    identity.party = route.request().postDataJSON().accounts;
-    identity.ageLimit = identity.party.length ? 12 : null;
-    await route.fulfill({ json: identity });
-  });
+  await page.route(
+    (url) => url.pathname === "/api/v1/sessions/viewers",
+    async (route) => {
+      if (route.request().method() === "GET")
+        return route.fulfill({
+          json: {
+            items: [{ id: "child", name: "Mia", child: true, avatar: null }],
+            nextCursor: null,
+          },
+        });
+      identity.party = route.request().postDataJSON().accounts;
+      identity.ageLimit = identity.party.length ? 12 : null;
+      await route.fulfill({ json: identity });
+    },
+  );
   await page.goto("/");
   const party = page.getByRole("button", { name: "Watch party", exact: true });
   await expect(party).toHaveAttribute("aria-pressed", "false");

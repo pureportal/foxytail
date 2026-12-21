@@ -1,6 +1,7 @@
 import { test, expect, type Page, enterCredentials } from "./fixtures";
 import type { APIRequestContext } from "@playwright/test";
 import type { Identity } from "../../packages/contracts/src/index";
+import { deviceCodeGrant } from "@foxytail/sdk";
 import { renderer } from "./support/device-renderer";
 
 async function actor(page: Page) {
@@ -11,13 +12,16 @@ async function actor(page: Page) {
       response.url().endsWith("/auth/password/sign-in") && response.request().method() === "POST",
   );
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
-  return (await (await signedIn).json()) as Identity;
+  expect((await signedIn).status()).toBe(200);
+  await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
+  return (await (await page.request.get("/api/v1/me")).json()) as Identity;
 }
 
 async function devices(request: APIRequestContext) {
-  const response = await request.get("/api/v1/devices");
+  const response = await request.get("/api/v1/devices?limit=100");
   expect(response.ok()).toBeTruthy();
-  return (await response.json()) as { id: string; name: string; revoked: boolean }[];
+  return ((await response.json()) as { items: { id: string; name: string; revoked: boolean }[] })
+    .items;
 }
 
 test("desktop retries secure storage after a real single-use device approval", async ({
@@ -33,7 +37,7 @@ test("desktop retries secure storage after a real single-use device approval", a
   const saving = new Promise<void>((resolve) => {
     attempted = resolve;
   });
-  const connection = await renderer(browser, playwright, baseURL!, async (token) => {
+  const connection = await renderer(browser, playwright, baseURL!, page, async (token) => {
     tokens.push(token);
     attempted();
     if (tokens.length === 1) {
@@ -44,7 +48,7 @@ test("desktop retries secure storage after a real single-use device approval", a
   try {
     const approved = await page.request.post("/api/v1/device-pairings/approve", {
       headers: { "X-CSRF-Token": host.csrf },
-      data: { userCode: connection.challenge().userCode, administration: false },
+      data: { userCode: connection.challenge().userCode },
     });
     expect(approved.ok()).toBeTruthy();
     await saving;
@@ -55,12 +59,15 @@ test("desktop retries secure storage after a real single-use device approval", a
     await expect(
       connection.client.getByText(connection.challenge().userCode, { exact: true }),
     ).toHaveCount(0);
-    const redeemed = await connection.proxy.post(`${baseURL}/api/v1/auth/device/poll`, {
-      data: { device_code: connection.challenge().deviceCode },
-      headers: { Origin: new URL(baseURL!).origin },
+    const redeemed = await connection.proxy.post(`${baseURL}/oauth/token`, {
+      form: {
+        grant_type: deviceCodeGrant,
+        client_id: "foxytail-windows",
+        device_code: connection.challenge().deviceCode,
+      },
     });
     expect(redeemed.status()).toBe(400);
-    expect((await redeemed.json()).error).toBe("expired_token");
+    expect((await redeemed.json()).error).toBe("invalid_grant");
     await connection.client.getByRole("button", { name: "Retry connection", exact: true }).click();
     await expect(
       connection.client.getByRole("heading", { name: "Home", exact: true }),
@@ -68,7 +75,7 @@ test("desktop retries secure storage after a real single-use device approval", a
     expect(connection.polls()).toBe(1);
     expect(tokens.length).toBe(2);
     expect(tokens.every((token) => token === tokens[0])).toBeTruthy();
-    expect(connection.identity().admin).toBe(false);
+    expect(connection.identity().admin).toBe(true);
     expect(connection.identity().unlocked).toBe(false);
     const created = (await devices(page.request)).filter((device) => !before.has(device.id));
     expect(created).toHaveLength(1);
@@ -94,7 +101,7 @@ test("desktop freezes an open chooser until its approved credential write comple
   const writing = new Promise<void>((resolve) => {
     started = resolve;
   });
-  const connection = await renderer(browser, playwright, baseURL!, async () => {
+  const connection = await renderer(browser, playwright, baseURL!, page, async () => {
     started();
     await held;
   });
@@ -102,7 +109,7 @@ test("desktop freezes an open chooser until its approved credential write comple
     await connection.client.getByRole("button", { name: "Change server", exact: true }).click();
     const approved = await page.request.post("/api/v1/device-pairings/approve", {
       headers: { "X-CSRF-Token": host.csrf },
-      data: { userCode: connection.challenge().userCode, administration: false },
+      data: { userCode: connection.challenge().userCode },
     });
     expect(approved.ok()).toBeTruthy();
     await writing;
@@ -161,6 +168,7 @@ test("forgetting during network validation prevents a late credential write", as
     browser,
     playwright,
     baseURL!,
+    page,
     async () => {
       writes++;
     },
@@ -178,7 +186,7 @@ test("forgetting during network validation prevents a late credential write", as
   try {
     const approved = await page.request.post("/api/v1/device-pairings/approve", {
       headers: { "X-CSRF-Token": host.csrf },
-      data: { userCode: connection.challenge().userCode, administration: false },
+      data: { userCode: connection.challenge().userCode },
     });
     expect(approved.ok()).toBeTruthy();
     await validating;
@@ -202,7 +210,7 @@ test("forgetting during network validation prevents a late credential write", as
     expect(writes).toBe(0);
     expect(connection.polls()).toBe(1);
     const retired = (await devices(page.request)).find((device) => device.id === issued[0]!.id);
-    expect(retired?.revoked).toBe(true);
+    expect(retired).toBeUndefined();
   } finally {
     releaseNetwork();
     releaseRemoval();
@@ -218,7 +226,7 @@ test("desktop retries an offline cancellation and makes its pending public code 
 }) => {
   const host = await actor(page);
   const before = new Set((await devices(page.request)).map((device) => device.id));
-  const connection = await renderer(browser, playwright, baseURL!, async () => {
+  const connection = await renderer(browser, playwright, baseURL!, page, async () => {
     throw new Error("Cancelled credential was stored");
   });
   let calls = 0;
@@ -249,10 +257,14 @@ test("desktop retries an offline cancellation and makes its pending public code 
       data: { userCode: connection.challenge().userCode },
     });
     expect(approve.status()).toBe(404);
-    const poll = await connection.proxy.post(`${baseURL}/api/v1/auth/device/poll`, {
-      data: { device_code: connection.challenge().deviceCode },
+    const poll = await connection.proxy.post(`${baseURL}/oauth/token`, {
+      form: {
+        grant_type: deviceCodeGrant,
+        client_id: "foxytail-windows",
+        device_code: connection.challenge().deviceCode,
+      },
     });
-    expect(await poll.json()).toEqual({ status: "cancelled" });
+    expect(await poll.json()).toEqual({ error: "access_denied" });
     expect((await devices(page.request)).filter((device) => !before.has(device.id))).toHaveLength(
       0,
     );
@@ -274,7 +286,7 @@ test("cancelling after a failed credential write revokes the already issued sess
   const saving = new Promise<void>((resolve) => {
     attempted = resolve;
   });
-  const connection = await renderer(browser, playwright, baseURL!, async (token) => {
+  const connection = await renderer(browser, playwright, baseURL!, page, async (token) => {
     receivedToken = token;
     attempted();
     throw new Error("Credential could not be stored");
@@ -296,7 +308,7 @@ test("cancelling after a failed credential write revokes the already issued sess
     const retired = (await devices(page.request)).find(
       (device) => device.id === connection.identity().sessionId,
     );
-    expect(retired?.revoked).toBe(true);
+    expect(retired).toBeUndefined();
     const rejected = await connection.proxy.get(`${baseURL}/api/v1/me`, {
       headers: { Authorization: `Bearer ${receivedToken}` },
     });
@@ -315,14 +327,14 @@ test("desktop reconnects to the last server on launch until signing out", async 
   baseURL,
 }) => {
   const host = await actor(page);
-  const connection = await renderer(browser, playwright, baseURL!, async () => {});
+  const connection = await renderer(browser, playwright, baseURL!, page, async () => {});
   const client = connection.client;
   const navigation = client.getByRole("navigation", { name: "Main", exact: true });
   const chooser = client.getByRole("heading", { name: "Connect to server", exact: true });
   try {
     const approved = await page.request.post("/api/v1/device-pairings/approve", {
       headers: { "X-CSRF-Token": host.csrf },
-      data: { userCode: connection.challenge().userCode, administration: false },
+      data: { userCode: connection.challenge().userCode },
     });
     expect(approved.ok()).toBeTruthy();
     await expect(navigation).toBeVisible();
@@ -337,7 +349,7 @@ test("desktop reconnects to the last server on launch until signing out", async 
     await client.reload();
     await expect(chooser).toBeVisible();
     await expect(client.getByRole("list", { name: "Saved servers" })).toContainText(
-      connection.origin,
+      new URL(connection.origin).host,
     );
     await expect(navigation).toHaveCount(0);
   } finally {

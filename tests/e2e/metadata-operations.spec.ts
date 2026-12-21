@@ -56,7 +56,7 @@ test("metadata refresh queues, cancels and finishes after its editor closes with
       data: {
         name,
         kind: "tmdb",
-        base_url: "https://api.themoviedb.org",
+        baseUrl: "https://api.themoviedb.org",
         secret: randomUUID(),
         options: { cacheTtlSeconds: 3600 },
       },
@@ -68,8 +68,8 @@ test("metadata refresh queues, cancels and finishes after its editor closes with
       provider: "tmdb",
       reference: { entity: "movie", id: "42", locale: "en" },
       fields: { title: "Provider title", overview: "First fetched overview" },
-      externalIds: { "tmdb:movie": { entity: "movie", id: "42" } },
-      fetchedAt: new Date().toISOString(),
+      external_ids: { "tmdb:movie": { entity: "movie", id: "42" } },
+      fetched_at: new Date().toISOString(),
       attribution: "This product uses the TMDB API but is not endorsed or certified by TMDB.",
     };
     await database.query(
@@ -123,7 +123,7 @@ test("metadata refresh queues, cancels and finishes after its editor closes with
     await expect(
       editor.getByRole("button", { name: "Refresh metadata", exact: true }),
     ).toBeEnabled();
-    expect((await (await page.request.get(`/api/v1/jobs/${cancelled}`)).json()).state).toBe(
+    expect((await (await page.request.get(`/api/v1/jobs/${cancelled}`)).json()).status).toBe(
       "cancelled",
     );
     const completed = await start();
@@ -145,7 +145,7 @@ test("metadata refresh queues, cancels and finishes after its editor closes with
     await database.query("SELECT pg_advisory_lock(hashtextextended($1,0))", [scope]);
     locked = true;
     patch.fields.overview = "Refresh finished after closing";
-    patch.fetchedAt = new Date().toISOString();
+    patch.fetched_at = new Date().toISOString();
     await database.query(`UPDATE "${schema}".provider_cache SET patch=$2 WHERE integration_id=$1`, [
       integration,
       patch,
@@ -158,10 +158,10 @@ test("metadata refresh queues, cancels and finishes after its editor closes with
     locked = false;
     await expect
       .poll(
-        async () => (await (await page.request.get(`/api/v1/jobs/${background}`)).json()).state,
+        async () => (await (await page.request.get(`/api/v1/jobs/${background}`)).json()).status,
         { timeout: 20000 },
       )
-      .toBe("ready");
+      .toBe("completed");
     await expect(editor.getByRole("textbox", { name: "Overview", exact: true })).toHaveValue("");
     await expect(editor.getByRole("textbox", { name: "Title", exact: true })).toHaveValue(
       `${name}-second`,
@@ -186,15 +186,15 @@ test("metadata refresh queues, cancels and finishes after its editor closes with
     const operation = async () =>
       await (await page.request.get(`/api/v1/jobs/${invalidated}`)).json();
     await expect
-      .poll(async () => (await operation()).errorCode, { timeout: 30000 })
+      .poll(async () => (await operation()).error?.reason, { timeout: 30000 })
       .toBe("provider_unavailable");
-    expect((await operation()).state).toBe("queued");
+    expect((await operation()).status).toBe("working");
     await editor.getByRole("button", { name: "Cancel refresh", exact: true }).click();
     await expect(
       editor.getByRole("button", { name: "Refresh metadata", exact: true }),
     ).toBeEnabled();
     patch.fields.overview = "Current configuration response";
-    patch.fetchedAt = new Date().toISOString();
+    patch.fetched_at = new Date().toISOString();
     const currentSignature = await providerCacheSignature(database, schema, integration!);
     await database.query(
       `UPDATE "${schema}".provider_cache SET patch=$2,configuration_signature=$3 WHERE integration_id=$1`,

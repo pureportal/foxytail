@@ -44,7 +44,8 @@ test("movie paging, search and favorites reach actual media and keep multilingua
     await expect
       .poll(
         async () => {
-          const libraries = await (await page.request.get("/api/v1/libraries")).json();
+          const libraries = (await (await page.request.get("/api/v1/libraries?limit=100")).json())
+            .items;
           return libraries.find((entry: { id: string }) => entry.id === library.id)?.count;
         },
         { timeout: 90000 },

@@ -73,6 +73,7 @@ test("a full desktop address list retains its entries and offers a recovery acti
   await page.exposeFunction("testNativeInvoke", async (command: string) => {
     if (!command.startsWith("plugin:window|") && !command.startsWith("offline_"))
       calls.push(command);
+    if (command === "authorize_in_browser") return new Promise(() => undefined);
     return null;
   });
   await page.addInitScript(
@@ -102,19 +103,6 @@ test("a full desktop address list retains its entries and offers a recovery acti
       headers,
     }),
   );
-  await page.route("https://new.example/api/v1/auth/device/start", (route) =>
-    route.fulfill({
-      json: {
-        server_id: serverId,
-        device_code: "b".repeat(64),
-        user_code: "ABCDEF12",
-        verification_uri: "https://new.example/activate",
-        interval: 5,
-        expiresAt: new Date(Date.now() + 300_000).toISOString(),
-      },
-      headers,
-    }),
-  );
   await page.goto("/");
   const saved = page.getByRole("list", { name: "Saved servers" });
   await expect(saved.getByRole("listitem")).toHaveCount(64);
@@ -131,8 +119,15 @@ test("a full desktop address list retains its entries and offers a recovery acti
   await expect(saved.getByRole("listitem")).toHaveCount(63);
   expect(calls).toEqual(["read_credential", "forget_credential"]);
   await page.getByRole("button", { name: "Connect", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Pair device", exact: true })).toBeVisible();
-  expect(calls).toEqual(["read_credential", "forget_credential", "read_credential"]);
+  await expect(
+    page.getByRole("status", { name: "Waiting for your browser", exact: true }),
+  ).toBeVisible();
+  expect(calls).toEqual([
+    "read_credential",
+    "forget_credential",
+    "read_credential",
+    "authorize_in_browser",
+  ]);
   expect(
     await page.evaluate(() => JSON.parse(localStorage.getItem("foxytail.servers")!).length),
   ).toBe(64);

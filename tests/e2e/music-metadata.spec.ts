@@ -18,7 +18,7 @@ test("artist and album edits retain drafts, survive scanning and restore current
       .digest("hex");
     const identity = await (await page.request.get("/api/v1/me")).json();
     const headers = { "X-CSRF-Token": identity.csrf };
-    const libraries = await (await page.request.get("/api/v1/libraries")).json();
+    const libraries = (await (await page.request.get("/api/v1/libraries?limit=100")).json()).items;
     const libraryId = libraries.find(
       (library: { name: string }) => library.name === "Music metadata",
     ).id;
@@ -86,7 +86,7 @@ test("artist and album edits retain drafts, survive scanning and restore current
     await expect
       .poll(
         async () =>
-          (await (await page.request.get(`/api/v1/worker-jobs`)).json()).find(
+          (await (await page.request.get("/api/v1/worker-jobs?limit=100")).json()).items.find(
             (entry: { id: string }) => entry.id === scanJob,
           )?.state,
       )

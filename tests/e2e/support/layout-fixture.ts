@@ -146,6 +146,34 @@ export async function layoutFixture(
       hasVpnSecret: false,
     },
     "/downloads": { queue: [], history: [], submissions: [] },
+    "/plans/current": {
+      plan: "free",
+      entitlements: [],
+      subscription: false,
+      linked: false,
+      accountUrl: "",
+      offers: [],
+    },
+    "/removed-titles": { count: 0 },
+    "/sign-in-providers": emptyPage,
+    "/settings/playback-languages": Object.fromEntries(
+      ["movies", "series", "anime"].map((category) => [
+        category,
+        {
+          audioLanguages: ["en"],
+          subtitleLanguages: [],
+          subtitleMode: "off",
+          hearingImpaired: false,
+        },
+      ]),
+    ),
+    "/settings/wanted": {
+      revision: 1,
+      settings: {
+        preferences: { features: [] },
+        versions: { default: { wanted: 1080, fallback: 720, fallbackAfterHours: 24 } },
+      },
+    },
     "/server/connection-options": { public_url: "" },
     "/settings/artwork-refresh": {
       policy: { intervalDays: 30, revision: 1 },

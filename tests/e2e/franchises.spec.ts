@@ -82,7 +82,9 @@ async function franchiseFixture(page: Page) {
   await page.route("**/api/v1/franchises**", (route) => {
     const url = new URL(route.request().url());
     return route.fulfill({
-      json: url.pathname.endsWith("/collection-10") ? detail : [summary],
+      json: url.pathname.endsWith("/collection-10")
+        ? detail
+        : { items: [summary], nextCursor: null },
     });
   });
   await page.route("**/api/v1/title-details**", (route) =>

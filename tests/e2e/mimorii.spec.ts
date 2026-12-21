@@ -6,7 +6,7 @@ test("Mimorii enrollment defaults to hosted service and supports disconnect", as
   let connected = false;
   let enrollment: unknown;
   let policy = { enabled: false, reportProblems: false, metrics: [] as string[] };
-  const available_metrics = [
+  const availableMetrics = [
     { key: "movies", label: "Movies", group: "Library" },
     { key: "series", label: "Series", group: "Library" },
     { key: "serverId", label: "Server ID", group: "Identity" },
@@ -26,7 +26,7 @@ test("Mimorii enrollment defaults to hosted service and supports disconnect", as
       json: {
         connected,
         ...policy,
-        available_metrics,
+        availableMetrics,
         baseUrl: "https://mimorii.app",
         lastAttemptAt: null,
         lastSentAt: connected ? "2026-11-05T12:00:00Z" : null,

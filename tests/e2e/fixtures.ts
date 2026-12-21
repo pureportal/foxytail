@@ -1,9 +1,35 @@
-import { test, expect, type Locator, type Page } from "@playwright/test";
+import {
+  test as base,
+  expect,
+  type APIRequestContext,
+  type APIResponse,
+  type Locator,
+  type Page,
+} from "@playwright/test";
 import { spawn } from "node:child_process";
 import path from "node:path";
 
-export { test, expect } from "@playwright/test";
+export { expect } from "@playwright/test";
 export type { Page, BrowserContext } from "@playwright/test";
+
+type Send = (url: string, options?: { headers?: Record<string, string> }) => Promise<APIResponse>;
+
+export function sendAppOrigin(request: APIRequestContext, origin: string) {
+  for (const method of ["post", "put", "patch", "delete", "fetch"] as const) {
+    const send = request[method].bind(request) as Send;
+    Object.assign(request, {
+      [method]: ((url, options = {}) =>
+        send(url, { ...options, headers: { Origin: origin, ...options.headers } })) satisfies Send,
+    });
+  }
+}
+
+export const test = base.extend({
+  context: async ({ context, baseURL }, use) => {
+    sendAppOrigin(context.request, new URL(baseURL!).origin);
+    await use(context);
+  },
+});
 
 export async function openScreen(page: Page, name: string) {
   const navigation = page.getByRole("navigation", { name: "Main", exact: true });

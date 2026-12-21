@@ -120,7 +120,7 @@ test("the server keeps list rules with ratings and works through franchises", as
       top: 10,
       minimumRating: 11,
     });
-    expect(invalid.status()).toBe(400);
+    expect(invalid.status()).toBe(422);
     expect(
       (
         await save({

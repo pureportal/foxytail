@@ -1,21 +1,30 @@
 import { expect } from "../fixtures";
 import type { Browser, Page, PlaywrightWorkerArgs } from "@playwright/test";
-import type {
-  DeviceAuthorization,
-  DeviceTokens,
-  Identity,
-} from "../../../packages/contracts/src/index";
+import type { Identity } from "../../../packages/contracts/src/index";
+
+interface DeviceTokens {
+  access_token: string;
+  refresh_token: string;
+  session_id: string;
+}
 
 export interface RefreshAttempt {
-  request: { server_id: string; refresh_token: string; request_id: string };
+  request: Record<string, string>;
   response: DeviceTokens | null;
   status: number;
+}
+
+interface ClaimedInvitation {
+  serverId: string;
+  deviceCode: string;
+  userCode: string;
 }
 
 export async function renderer(
   browser: Browser,
   playwright: PlaywrightWorkerArgs["playwright"],
   baseURL: string,
+  owner: Page,
   save: (token: string) => Promise<void>,
   interruption?: {
     beforeMe?: () => Promise<void>;
@@ -26,10 +35,16 @@ export async function renderer(
   prepare?: (client: Page) => Promise<void>,
 ) {
   const remote = "https://pairing.example";
+  const { csrf } = (await (await owner.request.get("/api/v1/me")).json()) as Identity;
+  const invited = await owner.request.post("/api/v1/device-invitations", {
+    headers: { "X-CSRF-Token": csrf },
+  });
+  expect(invited.status()).toBe(201);
+  const invitation = new URL(((await invited.json()) as { invitationUri: string }).invitationUri);
   const context = await browser.newContext();
   const proxy = await playwright.request.newContext();
   const client = await context.newPage();
-  let challenge: DeviceAuthorization | null = null;
+  let challenge: ClaimedInvitation | null = null;
   let identity: Identity | null = null;
   let polls = 0;
   let stored: string | null = null;
@@ -90,31 +105,33 @@ export async function renderer(
     const headers: Record<string, string> = { ...response.headers(), ...cors };
     delete headers["content-length"];
     delete headers["set-cookie"];
-    if (url.pathname === "/api/v1/auth/device/refresh") {
-      const attempt = {
-        request: incoming.postDataJSON() as RefreshAttempt["request"],
-        response: response.ok() ? ((await response.json()) as RefreshAttempt["response"]) : null,
-        status: response.status(),
-      };
-      refreshes.push(attempt);
-      if (await interruption?.dropRefreshReply?.(attempt)) return route.abort("failed");
+    if (url.pathname === "/oauth/token") {
+      const form = Object.fromEntries(new URLSearchParams(incoming.postData() ?? ""));
+      if (form.grant_type === "refresh_token") {
+        const attempt = {
+          request: form,
+          response: response.ok() ? ((await response.json()) as DeviceTokens) : null,
+          status: response.status(),
+        };
+        refreshes.push(attempt);
+        if (await interruption?.dropRefreshReply?.(attempt)) return route.abort("failed");
+      } else polls++;
     }
-    if (url.pathname === "/api/v1/auth/device/start" && response.ok()) {
-      challenge = (await response.json()) as DeviceAuthorization;
+    if (url.pathname === "/api/v1/device-invitations/claim" && response.ok()) {
+      challenge = (await response.json()) as ClaimedInvitation;
       return route.fulfill({
         status: response.status(),
         headers,
-        json: { ...challenge, verification_uri: `${remote}/activate` },
+        json: { ...challenge, verificationUri: `${remote}/activate` },
       });
     }
-    if (url.pathname === "/api/v1/auth/device/poll") polls++;
     if (url.pathname === "/api/v1/me" && response.ok())
       identity = (await response.json()) as Identity;
     await route.fulfill({ status: response.status(), headers, body: await response.body() });
   });
   await prepare?.(client);
   await client.goto(baseURL);
-  await client.getByLabel("Server address").fill(remote);
+  await client.getByLabel("Server address").fill(`${remote}/pair${invitation.hash}`);
   await client.getByRole("button", { name: "Connect", exact: true }).click();
   await expect(client.getByRole("heading", { name: "Pair device", exact: true })).toBeVisible();
   return {

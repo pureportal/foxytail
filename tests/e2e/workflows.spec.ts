@@ -70,7 +70,7 @@ test.describe.serial("Real server workflows", () => {
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
     expect((await rejected).status()).toBe(401);
     await expect(page.getByRole("alert")).toContainText(
-      "Sign-in failed. Check your email address and password.",
+      "Sign-in failed. Check your email address or username and your password.",
     );
     await page.getByLabel("Password", { exact: true }).fill(process.env.E2E_ADMIN_PASSWORD!);
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
@@ -96,9 +96,9 @@ test.describe.serial("Real server workflows", () => {
     await page.getByRole("button", { name: "Home", exact: true }).click();
     const movies = page.getByRole("region", { name: "Recently added movies", exact: true });
     await expect(async () => {
-      const jobsResponse = await page.request.get("/api/v1/worker-jobs");
+      const jobsResponse = await page.request.get("/api/v1/worker-jobs?limit=100");
       expect(jobsResponse.status()).toBe(200);
-      const jobs = await jobsResponse.json();
+      const jobs = (await jobsResponse.json()).items;
       expect(
         jobs.filter(
           (job: { state: string; errorCode: string | null }) =>
@@ -427,16 +427,13 @@ test.describe.serial("Real server workflows", () => {
     await openSettingsPage(page, "Account");
     await page.getByRole("button", { name: /^(Set|Change) PIN$/ }).click();
     await page.getByLabel("New PIN", { exact: true }).fill("87654321");
-    await page
-      .getByLabel("Account password", { exact: true })
-      .fill(process.env.E2E_ADMIN_PASSWORD!);
     const pinChanged = page.waitForResponse(
       (response) =>
         response.url().endsWith("/api/v1/settings/protected-pin") &&
         response.request().method() === "PUT",
     );
     await page.getByRole("button", { name: "Save PIN", exact: true }).click();
-    expect((await pinChanged).status()).toBe(204);
+    expect((await pinChanged).status()).toBe(200);
     await expect(page.getByLabel("New PIN", { exact: true })).toHaveCount(0);
     await page.getByRole("button", { name: "Home", exact: true }).click();
     await page.getByRole("button", { name: "Unlock protected libraries", exact: true }).click();
@@ -809,9 +806,9 @@ test.describe.serial("Real server workflows", () => {
     await accountForm.getByRole("button", { name: "Create account", exact: true }).click();
     await expect(accountForm).toHaveCount(0);
     await expect(page.getByRole("alert")).toHaveCount(0);
-    const accounts: { id: string; name: string }[] = await (
-      await page.request.get("/api/v1/accounts")
-    ).json();
+    const accounts: { id: string; name: string }[] = (
+      await (await page.request.get("/api/v1/accounts?limit=100")).json()
+    ).items;
     const viewerEmail = `${accounts.find((account) => account.name === "e2e-viewer")!.id}@example.test`;
     const viewerLink = await recoveryLink(viewerEmail, "e2e-viewer");
     await signOut(page);
@@ -850,8 +847,18 @@ test.describe.serial("Real server workflows", () => {
   test("device-code consent, replay prevention and revocation", async ({ page, request }) => {
     await signIn(page);
     const challenge = await (
-      await request.post("/api/v1/auth/device/start", { data: { device_name: "Playwright TV" } })
+      await request.post("/oauth/device_authorization", {
+        form: { client_id: "foxytail-tv", device_name: "Playwright TV", scope: "playback" },
+      })
     ).json();
+    const exchange = () =>
+      request.post("/oauth/token", {
+        form: {
+          client_id: "foxytail-tv",
+          grant_type: "urn:ietf:params:oauth:grant-type:device_code",
+          device_code: challenge.device_code,
+        },
+      });
     await openScreen(page, "Settings");
     await openSettingsPage(page, "Devices");
     await page.getByRole("button", { name: "Pair device", exact: true }).click();
@@ -867,12 +874,9 @@ test.describe.serial("Real server workflows", () => {
     await page.getByRole("button", { name: "Approve device", exact: true }).click();
     expect((await approval).status()).toBe(200);
     await expect(page.getByRole("button", { name: "Approve device", exact: true })).toHaveCount(0);
-    const approved = await (
-      await request.post("/api/v1/auth/device/poll", {
-        data: { device_code: challenge.device_code },
-      })
-    ).json();
-    expect(approved.status).toBe("approved");
+    const issued = await exchange();
+    expect(issued.status()).toBe(200);
+    const approved = await issued.json();
     const pairedHeaders = { Authorization: `Bearer ${approved.access_token}` };
     expect((await (await request.get("/api/v1/me", { headers: pairedHeaders })).json()).admin).toBe(
       false,
@@ -880,13 +884,7 @@ test.describe.serial("Real server workflows", () => {
     expect((await request.get("/api/v1/integrations", { headers: pairedHeaders })).status()).toBe(
       403,
     );
-    expect(
-      (
-        await request.post("/api/v1/auth/device/poll", {
-          data: { device_code: challenge.device_code },
-        })
-      ).status(),
-    ).toBe(400);
+    expect((await exchange()).status()).toBe(400);
     await pairing.getByRole("button", { name: "Close", exact: true }).click();
     await page.getByRole("button", { name: "Refresh devices", exact: true }).click();
     const device = page.locator("li").filter({ hasText: "Playwright TV" });
@@ -942,7 +940,8 @@ test.describe.serial("Real server workflows", () => {
           name: "Queue scope verification",
           adult: true,
         });
-        const libraries = await (await page.request.get("/api/v1/libraries")).json();
+        const libraries = (await (await page.request.get("/api/v1/libraries?limit=100")).json())
+          .items;
         const library = libraries.find(
           (value: { name: string }) => value.name === "Profile scope music",
         );

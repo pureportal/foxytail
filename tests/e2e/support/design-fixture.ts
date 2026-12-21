@@ -145,7 +145,10 @@ export async function designFixture(
           extraCount: 0,
         },
       });
-    } else if (path.match(/^\/movies\/design-\d+\/versions$/))
+    } else if (/^\/movies\/design-\d+\/languages$/.test(path)) await route.fulfill({ json: {} });
+    else if (/^\/movies\/design-\d+\/metadata-links$/.test(path))
+      await route.fulfill({ json: { manual: false } });
+    else if (path.match(/^\/movies\/design-\d+\/versions$/))
       await route.fulfill({
         json:
           url.searchParams.get("extras") === "true"

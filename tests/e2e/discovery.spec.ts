@@ -3,7 +3,7 @@ import { test, expect } from "./fixtures";
 const serverId = "00000000-0000-4000-8000-000000000001";
 const candidate = { server_id: serverId, origin: "https://media.example", name: "Home" };
 
-test("desktop discovery only fills the address until explicit HTTPS verification and pairing", async ({
+test("desktop discovery only fills the address until explicit HTTPS verification and sign-in", async ({
   page,
   baseURL,
 }) => {
@@ -15,6 +15,7 @@ test("desktop discovery only fills the address until explicit HTTPS verification
           if (!command.startsWith("plugin:window|"))
             if (!command.startsWith("offline_"))
               (window as unknown as { discoveryCalls: string[] }).discoveryCalls.push(command);
+          if (command === "authorize_in_browser") return new Promise(() => undefined);
           return command === "discover_servers" ? [server] : null;
         },
       },
@@ -29,23 +30,10 @@ test("desktop discovery only fills the address until explicit HTTPS verification
     const request = route.request();
     requests.push(new URL(request.url()).pathname);
     expect(request.headers().authorization).toBeUndefined();
-    if (request.url().endsWith("/.well-known/media-platform"))
-      await route.fulfill({
-        json: { server_id: serverId, display_name: "Home", api_version: "1" },
-        headers,
-      });
-    else
-      await route.fulfill({
-        json: {
-          server_id: serverId,
-          device_code: "a".repeat(64),
-          user_code: "ABCDEF12",
-          verification_uri: "https://media.example/activate",
-          interval: 5,
-          expiresAt: new Date(Date.now() + 300000).toISOString(),
-        },
-        headers,
-      });
+    await route.fulfill({
+      json: { server_id: serverId, display_name: "Home", api_version: "1" },
+      headers,
+    });
   });
   await page.goto("/");
   await expect(page.getByRole("button", { name: "Find servers", exact: true })).toBeVisible();
@@ -59,11 +47,13 @@ test("desktop discovery only fills the address until explicit HTTPS verification
   expect(requests).toEqual([]);
   expect(await page.evaluate(() => localStorage.getItem("foxytail.servers"))).toBeNull();
   await page.getByRole("button", { name: "Connect", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Pair device", exact: true })).toBeVisible();
-  expect(requests).toEqual(["/.well-known/media-platform", "/api/v1/auth/device/start"]);
+  await expect(
+    page.getByRole("status", { name: "Waiting for your browser", exact: true }),
+  ).toBeVisible();
+  expect(requests).toEqual(["/.well-known/media-platform"]);
   expect(
     await page.evaluate(() => (window as unknown as { discoveryCalls: string[] }).discoveryCalls),
-  ).toEqual(["discover_servers", "read_credential"]);
+  ).toEqual(["discover_servers", "read_credential", "authorize_in_browser"]);
 });
 
 test("a forged discovery identity is rejected before credential lookup or saving", async ({
@@ -134,7 +124,7 @@ test("conflicting discovery identities cannot be selected while other addresses 
   );
   const servers = page.getByRole("list", { name: "Discovered servers" });
   await expect(servers.getByRole("button")).toHaveCount(1);
-  await expect(servers).toContainText(other.origin);
+  await expect(servers).toContainText(new URL(other.origin).host);
   await servers.getByRole("button").click();
   await expect(page.getByLabel("Server address")).toHaveValue(other.origin);
   expect(await page.evaluate(() => localStorage.getItem("foxytail.servers"))).toBeNull();
@@ -171,6 +161,6 @@ test("cancelled desktop discovery cannot publish delayed results and can search 
   await expect(page.getByLabel("Server address")).toHaveValue("");
   await page.getByRole("button", { name: "Find servers", exact: true }).click();
   await expect(page.getByRole("status").filter({ hasText: "No servers found" })).toHaveText(
-    "No servers found. Enter a server URL.",
+    "No servers found.",
   );
 });

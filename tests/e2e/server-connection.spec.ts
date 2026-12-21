@@ -21,7 +21,7 @@ test("local connections and saved connections use the web proxy", async ({ page,
   await page.reload();
   await page.getByRole("button", { name: "Change server", exact: true }).click();
   const saved = page.getByRole("list", { name: "Saved servers" });
-  await expect(saved).toContainText(address);
+  await expect(saved).toContainText(new URL(address).host);
   const reconnect = page.waitForRequest("**/.well-known/media-platform");
   await saved.getByRole("button").first().click();
   expect(new URL((await reconnect).url()).origin).toBe(new URL(baseURL!).origin);
@@ -117,9 +117,14 @@ test("an invalid discovery response does not save a server", async ({ page }) =>
   await expect(page.getByRole("list", { name: "Saved servers" })).toHaveCount(0);
 });
 
-test("desktop pairing keeps failures visible and permits a retry", async ({ page, baseURL }) => {
+test("desktop sign-in keeps failures visible and permits a retry", async ({ page, baseURL }) => {
   await page.addInitScript(() => {
-    Object.assign(window, { __TAURI_INTERNALS__: { invoke: async () => null } });
+    Object.assign(window, {
+      __TAURI_INTERNALS__: {
+        invoke: (command: string) =>
+          command === "authorize_in_browser" ? new Promise(() => undefined) : Promise.resolve(null),
+      },
+    });
   });
   await page.goto("/");
   const field = page.getByLabel("Server address");
@@ -133,13 +138,7 @@ test("desktop pairing keeps failures visible and permits a retry", async ({ page
     "access-control-allow-origin": new URL(baseURL!).origin,
     "access-control-allow-credentials": "true",
   };
-  await page.route("https://media.example/.well-known/media-platform", (route) =>
-    route.fulfill({
-      json: { server_id: serverId, display_name: "Home", api_version: "1" },
-      headers,
-    }),
-  );
-  await page.route("https://media.example/api/v1/auth/device/start", (route) => route.abort(), {
+  await page.route("https://media.example/.well-known/media-platform", (route) => route.abort(), {
     times: 1,
   });
   await field.fill("https://media.example");
@@ -148,26 +147,20 @@ test("desktop pairing keeps failures visible and permits a retry", async ({ page
     "Could not reach the server. Check the address and that the server is running.",
   );
   await expect(page.getByRole("heading", { name: "Connect to server" })).toBeVisible();
-  await page.route("https://media.example/api/v1/auth/device/start", (route) =>
+  await page.route("https://media.example/.well-known/media-platform", (route) =>
     route.fulfill({
-      json: {
-        server_id: serverId,
-        device_code: "a".repeat(64),
-        user_code: "ABCDEF12",
-        verification_uri: "https://media.example/activate",
-        interval: 5,
-        expiresAt: new Date(Date.now() + 300_000).toISOString(),
-      },
+      json: { server_id: serverId, display_name: "Home", api_version: "1" },
       headers,
     }),
   );
   await page.getByRole("button", { name: "Connect", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Pair device", exact: true })).toBeVisible();
-  await expect(page.getByText("ABCDEF12", { exact: true })).toBeVisible();
+  await expect(
+    page.getByRole("status", { name: "Waiting for your browser", exact: true }),
+  ).toBeVisible();
 });
 
 for (const outcome of ["denied", "expired"] as const) {
-  test(`desktop ${outcome} pairing returns to a recoverable connection form`, async ({
+  test(`desktop ${outcome} invitation pairing returns to a recoverable connection form`, async ({
     page,
     baseURL,
   }) => {
@@ -182,6 +175,7 @@ for (const outcome of ["denied", "expired"] as const) {
       Object.assign(window, { __TAURI_INTERNALS__: { invoke: bridge.testNativePairing } });
     });
     const serverId = "00000000-0000-4000-8000-000000000005";
+    const invitation = `https://pair.example/pair#server_id=${serverId}&invitation=${"e".repeat(64)}`;
     const headers = {
       "access-control-allow-origin": new URL(baseURL!).origin,
       "access-control-allow-credentials": "true",
@@ -192,32 +186,33 @@ for (const outcome of ["denied", "expired"] as const) {
         json: { server_id: serverId, display_name: "Home", api_version: "1" },
       }),
     );
-    let starts = 0;
-    await page.route("https://pair.example/api/v1/auth/device/start", (route) => {
-      starts++;
+    let claims = 0;
+    await page.route("https://pair.example/api/v1/device-invitations/claim", (route) => {
+      claims++;
       return route.fulfill({
         headers,
         json: {
-          server_id: serverId,
-          device_code: "c".repeat(64),
-          user_code: starts === 1 ? "ABCDEF12" : "ABCDEF34",
-          verification_uri: "https://pair.example/activate",
+          serverId,
+          deviceCode: "c".repeat(64),
+          userCode: claims === 1 ? "BCDF-GHJK" : "BCDF-GHJL",
+          verificationUri: "https://pair.example/activate",
+          verificationUriComplete: "https://pair.example/activate?code=BCDF-GHJK",
           interval: 1,
-          expiresAt: new Date(Date.now() + 300000).toISOString(),
+          expiresIn: 300,
         },
       });
     });
     let polls = 0;
-    await page.route("https://pair.example/api/v1/auth/device/poll", (route) => {
+    await page.route("https://pair.example/oauth/token", (route) => {
       polls++;
       return route.fulfill({
         headers,
-        status: outcome === "denied" ? 200 : 400,
-        json: outcome === "denied" ? { status: "denied" } : { error: "expired_token" },
+        status: 400,
+        json: { error: outcome === "denied" ? "access_denied" : "expired_token" },
       });
     });
     await page.goto("/");
-    await page.getByLabel("Server address").fill("https://pair.example");
+    await page.getByLabel("Server address").fill(invitation);
     await page.getByRole("button", { name: "Connect", exact: true }).click();
     await expect(
       page.getByRole("heading", { name: "Connect to server", exact: true }),
@@ -229,88 +224,10 @@ for (const outcome of ["denied", "expired"] as const) {
     );
     expect(polls).toBe(1);
     await expect(page.getByRole("button", { name: "Cancel", exact: true })).toHaveCount(0);
-    expect(calls).toEqual(["read_credential"]);
+    await page.getByLabel("Server address").fill(invitation);
     await page.getByRole("button", { name: "Connect", exact: true }).click();
-    await expect(page.getByText("ABCDEF34", { exact: true })).toBeVisible();
-    expect(starts).toBe(2);
-    expect(calls).toEqual(["read_credential", "read_credential"]);
+    await expect(page.getByText("BCDF-GHJL", { exact: true })).toBeVisible();
+    expect(claims).toBe(2);
+    expect(calls).toEqual([]);
   });
 }
-
-test("desktop activation uses the native browser action and recovers after an opening failure", async ({
-  page,
-  baseURL,
-}) => {
-  const calls: { command: string; args?: { url?: string } }[] = [];
-  let fail = true;
-  await page.exposeFunction(
-    "testActivationInvoke",
-    async (command: string, args?: { url?: string }) => {
-      calls.push({ command, args });
-      if (command === "open_activation" && fail) {
-        fail = false;
-        throw new Error("The activation page could not be opened. Try again.");
-      }
-      return null;
-    },
-  );
-  await page.addInitScript(() => {
-    const bridge = window as unknown as { testActivationInvoke: () => Promise<unknown> };
-    Object.assign(window, { __TAURI_INTERNALS__: { invoke: bridge.testActivationInvoke } });
-  });
-  const serverId = "00000000-0000-4000-8000-000000000006";
-  const headers = {
-    "access-control-allow-origin": new URL(baseURL!).origin,
-    "access-control-allow-credentials": "true",
-  };
-  await page.route("https://lan.example/.well-known/media-platform", (route) =>
-    route.fulfill({
-      headers,
-      json: { server_id: serverId, display_name: "Home", api_version: "1" },
-    }),
-  );
-  await page.route("https://lan.example/api/v1/auth/device/start", (route) =>
-    route.fulfill({
-      headers,
-      json: {
-        server_id: serverId,
-        device_code: "d".repeat(64),
-        user_code: "ABCDEF12",
-        verification_uri: "https://public.example:8443/activate",
-        interval: 5,
-        expiresAt: new Date(Date.now() + 300000).toISOString(),
-      },
-    }),
-  );
-  await page.route("https://lan.example/api/v1/auth/device/poll", (route) =>
-    route.fulfill({ headers, json: { status: "pending" } }),
-  );
-  await page.goto("/");
-  await page.getByLabel("Server address").fill("https://lan.example");
-  await page.getByRole("button", { name: "Connect", exact: true }).click();
-  const link = page.getByRole("link", {
-    name: "https://public.example:8443/activate",
-    exact: true,
-  });
-  await expect(link).toHaveAttribute("href", "https://public.example:8443/activate?code=ABCDEF12");
-  await link.click();
-  await expect(page.getByRole("alert")).toContainText(
-    "The activation page could not be opened. Try again.",
-  );
-  await link.click();
-  await expect(page.getByRole("alert")).toHaveCount(0);
-  await expect
-    .poll(() => calls.filter((call) => call.command === "open_activation"))
-    .toEqual([
-      {
-        command: "open_activation",
-        args: { url: "https://public.example:8443/activate?code=ABCDEF12" },
-      },
-      {
-        command: "open_activation",
-        args: { url: "https://public.example:8443/activate?code=ABCDEF12" },
-      },
-    ]);
-  expect(page.url()).toBe(`${baseURL}/`);
-  await expect(page.getByText("ABCDEF12", { exact: true })).toBeVisible();
-});

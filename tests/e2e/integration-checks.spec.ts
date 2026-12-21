@@ -68,10 +68,10 @@ test("integration checks queue, cancel, recover and keep each row's result separ
     await expect(
       second.getByRole("button", { name: "Test connection", exact: true }),
     ).toBeEnabled();
-    expect((await (await page.request.get(`/api/v1/jobs/${id}`)).json()).state).toBe("queued");
+    expect((await (await page.request.get(`/api/v1/jobs/${id}`)).json()).status).toBe("working");
     await first.getByRole("button", { name: "Cancel test", exact: true }).click();
     await expect(first.getByRole("button", { name: "Test connection", exact: true })).toBeEnabled();
-    expect((await (await page.request.get(`/api/v1/jobs/${id}`)).json()).state).toBe("cancelled");
+    expect((await (await page.request.get(`/api/v1/jobs/${id}`)).json()).status).toBe("cancelled");
     await database.query("SELECT pg_advisory_unlock(hashtextextended($1,0))", [scope]);
     locked = false;
     await first.getByRole("button", { name: "Test connection", exact: true }).click();
@@ -88,7 +88,7 @@ test("integration checks queue, cancel, recover and keep each row's result separ
     const { id: capabilities } = await caps.json();
     const result = async () =>
       await (await page.request.get(`/api/v1/jobs/${capabilities}`)).json();
-    await expect.poll(async () => (await result()).state, { timeout: 30000 }).toBe("ready");
+    await expect.poll(async () => (await result()).status, { timeout: 30000 }).toBe("completed");
     expect((await result()).result.capabilities.maxLimit).toBe(100);
     await first.getByRole("switch", { name: "Enabled", exact: true }).uncheck();
     await expect(first.getByRole("button", { name: "Test connection", exact: true })).toHaveCount(

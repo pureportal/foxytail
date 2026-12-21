@@ -39,7 +39,9 @@ async function signIn(page: Page) {
   }
   if (!seeded) {
     const identity: Identity = await (await page.request.get("/api/v1/me")).json();
-    const libraries: Library[] = await (await page.request.get("/api/v1/libraries")).json();
+    const libraries: Library[] = (
+      await (await page.request.get("/api/v1/libraries?limit=100")).json()
+    ).items;
     for (const [name, kind, folder] of [
       ["Movies", "movie", "movies"],
       ["Music", "music", "music"],
@@ -63,7 +65,7 @@ async function signIn(page: Page) {
     await expect
       .poll(
         async () => {
-          const response = await page.request.get("/api/v1/items");
+          const response = await page.request.get("/api/v1/items?limit=100");
           expect(response.ok()).toBeTruthy();
           return (await response.json()).items.filter(
             (item: { title: string }) => item.title === "Synthetic Movie",
@@ -220,7 +222,7 @@ test.describe.serial("Modernized interface", () => {
     await expect(form.getByLabel("Name", { exact: true })).toHaveValue("UI account");
     await form.getByRole("button", { name: "Create account", exact: true }).click();
     await expect(form).toHaveCount(0);
-    const accounts = await (await page.request.get("/api/v1/accounts")).json();
+    const accounts = (await (await page.request.get("/api/v1/accounts?limit=100")).json()).items;
     expect(
       accounts.some((account: { name: string }) => account.name === "UI account"),
     ).toBeTruthy();
@@ -251,7 +253,9 @@ test.describe.serial("Modernized interface", () => {
     await showAdvancedSettings(page);
     await openSettingsPage(page, "Libraries");
     const identity: Identity = await (await page.request.get("/api/v1/me")).json();
-    const libraries: Library[] = await (await page.request.get("/api/v1/libraries")).json();
+    const libraries: Library[] = (
+      await (await page.request.get("/api/v1/libraries?limit=100")).json()
+    ).items;
     const movies = libraries.find((library) => library.name === "Movies")!;
     const route = `/api/v1/libraries/${movies.id}/scan-schedule`;
     const schedule = await (await page.request.get(route)).json();
@@ -426,7 +430,9 @@ test.describe.serial("Modernized interface", () => {
   test("collections create, rename and delete with a deliberate confirmation", async ({ page }) => {
     await signIn(page);
     await navigate(page, "Collections");
-    const libraries: Library[] = await (await page.request.get("/api/v1/libraries")).json();
+    const libraries: Library[] = (
+      await (await page.request.get("/api/v1/libraries?limit=100")).json()
+    ).items;
     await createCollection(
       page,
       "Weekend",

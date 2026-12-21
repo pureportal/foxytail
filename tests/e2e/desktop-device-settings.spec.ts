@@ -4,6 +4,8 @@ import { renderer } from "./support/device-renderer";
 
 test.use({ viewport: { width: 1280, height: 860 } });
 
+const pin = "654321";
+
 async function administrator(page: Page) {
   await page.goto("/");
   await enterCredentials(page);
@@ -12,7 +14,15 @@ async function administrator(page: Page) {
       response.url().endsWith("/auth/password/sign-in") && response.request().method() === "POST",
   );
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
-  return (await (await signedIn).json()) as Identity;
+  expect((await signedIn).status()).toBe(200);
+  await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
+  const identity = (await (await page.request.get("/api/v1/me")).json()) as Identity;
+  const pinSaved = await page.request.put("/api/v1/settings/protected-pin", {
+    headers: { "X-CSRF-Token": identity.csrf },
+    data: { pin },
+  });
+  expect(pinSaved.status()).toBe(200);
+  return identity;
 }
 
 async function desktopShell(client: Page) {
@@ -70,6 +80,7 @@ test("Windows reports its device settings and applies changes made by an adminis
     browser,
     playwright,
     baseURL!,
+    page,
     async () => undefined,
     undefined,
     desktopShell,
@@ -78,7 +89,7 @@ test("Windows reports its device settings and applies changes made by an adminis
   try {
     const approved = await page.request.post("/api/v1/device-pairings/approve", {
       headers,
-      data: { userCode: connection.challenge().userCode, administration: false },
+      data: { userCode: connection.challenge().userCode },
     });
     expect(approved.ok()).toBeTruthy();
     await expect.poll(() => connection.identity()?.sessionId).toBeTruthy();
@@ -116,11 +127,11 @@ test("Windows reports its device settings and applies changes made by an adminis
       .toMatchObject({
         bufferBehind: 0,
         maxQuality: 720,
-        offline: { smartDownloads: false },
+        offline: { smart_downloads: false },
       });
 
     await openScreen(client, "Settings");
-    await client.getByLabel("Password", { exact: true }).fill(process.env.E2E_ADMIN_PASSWORD!);
+    await client.getByLabel("PIN", { exact: true }).fill(pin);
     await client.getByRole("button", { name: "Continue", exact: true }).click();
     await client.getByRole("tab", { name: "Playback", exact: true }).click();
     const playback = client.getByRole("tabpanel", { name: "Playback", exact: true });
@@ -147,6 +158,7 @@ test("a shared Windows device opens its settings only after an administrator app
     browser,
     playwright,
     baseURL!,
+    page,
     async () => undefined,
     undefined,
     desktopShell,
@@ -162,7 +174,7 @@ test("a shared Windows device opens its settings only after an administrator app
     await client.getByRole("button", { name: "Start", exact: true }).click();
     await openScreen(client, "Settings");
     await expect(client.getByRole("tab")).toHaveCount(0);
-    await client.getByLabel("Password", { exact: true }).fill(process.env.E2E_ADMIN_PASSWORD!);
+    await client.getByLabel("PIN", { exact: true }).fill(pin);
     await client.getByRole("button", { name: "Continue", exact: true }).click();
     await expect(client.getByRole("tab")).toHaveText(["Playback", "Ambient light"]);
     await expect(

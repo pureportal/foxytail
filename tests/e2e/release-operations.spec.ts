@@ -59,7 +59,7 @@ test("manual release searches queue, cancel pending provider reads and finish af
       review.getByRole("button", { name: "Search releases", exact: true }),
     ).toBeEnabled();
     const operation = async (id: string) => (await page.request.get(`/api/v1/jobs/${id}`)).json();
-    await expect.poll(async () => (await operation(cancelled)).state).toBe("cancelled");
+    await expect.poll(async () => (await operation(cancelled)).status).toBe("cancelled");
     expect((await operation(cancelled)).result).toBeNull();
     indexer.resumeSearch();
     indexer.pauseSearch();
@@ -71,8 +71,8 @@ test("manual release searches queue, cancel pending provider reads and finish af
       .click();
     indexer.resumeSearch();
     await expect
-      .poll(async () => (await operation(continued)).state, { timeout: 20000 })
-      .toBe("ready");
+      .poll(async () => (await operation(continued)).status, { timeout: 20000 })
+      .toBe("completed");
     await row.getByRole("button", { name: "Choose release", exact: true }).click();
     await expect(
       review.getByRole("heading", { name: `${title}.FLAC-TEST`, exact: true }),

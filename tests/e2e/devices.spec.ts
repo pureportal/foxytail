@@ -43,7 +43,7 @@ for (const width of [1280, 390]) {
     await expect(rows).toHaveCount(3);
     const current = rows.filter({ hasText: "This device" });
     await expect(current).toContainText("Chrome on Windows");
-    await expect(current).toContainText("alex · Family");
+    await expect(current).toContainText("Family");
     await expect(current.getByRole("button", { name: "Revoke device", exact: true })).toHaveCount(
       0,
     );
@@ -101,13 +101,14 @@ test("administrators reassign a paired device of another account to shared use",
     expiresAt: "2026-11-12T10:00:00Z",
   };
   const saved: unknown[] = [];
-  await page.route("**/api/v1/accounts", (route) =>
-    route.fulfill({ json: { items: accounts, nextCursor: null } }),
+  await page.route(
+    (url) => url.pathname === "/api/v1/accounts",
+    (route) => route.fulfill({ json: { items: accounts, nextCursor: null } }),
   );
   await page.route("**/api/v1/devices**", async (route) => {
-    if (route.request().method() === "PUT") {
+    if (route.request().method() === "PATCH") {
       saved.push(route.request().postDataJSON());
-      await route.fulfill({ status: 204 });
+      await route.fulfill({ json: route.request().postDataJSON() });
     } else await route.fulfill({ json: { items: [tv], nextCursor: null } });
   });
   await page.goto("/");
@@ -161,7 +162,7 @@ test("administrators fix buffering on a paired TV from its remote settings", asy
     subtitlePosition: "bottom",
     subtitleStyle: "system",
     subtitleColor: "white",
-    subtitleFont: "sans-serif",
+    subtitleFont: "sans_serif",
     bufferAhead: 30,
     bufferBehind: 30,
   };

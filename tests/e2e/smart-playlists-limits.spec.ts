@@ -12,11 +12,15 @@ test("large smart matches keep rows bounded and require narrowing before playbac
   await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
   const identity: Identity = await (await page.request.get("/api/v1/me")).json();
   await withMusicLibrary(page, "Bounded smart music", async (root) => {
-    const libraries: Library[] = await (await page.request.get("/api/v1/libraries")).json();
+    const libraries: Library[] = (
+      await (await page.request.get("/api/v1/libraries?limit=100")).json()
+    ).items;
     const library = libraries.find((value) => value.name === "Bounded smart music")!;
     await expect
       .poll(async () => {
-        const current: Library[] = await (await page.request.get("/api/v1/libraries")).json();
+        const current: Library[] = (
+          await (await page.request.get("/api/v1/libraries?limit=100")).json()
+        ).items;
         return Boolean(current.find((value) => value.id === library.id)?.scannedAt);
       })
       .toBe(true);

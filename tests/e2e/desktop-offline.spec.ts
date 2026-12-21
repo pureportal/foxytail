@@ -7,6 +7,8 @@ import { sectionFolder } from "../support/library-sections";
 
 test.use({ viewport: { width: 1280, height: 860 } });
 
+const pin = "654321";
+
 async function administrator(page: Page) {
   await page.goto("/");
   await enterCredentials(page);
@@ -15,12 +17,22 @@ async function administrator(page: Page) {
       response.url().endsWith("/auth/password/sign-in") && response.request().method() === "POST",
   );
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
-  return (await (await signedIn).json()) as Identity;
+  expect((await signedIn).status()).toBe(200);
+  await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
+  const identity = (await (await page.request.get("/api/v1/me")).json()) as Identity;
+  const pinSaved = await page.request.put("/api/v1/settings/protected-pin", {
+    headers: { "X-CSRF-Token": identity.csrf },
+    data: { pin },
+  });
+  expect(pinSaved.status()).toBe(200);
+  return identity;
 }
 
 async function movieLibrary(page: Page, identity: Identity) {
   const headers = { "X-CSRF-Token": identity.csrf };
-  const libraries: Library[] = await (await page.request.get("/api/v1/libraries")).json();
+  const libraries: Library[] = (
+    await (await page.request.get("/api/v1/libraries?limit=100")).json()
+  ).items;
   let library = libraries.find((candidate) => candidate.name === "Offline movies");
   if (!library) {
     const data = path.resolve("data", process.env.MEDIA_DB_SCHEMA!);
@@ -172,6 +184,7 @@ test("desktop downloads a movie, manages it and plays it while the server is unr
     browser,
     playwright,
     baseURL!,
+    page,
     async () => undefined,
     undefined,
     offlineShell,
@@ -180,7 +193,7 @@ test("desktop downloads a movie, manages it and plays it while the server is unr
   try {
     const approved = await page.request.post("/api/v1/device-pairings/approve", {
       headers: { "X-CSRF-Token": identity.csrf },
-      data: { userCode: connection.challenge().userCode, administration: false },
+      data: { userCode: connection.challenge().userCode },
     });
     expect(approved.ok()).toBeTruthy();
     await openScreen(client, "Movies");
@@ -232,9 +245,7 @@ test("desktop downloads a movie, manages it and plays it while the server is unr
       .or(client.getByRole("button", { name: "All settings", exact: true }));
     await expect(approval.or(settings).first()).toBeVisible();
     if (await approval.isVisible()) {
-      const usePassword = client.getByRole("button", { name: "Use password instead", exact: true });
-      if (await usePassword.isVisible()) await usePassword.click();
-      await client.getByLabel("Password", { exact: true }).fill(process.env.E2E_ADMIN_PASSWORD!);
+      await client.getByLabel("PIN", { exact: true }).fill(pin);
       await approval.click();
     }
     await changeServer(client);

@@ -7,14 +7,16 @@ test("scheduled release searches persist preferences and respect future starts a
 }) => {
   const title = `Scheduled album ${randomUUID()}`;
   const indexer = await newznabFixture(title, "<invalid/>");
+  let disableIndexer = async () => {};
   try {
     await page.goto("/");
     await enterCredentials(page);
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
     const identity = await (await page.request.get("/api/v1/me")).json();
+    const headers = { "X-CSRF-Token": identity.csrf };
     const create = await page.request.post("/api/v1/integrations", {
-      headers: { "X-CSRF-Token": identity.csrf },
+      headers,
       data: {
         kind: "newznab",
         name: "Scheduled indexer",
@@ -24,6 +26,13 @@ test("scheduled release searches persist preferences and respect future starts a
     });
     expect(create.status()).toBe(201);
     const indexerId = (await create.json()).id;
+    disableIndexer = async () => {
+      const disabled = await page.request.patch(`/api/v1/integrations/${indexerId}/enabled`, {
+        headers,
+        data: { enabled: false },
+      });
+      expect(disabled.status()).toBe(204);
+    };
     await openScreen(page, "Requests");
     const requestForm = await openRequestForm(page);
     await requestForm.getByLabel("Title", { exact: true }).fill(title);
@@ -73,7 +82,7 @@ test("scheduled release searches persist preferences and respect future starts a
     expect(indexer.stats()).toEqual({ searches: 0, grabs: 0, errors: [] });
     await review.getByLabel("Repeat search", { exact: true }).check();
     await review.getByRole("button", { name: "Save search schedule", exact: true }).click();
-    const requests = await (await page.request.get("/api/v1/requests")).json();
+    const requests = (await (await page.request.get("/api/v1/requests?limit=100")).json()).items;
     const request = requests.find((request: { title: string }) => request.title === title);
     await expect
       .poll(
@@ -113,6 +122,7 @@ test("scheduled release searches persist preferences and respect future starts a
     await expect(review).toHaveCount(0);
     expect(indexer.stats()).toEqual({ searches: 1, grabs: 0, errors: [] });
   } finally {
+    await disableIndexer();
     await indexer.close();
   }
 });

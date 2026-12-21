@@ -25,7 +25,7 @@ test("a file dropped on a movie page is uploaded and filed as another version", 
     await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
     const identity = await (await page.request.get("/api/v1/me")).json();
     const headers = { "X-CSRF-Token": identity.csrf };
-    const [disk] = await (await page.request.get("/api/v1/disks")).json();
+    const [disk] = (await (await page.request.get("/api/v1/disks?limit=100")).json()).items;
     const libraryFolder = `standard-${randomUUID()}`;
     const root = path.join(disk.path, libraryFolder);
     const created = await page.request.post("/api/v1/libraries", {

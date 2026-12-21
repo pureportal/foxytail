@@ -47,8 +47,8 @@ test("library scans fulfill existing requests, recover missing media and play or
       provider: "tmdb",
       reference: { entity: "movie", id: "987654321", locale: "en-US" },
       fields: { title },
-      externalIds: { "tmdb:movie": { entity: "movie", id: "987654321" } },
-      fetchedAt: new Date().toISOString(),
+      external_ids: { "tmdb:movie": { entity: "movie", id: "987654321" } },
+      fetched_at: new Date().toISOString(),
       attribution: "Catalog test",
     };
     await db.query("UPDATE requests SET source_metadata=$2 WHERE id=$1", [request, patch]);

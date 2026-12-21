@@ -25,7 +25,7 @@ test("an unlocked administrator sets another account's protected limit without v
         data: { pin },
       })
     ).status(),
-  ).toBe(204);
+  ).toBe(200);
   const target = (
     await createAccount(page, identity.csrf, {
       name: "Protected quota account",

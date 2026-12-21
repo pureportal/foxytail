@@ -63,7 +63,7 @@ for (const width of [1440, 768, 390, 320]) {
 test("search, advanced validation, failure retention, and duplicate-submit protection with provider contract fixtures", async ({
   page,
 }) => {
-  const libraries = await (await page.request.get("/api/v1/libraries")).json();
+  const libraries = (await (await page.request.get("/api/v1/libraries?limit=100")).json()).items;
   const library = libraries.find(
     (entry: { kinds: string[]; protected: boolean }) =>
       entry.kinds.includes("movie") && !entry.protected,
@@ -84,8 +84,8 @@ test("search, advanced validation, failure retention, and duplicate-submit prote
       json: {
         id: operation,
         operation: "search",
-        state: "ready",
-        errorCode: null,
+        status: "completed",
+        error: null,
         expiresAt: "2099-01-01T00:00:00Z",
         result: {
           type: "search",
@@ -236,7 +236,7 @@ test("fileless title details show provider metadata and keep unavailable playbac
 test("the development catalog contains 64 real fileless titles and opens real movie and series records", async ({
   page,
 }, testInfo) => {
-  const libraries = await (await page.request.get("/api/v1/libraries")).json();
+  const libraries = (await (await page.request.get("/api/v1/libraries?limit=100")).json()).items;
   for (const [name, path, count] of [
     ["TMDB movies", "/api/v1/movies", 52],
     ["TMDB series", "/api/v1/series", 12],

@@ -31,7 +31,9 @@ async function openCollections(page: Page) {
   }
   const identity: Identity = await (await page.request.get("/api/v1/me")).json();
   const root = path.resolve("data", process.env.MEDIA_DB_SCHEMA!, "draft-music");
-  const libraries: Library[] = await (await page.request.get("/api/v1/libraries")).json();
+  const libraries: Library[] = (
+    await (await page.request.get("/api/v1/libraries?limit=100")).json()
+  ).items;
   let library = libraries.find((library) => library.name === "Draft music");
   if (!library) {
     await mkdir(root, { recursive: true });

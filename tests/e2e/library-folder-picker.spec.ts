@@ -44,7 +44,9 @@ test("adds a library from a folder chosen in the picker", async ({ page }) => {
     await expect(card.getByText("Download target")).toHaveCount(0);
     await expect(card.locator(".library-section")).toHaveCount(0);
     expect((await stat(path.join(data, parent, "Media", "Movies", "TV"))).isDirectory()).toBe(true);
-    const libraries: Library[] = await (await page.request.get("/api/v1/libraries")).json();
+    const libraries: Library[] = (
+      await (await page.request.get("/api/v1/libraries?limit=100")).json()
+    ).items;
     expect(libraries.find((library) => library.id === id)?.folders.length).toBeGreaterThan(0);
   } finally {
     await removeTestLibraries([id]);

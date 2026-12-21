@@ -78,7 +78,7 @@ test("album requests require one complete edition and recover playable catalog t
     const integration = (
       await db.query(
         `INSERT INTO ${schema}.integrations(id,kind,name,base_url,encrypted_secret,options) VALUES(gen_random_uuid(),'musicbrainz','Catalog album fixture','https://musicbrainz.org','unused controlled cache',$1) RETURNING id`,
-        [{ cacheTtlSeconds: 3600, contact: "fixture@example.invalid" }],
+        [{ cache_ttl_seconds: 3600, contact: "fixture@example.invalid" }],
       )
     ).rows[0].id;
     const reference = { entity: "release-group", id: group, locale: "en" };
@@ -91,8 +91,8 @@ test("album requests require one complete edition and recover playable catalog t
           provider: "musicbrainz",
           reference,
           fields: { title },
-          externalIds: { "musicbrainz:release-group": { entity: "release-group", id: group } },
-          fetchedAt: new Date().toISOString(),
+          external_ids: { "musicbrainz:release-group": { entity: "release-group", id: group } },
+          fetched_at: new Date().toISOString(),
           attribution: "MusicBrainz",
         },
         await providerCacheSignature(db, schema, integration),
@@ -116,7 +116,13 @@ test("album requests require one complete edition and recover playable catalog t
       return response.json();
     };
     await expect
-      .poll(async () => (await resolution()).status, { timeout: 30000 })
+      .poll(
+        async () => {
+          const job = await resolution();
+          return job.status === "failed" ? `failed: ${job.error?.reason}` : job.status;
+        },
+        { timeout: 30000 },
+      )
       .toBe("completed");
     const resolved = await resolution();
     if (resolved.result?.type !== "request")

@@ -42,7 +42,7 @@ test("desktop forgetting targets one server address and retains it after a stora
   expect(calls).toEqual([{ serverId, origin: first }]);
   await forgetFirst.click();
   await expect(saved.getByRole("listitem")).toHaveCount(1);
-  await expect(saved).toContainText(second);
+  await expect(saved).toContainText(new URL(second).host);
   expect(calls).toEqual([
     { serverId, origin: first },
     { serverId, origin: first },

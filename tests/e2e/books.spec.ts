@@ -59,7 +59,8 @@ test("books, comics and manga are browsed, read and resumed across formats", asy
   expect(scan.ok()).toBe(true);
   await expect
     .poll(
-      async () => ((await (await page.request.get("/api/v1/books")).json()).items ?? []).length,
+      async () =>
+        ((await (await page.request.get("/api/v1/books?limit=100")).json()).items ?? []).length,
       {
         timeout: 60000,
       },

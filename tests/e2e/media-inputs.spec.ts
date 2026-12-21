@@ -42,9 +42,9 @@ test("indirect inputs are unplayable and restored media preserves its catalog id
       await expect
         .poll(
           async () => {
-            const response = await page.request.get("/api/v1/worker-jobs");
+            const response = await page.request.get("/api/v1/worker-jobs?limit=100");
             expect(response.status()).toBe(200);
-            const jobs = await response.json();
+            const jobs = (await response.json()).items;
             const current = jobs.find((entry: { id: string }) => entry.id === job);
             expect(current?.state).not.toBe("failed");
             return current?.state;
@@ -83,7 +83,7 @@ test("indirect inputs are unplayable and restored media preserves its catalog id
     expect((await items()).map((entry: { id: string }) => entry.id)).toEqual([item.id]);
     const tracks = await page.request.get(`/api/v1/items/${item.id}/tracks`);
     expect(tracks.status()).toBe(200);
-    expect(await tracks.json()).toEqual([]);
+    expect(await tracks.json()).toEqual({ files: [] });
     const unavailable = await page.request.post("/api/v1/playback-sessions", {
       headers,
       data: {
