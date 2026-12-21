@@ -20,6 +20,21 @@ pub const STORAGE_BALANCING: &str = "storage.balancing";
 pub const QUALITY_UPGRADES: &str = "acquisition.upgrades";
 pub const SMART_PLAYLISTS: &str = "music.smart_playlists";
 
+#[cfg(all(feature = "e2e-licence", not(debug_assertions)))]
+compile_error!(
+    "e2e-licence trusts a public test signing key, so it only builds without optimisations"
+);
+
+#[cfg(feature = "e2e-licence")]
+fn e2e_licence_key() -> pureportal_billing::PublicLicenceKey {
+    pureportal_billing::PublicLicenceKey {
+        kty: "OKP".into(),
+        crv: "Ed25519".into(),
+        kid: "test-foxytail".into(),
+        x: "6kpsY-KcUgq-9VB7Ey7F-ZVHdq6-vnuSQh7qaRRG0iw".into(),
+    }
+}
+
 pub fn app() -> &'static BillingApp {
     pureportal_billing::catalog::app("foxytail").expect("the billing catalogue lists foxytail")
 }
@@ -39,6 +54,8 @@ pub fn client(config: &Config) -> Result<LicenceClient, BillingError> {
         )),
     )?;
     licence.hub = HubClient::new(&config.account_url)?;
+    #[cfg(feature = "e2e-licence")]
+    licence.keys.push(e2e_licence_key());
     LicenceClient::new(licence)
 }
 

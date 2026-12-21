@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 import { config } from "dotenv";
 import pg from "pg";
 import { createMediaFiles } from "./fixtures/media-files.mjs";
+import { installPlusLicence } from "./fixtures/plus-licence.mjs";
 config({ quiet: true });
 const mediaSetting = process.env.E2E_MEDIA_FIXTURES ?? "true";
 if (!["true", "false"].includes(mediaSetting)) throw new Error("Invalid media fixture setting");
@@ -32,6 +33,8 @@ const environment = {
   MEDIA_CACHE_MAX_BYTES: "67108864",
   MEDIA_WEB_ROOT: path.join(data, "web"),
   MEDIA_PASSWORD_BREACH_CHECK: "false",
+  PUREPORTAL_ACCOUNT_ENV: "test",
+  PUREPORTAL_ACCOUNT_URL: "http://127.0.0.1:9",
 };
 async function execute(executable, args) {
   const child = spawn(executable, args, {
@@ -70,6 +73,7 @@ await copyFile(
   binary,
 );
 await execute(binary, ["migrate"]);
+await installPlusLicence(path.join(data, "licence"), environment.PUREPORTAL_ACCOUNT_URL);
 const backendHash = createHash("sha256");
 for await (const chunk of createReadStream(binary)) backendHash.update(chunk);
 const database = new pg.Client({

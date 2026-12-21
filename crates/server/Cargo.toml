@@ -6,6 +6,9 @@ rust-version.workspace = true
 license-file = "../../LICENSE.md"
 publish = false
 
+[features]
+e2e-licence = []
+
 [dependencies]
 anyhow = "1"
 foxytail-downloader = { path = "../downloader" }
