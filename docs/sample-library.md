@@ -4,7 +4,7 @@ The sample catalog contains 64 real titles: 52 movies and 12 series. Entries hav
 
 Configure and enable TMDB in **Settings → Server**. The server fetches metadata, posters, and available backdrops through that integration. No generated artwork or invented metadata is substituted if TMDB is unavailable.
 
-With the local server and worker running, set `DEMO_USERNAME` and `DEMO_PASSWORD` to an existing administrator's credentials, or supply their Playwright authentication state through `DEMO_STORAGE_STATE`, then run:
+With the local server and worker running, set `DEMO_EMAIL` and `DEMO_PASSWORD` to an existing administrator's credentials, or supply their Playwright authentication state through `DEMO_STORAGE_STATE`, then run:
 
 ```powershell
 pnpm demo:seed

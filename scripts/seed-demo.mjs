@@ -5,12 +5,28 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import demoCatalog from "./demo/catalog.json" with { type: "json" };
 
-export async function seedDemo(client, root = path.resolve("data", "tmdb-catalog")) {
-  const me = await client.get("/api/v1/auth/me");
+async function allItems(client, route) {
+  const items = [];
+  let cursor = "";
+  do {
+    const separator = route.includes("?") ? "&" : "?";
+    const response = await client.get(
+      `${route}${separator}limit=100${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`,
+    );
+    if (!response.ok()) throw new Error(`Could not read ${route} (${response.status()}).`);
+    const page = await response.json();
+    items.push(...page.items);
+    cursor = page.nextCursor ?? "";
+  } while (cursor);
+  return items;
+}
+
+export async function seedDemo(client, origin, root = path.resolve("data", "tmdb-catalog")) {
+  const me = await client.get("/api/v1/me");
   if (!me.ok()) throw new Error("Sign in with a local administrator before adding sample titles.");
   const identity = await me.json();
   if (!identity.admin) throw new Error("An administrator is required to add sample titles.");
-  const integrations = await (await client.get("/api/v1/integrations")).json();
+  const integrations = await allItems(client, "/api/v1/integrations");
   const configured = integrations.filter((entry) => entry.kind === "tmdb" && entry.enabled);
   const integration = process.env.DEMO_TMDB_INTEGRATION
     ? configured.find((entry) => entry.id === process.env.DEMO_TMDB_INTEGRATION)
@@ -23,7 +39,7 @@ export async function seedDemo(client, root = path.resolve("data", "tmdb-catalog
         ? "Select a configured TMDB integration with DEMO_TMDB_INTEGRATION."
         : "Enable TMDB in Settings → Server before adding sample titles.",
     );
-  const headers = { "X-CSRF-Token": identity.csrf };
+  const headers = { "X-CSRF-Token": identity.csrf, Origin: origin };
   const discovery = await (await client.get("/.well-known/media-platform")).json();
   const manifestPath = path.join(root, "manifest.json");
   let manifest = { serverId: discovery.server_id, libraries: [] };
@@ -36,7 +52,7 @@ export async function seedDemo(client, root = path.resolve("data", "tmdb-catalog
   } catch (error) {
     if (error.code !== "ENOENT") throw error;
   }
-  const libraries = await (await client.get("/api/v1/libraries")).json();
+  const libraries = await allItems(client, "/api/v1/libraries");
   const entries = [];
   for (const kind of ["movie", "series"]) {
     const folder = path.join(root, kind);
@@ -48,7 +64,7 @@ export async function seedDemo(client, root = path.resolve("data", "tmdb-catalog
     if (!library) {
       const response = await client.post("/api/v1/libraries", {
         headers,
-        data: { name: kind === "movie" ? "TMDB movies" : "TMDB series", kind, root: folder },
+        data: { name: kind === "movie" ? "TMDB movies" : "TMDB series", kind, roots: [{ folder }] },
       });
       if (!response.ok())
         throw new Error(`Could not create ${kind} library (${response.status()}).`);
@@ -56,14 +72,12 @@ export async function seedDemo(client, root = path.resolve("data", "tmdb-catalog
       manifest.libraries = [...manifest.libraries.filter((entry) => entry.kind !== kind), library];
       await writeFile(manifestPath, JSON.stringify(manifest, null, 2) + "\n");
     }
-    const route = kind === "movie" ? "/api/v1/movies" : "/api/v1/television/series";
-    const response = await client.get(`${route}?library_id=${library.id}&limit=200`);
-    if (!response.ok()) throw new Error(`Could not read ${kind} catalog (${response.status()}).`);
-    const existing = await response.json();
+    const route = kind === "movie" ? "/api/v1/movies" : "/api/v1/series";
+    const existing = await allItems(client, `${route}?libraryId=${library.id}`);
     const completed = new Set(
-      existing.items
+      existing
         .filter((item) => item.artwork?.fingerprint)
-        .map((item) => item.external_ids[`tmdb:${kind === "movie" ? "movie" : "tv"}`]?.id),
+        .map((item) => item.externalIds[`tmdb:${kind === "movie" ? "movie" : "tv"}`]?.id),
     );
     for (const entry of demoCatalog.filter((entry) => entry.kind === kind)) {
       if (completed.has(entry.reference.id)) continue;
@@ -71,13 +85,13 @@ export async function seedDemo(client, root = path.resolve("data", "tmdb-catalog
       await expect
         .poll(
           async () => {
-            response = await client.post(`/api/v1/libraries/${library.id}/catalog`, {
+            response = await client.post(`/api/v1/libraries/${library.id}/import`, {
               headers,
-              data: { integration_id: integration.id, reference: entry.reference },
+              data: { integrationId: integration.id, kind, reference: entry.reference },
             });
             if (response.status() !== 429) return true;
-            const error = await response.json();
-            return error.error !== "provider_rate_limited";
+            const problem = await response.json();
+            return problem.reason !== "provider_rate_limited";
           },
           { timeout: 30000, intervals: [500, 1000] },
         )
@@ -90,23 +104,21 @@ export async function seedDemo(client, root = path.resolve("data", "tmdb-catalog
       await expect
         .poll(
           async () => {
-            const response = await client.get(
-              `/api/v1/provider-operations/${imported.artwork_operation_id}`,
-            );
+            const response = await client.get(`/api/v1/jobs/${imported.artworkOperationId}`);
             if (!response.ok())
               throw new Error(
                 `Could not check artwork for ${entry.title} (${response.status()}). Rerun to resume.`,
               );
-            const operation = await response.json();
-            if (operation.state === "failed" || operation.state === "cancelled")
+            const job = await response.json();
+            if (job.status === "failed" || job.status === "cancelled")
               throw new Error(
-                `Artwork for ${entry.title} failed: ${operation.error_code ?? operation.state}`,
+                `Artwork for ${entry.title} failed: ${job.error?.reason ?? job.status}`,
               );
-            return operation.state;
+            return job.status;
           },
           { timeout: 120000, intervals: [500, 1000, 2000] },
         )
-        .toBe("ready");
+        .toBe("completed");
       entries.push({ title: entry.title, kind, ...imported });
     }
   }
@@ -129,15 +141,20 @@ if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.ar
     storageState: process.env.DEMO_STORAGE_STATE,
   });
   try {
-    if (process.env.DEMO_USERNAME && process.env.DEMO_PASSWORD) {
-      const response = await client.post("/api/v1/auth/login", {
-        data: { username: process.env.DEMO_USERNAME, password: process.env.DEMO_PASSWORD },
+    if (process.env.DEMO_EMAIL && process.env.DEMO_PASSWORD) {
+      const response = await client.post("/auth/password/sign-in", {
+        headers: { Origin: origin },
+        data: { login: process.env.DEMO_EMAIL, password: process.env.DEMO_PASSWORD },
       });
       if (!response.ok()) throw new Error(`Sign-in failed (${response.status()}).`);
     }
     console.log(
       JSON.stringify(
-        await seedDemo(client, path.resolve(process.env.DEMO_ROOT ?? "data/tmdb-catalog")),
+        await seedDemo(
+          client,
+          new URL(origin).origin,
+          path.resolve(process.env.DEMO_ROOT ?? "data/tmdb-catalog"),
+        ),
         null,
         2,
       ),
