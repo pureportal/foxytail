@@ -3,12 +3,14 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { FlatList, Platform, ScrollView, View } from "react-native";
 import { allPages, list_devices, sign_out_device, type Api } from "@foxytail/sdk";
 import type { Device } from "@foxytail/contracts";
+import { AccessTokenCreation } from "./AccessTokenCreation";
 import { Button, Chip, ChipRow, useStyles } from "./controls";
 import { DeviceApproval } from "./DeviceApproval";
 import { DeviceInvitation } from "./DeviceInvitation";
 import { DeviceRow } from "./DeviceRow";
 import { DeviceViewers } from "./DeviceViewers";
 import { RemoteDeviceSettings } from "./RemoteDeviceSettings";
+import { Text } from "./ThemedText";
 import { ThemedModal } from "./ThemedModal";
 
 export function DeviceSettings({
@@ -28,6 +30,7 @@ export function DeviceSettings({
   const [busy, setBusy] = useState(false);
   const [editing, setEditing] = useState<Device | null>(null);
   const [configuring, setConfiguring] = useState<Device | null>(null);
+  const [creatingToken, setCreatingToken] = useState(false);
   const [pairing, setPairing] = useState(false);
   const [method, setMethod] = useState<"code" | "invitation">("code");
   const [code, setCode] = useState<string>();
@@ -129,6 +132,21 @@ export function DeviceSettings({
             }
           />
         )}
+        ListFooterComponent={
+          <View style={styles.form}>
+            <Text accessibilityRole="header" style={styles.section}>
+              Access tokens
+            </Text>
+            <View style={styles.row}>
+              <Button
+                icon="plus"
+                title="Create token"
+                disabled={busy}
+                action={() => setCreatingToken(true)}
+              />
+            </View>
+          </View>
+        }
       />
       {pairing && (
         <ThemedModal title="Pair device" close={() => setPairing(false)}>
@@ -156,6 +174,7 @@ export function DeviceSettings({
           </ScrollView>
         </ThemedModal>
       )}
+      {creatingToken && <AccessTokenCreation api={api} close={() => setCreatingToken(false)} />}
       {configuring && (
         <RemoteDeviceSettings
           api={api}
