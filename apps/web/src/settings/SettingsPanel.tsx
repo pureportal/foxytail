@@ -173,7 +173,7 @@ export function SettingsPanel({
     case "Connect an agent":
       return <ConnectAgentSettings />;
     case "Connected apps":
-      return <ConnectedApps run={run} />;
+      return <ConnectedApps api={api} run={run} />;
     case "Access tokens":
       return <AccessTokenSettings api={api} />;
     case "Webhooks":

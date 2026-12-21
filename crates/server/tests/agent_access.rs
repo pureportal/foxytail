@@ -238,6 +238,47 @@ async fn agents_sign_in_with_the_household_account_and_lose_access_when_revoked(
         )
         .await;
         assert_ne!(search["isError"], true, "{search}");
+        let grant: String = sqlx::query_scalar(
+            "SELECT grant_id FROM tool_call_audit WHERE tool='search_library' AND grant_id IS NOT NULL",
+        )
+        .fetch_one(&fixture.state.db)
+        .await
+        .unwrap();
+        sqlx::query("INSERT INTO tool_call_audit(at,user_id,grant_id,tool,write,outcome,entity_ids,request_id) SELECT clock_timestamp()-make_interval(hours=>hours),$1,$2,'search_library',false,'success','{}','seeded' FROM unnest(ARRAY[72,1,1,1,1]) hours")
+            .bind(owner.account)
+            .bind(&grant)
+            .execute(&fixture.state.db)
+            .await
+            .unwrap();
+        let spike = mcp_result(
+            &fixture,
+            access,
+            "tools/call",
+            json!({"name": "search_library", "arguments": {}}),
+        )
+        .await;
+        assert_ne!(spike["isError"], true, "{spike}");
+        let records = response_json(
+            fixture
+                .browser_request(
+                    Method::GET,
+                    &format!("/api/v1/connected-apps/{grant}/audit-records"),
+                    &owner,
+                    Value::Null,
+                )
+                .await,
+            200,
+        )
+        .await;
+        let alerts: Vec<&Value> = records["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|record| &record["alerts"])
+            .collect();
+        assert_eq!(alerts.first(), Some(&&json!(["call_spike"])), "{records}");
+        assert_eq!(alerts.last(), Some(&&json!(["first_call"])), "{records}");
+        assert_eq!(alerts.len(), 7, "{records}");
         assert_eq!(
             sqlx::query_scalar::<_, i64>(
                 "SELECT count(*) FROM sessions WHERE agent_grant IS NOT NULL AND account_id=$1 AND NOT revoked"
@@ -328,7 +369,7 @@ async fn agents_sign_in_with_the_household_account_and_lose_access_when_revoked(
 
 #[tokio::test]
 #[ignore = "Uses configured PostgreSQL/Redis and an isolated schema"]
-async fn access_tokens_carry_their_scopes_and_need_a_grown_up_in_a_browser() {
+async fn access_tokens_carry_their_scopes_and_need_an_approved_grown_up() {
     let fixture = Fixture::new().await;
     let outcome = std::panic::AssertUnwindSafe(async {
         let owner = fixture.actor("token-owner", true, true).await;
@@ -354,6 +395,29 @@ async fn access_tokens_carry_their_scopes_and_need_a_grown_up_in_a_browser() {
             )
             .await;
         assert_eq!(refused.status(), 403);
+        let on_device = fixture
+            .request(
+                Method::POST,
+                "/api/v1/access-tokens",
+                Some(&owner.token),
+                input(json!(["mcp:read"]), 30),
+            )
+            .await;
+        assert_eq!(on_device.status(), 201);
+        sqlx::query("UPDATE sessions SET settings_until=NULL WHERE id=$1")
+            .bind(owner.session)
+            .execute(&fixture.state.db)
+            .await
+            .unwrap();
+        let unapproved = fixture
+            .request(
+                Method::POST,
+                "/api/v1/access-tokens",
+                Some(&owner.token),
+                input(json!(["mcp:read"]), 30),
+            )
+            .await;
+        assert_eq!(unapproved.status(), 403);
         let too_long = fixture
             .browser_request(
                 Method::POST,

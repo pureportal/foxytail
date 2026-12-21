@@ -61,7 +61,7 @@ pub struct CreatedAccessToken {
     operation_id = "create_access_token",
     tag = "access-tokens",
     summary = "Create an access token",
-    description = "Creates a personal access token for scripts and agents that cannot sign in through a browser. The token is shown once.",
+    description = "Creates a personal access token for scripts and agents that cannot sign in through a browser. Needs a recent sign-in in the browser or approved settings on a personal device. The token is shown once.",
     request_body = AccessTokenInput,
     responses((status = 201, description = "Created", body = CreatedAccessToken)),
     extensions(("x-pureportal" = json!({"mcp": "excluded", "area": "household", "reason": "Only the account owner creates tokens, in settings"})))
@@ -73,7 +73,7 @@ pub async fn create_access_token(
 ) -> ApiResult<Response> {
     let identity = auth::authenticate(&state, &headers).await?;
     identity.require_grown_up()?;
-    identity.require_step_up()?;
+    identity.require_approval()?;
     let expires_at = OffsetDateTime::from_unix_timestamp(input.expires_at.timestamp())
         .map_err(|_| ApiError(StatusCode::BAD_REQUEST, "invalid_expiry"))?;
     let scopes: Vec<Scope> = input.scopes.iter().copied().map(Scope::from).collect();

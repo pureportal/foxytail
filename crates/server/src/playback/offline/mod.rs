@@ -156,7 +156,7 @@ async fn conversion_session(
     summary = "Prepare an offline copy",
     description = "Prepares a title for download to the caller's device.",
     request_body = OfflineInput,
-    responses((status = 200, description = "OK", body = OfflineDownload)),
+    responses((status = 201, description = "Created", body = OfflineDownload)),
     extensions(("x-pureportal" = json!({"mcp": "excluded", "area": "playback", "reason": "Offline copies live on the user's device"})))
 )]
 pub async fn prepare(
@@ -164,7 +164,7 @@ pub async fn prepare(
     headers: HeaderMap,
     entitlements: pureportal_billing::Entitlements,
     Json(input): Json<OfflineInput>,
-) -> ApiResult<Json<OfflineDownload>> {
+) -> ApiResult<axum::response::Response> {
     let identity = auth::authenticate(&state, &headers).await?;
     if identity.shared {
         return Err(ApiError(StatusCode::FORBIDDEN, "offline_unavailable"));
@@ -225,7 +225,8 @@ pub async fn prepare(
             .await?;
     }
     tx.commit().await?;
-    Ok(Json(
+    Ok(crate::api::created(
+        format!("/api/v1/offline-downloads/{id}"),
         describe(
             &state,
             &origin,

@@ -2756,7 +2756,7 @@ dependencies = [
 [[package]]
 name = "pureportal-api"
 version = "0.1.0"
-source = "git+https://github.com/pureportal/pureportal-kit?rev=2ae94cb2737fc73b1b1f357fe3ea57a93ccffb8a#2ae94cb2737fc73b1b1f357fe3ea57a93ccffb8a"
+source = "git+https://github.com/pureportal/pureportal-kit?rev=af63ecb32a48d4cae413379644cdabd286866179#af63ecb32a48d4cae413379644cdabd286866179"
 dependencies = [
  "axum",
  "base64 0.22.1",
@@ -2764,7 +2764,7 @@ dependencies = [
  "http",
  "jsonschema",
  "pureportal-discovery",
- "pureportal-net 0.1.0 (git+https://github.com/pureportal/pureportal-kit?rev=2ae94cb2737fc73b1b1f357fe3ea57a93ccffb8a)",
+ "pureportal-net 0.1.0 (git+https://github.com/pureportal/pureportal-kit?rev=af63ecb32a48d4cae413379644cdabd286866179)",
  "rand 0.9.5",
  "reqwest 0.13.5",
  "rmcp",
@@ -2784,7 +2784,7 @@ dependencies = [
 [[package]]
 name = "pureportal-auth"
 version = "0.1.0"
-source = "git+https://github.com/pureportal/pureportal-kit?rev=2ae94cb2737fc73b1b1f357fe3ea57a93ccffb8a#2ae94cb2737fc73b1b1f357fe3ea57a93ccffb8a"
+source = "git+https://github.com/pureportal/pureportal-kit?rev=af63ecb32a48d4cae413379644cdabd286866179#af63ecb32a48d4cae413379644cdabd286866179"
 dependencies = [
  "anyhow",
  "argon2",
@@ -2823,7 +2823,7 @@ dependencies = [
 [[package]]
 name = "pureportal-billing"
 version = "0.1.0"
-source = "git+https://github.com/pureportal/pureportal-kit?rev=2ae94cb2737fc73b1b1f357fe3ea57a93ccffb8a#2ae94cb2737fc73b1b1f357fe3ea57a93ccffb8a"
+source = "git+https://github.com/pureportal/pureportal-kit?rev=af63ecb32a48d4cae413379644cdabd286866179#af63ecb32a48d4cae413379644cdabd286866179"
 dependencies = [
  "axum",
  "base64 0.22.1",
@@ -2840,7 +2840,7 @@ dependencies = [
 [[package]]
 name = "pureportal-billing-catalog"
 version = "0.1.0"
-source = "git+https://github.com/pureportal/pureportal-kit?rev=2ae94cb2737fc73b1b1f357fe3ea57a93ccffb8a#2ae94cb2737fc73b1b1f357fe3ea57a93ccffb8a"
+source = "git+https://github.com/pureportal/pureportal-kit?rev=af63ecb32a48d4cae413379644cdabd286866179#af63ecb32a48d4cae413379644cdabd286866179"
 dependencies = [
  "serde",
  "serde_json",
@@ -2849,7 +2849,7 @@ dependencies = [
 [[package]]
 name = "pureportal-discovery"
 version = "0.1.0"
-source = "git+https://github.com/pureportal/pureportal-kit?rev=2ae94cb2737fc73b1b1f357fe3ea57a93ccffb8a#2ae94cb2737fc73b1b1f357fe3ea57a93ccffb8a"
+source = "git+https://github.com/pureportal/pureportal-kit?rev=af63ecb32a48d4cae413379644cdabd286866179#af63ecb32a48d4cae413379644cdabd286866179"
 dependencies = [
  "base64 0.22.1",
  "serde_json",
@@ -2858,7 +2858,7 @@ dependencies = [
 [[package]]
 name = "pureportal-net"
 version = "0.1.0"
-source = "git+https://github.com/pureportal/pureportal-kit?rev=2ae94cb2737fc73b1b1f357fe3ea57a93ccffb8a#2ae94cb2737fc73b1b1f357fe3ea57a93ccffb8a"
+source = "git+https://github.com/pureportal/pureportal-kit?rev=af63ecb32a48d4cae413379644cdabd286866179#af63ecb32a48d4cae413379644cdabd286866179"
 dependencies = [
  "reqwest 0.13.5",
  "tokio",

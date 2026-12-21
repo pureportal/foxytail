@@ -196,7 +196,7 @@ pub async fn create(
     description = "Adds a folder of the server's disks to a library and scans it. Administrators with approved settings access only.",
     params(("id" = Uuid, Path)),
     request_body = LibraryRootInput,
-    responses((status = 200, description = "OK", body = crate::api::models::Library)),
+    responses((status = 201, description = "Created", body = crate::api::models::Library)),
     extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "server", "synonyms": ["add path", "add root"]})))
 )]
 pub async fn add_root(
@@ -204,7 +204,7 @@ pub async fn add_root(
     headers: HeaderMap,
     Path(id): Path<Uuid>,
     Json(input): Json<LibraryRootInput>,
-) -> ApiResult<Json<crate::api::models::Library>> {
+) -> ApiResult<axum::response::Response> {
     let identity = auth::authenticate(&state, &headers).await?;
     identity.require_settings()?;
     let root = resolve_root(&state, &input).await?;
@@ -221,5 +221,9 @@ pub async fn add_root(
     insert_sections(&state, &mut tx, id, private, &root).await?;
     tx.commit().await?;
     scan(&state, &[id, private]).await?;
-    super::libraries::library(&state, &identity, id).await
+    let Json(library) = super::libraries::library(&state, &identity, id).await?;
+    Ok(crate::api::created(
+        format!("/api/v1/libraries/{id}"),
+        library,
+    ))
 }

@@ -1096,6 +1096,77 @@
         ],
         "type": "string"
       },
+      "AuditRecord": {
+        "properties": {
+          "alerts": {
+            "items": {
+              "$ref": "#/components/schemas/AuditRecordAlert"
+            },
+            "type": "array"
+          },
+          "at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "code": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "entityIds": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "id": {
+            "type": "string"
+          },
+          "operation": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "outcome": {
+            "$ref": "#/components/schemas/AuditRecordOutcome"
+          },
+          "tool": {
+            "type": "string"
+          },
+          "write": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "at",
+          "tool",
+          "write",
+          "outcome",
+          "entityIds",
+          "alerts"
+        ],
+        "type": "object"
+      },
+      "AuditRecordAlert": {
+        "enum": [
+          "first_call",
+          "call_spike",
+          "write_spike"
+        ],
+        "type": "string"
+      },
+      "AuditRecordOutcome": {
+        "enum": [
+          "success",
+          "error",
+          "input_required",
+          "task"
+        ],
+        "type": "string"
+      },
       "AuthorizationDecision": {
         "additionalProperties": false,
         "properties": {
@@ -5619,6 +5690,13 @@
               "null"
             ]
           },
+          "groupSize": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
           "id": {
             "format": "uuid",
             "type": "string"
@@ -8594,6 +8672,27 @@
           "items": {
             "items": {
               "$ref": "#/components/schemas/Account"
+            },
+            "type": "array"
+          },
+          "nextCursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor"
+        ],
+        "type": "object"
+      },
+      "Page_AuditRecord": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AuditRecord"
             },
             "type": "array"
           },
@@ -16424,7 +16523,7 @@
   "paths": {
     "/access-tokens": {
       "post": {
-        "description": "Creates a personal access token for scripts and agents that cannot sign in through a browser. The token is shown once.",
+        "description": "Creates a personal access token for scripts and agents that cannot sign in through a browser. Needs a recent sign-in in the browser or approved settings on a personal device. The token is shown once.",
         "operationId": "create_access_token",
         "parameters": [
           {
@@ -19881,6 +19980,83 @@
         }
       }
     },
+    "/connected-apps/{id}/audit-records": {
+      "get": {
+        "description": "Lists the tool calls of one of the caller's connected apps or access tokens from the last 30 days, newest first, with the alerts they raised.",
+        "operationId": "list_connected_app_audit_records",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "maxLength": 500,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "format": "int32",
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_AuditRecord"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Problem details"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "summary": "List a connected app's tool calls",
+        "tags": [
+          "access-tokens"
+        ],
+        "x-pureportal": {
+          "area": "household",
+          "mcp": "excluded",
+          "reason": "The account owner reviews agent activity in settings",
+          "scope": "mcp:read"
+        }
+      }
+    },
     "/continue-watching-items": {
       "get": {
         "description": "Lists the titles the caller started but has not finished, most recent first.",
@@ -23117,7 +23293,7 @@
             }
           },
           {
-            "description": "One entry per series, movie or album, shown as its newest episode, file or track, instead of one entry per item.",
+            "description": "One entry per series, movie or album instead of one entry per item: titled with its own name, represented by its newest episode, file or track, with `groupSize` counting the matching items it stands for.",
             "in": "query",
             "name": "groupTitles",
             "required": false,
@@ -24607,7 +24783,7 @@
           "required": true
         },
         "responses": {
-          "200": {
+          "201": {
             "content": {
               "application/json": {
                 "schema": {
@@ -24615,7 +24791,15 @@
                 }
               }
             },
-            "description": "OK"
+            "description": "Created",
+            "headers": {
+              "Location": {
+                "schema": {
+                  "maxLength": 2048,
+                  "type": "string"
+                }
+              }
+            }
           },
           "default": {
             "content": {
@@ -27235,7 +27419,7 @@
           "required": true
         },
         "responses": {
-          "200": {
+          "201": {
             "content": {
               "application/json": {
                 "schema": {
@@ -27243,7 +27427,15 @@
                 }
               }
             },
-            "description": "OK"
+            "description": "Created",
+            "headers": {
+              "Location": {
+                "schema": {
+                  "maxLength": 2048,
+                  "type": "string"
+                }
+              }
+            }
           },
           "default": {
             "content": {

@@ -86,6 +86,15 @@ impl Identity {
             Err(ApiError(StatusCode::FORBIDDEN, "approval_required"))
         }
     }
+    pub fn require_approval(&self) -> ApiResult<()> {
+        if self.settings_approved {
+            Ok(())
+        } else if self.browser {
+            Err(ApiError(StatusCode::FORBIDDEN, "step_up_required"))
+        } else {
+            Err(ApiError(StatusCode::FORBIDDEN, "approval_required"))
+        }
+    }
     pub fn require_step_up(&self) -> ApiResult<()> {
         if !self.browser {
             Err(ApiError(StatusCode::FORBIDDEN, "account_session_required"))

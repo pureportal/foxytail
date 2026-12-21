@@ -1,4 +1,4 @@
-mod audit;
+pub(crate) mod audit;
 mod prompts;
 
 use crate::{AppState, oauth::Authorization, security};

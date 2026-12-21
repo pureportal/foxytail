@@ -67,17 +67,20 @@ pub(super) fn page(
     section: Option<CatalogSection>,
     sort: CatalogSort,
 ) -> String {
-    let (selection, sort_text) = if group_titles {
+    let (selection, sort_text, title) = if group_titles {
         (
             "SELECT DISTINCT ON (title_id) id,series_id,movie_id,release_id,
-                max(created_at) OVER (PARTITION BY title_id) AS added
+                max(created_at) OVER (PARTITION BY title_id) AS added,
+                count(*) OVER (PARTITION BY title_id) AS group_size
             FROM filtered ORDER BY title_id,extra,created_at DESC,id DESC",
             "coalesce(s.sort_title,w.sort_title,r.sort_title,b.sort_title,i.sort_title)",
+            "coalesce(to_jsonb(coalesce(s.title,w.title,r.title)),value.item->'title')",
         )
     } else {
         (
-            "SELECT id,series_id,movie_id,release_id,created_at AS added FROM filtered",
+            "SELECT id,series_id,movie_id,release_id,created_at AS added,NULL::bigint AS group_size FROM filtered",
             "i.sort_title",
+            "value.item->'title'",
         )
     };
     let section = section_condition(section);
@@ -111,7 +114,7 @@ pub(super) fn page(
                 AND (NOT $9 OR (coalesce(p.position,0)=0 AND NOT coalesce(p.watched,false)
                     AND NOT EXISTS(SELECT 1 FROM book_progress b WHERE b.item_id=i.id AND b.profile_id=$2)))
         ), titles AS ({selection}), keyed AS (
-            SELECT k.id,k.series_id,k.movie_id,k.release_id,{number} AS sort_number,{sort_text} AS sort_text
+            SELECT k.id,k.series_id,k.movie_id,k.release_id,k.group_size,{number} AS sort_number,{sort_text} AS sort_text
             FROM titles k JOIN items i ON i.id=k.id JOIN libraries l ON l.id=i.library_id
             LEFT JOIN tv_series s ON s.id=k.series_id
             LEFT JOIN movie_works w ON w.id=k.movie_id
@@ -123,7 +126,7 @@ pub(super) fn page(
             ORDER BY sort_number,sort_text,id LIMIT $13
         )
         SELECT page.sort_number,page.sort_text,page.id,value.item || jsonb_build_object(
-                'movie_id',page.movie_id,'release_id',page.release_id,
+                'movie_id',page.movie_id,'release_id',page.release_id,'title',{title},'group_size',page.group_size,
                 'parent_title',coalesce(s.title,w.title,r.title),
                 'watchlisted',EXISTS(SELECT 1 FROM watchlist x WHERE x.profile_id=$2 AND x.movie_id=page.movie_id)
                     OR EXISTS(SELECT 1 FROM watchlist x WHERE x.profile_id=$2 AND x.series_id=page.series_id))

@@ -1,8 +1,10 @@
 import { SCOPE_TEXT, SCOPES, type Scope } from "@pureportal/catalog";
+import { list_connected_app_audit_records, type Api } from "@foxytail/sdk";
 import { useCallback, useEffect, useState } from "react";
 import { authClient } from "../auth/AuthKit";
 import { useConfirm } from "../Confirmation";
 import { Icon } from "../Icon";
+import { ConnectedAppActivity, recentAlerts, type AuditPage } from "./ConnectedAppActivity";
 
 type ConnectedApp = Awaited<ReturnType<typeof authClient.connectedApps>>[number];
 
@@ -11,11 +13,26 @@ const dateTime = (value: string) =>
 
 const known = (scope: string): scope is Scope => (SCOPES as readonly string[]).includes(scope);
 
-export function ConnectedApps({ run }: { run: (work: () => Promise<void>) => Promise<void> }) {
+export function ConnectedApps({
+  api,
+  run,
+}: {
+  api: Api;
+  run: (work: () => Promise<void>) => Promise<void>;
+}) {
   const confirm = useConfirm();
   const [apps, setApps] = useState<ConnectedApp[] | null>(null);
+  const [activity, setActivity] = useState<Record<string, AuditPage>>({});
+  const [opened, setOpened] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const refresh = useCallback(async () => setApps(await authClient.connectedApps()), []);
+  const refresh = useCallback(async () => {
+    const listed = await authClient.connectedApps();
+    const pages = await Promise.all(
+      listed.map((app) => list_connected_app_audit_records(api, { id: app.id })),
+    );
+    setActivity(Object.fromEntries(listed.map((app, index) => [app.id, pages[index]!])));
+    setApps(listed);
+  }, [api]);
   useEffect(() => {
     void run(refresh);
   }, [refresh, run]);
@@ -52,7 +69,22 @@ export function ConnectedApps({ run }: { run: (work: () => Promise<void>) => Pro
                   ? `Last active ${dateTime(app.lastUsedAt)}`
                   : `Connected ${dateTime(app.createdAt)}`}
               </span>
+              {recentAlerts(activity[app.id]).map((alert) => (
+                <span key={alert} className="device-warning">
+                  <Icon name="warning" />
+                  {alert}
+                </span>
+              ))}
+              {opened === app.id && activity[app.id] && (
+                <ConnectedAppActivity api={api} id={app.id} page={activity[app.id]!} run={run} />
+              )}
             </div>
+            <button
+              aria-expanded={opened === app.id}
+              onClick={() => setOpened(opened === app.id ? null : app.id)}
+            >
+              Activity
+            </button>
             <button className="danger" disabled={busy} onClick={() => void disconnect(app)}>
               Disconnect
             </button>

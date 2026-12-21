@@ -68,7 +68,7 @@ pub struct ItemQuery {
     continue_watching: bool,
     #[serde(default)]
     unwatched: bool,
-    /// One entry per series, movie or album, shown as its newest episode, file or track, instead of one entry per item.
+    /// One entry per series, movie or album instead of one entry per item: titled with its own name, represented by its newest episode, file or track, with `groupSize` counting the matching items it stands for.
     #[serde(default)]
     group_titles: bool,
 }

@@ -23,13 +23,13 @@ export function add_library_folder(
   parameters: operations["add_library_folder"]["parameters"]["path"],
   body: NonNullable<operations["add_library_folder"]["requestBody"]>["content"]["application/json"],
   options?: RequestOptions,
-): Promise<operations["add_library_folder"]["responses"][200]["content"]["application/json"]> {
+): Promise<operations["add_library_folder"]["responses"][201]["content"]["application/json"]> {
   const route = "/api/v1/libraries/{id}/folders".replace(
     "{id}",
     encodeURIComponent(String(parameters["id"])),
   );
   return api.request<
-    operations["add_library_folder"]["responses"][200]["content"]["application/json"]
+    operations["add_library_folder"]["responses"][201]["content"]["application/json"]
   >(route, "POST", body, options);
 }
 
@@ -480,10 +480,10 @@ export function create_offline_download(
     operations["create_offline_download"]["requestBody"]
   >["content"]["application/json"],
   options?: RequestOptions,
-): Promise<operations["create_offline_download"]["responses"][200]["content"]["application/json"]> {
+): Promise<operations["create_offline_download"]["responses"][201]["content"]["application/json"]> {
   const route = "/api/v1/offline-downloads";
   return api.request<
-    operations["create_offline_download"]["responses"][200]["content"]["application/json"]
+    operations["create_offline_download"]["responses"][201]["content"]["application/json"]
   >(route, "POST", body, options);
 }
 
@@ -2141,6 +2141,27 @@ export function list_collections(
   }
   return api.request<
     operations["list_collections"]["responses"][200]["content"]["application/json"]
+  >(search.size ? `${route}?${search}` : route, "GET", undefined, options);
+}
+
+export function list_connected_app_audit_records(
+  api: Api,
+  parameters: operations["list_connected_app_audit_records"]["parameters"]["path"],
+  query?: operations["list_connected_app_audit_records"]["parameters"]["query"],
+  options?: RequestOptions,
+): Promise<
+  operations["list_connected_app_audit_records"]["responses"][200]["content"]["application/json"]
+> {
+  const route = "/api/v1/connected-apps/{id}/audit-records".replace(
+    "{id}",
+    encodeURIComponent(String(parameters["id"])),
+  );
+  const search = new URLSearchParams();
+  for (const [name, value] of Object.entries(query ?? {})) {
+    if (value !== undefined && value !== null) search.set(name, String(value));
+  }
+  return api.request<
+    operations["list_connected_app_audit_records"]["responses"][200]["content"]["application/json"]
   >(search.size ? `${route}?${search}` : route, "GET", undefined, options);
 }
 

@@ -559,6 +559,22 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/connected-apps/{id}/audit-records": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations["list_connected_app_audit_records"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/continue-watching-items": {
     parameters: {
       query?: never;
@@ -4103,6 +4119,19 @@ export interface components {
       | "book_question"
       | "recommendations"
       | "request_recovery";
+    AuditRecord: {
+      alerts: components["schemas"]["AuditRecordAlert"][];
+      at: string;
+      code?: string | null;
+      entityIds: string[];
+      id: string;
+      operation?: string | null;
+      outcome: components["schemas"]["AuditRecordOutcome"];
+      tool: string;
+      write: boolean;
+    };
+    AuditRecordAlert: "first_call" | "call_spike" | "write_spike";
+    AuditRecordOutcome: "success" | "error" | "input_required" | "task";
     AuthorizationDecision: {
       clientId: string;
       codeChallenge: string;
@@ -5014,6 +5043,7 @@ export interface components {
         [key: string]: unknown;
       } | null;
       favorite?: boolean | null;
+      groupSize?: number | null;
       id: string;
       kind: string;
       libraryId: string;
@@ -5615,6 +5645,10 @@ export interface components {
     };
     Page_Account: {
       items: components["schemas"]["Account"][];
+      nextCursor: string | null;
+    };
+    Page_AuditRecord: {
+      items: components["schemas"]["AuditRecord"][];
       nextCursor: string | null;
     };
     Page_AutoRequestRule: {
@@ -8708,6 +8742,38 @@ export interface operations {
       };
     };
   };
+  list_connected_app_audit_records: {
+    parameters: {
+      query?: {
+        cursor?: string;
+        limit?: number;
+      };
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Page_AuditRecord"];
+        };
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+    };
+  };
   list_continue_watching: {
     parameters: {
       query?: {
@@ -10820,8 +10886,9 @@ export interface operations {
       };
     };
     responses: {
-      200: {
+      201: {
         headers: {
+          Location?: string;
           [name: string]: unknown;
         };
         content: {
@@ -12014,8 +12081,9 @@ export interface operations {
       };
     };
     responses: {
-      200: {
+      201: {
         headers: {
+          Location?: string;
           [name: string]: unknown;
         };
         content: {

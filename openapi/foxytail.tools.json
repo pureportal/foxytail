@@ -2561,6 +2561,13 @@
               "null"
             ]
           },
+          "groupSize": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
           "id": {
             "format": "uuid",
             "type": "string"
@@ -2842,6 +2849,13 @@
                 "favorite": {
                   "type": [
                     "boolean",
+                    "null"
+                  ]
+                },
+                "groupSize": {
+                  "format": "int64",
+                  "type": [
+                    "integer",
                     "null"
                   ]
                 },
@@ -7163,7 +7177,7 @@
             "type": "boolean"
           },
           "groupTitles": {
-            "description": "One entry per series, movie or album, shown as its newest episode, file or track, instead of one entry per item.",
+            "description": "One entry per series, movie or album instead of one entry per item: titled with its own name, represented by its newest episode, file or track, with `groupSize` counting the matching items it stands for.",
             "type": "boolean"
           },
           "libraryId": {
@@ -7293,6 +7307,13 @@
                 "favorite": {
                   "type": [
                     "boolean",
+                    "null"
+                  ]
+                },
+                "groupSize": {
+                  "format": "int64",
+                  "type": [
+                    "integer",
                     "null"
                   ]
                 },

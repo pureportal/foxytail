@@ -22,7 +22,7 @@ async fn prepare(fixture: &support::Fixture, body: Value, token: &str) -> Value 
     let response = fixture
         .call(Method::POST, "/api/v1/offline-downloads", body, token)
         .await;
-    assert_eq!(response.status(), 200, "{}", response.text().await.unwrap());
+    assert_eq!(response.status(), 201, "{}", response.text().await.unwrap());
     response.json().await.unwrap()
 }
 
