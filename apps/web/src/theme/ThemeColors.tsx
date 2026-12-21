@@ -63,7 +63,7 @@ export function ThemeColors({
             data-invalid={failing.has(key) || undefined}
           >
             <span>{labels[key]}</span>
-            <code>{draft.colors[key]}</code>
+            <code aria-hidden="true">{draft.colors[key]}</code>
             <input
               type="color"
               value={draft.colors[key]}

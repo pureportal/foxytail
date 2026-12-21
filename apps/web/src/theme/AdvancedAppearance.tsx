@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import {
   defaultTheme,
   parseTheme,
@@ -38,6 +38,7 @@ export function AdvancedAppearance({
   onChange: (theme: Theme) => boolean;
 }) {
   const file = useRef<HTMLInputElement>(null);
+  const sliderId = useId();
   const [fileError, setFileError] = useState("");
   const [busy, setBusy] = useState(false);
   async function importTheme(selected: File | undefined) {
@@ -87,7 +88,7 @@ export function AdvancedAppearance({
             const range = themeRanges[key];
             const value = amountOf(theme, key);
             return (
-              <label key={key} className="appearance-slider">
+              <label key={key} className="appearance-slider" htmlFor={`${sliderId}-${key}`}>
                 <span>
                   {label}
                   <output>
@@ -96,6 +97,7 @@ export function AdvancedAppearance({
                   </output>
                 </span>
                 <input
+                  id={`${sliderId}-${key}`}
                   type="range"
                   min={range.min}
                   max={range.max}
