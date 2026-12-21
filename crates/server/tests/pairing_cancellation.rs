@@ -67,16 +67,16 @@ async fn cancellation_serializes_with_approval_redemption_and_revokes_issued_acc
         let challenge = |client: &Client, origin: &str| { let client = client.clone(); let origin = origin.to_owned(); async move { device_credentials::start(&client,&origin).await } };
         let pending = challenge(&client,&origin).await;
         for invalid in [json!(""),json!("A".repeat(64)),pending["user_code"].clone(),json!("a".repeat(65))] {
-            assert_eq!(cancel(&client,&origin,&invalid).await.status(),400);
+            assert_eq!(cancel(&client,&origin,&invalid).await.status(),422);
         }
-        assert_eq!(cancel(&client,&origin,&json!(security::token())).await.status(),204);
-        assert_eq!(cancel(&client,&origin,&pending["device_code"]).await.status(),204);
-        assert_eq!(cancel(&client,&origin,&pending["device_code"]).await.status(),204);
+        assert_eq!(cancel(&client,&origin,&json!(security::token())).await.status(),200);
+        assert_eq!(cancel(&client,&origin,&pending["device_code"]).await.status(),200);
+        assert_eq!(cancel(&client,&origin,&pending["device_code"]).await.status(),200);
         assert_eq!(approve(&pending).await.unwrap().status(),404);
         assert_eq!(denial(device_credentials::exchange(&client,&origin,&pending).await).await,"access_denied");
         let approved = challenge(&client,&origin).await;
         assert_eq!(approve(&approved).await.unwrap().status(),200);
-        assert_eq!(cancel(&client,&origin,&approved["device_code"]).await.status(),204);
+        assert_eq!(cancel(&client,&origin,&approved["device_code"]).await.status(),200);
         assert_eq!(denial(device_credentials::exchange(&client,&origin,&approved).await).await,"access_denied");
         let devices: i64 = sqlx::query_scalar("SELECT count(*) FROM sessions WHERE device").fetch_one(&state.db).await.unwrap();
         assert_eq!(devices,0);
@@ -94,13 +94,13 @@ async fn cancellation_serializes_with_approval_redemption_and_revokes_issued_acc
         let issued = polling.await.unwrap(); assert_eq!(issued.status(),200);
         let issued: Value = issued.json().await.unwrap();
         assert_eq!(issued["token_type"],"Bearer");
-        assert_eq!(cancelling.await.unwrap().status(),204);
+        assert_eq!(cancelling.await.unwrap().status(),200);
         let token = issued["access_token"].as_str().unwrap();
         assert_eq!(client.get(format!("{origin}/api/v1/me")).bearer_auth(token).send().await.unwrap().status(),401);
         let (session,revoked,unlocked): (Uuid,bool,bool) = sqlx::query_as("SELECT s.id,s.revoked,s.unlocked_until IS NOT NULL FROM pairing p JOIN sessions s ON s.id=p.session_id WHERE p.secret_hash=$1 AND p.status='cancelled'")
             .bind(security::digest(racing["device_code"].as_str().unwrap())).fetch_one(&state.db).await.unwrap();
         assert!(revoked && !unlocked);
-        assert_eq!(cancel(&client,&origin,&racing["device_code"]).await.status(),204);
+        assert_eq!(cancel(&client,&origin,&racing["device_code"]).await.status(),200);
         let count: i64 = sqlx::query_scalar("SELECT count(*) FROM sessions WHERE device").fetch_one(&state.db).await.unwrap(); assert_eq!(count,1);
         assert_ne!(session,owner.session_id);
         assert_eq!(client.get(format!("{origin}/api/v1/me")).bearer_auth(&bearer).send().await.unwrap().status(),200);

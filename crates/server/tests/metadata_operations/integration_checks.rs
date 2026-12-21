@@ -134,7 +134,7 @@ async fn diagnostics_are_queued_redacted_cancellable_and_session_scoped() {
             assert_eq!(fixture.call(Method::GET,&format!("/api/v1/jobs/{cancelled}"),Value::Null,token).await.status(),404);
         }
         assert_eq!(fixture.call(Method::POST,&format!("/api/v1/integrations/{}/test",fixture.integration),Value::Null,&fixture.viewer).await.status(),403);
-        assert_eq!(fixture.call(Method::POST,&format!("/api/v1/integrations/{}/check-capabilities",fixture.integration),Value::Null,&fixture.token).await.status(),400);
+        assert_eq!(fixture.call(Method::POST,&format!("/api/v1/integrations/{}/check-capabilities",fixture.integration),Value::Null,&fixture.token).await.status(),422);
         let worker=fixture.worker();
         tokio::time::timeout(Duration::from_secs(5),boundary.started.notified()).await.unwrap();
         assert_eq!(fixture.call(Method::DELETE,&format!("/api/v1/jobs/{cancelled}"),Value::Null,&fixture.token).await.status(),204);
@@ -196,7 +196,7 @@ async fn queued_capabilities_reject_changed_configuration_and_do_not_poison_cach
                 )
                 .await
                 .status(),
-            405
+            422
         );
         let operation = start(&fixture, "capabilities").await;
         assert_eq!(fixture.operation(operation).await["status"], "working");

@@ -71,7 +71,7 @@ async fn download(State(service): State<Downloader>, headers: HeaderMap, body: S
             return StatusCode::BAD_GATEWAY.into_response();
         }
         let nzo = Uuid::new_v4().to_string();
-        service.slots.lock().await.push(json!({"downloadId":nzo,"name":format!("foxytail-{acquisition}"),"filename":format!("foxytail-{acquisition}"),"status":"Queued","percentage":"0"}));
+        service.slots.lock().await.push(json!({"download_id":nzo,"name":format!("foxytail-{acquisition}"),"filename":format!("foxytail-{acquisition}"),"status":"Queued","percentage":"0"}));
         if matches!(mode, Mode::Hold) {
             service.started.notify_one();
             service.resume.acquire().await.unwrap().forget();
@@ -145,7 +145,7 @@ impl Fixture {
     }
     pub async fn request(&self, protected: bool) -> Uuid {
         let response=self.call(Method::POST,"/api/v1/requests",json!({"kind":if protected{"adult"}else{"music"},"title":format!("Submission {}",Uuid::new_v4()),"protected":protected}),&self.token).await;
-        assert_eq!(response.status(), 200);
+        assert_eq!(response.status(), 201);
         let value: Value = response.json().await.unwrap();
         value["id"].as_str().unwrap().parse().unwrap()
     }

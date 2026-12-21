@@ -35,7 +35,7 @@ async fn ok(app: &axum::Router, token: &str, path: &str) -> Value {
 }
 
 fn ids(value: &Value) -> Vec<&str> {
-    value
+    value["items"]
         .as_array()
         .unwrap()
         .iter()
@@ -142,21 +142,21 @@ async fn franchises_combine_provider_collections_universes_and_watch_orders() {
 
         let list = ok(&app, &token, "/api/v1/franchises").await;
         assert_eq!(ids(&list), ["universe-star-wars", "collection-10", "collection-8650"], "{list}");
-        assert_eq!(list[0]["kind"], "universe");
-        assert_eq!(list[0]["partCount"], 5);
-        assert_eq!(list[0]["movieCount"], 4);
-        assert_eq!(list[0]["seriesCount"], 1);
-        assert_eq!(list[0]["ownedCount"], 3);
-        assert_eq!(list[0]["poster"], "11.jpg");
-        assert_eq!(list[1]["partCount"], 4);
-        assert_eq!(list[1]["movieCount"], 4);
-        assert_eq!(list[1]["seriesCount"], 0);
-        assert_eq!(list[1]["ownedCount"], 2);
-        assert_eq!(list[1]["watchedCount"], 1);
-        assert_eq!(list[1]["started"], true);
-        assert_eq!(list[1]["poster"], "collection.jpg");
-        assert_eq!(list[2]["partCount"], 2);
-        assert_eq!(list[2]["started"], false);
+        assert_eq!(list["items"][0]["kind"], "universe");
+        assert_eq!(list["items"][0]["partCount"], 5);
+        assert_eq!(list["items"][0]["movieCount"], 4);
+        assert_eq!(list["items"][0]["seriesCount"], 1);
+        assert_eq!(list["items"][0]["ownedCount"], 3);
+        assert_eq!(list["items"][0]["poster"], "11.jpg");
+        assert_eq!(list["items"][1]["partCount"], 4);
+        assert_eq!(list["items"][1]["movieCount"], 4);
+        assert_eq!(list["items"][1]["seriesCount"], 0);
+        assert_eq!(list["items"][1]["ownedCount"], 2);
+        assert_eq!(list["items"][1]["watchedCount"], 1);
+        assert_eq!(list["items"][1]["started"], true);
+        assert_eq!(list["items"][1]["poster"], "collection.jpg");
+        assert_eq!(list["items"][2]["partCount"], 2);
+        assert_eq!(list["items"][2]["started"], false);
 
         let transformers = movies["1858"].0;
         let filtered = ok(&app, &token, &format!("/api/v1/franchises?movieId={transformers}")).await;
@@ -164,7 +164,7 @@ async fn franchises_combine_provider_collections_universes_and_watch_orders() {
         let filtered = ok(&app, &token, &format!("/api/v1/franchises?seriesId={series}")).await;
         assert_eq!(ids(&filtered), ["universe-star-wars"]);
         let (status, _) = get(&app, &token, &format!("/api/v1/franchises?movieId={transformers}&seriesId={series}")).await;
-        assert_eq!(status, 400);
+        assert_eq!(status, 422);
 
         let saga = ok(&app, &token, "/api/v1/franchises/collection-10").await;
         assert_eq!(saga["overview"], "A galaxy far away.");
@@ -203,7 +203,7 @@ async fn franchises_combine_provider_collections_universes_and_watch_orders() {
         assert_eq!(status, 404);
         sqlx::query("UPDATE libraries SET protected=true WHERE id=$1")
             .bind(library).execute(&state.db).await.unwrap();
-        assert_eq!(ok(&app, &token, "/api/v1/franchises").await, json!([]));
+        assert_eq!(ok(&app, &token, "/api/v1/franchises").await["items"], json!([]));
     }).catch_unwind().await;
     sqlx::query(sqlx::AssertSqlSafe(format!(
         "DROP SCHEMA \"{schema}\" CASCADE"

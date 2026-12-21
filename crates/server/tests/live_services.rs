@@ -432,7 +432,7 @@ async fn complete_live_workflows() {
             )
             .await
             .status(),
-        204
+        200
     );
     assert_eq!(
         admin
@@ -452,7 +452,7 @@ async fn complete_live_workflows() {
             )
             .await
             .status(),
-        204
+        200
     );
     assert_eq!(
         admin
@@ -539,7 +539,7 @@ async fn complete_live_workflows() {
             .call(Method::POST, "/api/v1/protected-libraries/lock", Value::Null)
             .await
             .status(),
-        204
+        200
     );
     assert_eq!(
         Client::new()
@@ -756,7 +756,7 @@ async fn complete_live_workflows() {
                 )
                 .await
                 .status(),
-            400
+            422
         );
     }
     assert_eq!(
@@ -768,7 +768,7 @@ async fn complete_live_workflows() {
             )
             .await
             .status(),
-        400
+        422
     );
     let playlist_path = format!(
         "/api/v1/playlists/{}",
@@ -823,7 +823,7 @@ async fn complete_live_workflows() {
             assert_eq!(queue["position"], 0);
         }
     }
-    assert_eq!(viewer.call(Method::PUT, "/api/v1/music-queues/current", json!({"items":[],"position":1,"repeatMode":"off","shuffle":false,"revision":0})).await.status(), 400);
+    assert_eq!(viewer.call(Method::PUT, "/api/v1/music-queues/current", json!({"items":[],"position":1,"repeatMode":"off","shuffle":false,"revision":0})).await.status(), 422);
     let managed = directory.path().join("managed");
     tokio::fs::create_dir(&incoming).await.unwrap();
     tokio::fs::create_dir(&managed).await.unwrap();

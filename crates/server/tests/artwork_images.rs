@@ -10,7 +10,7 @@ use serde_json::{Value, json};
 
 async fn upload(fixture: &Fixture, token: &str, route: &str, bytes: Vec<u8>) -> reqwest::Response {
     reqwest::Client::new()
-        .put(format!("{}{route}", fixture.origin))
+        .post(format!("{}{route}", fixture.origin))
         .bearer_auth(token)
         .header("Content-Type", "application/octet-stream")
         .body(bytes)
@@ -38,14 +38,15 @@ async fn verify(fixture: &Fixture) {
         .clone();
     let id = movie["id"].as_str().unwrap();
     let base = format!("/api/v1/artwork/movie/{id}");
-    let selection = format!("{base}/selection");
+    let resource = format!("/api/v1/artworks/{id}");
+    let selection = format!("{resource}/selection?kind=movie");
     let original =
         fixture.api(Method::GET, &selection, Value::Null).await["artwork"]["fingerprint"].clone();
 
     let denied = upload(
         fixture,
         &fixture.viewer,
-        &format!("{base}/images/poster/upload"),
+        &format!("{resource}/upload?kind=movie&variant=poster"),
         vec![1, 2, 3],
     )
     .await;
@@ -53,16 +54,16 @@ async fn verify(fixture: &Fixture) {
     let invalid = upload(
         fixture,
         &fixture.owner,
-        &format!("{base}/images/poster/upload"),
+        &format!("{resource}/upload?kind=movie&variant=poster"),
         b"not an image".to_vec(),
     )
     .await;
-    assert_eq!(invalid.status(), 400);
+    assert_eq!(invalid.status(), 422);
 
     let poster = upload(
         fixture,
         &fixture.owner,
-        &format!("{base}/images/poster/upload"),
+        &format!("{resource}/upload?kind=movie&variant=poster"),
         picture(fixture, "custom.png", "orange").await,
     )
     .await;
@@ -82,7 +83,7 @@ async fn verify(fixture: &Fixture) {
     let backdrop = upload(
         fixture,
         &fixture.owner,
-        &format!("{base}/images/backdrop/upload"),
+        &format!("{resource}/upload?kind=movie&variant=backdrop"),
         picture(fixture, "wide.png", "navy").await,
     )
     .await;
@@ -111,13 +112,18 @@ async fn verify(fixture: &Fixture) {
     );
 
     let removed = fixture
-        .api(
+        .request(
+            &fixture.owner,
             Method::DELETE,
-            &format!("{base}/images/backdrop"),
+            &format!("{resource}/images/backdrop?kind=movie"),
             Value::Null,
         )
         .await;
-    assert!(removed["backdropFingerprint"].is_null());
+    assert_eq!(removed.status(), 204);
+    assert!(
+        fixture.api(Method::GET, &selection, Value::Null).await["artwork"]["backdropFingerprint"]
+            .is_null()
+    );
     assert_eq!(
         fixture
             .request(&fixture.owner, Method::GET, &backdrop_route, Value::Null)
@@ -129,17 +135,17 @@ async fn verify(fixture: &Fixture) {
         .request(
             &fixture.owner,
             Method::DELETE,
-            &format!("{base}/images/poster"),
+            &format!("{resource}/images/poster?kind=movie"),
             Value::Null,
         )
         .await;
-    assert_eq!(poster_removal.status(), 400);
+    assert_eq!(poster_removal.status(), 422);
     let unsupported = fixture
         .request(
             &fixture.owner,
             Method::GET,
             &format!(
-                "{base}/images?integrationId={}&entity=movie&providerId=1",
+                "{resource}/candidates?kind=movie&integrationId={}&entity=movie&providerId=1",
                 uuid::Uuid::new_v4()
             ),
             Value::Null,

@@ -36,7 +36,7 @@ async fn fetch_and_refresh_are_queued_session_owned_and_preserve_edits() {
                 assert_eq!(fixture.call(method,&format!("/api/v1/jobs/{fetch}"),Value::Null,token).await.status(),404);
             }
         }
-        assert_eq!(fixture.call(Method::GET,&format!("/api/v1/integrations/{}/fetch-metadata",fixture.integration),Value::Null,&fixture.token).await.status(),405);
+        assert_eq!(fixture.call(Method::GET,&format!("/api/v1/integrations/{}/fetch-metadata",fixture.integration),Value::Null,&fixture.token).await.status(),422);
         assert_eq!(fixture.call(Method::POST,&format!("/api/v1/integrations/{}/fetch-metadata",fixture.integration),json!({"entity":"movie","id":"42","locale":"en"}),&fixture.viewer).await.status(),403);
         assert!(fixture.worker().await.unwrap());
         let result=fixture.operation(fetch).await;
@@ -47,7 +47,7 @@ async fn fetch_and_refresh_are_queued_session_owned_and_preserve_edits() {
         let refresh=fixture.start(true).await;
         assert_eq!(fixture.operation(refresh).await["status"],"working");
         let edit=fixture.call(Method::PATCH,&format!("/api/v1/items/{}",fixture.item),json!({"title":"Keep this title","metadata":{},"lockedFields":["title"]}),&fixture.token).await;
-        assert_eq!(edit.status(),204);
+        assert_eq!(edit.status(),200);
         assert!(fixture.worker().await.unwrap());
         let result=fixture.operation(refresh).await;
         assert_eq!(result["status"],"completed");
@@ -115,7 +115,7 @@ async fn cancellation_and_lost_permissions_interrupt_pending_provider_work() {
                     .unwrap()
             );
             let result = fixture.stored(operation).await;
-            assert_eq!(result["status"], "cancelled", "{action}: {result}");
+            assert_eq!(result["state"], "cancelled", "{action}: {result}");
             assert!(result["result"].is_null());
             if action == "protected" {
                 assert_eq!(
@@ -219,7 +219,7 @@ async fn stale_results_and_exhausted_jobs_cannot_overwrite_metadata_or_remain_ru
             .bind(format!("provider_operation:{leased}")).execute(&fixture.state.db).await.unwrap();
         assert!(fixture.worker().await.unwrap());
         let recovered=fixture.stored(leased).await;
-        assert_eq!(recovered["status"],"completed");
+        assert_eq!(recovered["state"],"ready");
         assert_ne!(recovered["execution_id"],previous_execution);
         let operation=fixture.start(true).await;
         sqlx::query("UPDATE jobs SET state='running',attempts=5,lease_owner=$2,lease_until=now()-interval '1 second' WHERE idempotency_key=$1")

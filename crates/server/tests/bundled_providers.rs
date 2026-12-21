@@ -76,7 +76,7 @@ async fn bundled_tmdb_is_registered_once_and_preserves_credentials_and_enabled_s
         assert_eq!(integration.id, provider_id);
         assert_eq!(integration.kind, "tmdb");
         assert_eq!(integration.base_url, "https://api.themoviedb.org");
-        assert_eq!(integration.options, json!({"cacheTtlSeconds":86400}));
+        assert_eq!(integration.options, json!({"cache_ttl_seconds":86400}));
         let (name, enabled): (String, bool) =
             sqlx::query_as("SELECT name,enabled FROM integrations WHERE id=$1")
                 .bind(provider_id)
@@ -136,7 +136,7 @@ async fn bundled_tmdb_is_registered_once_and_preserves_credentials_and_enabled_s
             let (status, response) = call(&reconnected, &token, "GET", path, Value::Null).await;
             assert_eq!(status, StatusCode::OK);
             assert_no_credentials(&response, &credential, &ciphertext);
-            let entries = response.as_array().unwrap();
+            let entries = response["items"].as_array().unwrap();
             assert_eq!(entries.len(), 1);
             if path == "/api/v1/metadata-providers/credits" {
                 assert_eq!(entries[0]["provider"], "tmdb");
@@ -154,12 +154,12 @@ async fn bundled_tmdb_is_registered_once_and_preserves_credentials_and_enabled_s
         let (status, response) = call(
             &reconnected,
             &token,
-            "PATCH",
-            &integration_path,
+            "PUT",
+            &format!("{integration_path}/enabled"),
             json!({"enabled":false}),
         )
         .await;
-        assert_eq!(status, StatusCode::NO_CONTENT);
+        assert_eq!(status, StatusCode::OK);
         assert_no_credentials(&response, &credential, &ciphertext);
         reconnected.db.close().await;
 
@@ -187,7 +187,7 @@ async fn bundled_tmdb_is_registered_once_and_preserves_credentials_and_enabled_s
         .await;
         assert_eq!(status, StatusCode::OK);
         assert_no_credentials(&response, &credential, &ciphertext);
-        let entries = response.as_array().unwrap();
+        let entries = response["items"].as_array().unwrap();
         assert_eq!(entries.len(), 1);
         assert_eq!(entries[0]["id"], provider_id.to_string());
         assert_eq!(entries[0]["enabled"], false);
@@ -201,17 +201,17 @@ async fn bundled_tmdb_is_registered_once_and_preserves_credentials_and_enabled_s
         .await;
         assert_eq!(status, StatusCode::OK);
         assert_no_credentials(&response, &credential, &ciphertext);
-        assert!(response.as_array().unwrap().is_empty());
+        assert!(response["items"].as_array().unwrap().is_empty());
 
         let (status, response) = call(
             &disabled,
             &token,
-            "PATCH",
-            &integration_path,
+            "PUT",
+            &format!("{integration_path}/enabled"),
             json!({"enabled":true}),
         )
         .await;
-        assert_eq!(status, StatusCode::NO_CONTENT);
+        assert_eq!(status, StatusCode::OK);
         assert_no_credentials(&response, &credential, &ciphertext);
         let enabled: bool = sqlx::query_scalar("SELECT enabled FROM integrations WHERE id=$1")
             .bind(provider_id)
@@ -236,7 +236,7 @@ async fn bundled_tmdb_is_registered_once_and_preserves_credentials_and_enabled_s
         .await;
         assert_eq!(status, StatusCode::OK);
         assert_no_credentials(&response, &credential, &ciphertext);
-        let entries = response.as_array().unwrap();
+        let entries = response["items"].as_array().unwrap();
         assert_eq!(entries.len(), 1);
         assert!(entries[0].to_string().contains(&provider_id.to_string()));
         disabled.db.close().await;

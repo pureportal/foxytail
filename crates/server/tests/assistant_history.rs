@@ -71,8 +71,9 @@ async fn assistant_history_searches_and_settings() {
     let origin = format!("http://{}", listener.local_addr().unwrap());
     config.public_url = Some(origin.parse().unwrap());
     let state = media_server::connect(config, true).await.unwrap();
-    let server =
-        tokio::spawn(axum::serve(listener, media_server::router(state.clone()).unwrap()).into_future());
+    let server = tokio::spawn(
+        axum::serve(listener, media_server::router(state.clone()).unwrap()).into_future(),
+    );
     let outcome = std::panic::AssertUnwindSafe(async {
         let (token, profile) = admin(&state).await;
         let request_id = Uuid::new_v4();

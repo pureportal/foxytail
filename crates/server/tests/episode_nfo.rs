@@ -179,7 +179,7 @@ async fn catalog(state: &AppState, api: &Api, original: &Path, root: &Path) {
             json!({"revision":0,"episodes":[{"season":2,"number":1,"title":null,"airDate":null}]}),
         )
         .await;
-    assert_eq!(result.status(), 204);
+    assert_eq!(result.status(), 200);
     let cleared = api.get(&route).await;
     assert!(cleared["items"][1]["title"].is_null(), "{cleared}");
     assert_eq!(

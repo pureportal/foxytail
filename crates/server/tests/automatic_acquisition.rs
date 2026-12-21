@@ -153,7 +153,7 @@ async fn automatic_selection_is_durable_reviewable_revocable_and_never_reposts_u
     let outcome=std::panic::AssertUnwindSafe(async {
         let client=Client::builder().timeout(Duration::from_secs(15)).build().unwrap();
         let call=|method,path:String,body:Value|client.request(method,format!("{origin}/api/v1{path}")).bearer_auth(&token).json(&body).send();
-        assert_eq!(call(Method::POST,"/integrations".into(),json!({"kind":"newznab","name":"Automatic indexer","baseUrl":format!("{provider_origin}/indexer"),"secret":"test-indexer-key"})).await.unwrap().status(),200);
+        assert_eq!(call(Method::POST,"/integrations".into(),json!({"kind":"newznab","name":"Automatic indexer","baseUrl":format!("{provider_origin}/indexer"),"secret":"test-indexer-key"})).await.unwrap().status(),201);
         let library_root=directory.path().join("media");tokio::fs::create_dir_all(&library_root).await.unwrap();
         let library:Value=call(Method::POST,"/libraries".into(),json!({"name":"Automatic media","roots":[{"folder":library_root}]})).await.unwrap().json().await.unwrap();
         let root=library_root.join("Movies").join("TV");
@@ -256,7 +256,7 @@ async fn automatic_selection_is_durable_reviewable_revocable_and_never_reposts_u
                         if mode=="expired-lease" {sqlx::query("UPDATE acquisitions SET status='imported' WHERE request_id=$1").bind(request).execute(&state.db).await.unwrap();}
                         sqlx::query("UPDATE requests SET status='monitoring' WHERE id=$1").bind(request).execute(&state.db).await.unwrap();
                         sqlx::query("UPDATE request_search_monitors SET next_search_at=now() WHERE request_id=$1").bind(request).execute(&state.db).await.unwrap();
-                        jobs::enqueue(&state,"release_search",json!({"requestId":request}),format!("release_search:{request}")).await.unwrap();run_kind(&state,"release_search").await;
+                        jobs::enqueue(&state,"release_search",json!({"request_id":request}),format!("release_search:{request}")).await.unwrap();run_kind(&state,"release_search").await;
                         assert_eq!(handed_off(&state).await,before+1);assert_eq!(sqlx::query_scalar::<_,i64>("SELECT count(*) FROM automatic_acquisitions WHERE request_id=$1").bind(request).fetch_one(&state.db).await.unwrap(),1);
                         if mode=="expired-lease" {assert_eq!(sqlx::query_scalar::<_,Option<String>>("SELECT last_error FROM request_search_monitors WHERE request_id=$1").bind(request).fetch_one(&state.db).await.unwrap().as_deref(),Some("automatic_release_already_submitted"));}
                     }

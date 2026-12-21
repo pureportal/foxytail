@@ -364,7 +364,7 @@ async fn unverifiable_encoder_keeps_preparation_pending_for_its_retry() {
             .unwrap();
         assert_eq!(pending.status(), 503);
         assert_eq!(
-            pending.json::<Value>().await.unwrap()["reason"],
+            pending.json::<Value>().await.unwrap()["error"],
             "media_preparing"
         );
         sqlx::query("UPDATE jobs SET available_at=now() WHERE kind='transcode'")

@@ -62,15 +62,15 @@ async fn selected_tracks_remux_and_protected_subtitle_authorization() {
         jobs::scan_library(&state,library).await.unwrap();
         let item: Uuid = sqlx::query_scalar("SELECT id FROM items WHERE library_id=$1").bind(library).fetch_one(&state.db).await.unwrap();
         let tracks: Value = call(Method::GET,format!("/api/v1/items/{item}/tracks"),Value::Null).await.unwrap().json().await.unwrap();
-        let file = tracks[0]["fileId"].as_str().unwrap();
-        assert_eq!(tracks[0]["tracks"].as_array().unwrap().len(),4);
-        assert_eq!(tracks[0]["tracks"][2]["language"],"es");
+        let file = tracks["files"][0]["fileId"].as_str().unwrap();
+        assert_eq!(tracks["files"][0]["tracks"].as_array().unwrap().len(),4);
+        assert_eq!(tracks["files"][0]["tracks"][2]["language"],"es");
         let caps = json!({"containers":["mp4"],"videoCodecs":["h264"],"audioCodecs":["aac"]});
         for (input,status) in [
-            (json!({"audioTrack":2}),400),
-            (json!({"fileId":file,"audioTrack":3}),400),
-            (json!({"fileId":file,"subtitleTrack":2}),400),
-            (json!({"fileId":file,"audioTrack":u32::MAX}),400),
+            (json!({"audioTrack":2}),422),
+            (json!({"fileId":file,"audioTrack":3}),422),
+            (json!({"fileId":file,"subtitleTrack":2}),422),
+            (json!({"fileId":file,"audioTrack":u32::MAX}),422),
             (json!({"fileId":Uuid::new_v4(),"audioTrack":2}),404),
         ] {
             let mut input = input;
@@ -124,7 +124,7 @@ async fn selected_tracks_remux_and_protected_subtitle_authorization() {
         sqlx::query("UPDATE libraries SET protected=true WHERE id=$1").bind(library).execute(&state.db).await.unwrap();
         sqlx::query("INSERT INTO library_grants(library_id,profile_id) VALUES($1,$2)").bind(library).bind(identity["profileId"].as_str().unwrap().parse::<Uuid>().unwrap()).execute(&state.db).await.unwrap();
         assert_eq!(call(Method::GET,format!("/api/v1/items/{item}/tracks"),Value::Null).await.unwrap().status(),404);
-        assert_eq!(call(Method::PUT,"/api/v1/settings/protected-pin".into(),json!({"pin":"87654321"})).await.unwrap().status(),204);
+        assert_eq!(call(Method::PUT,"/api/v1/settings/protected-pin".into(),json!({"pin":"87654321"})).await.unwrap().status(),200);
         assert_eq!(call(Method::POST,"/api/v1/protected-libraries/unlock".into(),json!({"pin":"87654321"})).await.unwrap().status(),200);
         let private: Value = call(Method::POST,"/api/v1/playback-sessions".into(),json!({"itemId":item,"fileId":file,"subtitleTrack":3,"capabilities":caps})).await.unwrap().json().await.unwrap();
         assert_eq!(private["plan"]["mode"],"direct");

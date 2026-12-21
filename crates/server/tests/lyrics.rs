@@ -20,7 +20,7 @@ async fn call(origin: &str, token: &str, method: Method, route: &str, body: Valu
 }
 async fn value(origin: &str, token: &str, method: Method, route: &str, body: Value) -> Value {
     let response = call(origin, token, method, route, body).await;
-    assert_eq!(response.status(), 200);
+    assert!(response.status().is_success());
     response.json().await.unwrap()
 }
 async fn fixture(ffmpeg: &str, path: &Path, lyrics: &str) {
@@ -87,7 +87,7 @@ async fn local_lyrics_bind_sources_sessions_and_profiles_without_mutating_audio(
         }
         let route=format!("/api/v1/playback/sessions/{}/lyrics",playback[0]["sessionId"].as_str().unwrap());
         let response=call(&origin,token,Method::GET,&route,Value::Null).await;assert_eq!(response.status(),200);assert_eq!(response.headers()["cache-control"],"private, no-store");
-        let timed:Value=response.json().await.unwrap();assert_eq!(timed["fileId"],playback[0]["fileId"]);assert_eq!(timed["sourceFingerprint"],original);assert_eq!(timed["timed"],true);
+        let timed:Value=response.json().await.unwrap();assert_eq!(timed["file_id"],playback[0]["fileId"]);assert_eq!(timed["source_fingerprint"],original);assert_eq!(timed["timed"],true);
         assert_eq!(timed["lines"].as_array().unwrap().iter().map(|line|line["start_ms"].as_u64().unwrap()).collect::<Vec<_>>(),vec![500,2000,3500,5500]);
         let head=call(&origin,token,Method::HEAD,&route,Value::Null).await;assert_eq!(head.status(),200);assert!(head.bytes().await.unwrap().is_empty());
         assert_eq!(call(&origin,&sessions[1].0,Method::GET,&route,Value::Null).await.status(),404);

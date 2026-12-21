@@ -96,7 +96,7 @@ async fn protected_requests_wait_for_a_library_and_resume_in_its_private_section
         )
         .await
         .unwrap();
-        assert_eq!(added.status(), 200);
+        assert_eq!(added.status(), 201);
         let created: Value = call(
             Method::POST,
             "/requests".into(),
@@ -145,7 +145,7 @@ async fn protected_requests_wait_for_a_library_and_resume_in_its_private_section
         )
         .await
         .unwrap();
-        assert_eq!(library.status(), 200);
+        assert_eq!(library.status(), 201);
         sweep().await;
         let resumed: Value = detail(&request).await.unwrap().json().await.unwrap();
         let resumed = &resumed["request"];

@@ -86,7 +86,7 @@ async fn imports_verified_downloads_with_resumable_manifests_and_scoped_availabi
         let pristine=directory.path().join("pristine");tokio::fs::create_dir(&pristine).await.unwrap();
         for name in ["one.flac","two.flac"] {tokio::fs::copy(source.join(name),pristine.join(name)).await.unwrap();}
         for forbidden in [&source.join("one.flac"), &root.join("nested")] {
-            assert_eq!(call(Method::POST,"/api/v1/imports".into(),json!({"libraryId":library,"source":forbidden})).await.unwrap().status(),400);
+            assert_eq!(call(Method::POST,"/api/v1/imports".into(),json!({"libraryId":library,"source":forbidden})).await.unwrap().status(),422);
         }
         sqlx::query("INSERT INTO requests(id,profile_id,kind,title,status) VALUES($1,$2,'music','Requested album','validating')").bind(request).bind(profile).execute(&state.db).await.unwrap();
         sqlx::query("INSERT INTO request_interests(request_id,profile_id) VALUES($1,$2)").bind(request).bind(profile).execute(&state.db).await.unwrap();
@@ -98,7 +98,7 @@ async fn imports_verified_downloads_with_resumable_manifests_and_scoped_availabi
         assert_eq!(detail["request"]["status"],"available"); assert_eq!(detail["items"].as_array().unwrap().len(),2);
         assert_eq!(jobs::fingerprint(&root.join(&folder).join("one.flac")).await.unwrap(),original);
         assert_eq!(jobs::fingerprint(&source.join("one.flac")).await.unwrap(),original);
-        assert_eq!(call(Method::POST,"/api/v1/imports".into(),json!({"libraryId":library,"source":root.join(&folder).join("one.flac")})).await.unwrap().status(),400);
+        assert_eq!(call(Method::POST,"/api/v1/imports".into(),json!({"libraryId":library,"source":root.join(&folder).join("one.flac")})).await.unwrap().status(),422);
         media_server::acquisition_import::run(&state,acquisition).await.unwrap();
         assert_eq!(sqlx::query_scalar::<_,i64>("SELECT count(*) FROM import_journal WHERE acquisition_id=$1").bind(acquisition).fetch_one(&state.db).await.unwrap(),2);
         let viewer_login=browser::login(&state, "viewer").await;
@@ -139,7 +139,7 @@ async fn imports_verified_downloads_with_resumable_manifests_and_scoped_availabi
         assert_eq!(sqlx::query_scalar::<_,String>("SELECT status FROM requests WHERE id=$1").bind(interrupted_request).fetch_one(&state.db).await.unwrap(),"needs_attention");
         tokio::fs::write(interrupted_source.join("two.flac"),approved).await.unwrap();
         tokio::fs::remove_file(interrupted_target.join("two.flac")).await.unwrap();
-        assert_eq!(call(Method::POST,format!("/api/v1/imports/{journal}/retry"),Value::Null).await.unwrap().status(),202);
+        assert_eq!(call(Method::POST,format!("/api/v1/imports/{journal}/retry"),Value::Null).await.unwrap().status(),200);
         while job_dispatch::run_next(&state).await.unwrap() {}
         assert_eq!(sqlx::query_scalar::<_,String>("SELECT status FROM requests WHERE id=$1").bind(interrupted_request).fetch_one(&state.db).await.unwrap(),"available");
         assert_eq!(sqlx::query_scalar::<_,i64>("SELECT count(*) FROM import_journal WHERE acquisition_id=$1 AND state='published'").bind(interrupted).fetch_one(&state.db).await.unwrap(),2);
@@ -157,7 +157,7 @@ async fn imports_verified_downloads_with_resumable_manifests_and_scoped_availabi
         sqlx::query("INSERT INTO library_grants(library_id,profile_id) VALUES($1,$2)").bind(library).bind(profile).execute(&state.db).await.unwrap();
         let visible:Value=call(Method::GET,"/api/v1/imports".into(),Value::Null).await.unwrap().json().await.unwrap();assert_eq!(visible.as_array().unwrap().len(),5);
         let generic=directory.path().join("incoming-manual.flac");tokio::fs::copy(pristine.join("one.flac"),&generic).await.unwrap();
-        assert_eq!(call(Method::POST,"/api/v1/imports".into(),json!({"libraryId":library,"source":generic})).await.unwrap().status(),400);
+        assert_eq!(call(Method::POST,"/api/v1/imports".into(),json!({"libraryId":library,"source":generic})).await.unwrap().status(),422);
     }).catch_unwind().await;
     server.abort();
     sqlx::query(sqlx::AssertSqlSafe(format!("DROP SCHEMA {schema} CASCADE")))

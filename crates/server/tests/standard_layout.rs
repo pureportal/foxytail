@@ -138,7 +138,7 @@ async fn standard_libraries_create_disk_layout_and_place_uploads_automatically()
         )
         .await
         .unwrap();
-        assert_eq!(unknown.status(), 400);
+        assert_eq!(unknown.status(), 422);
         let escaping = call(
             Method::POST,
             "/libraries".into(),
@@ -146,7 +146,7 @@ async fn standard_libraries_create_disk_layout_and_place_uploads_automatically()
         )
         .await
         .unwrap();
-        assert_eq!(escaping.status(), 400);
+        assert_eq!(escaping.status(), 422);
         let created = call(
             Method::POST,
             "/libraries".into(),
@@ -154,7 +154,7 @@ async fn standard_libraries_create_disk_layout_and_place_uploads_automatically()
         )
         .await
         .unwrap();
-        assert_eq!(created.status(), 200);
+        assert_eq!(created.status(), 201);
         let root = Path::new(&disk).join("Media");
         let library: Value = created.json().await.unwrap();
         let library = library["id"].as_str().unwrap().to_owned();
@@ -182,12 +182,13 @@ async fn standard_libraries_create_disk_layout_and_place_uploads_automatically()
                 .query(&[("disk", disk.as_str()), ("path", path)])
                 .send()
         };
-        let top: Vec<String> = browse("").await.unwrap().json().await.unwrap();
+        let folders = |page: Value| -> Vec<String> { serde_json::from_value(page["items"].clone()).unwrap() };
+        let top = folders(browse("").await.unwrap().json().await.unwrap());
         assert!(top.contains(&"Media".to_owned()), "{top:?}");
-        let mut inside: Vec<String> = browse("Media").await.unwrap().json().await.unwrap();
+        let mut inside = folders(browse("Media").await.unwrap().json().await.unwrap());
         inside.sort();
         assert_eq!(inside, ["Books", "Movies", "Music", "Series"]);
-        assert_eq!(browse("../Media").await.unwrap().status(), 400);
+        assert_eq!(browse("../Media").await.unwrap().status(), 422);
         let listed = || async {
             call(Method::GET, "/libraries".into(), Value::Null)
                 .await
@@ -223,7 +224,7 @@ async fn standard_libraries_create_disk_layout_and_place_uploads_automatically()
             .collect();
         assert_eq!(
             sections,
-            ["movies/adult", "movies/hentai", "series/adult", "series/hentai"]
+            ["movies_adult", "movies_hentai", "series_adult", "series_hentai"]
         );
         let integration: media_server::integrations::Integration = sqlx::query_as(
             "SELECT id,kind,base_url,encrypted_secret,options FROM integrations WHERE id=$1::uuid",
@@ -240,7 +241,7 @@ async fn standard_libraries_create_disk_layout_and_place_uploads_automatically()
         let patch = decode(
             "tmdb",
             &reference,
-            json!({"id":603,"adult":false,"title":"The Matrix","originalTitle":"The Matrix","releaseDate":"1999-03-31","originalLanguage":"en","genres":[{"name":"Action"}],"externalIds":{"imdbId":"tt0133093"}}),
+            json!({"id":603,"adult":false,"title":"The Matrix","original_title":"The Matrix","release_date":"1999-03-31","original_language":"en","genres":[{"name":"Action"}],"external_ids":{"imdb_id":"tt0133093"}}),
             ContentScope::General,
         )
         .unwrap();
@@ -262,7 +263,7 @@ async fn standard_libraries_create_disk_layout_and_place_uploads_automatically()
             )
             .await
             .unwrap();
-            assert_eq!(created.status(), 200);
+            assert_eq!(created.status(), 201);
             let created: Value = created.json().await.unwrap();
             let id = created["id"].as_str().unwrap().to_owned();
             assert_eq!(created["state"], "receiving");
@@ -351,7 +352,7 @@ async fn standard_libraries_create_disk_layout_and_place_uploads_automatically()
             .await
             .unwrap()
             .status(),
-            200
+            201
         );
         let saved = call(
             Method::PUT,

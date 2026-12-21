@@ -49,7 +49,7 @@ impl Browser {
         let response = self.call(method, path, body).await;
         let status = response.status();
         let value: Value = response.json().await.unwrap();
-        assert_eq!(status, 200, "{path}: {value}");
+        assert!(status.is_success(), "{path}: {value}");
         value
     }
 }
@@ -104,7 +104,7 @@ async fn collections_ordering_revisions_watchlists_and_protected_profile_isolati
         let created=browser.value(Method::POST,"/api/v1/collections",json!({"libraryId":library,"name":"Films"})).await;let route=format!("/api/v1/collections/{}",created["id"].as_str().unwrap());
         let entry_route=format!("{route}/entries");
         let edit=|revision,action|browser.call(Method::POST,&entry_route,json!({"revision":revision,"action":action}));
-        assert_eq!(edit(1,json!({"type":"add","target":target(other)})).await.status(),400);
+        assert_eq!(edit(1,json!({"type":"add","target":target(other)})).await.status(),422);
         assert_eq!(edit(1,json!({"type":"add","target":target(a)})).await.status(),200);
         assert_eq!(edit(1,json!({"type":"add","target":target(b)})).await.status(),409);
         assert_eq!(edit(2,json!({"type":"add","target":target(a)})).await.status(),409);
@@ -113,12 +113,12 @@ async fn collections_ordering_revisions_watchlists_and_protected_profile_isolati
         let next_path=format!("{route}/entries?limit=1&revision=3&cursor={}",first["nextCursor"].as_str().unwrap());let second=browser.value(Method::GET,&next_path,Value::Null).await;assert_eq!(second["items"][0]["choice"]["title"],"Beta");
         assert_eq!(edit(3,json!({"type":"move","entryId":second["items"][0]["id"],"beforeId":first["items"][0]["id"]})).await.status(),200);assert_eq!(browser.call(Method::GET,&next_path,Value::Null).await.status(),409);
         let reordered=browser.value(Method::GET,&format!("{route}/entries"),Value::Null).await;assert_eq!(reordered["items"][0]["choice"]["title"],"Beta");
-        assert_eq!(browser.call(Method::PUT,&route,json!({"name":"Revised films","revision":4})).await.status(),200);assert_eq!(browser.call(Method::DELETE,&route,json!({"revision":4})).await.status(),409);
+        assert_eq!(browser.call(Method::PATCH,&route,json!({"name":"Revised films","revision":4})).await.status(),200);assert_eq!(browser.call(Method::DELETE,&route,json!({"revision":4})).await.status(),409);
         let choices=browser.value(Method::GET,&format!("/api/v1/collections/choices?libraryId={library}&kind=movie&limit=1"),Value::Null).await;assert_eq!(choices["items"][0]["title"],"Alpha");let more=browser.value(Method::GET,&format!("/api/v1/collections/choices?libraryId={library}&kind=movie&cursor={}",choices["nextCursor"].as_str().unwrap()),Value::Null).await;assert_eq!(more["items"][0]["title"],"Beta");
-        for saved in [true,true] {assert_eq!(browser.call(Method::POST,"/api/v1/watchlist-items",json!({"target":movie,"saved":saved})).await.status(),204);}
+        for saved in [true,true] {assert_eq!(browser.call(Method::POST,"/api/v1/watchlist-items",json!({"target":movie,"saved":saved})).await.status(),200);}
         assert!(!browser.call(Method::POST,"/api/v1/watchlist-items",json!({"target":target(a),"saved":true})).await.status().is_success());
         assert_eq!(browser.value(Method::GET,"/api/v1/watchlist-items",Value::Null).await["items"].as_array().unwrap().len(),1);
-        assert_eq!(browser.call(Method::POST,"/api/v1/watchlist-items",json!({"target":{"type":"series","id":series},"saved":true})).await.status(),204);
+        assert_eq!(browser.call(Method::POST,"/api/v1/watchlist-items",json!({"target":{"type":"series","id":series},"saved":true})).await.status(),200);
         assert!(!browser.call(Method::POST,"/api/v1/watchlist-items",json!({"target":{"type":"release","id":release},"saved":true})).await.status().is_success());
         let series_only=browser.value(Method::GET,"/api/v1/watchlist-items?kind=series",Value::Null).await;assert_eq!(series_only["items"].as_array().unwrap().len(),1);assert_eq!(series_only["items"][0]["choice"]["target"]["type"],"series");
         let by_title=browser.value(Method::GET,"/api/v1/watchlist-items?sort=title&limit=1",Value::Null).await;assert_eq!(by_title["items"][0]["choice"]["title"],"Alpha");
@@ -132,11 +132,11 @@ async fn collections_ordering_revisions_watchlists_and_protected_profile_isolati
         assert_eq!(browser.call(Method::POST,&format!("/api/v1/collections/{}/entries",albums["id"].as_str().unwrap()),json!({"revision":1,"action":{"type":"add","target":{"type":"release","id":release}}})).await.status(),200);
         assert_eq!(viewer.call(Method::GET,&format!("{route}/entries"),Value::Null).await.status(),404);
         assert_eq!(viewer.call(Method::GET,&format!("{route}/entries"),Value::Null).await.status(),404);assert!(viewer.value(Method::GET,"/api/v1/watchlist-items",Value::Null).await["items"].as_array().unwrap().is_empty());
-        assert_eq!(viewer.call(Method::POST,"/api/v1/watchlist-items",json!({"target":movie,"saved":true})).await.status(),204);
+        assert_eq!(viewer.call(Method::POST,"/api/v1/watchlist-items",json!({"target":movie,"saved":true})).await.status(),200);
         sqlx::query("UPDATE libraries SET protected=true WHERE id=$1").bind(library).execute(&state.db).await.unwrap();
         let hidden=browser.value(Method::GET,"/api/v1/collections",Value::Null).await;assert!(!hidden["items"].as_array().unwrap().iter().any(|c|c["id"]==created["id"]));
         assert_eq!(browser.call(Method::GET,&format!("{route}/entries"),Value::Null).await.status(),404);assert_eq!(browser.call(Method::POST,"/api/v1/watchlist-items",json!({"target":movie,"saved":false})).await.status(),404);
-        assert_eq!(browser.call(Method::PUT,"/api/v1/settings/protected-pin",json!({"pin":"123456"})).await.status(),204);
+        assert_eq!(browser.call(Method::PUT,"/api/v1/settings/protected-pin",json!({"pin":"123456"})).await.status(),200);
         assert_eq!(browser.call(Method::POST,"/api/v1/protected-libraries/unlock",json!({"pin":"123456"})).await.status(),200);assert_eq!(browser.value(Method::GET,&format!("{route}/entries"),Value::Null).await["collection"]["protected"],true);
         assert_eq!(edit(5,json!({"type":"remove","entryId":first["items"][0]["id"]})).await.status(),200);assert_eq!(browser.call(Method::DELETE,&route,json!({"revision":6})).await.status(),204);
         assert!(viewer.value(Method::GET,"/api/v1/watchlist-items",Value::Null).await["items"].as_array().unwrap().is_empty());

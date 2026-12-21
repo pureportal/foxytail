@@ -11,7 +11,7 @@ async fn queued_and_running_work_use_the_live_device_grant_and_keep_request_expi
         let approver = super::browser::for_bearer(&fixture.state,&fixture.token).await;
         for phase in ["queued-access", "running-access", "queued-grant", "running-grant"] {
             let credential = device_credentials::sign_in_android(&fixture.client, &fixture.origin, &approver).await;
-            let session = credential["sessionId"].as_str().unwrap().parse::<Uuid>().unwrap();
+            let session = credential["session_id"].as_str().unwrap().parse::<Uuid>().unwrap();
             fixture.token = credential["access_token"].as_str().unwrap().to_owned();
             let operation = fixture.start(false).await;
             let mut hold = None;
@@ -39,7 +39,7 @@ async fn queued_and_running_work_use_the_live_device_grant_and_keep_request_expi
             if let Some(transaction) = hold.take() { transaction.commit().await.unwrap(); }
             if expected == "ready" {
                 let current = device_credentials::refresh(&fixture.client,&fixture.origin,device_credentials::ANDROID_CLIENT,&credential).await;
-                assert_eq!(current["sessionId"],credential["sessionId"]);
+                assert_eq!(current["sessionId"],credential["session_id"]);
                 fixture.token = current["access_token"].as_str().unwrap().to_owned();
                 assert_eq!(fixture.operation(operation).await["status"],"completed");
             } else {

@@ -103,7 +103,7 @@ async fn enrollment_controls_preserve_devices_and_keep_private_paginated_history
         assert_eq!(exchange(pending.clone()).await.json::<Value>().await.unwrap()["error"],"access_denied");
         assert_eq!(call(Method::PUT,settings,json!({"enabled":false,"revision":4,"approvers":{"mode":"all"}}),owner).await.unwrap().status(),409);
         for ids in [json!([]),json!([owner_id,owner_id]),json!([Uuid::new_v4()])] {
-            assert_eq!(call(Method::PUT,settings,json!({"enabled":false,"revision":5,"approvers":{"mode":"selected","accountIds":ids}}),owner).await.unwrap().status(),400);
+            assert_eq!(call(Method::PUT,settings,json!({"enabled":false,"revision":5,"approvers":{"mode":"selected","accountIds":ids}}),owner).await.unwrap().status(),422);
         }
         assert_eq!(call(Method::GET,settings,Value::Null,owner).await.unwrap().json::<Value>().await.unwrap()["revision"],5);
         let expired = start().await;
@@ -114,22 +114,22 @@ async fn enrollment_controls_preserve_devices_and_keep_private_paginated_history
         assert_eq!(expirations,1);
         let denied = start().await;
         assert_eq!(call(Method::POST,approve,json!({"userCode":denied["user_code"],"deny":true}),&owner_account).await.unwrap().status(),200);
-        assert_eq!(call(Method::POST,cancel,json!({"deviceCode":denied["device_code"]}),"").await.unwrap().status(),204);
+        assert_eq!(call(Method::POST,cancel,json!({"deviceCode":denied["device_code"]}),"").await.unwrap().status(),200);
         let decision: String = sqlx::query_scalar("SELECT status FROM pairing WHERE secret_hash=$1").bind(security::digest(denied["device_code"].as_str().unwrap())).fetch_one(&state.db).await.unwrap();
         assert_eq!(decision,"denied");
         for _ in 0..60 {
             sqlx::query("INSERT INTO pairing_events(pairing_id,event,device_name) VALUES($1,'started','Paged fixture')").bind(Uuid::new_v4()).execute(&state.db).await.unwrap();
         }
-        let first_page = call(Method::GET,history,Value::Null,owner).await.unwrap().json::<Value>().await.unwrap();
+        let first_page = call(Method::GET,&format!("{history}?limit=50"),Value::Null,owner).await.unwrap().json::<Value>().await.unwrap();
         assert_eq!(first_page["items"].as_array().unwrap().len(),50);
         let cursor = first_page["nextCursor"].as_str().unwrap();
-        let second_page = call(Method::GET,&format!("{history}?cursor={cursor}"),Value::Null,owner).await.unwrap().json::<Value>().await.unwrap();
+        let second_page = call(Method::GET,&format!("{history}?limit=50&cursor={cursor}"),Value::Null,owner).await.unwrap().json::<Value>().await.unwrap();
         assert!(!second_page["items"].as_array().unwrap().is_empty());
         assert!(second_page["nextCursor"].is_null());
         let ids: std::collections::HashSet<_> = first_page["items"].as_array().unwrap().iter().map(|entry|entry["id"].as_str().unwrap()).collect();
         assert!(second_page["items"].as_array().unwrap().iter().all(|entry|!ids.contains(entry["id"].as_str().unwrap())));
         for cursor in ["0","-1","01","999999999999999999999999","not-a-cursor"] {
-            assert_eq!(call(Method::GET,&format!("{history}?cursor={cursor}"),Value::Null,owner).await.unwrap().status(),400);
+            assert_eq!(call(Method::GET,&format!("{history}?cursor={cursor}"),Value::Null,owner).await.unwrap().status(),422);
         }
         let sessions: i64 = sqlx::query_scalar("SELECT count(*) FROM sessions WHERE device").fetch_one(&state.db).await.unwrap();
         assert_eq!(sessions,1);

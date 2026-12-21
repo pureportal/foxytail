@@ -25,7 +25,7 @@ async fn entity_overrides_survive_scans_and_undo_follows_current_source_without_
         let catalog = catalog(&fixture, &actor).await;
         let artist = edit(&fixture, &actor, "artist", catalog.artist, 0, json!({"name":"  Canonical artist  "})).await;
         assert_eq!(artist["fields"]["name"], "Canonical artist");
-        let release = edit(&fixture, &actor, "release", catalog.release, 0, json!({"title":"Album correction","edition":null,"catalogNumber":"CAT-42","label":"Edited label","year":1999})).await;
+        let release = edit(&fixture, &actor, "release", catalog.release, 0, json!({"title":"Album correction","edition":null,"catalog_number":"CAT-42","label":"Edited label","year":1999})).await;
         assert_eq!(release["revision"], 1);
         assert!(release["fields"]["edition"].is_null());
         media_server::jobs::scan_library(&fixture.state, catalog.library).await.unwrap();
@@ -74,6 +74,10 @@ async fn edits_validate_fields_reject_stale_revisions_and_paginate_entity_scoped
             "/api/v1/music-entities/{}/metadata?kind=release",
             catalog.release
         );
+        let history_route = format!(
+            "/api/v1/music-entities/{}/metadata-history?kind=release",
+            catalog.release
+        );
         for overrides in [
             json!({"title":null}),
             json!({"title":" "}),
@@ -83,20 +87,20 @@ async fn edits_validate_fields_reject_stale_revisions_and_paginate_entity_scoped
             json!({"year":10000}),
             json!({"year":2026.5}),
             json!({"year":"2026"}),
-            json!({"groupId":Uuid::new_v4()}),
+            json!({"group_id":Uuid::new_v4()}),
             json!([]),
         ] {
             assert_eq!(
                 fixture
                     .request(
-                        Method::PUT,
+                        Method::PATCH,
                         &route,
                         Some(&actor.token),
                         json!({"revision":0,"overrides":overrides})
                     )
                     .await
                     .status(),
-                400
+                422
             );
         }
         let unchanged = edit(&fixture, &actor, "release", catalog.release, 0, json!({})).await;
@@ -116,7 +120,7 @@ async fn edits_validate_fields_reject_stale_revisions_and_paginate_entity_scoped
         assert_eq!(
             fixture
                 .request(
-                    Method::PUT,
+                    Method::PATCH,
                     &route,
                     Some(&actor.token),
                     json!({"revision":0,"overrides":{"label":"Stale"}})
@@ -129,7 +133,7 @@ async fn edits_validate_fields_reject_stale_revisions_and_paginate_entity_scoped
             fixture
                 .request(
                     Method::GET,
-                    &format!("{route}/history"),
+                    &format!("{history_route}&limit=50"),
                     Some(&actor.token),
                     Value::Null,
                 )
@@ -138,12 +142,12 @@ async fn edits_validate_fields_reject_stale_revisions_and_paginate_entity_scoped
         )
         .await;
         assert_eq!(page["items"].as_array().unwrap().len(), 50);
-        let cursor = page["nextCursor"].as_i64().unwrap();
+        let cursor = page["nextCursor"].as_str().unwrap();
         let older = response_json(
             fixture
                 .request(
                     Method::GET,
-                    &format!("{route}/history?cursor={cursor}"),
+                    &format!("{history_route}&limit=50&cursor={cursor}"),
                     Some(&actor.token),
                     Value::Null,
                 )
@@ -173,24 +177,22 @@ async fn edits_validate_fields_reject_stale_revisions_and_paginate_entity_scoped
             fixture
                 .request(
                     Method::POST,
-                    &format!("{route}/history/{history}/restore"),
+                    &format!(
+                        "/api/v1/music-entities/{}/restore-metadata?kind=release",
+                        catalog.release
+                    ),
                     Some(&actor.token),
-                    json!({"revision":54})
+                    json!({"historyId":history,"revision":54})
                 )
                 .await
                 .status(),
             409
         );
         let listener = fixture.actor("listener", false, false).await;
-        for suffix in ["", "/history"] {
+        for path in [&route, &history_route] {
             assert_eq!(
                 fixture
-                    .request(
-                        Method::GET,
-                        &format!("{route}{suffix}"),
-                        Some(&listener.token),
-                        Value::Null
-                    )
+                    .request(Method::GET, path, Some(&listener.token), Value::Null)
                     .await
                     .status(),
                 403
@@ -199,7 +201,7 @@ async fn edits_validate_fields_reject_stale_revisions_and_paginate_entity_scoped
         assert_eq!(
             fixture
                 .request(
-                    Method::PUT,
+                    Method::PATCH,
                     &route,
                     Some(&listener.token),
                     json!({"revision":55,"overrides":{}})
@@ -254,7 +256,7 @@ async fn delayed_edits_recheck_current_administration_session_and_library_before
             let mut hold = fixture.state.db.begin().await.unwrap();
             sqlx::query("SELECT pg_advisory_xact_lock(hashtextextended(current_schema() || ':music:' || $1,0))").bind(catalog.library.to_string()).execute(&mut *hold).await.unwrap();
             let holder = sqlx::query_scalar("SELECT pg_backend_pid()").fetch_one(&mut *hold).await.unwrap();
-            let future = fixture.request(Method::PUT, &route, Some(&actor.token), json!({"revision":0,"overrides":{"name":"Unauthorized change"}}));
+            let future = fixture.request(Method::PATCH, &route, Some(&actor.token), json!({"revision":0,"overrides":{"name":"Unauthorized change"}}));
             tokio::pin!(future);
             let response = async {
                 locks::blocked_by(&fixture.state.db, holder).await;

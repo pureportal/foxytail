@@ -141,7 +141,7 @@ async fn verify_provider_requests(state: &media_server::AppState, origin: &str) 
         .unwrap();
     assert_eq!(providers.status(), 200);
     let providers: Value = providers.json().await.unwrap();
-    assert_eq!(providers[0]["id"], integration.to_string());
+    assert_eq!(providers["items"][0]["id"], integration.to_string());
     assert!(
         !providers.to_string().contains("fixture-provider-key")
             && !providers.to_string().contains("controlled-provider.test")
@@ -161,7 +161,10 @@ async fn verify_provider_requests(state: &media_server::AppState, origin: &str) 
         .await
         .unwrap();
     assert_eq!(result["status"], "completed");
-    assert_eq!(result["result"]["page"], page);
+    assert_eq!(
+        result["result"]["page"],
+        json!({ "page":1,"nextPage":null,"items":[{ "provider":"tmdb","reference":{ "entity":"movie","id":"42","locale":"en"} ,"kind":"movie","title":"Film","originalTitle":null,"year":2026,"artist":null,"author":null,"disambiguation":null} ]} )
+    );
     assert_eq!(
         call(0, Method::GET, format!("/jobs/{operation}"), Value::Null)
             .await

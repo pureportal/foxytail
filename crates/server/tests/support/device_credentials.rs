@@ -67,7 +67,7 @@ pub async fn pair(client: &Client, origin: &str, approver: &Browser) -> Value {
 
 pub async fn sign_in_android(client: &Client, origin: &str, owner: &Browser) -> Value {
     let decision = owner
-        .sign(client.post(format!("{origin}/api/v1/auth/authorization")))
+        .sign(client.post(format!("{origin}/api/v1/app-authorizations/decide")))
         .json(&json!({
             "clientId": ANDROID_CLIENT,
             "redirectUri": ANDROID_REDIRECT,

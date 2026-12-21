@@ -92,7 +92,7 @@ async fn scheduled_scans_survive_concurrency_busy_jobs_unavailable_roots_and_dis
     let outcome=std::panic::AssertUnwindSafe(async {
         let token=&sessions[0].0;
         let response=call(&origin,token,Method::POST,"/api/v1/libraries",json!({"name":"Scheduled music","roots":[{"folder":media_root}]})).await;
-        assert_eq!(response.status(),200);
+        assert_eq!(response.status(),201);
         let id:Uuid=response.json::<Value>().await.unwrap()["id"].as_str().unwrap().parse().unwrap();
         let route=format!("/api/v1/libraries/{id}/scan-schedule");
         let initial=call(&origin,token,Method::GET,&route,Value::Null).await.json::<Value>().await.unwrap();
@@ -100,7 +100,7 @@ async fn scheduled_scans_survive_concurrency_busy_jobs_unavailable_roots_and_dis
         assert_eq!(call(&origin,&sessions[1].0,Method::GET,&route,Value::Null).await.status(),403);
         assert_eq!(call(&origin,token,Method::GET,&format!("/api/v1/libraries/{}/scan-schedule",Uuid::new_v4()),Value::Null).await.status(),404);
         for interval in [0,299,301,2592060] {
-            assert_eq!(call(&origin,token,Method::PUT,&route,json!({"revision":0,"intervalSeconds":interval})).await.status(),400);
+            assert_eq!(call(&origin,token,Method::PUT,&route,json!({"revision":0,"intervalSeconds":interval})).await.status(),422);
         }
         let changed=call(&origin,token,Method::PUT,&route,json!({"revision":0,"intervalSeconds":300})).await;
         assert_eq!(changed.status(),200);

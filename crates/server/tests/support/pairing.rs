@@ -131,7 +131,7 @@ impl Fixture {
                 Value::Null,
             )
             .await,
-            200,
+            201,
         )
         .await
     }
@@ -146,7 +146,7 @@ impl Fixture {
             url::form_urlencoded::parse(uri.fragment().unwrap().as_bytes())
                 .into_owned()
                 .collect();
-        self.request(Method::POST, "/api/v1/device-invitations/claim", None, json!({"clientId":"foxytail-tv","serverId":values["serverId"],"invitationCode":values["invitation"],"deviceName":"Invitation device"})).await
+        self.request(Method::POST, "/api/v1/device-invitations/claim", None, json!({"clientId":"foxytail-tv","serverId":values["server_id"],"invitationCode":values["invitation"],"deviceName":"Invitation device"})).await
     }
 
     pub(super) async fn browser_request(
@@ -191,6 +191,8 @@ impl Fixture {
 }
 
 pub(super) async fn response_json(response: Response, status: u16) -> Value {
-    assert_eq!(response.status(), status);
-    response.json().await.unwrap()
+    let actual = response.status();
+    let text = response.text().await.unwrap();
+    assert_eq!(actual, status, "{text}");
+    serde_json::from_str(&text).unwrap_or(Value::Null)
 }

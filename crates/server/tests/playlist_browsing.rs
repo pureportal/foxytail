@@ -46,15 +46,15 @@ async fn playlist_pages_bound_results_preserve_order_and_isolate_continuations()
         assert!(first["items"].as_array().unwrap().iter().all(|item|item.get("items").is_none()&&item.get("rules").is_none()));
         let cursor=first["nextCursor"].as_str().unwrap();
         for credential in [&second_token,&viewer_token] {
-            assert_eq!(client.get(&route).bearer_auth(credential).query(&[("cursor",cursor)]).send().await.unwrap().status(),400);
+            assert_eq!(client.get(&route).bearer_auth(credential).query(&[("cursor",cursor)]).send().await.unwrap().status(),422);
         }
-        assert_eq!(client.get(&route).bearer_auth(&token).query(&[("cursor",cursor),("query","changed")]).send().await.unwrap().status(),400);
+        assert_eq!(client.get(&route).bearer_auth(&token).query(&[("cursor",cursor),("query","changed")]).send().await.unwrap().status(),422);
         let tampered=format!("{cursor}x");
-        assert_eq!(client.get(&route).bearer_auth(&token).query(&[("cursor",tampered.as_str())]).send().await.unwrap().status(),400);
+        assert_eq!(client.get(&route).bearer_auth(&token).query(&[("cursor",tampered.as_str())]).send().await.unwrap().status(),422);
         for query in [vec![("limit","0")],vec![("limit","201")],vec![("query","\n")],vec![("unknown","value")]] {
-            assert_eq!(client.get(&route).bearer_auth(&token).query(&query).send().await.unwrap().status(),400);
+            assert_eq!(client.get(&route).bearer_auth(&token).query(&query).send().await.unwrap().status(),422);
         }
-        assert_eq!(client.get(&route).bearer_auth(&token).query(&[("query","😀".repeat(201))]).send().await.unwrap().status(),400);
+        assert_eq!(client.get(&route).bearer_auth(&token).query(&[("query","😀".repeat(201))]).send().await.unwrap().status(),422);
         let found:Value=client.get(&route).bearer_auth(&token).query(&[("query","%_\\")]).send().await.unwrap().json().await.unwrap();
         assert_eq!(found["items"].as_array().unwrap().len(),1);
         assert_eq!(found["items"][0]["id"],literal.to_string());

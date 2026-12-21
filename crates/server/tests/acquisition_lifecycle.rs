@@ -120,9 +120,9 @@ async fn durable_download_lifecycle_and_scoped_deduplication() {
         let duplicate=sqlx::query("INSERT INTO acquisitions(id,request_id,integration_id,fingerprint,status) VALUES($1,$2,$3,'identical-nzb','submitted')")
             .bind(Uuid::new_v4()).bind(request).bind(integration).execute(&state.db).await.unwrap_err();
         assert_eq!(duplicate.as_database_error().unwrap().code().as_deref(),Some("23505"));
-        let slot=|status:&str|json!({"downloadId":nzo,"status":status,"loaded":false,"percentage":"25.5","filename":format!("foxytail-{acquisition}"),"name":format!("foxytail-{acquisition}"),"password":"not-client-data","storage":"not-client-data"});
+        let slot=|status:&str|json!({"download_id":nzo,"status":status,"loaded":false,"percentage":"25.5","filename":format!("foxytail-{acquisition}"),"name":format!("foxytail-{acquisition}"),"password":"not-client-data","storage":"not-client-data"});
         *replies.write().await=json!({"queue":{"slots":[slot("Downloading")]},"history":{"slots":[]}});
-        let job=jobs::enqueue(&state,"reconcile",json!({"integrationId":integration}),format!("reconcile:{integration}")).await.unwrap();
+        let job=jobs::enqueue(&state,"reconcile",json!({"integration_id":integration}),format!("reconcile:{integration}")).await.unwrap();
         poll(&state,job).await;
         assert_eq!(request_state(&state,request).await,("downloading".into(),Some("download_active".into())));
         let (job_state,attempts,delay):(String,i32,bool)=sqlx::query_as("SELECT state,attempts,available_at BETWEEN now()+interval '10 seconds' AND now()+interval '26 seconds' FROM jobs WHERE id=$1")
@@ -163,7 +163,7 @@ async fn durable_download_lifecycle_and_scoped_deduplication() {
         let rejected:(String,Option<String>)=sqlx::query_as("SELECT status,download_id FROM acquisitions WHERE id=$1").bind(acquisition).fetch_one(&state.db).await.unwrap();
         assert_eq!(rejected,("needs_attention".into(),Some(nzo.to_string())));
         assert_eq!(request_state(&state,request).await,("needs_attention".into(),Some("download_retry_rejected".into())));
-        replies.write().await["retry"]=json!({"status":true,"downloadId":"all"});
+        replies.write().await["retry"]=json!({"status":true,"download_id":"all"});
         let ambiguous=retry_call().send().await.unwrap();
         assert_eq!(ambiguous.status(),502);
         assert_eq!(ambiguous.json::<Value>().await.unwrap()["reason"],"retry_pending_reconciliation");

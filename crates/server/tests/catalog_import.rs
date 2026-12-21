@@ -63,7 +63,7 @@ async fn imports_64_real_titles_without_files_and_enforces_boundaries() {
         let account = auth::insert_account(&state, AccountInput { name: "catalog-admin".into(), child: false, birth_year: None, rating_offset: 0, admin: true, adult: true }).await.unwrap();
         let profile = sqlx::query_scalar("SELECT id FROM profiles WHERE account_id=$1").bind(account).fetch_one(&state.db).await.unwrap();
         let token = auth::new_session(&state, account, profile, "Catalog import test", false).await.unwrap().0;
-        let integration = Integration { id: Uuid::new_v4(), kind: "tmdb".into(), base_url: "https://api.themoviedb.org".into(), encrypted_secret: security::encrypt("test-only-not-a-live-credential", &state.config.master_key).unwrap(), options: json!({"cacheTtlSeconds":3600}) };
+        let integration = Integration { id: Uuid::new_v4(), kind: "tmdb".into(), base_url: "https://api.themoviedb.org".into(), encrypted_secret: security::encrypt("test-only-not-a-live-credential", &state.config.master_key).unwrap(), options: json!({"cache_ttl_seconds":3600}) };
         sqlx::query("INSERT INTO integrations(id,kind,name,base_url,encrypted_secret,options) VALUES($1,$2,'TMDB test cache',$3,$4,$5)")
             .bind(integration.id).bind(&integration.kind).bind(&integration.base_url).bind(&integration.encrypted_secret).bind(&integration.options).execute(&state.db).await.unwrap();
         let movies = Uuid::new_v4();
@@ -114,7 +114,7 @@ async fn imports_64_real_titles_without_files_and_enforces_boundaries() {
         let files: i64 = sqlx::query_scalar("SELECT count(*) FROM media_files").fetch_one(&state.db).await.unwrap();
         assert_eq!(files,0);
         let (status, _) = call(&state,&token,"POST",&format!("/api/v1/libraries/{series}/import"),json!({"integrationId":integration.id,"kind":"movie","reference":{"entity":"movie","id":"278","locale":"en-US"}})).await;
-        assert_eq!(status,StatusCode::BAD_REQUEST);
+        assert_eq!(status,StatusCode::UNPROCESSABLE_ENTITY);
         sqlx::query("UPDATE libraries SET protected=true WHERE id=$1").bind(movies).execute(&state.db).await.unwrap();
         let (status, _) = call(&state,&token,"POST",&format!("/api/v1/libraries/{movies}/import"),json!({"integrationId":integration.id,"kind":"movie","reference":{"entity":"movie","id":"278","locale":"en-US"}})).await;
         assert_eq!(status,StatusCode::FORBIDDEN);

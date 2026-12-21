@@ -17,7 +17,7 @@ async fn control_job(state: &AppState) -> Uuid {
     jobs::enqueue(
         state,
         "download_submit",
-        json!({"acquisitionId": Uuid::new_v4()}),
+        json!({"acquisition_id": Uuid::new_v4()}),
         Uuid::new_v4().to_string(),
     )
     .await
@@ -43,10 +43,10 @@ async fn blocked_library_work_preserves_control_provider_and_per_workload_capaci
     let outcome = std::panic::AssertUnwindSafe(async {
         sqlx::query("LOCK TABLE libraries IN ACCESS EXCLUSIVE MODE").execute(&mut *hold).await.unwrap();
         let holder: i32 = sqlx::query_scalar("SELECT pg_backend_pid()").fetch_one(&mut *hold).await.unwrap();
-        let blocked = jobs::enqueue(&fixture.state, "scan", json!({"libraryId": Uuid::new_v4()}), Uuid::new_v4().to_string()).await.unwrap();
-        let next = jobs::enqueue(&fixture.state, "scan", json!({"libraryId": Uuid::new_v4()}), Uuid::new_v4().to_string()).await.unwrap();
+        let blocked = jobs::enqueue(&fixture.state, "scan", json!({"library_id": Uuid::new_v4()}), Uuid::new_v4().to_string()).await.unwrap();
+        let next = jobs::enqueue(&fixture.state, "scan", json!({"library_id": Uuid::new_v4()}), Uuid::new_v4().to_string()).await.unwrap();
         let control = control_job(&fixture.state).await;
-        let provider = jobs::enqueue(&fixture.state, "provider_operation", json!({"operationId": Uuid::new_v4()}), Uuid::new_v4().to_string()).await.unwrap();
+        let provider = jobs::enqueue(&fixture.state, "provider_operation", json!({"operation_id": Uuid::new_v4()}), Uuid::new_v4().to_string()).await.unwrap();
         let state = fixture.state.clone();
         worker = Some(tokio::spawn(async move { jobs::run_one(&state, Workload::Library).await }));
         locks::blocked_by(&fixture.state.db, holder).await;

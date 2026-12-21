@@ -87,7 +87,7 @@ async fn quotas_serialize_requests_preserve_usage_and_isolate_private_budgets() 
         assert_eq!(client.put(&policy_route).bearer_auth(&admin_token).json(&json!({"revision":1,"autoApprove":false,"dailyLimit":9})).send().await.unwrap().status(),409);
         assert_eq!(client.get(&policy_route).bearer_auth(&viewer_token).send().await.unwrap().status(),403);
         for limit in [-1,10001] {
-            assert_eq!(client.put(&policy_route).bearer_auth(&admin_token).json(&json!({"revision":saved["revision"],"autoApprove":false,"dailyLimit":limit})).send().await.unwrap().status(),400);
+            assert_eq!(client.put(&policy_route).bearer_auth(&admin_token).json(&json!({"revision":saved["revision"],"autoApprove":false,"dailyLimit":limit})).send().await.unwrap().status(),422);
         }
         assert_eq!(client.get(format!("{origin}/api/v1/profiles/{}/request-policy",Uuid::new_v4())).bearer_auth(&admin_token).send().await.unwrap().status(),404);
         let attempts = (0..8).map(|index| client.post(&route).bearer_auth(&viewer_token).json(&json!({"kind":"movie","title":format!("Concurrent quota {index}")})).send());
@@ -96,7 +96,7 @@ async fn quotas_serialize_requests_preserve_usage_and_isolate_private_budgets() 
         for response in join_all(attempts).await {
             let response = response.unwrap();
             match response.status().as_u16() {
-                200 => accepted.push(response.json::<Value>().await.unwrap()),
+                201 => accepted.push(response.json::<Value>().await.unwrap()),
                 429 => {let error:Value = response.json().await.unwrap();assert_eq!(error["reason"],"request_quota_reached");rejected+=1;},
                 status => panic!("Unexpected quota status: {status}"),
             }
@@ -115,12 +115,12 @@ async fn quotas_serialize_requests_preserve_usage_and_isolate_private_budgets() 
         assert_eq!(joined["id"],request);
         let other_usage:Value = client.get(&usage_route).bearer_auth(&other_token).send().await.unwrap().json().await.unwrap();
         assert_eq!(other_usage["used"],1);
-        assert_eq!(client.patch(format!("{route}/{request}")).bearer_auth(&viewer_token).json(&json!({"status":"cancelled"})).send().await.unwrap().status(),204);
+        assert_eq!(client.post(format!("{route}/{request}/cancel")).bearer_auth(&viewer_token).send().await.unwrap().status(),200);
         let returned = client.post(&route).bearer_auth(&viewer_token).json(&json!({"kind":"movie","title":title})).send().await.unwrap();
-        assert_eq!(returned.status(),200);
+        assert_eq!(returned.status(),201);
         assert_eq!(client.post(&route).bearer_auth(&viewer_token).json(&json!({"kind":"movie","title":"New after withdrawal"})).send().await.unwrap().status(),429);
         let cancelled = accepted[1]["id"].as_str().unwrap();
-        assert_eq!(client.patch(format!("{route}/{cancelled}")).bearer_auth(&viewer_token).json(&json!({"status":"cancelled"})).send().await.unwrap().status(),204);
+        assert_eq!(client.post(format!("{route}/{cancelled}/cancel")).bearer_auth(&viewer_token).send().await.unwrap().status(),200);
         assert_eq!(client.post(&route).bearer_auth(&viewer_token).json(&json!({"kind":"movie","title":"New after cancellation"})).send().await.unwrap().status(),429);
         let usage:Value = client.get(&usage_route).bearer_auth(&viewer_token).send().await.unwrap().json().await.unwrap();
         assert_eq!(usage["used"],3);
@@ -136,7 +136,7 @@ async fn quotas_serialize_requests_preserve_usage_and_isolate_private_budgets() 
         assert_eq!(tightened["remaining"],0);
         assert_eq!(chrono::DateTime::parse_from_rfc3339(tightened["nextAvailableAt"].as_str().unwrap()).unwrap(),expected);
         sqlx::query("UPDATE request_quota_usage SET used_at=clock_timestamp()-interval '25 hours' WHERE profile_id=$1").bind(viewer.profile_id).execute(&state.db).await.unwrap();
-        assert_eq!(client.post(&route).bearer_auth(&viewer_token).json(&json!({"kind":"movie","title":"After window expiry"})).send().await.unwrap().status(),200);
+        assert_eq!(client.post(&route).bearer_auth(&viewer_token).json(&json!({"kind":"movie","title":"After window expiry"})).send().await.unwrap().status(),201);
         let usage:Value = client.get(&usage_route).bearer_auth(&viewer_token).send().await.unwrap().json().await.unwrap();
         assert_eq!(usage["used"],1);
         assert_eq!(usage["remaining"],1);
@@ -205,6 +205,7 @@ async fn verify_profile_directory(
     let first: Value = client
         .get(&route)
         .bearer_auth(token)
+        .query(&[("limit", "50")])
         .send()
         .await
         .unwrap()
@@ -212,8 +213,8 @@ async fn verify_profile_directory(
         .await
         .unwrap();
     assert_eq!(first["items"].as_array().unwrap().len(), 50);
-    assert!(first["items"][0].get("account_name").is_some());
-    assert!(first["items"][0].get("daily_limit").is_none());
+    assert!(first["items"][0].get("accountName").is_some());
+    assert!(first["items"][0].get("dailyLimit").is_none());
     let cursor = first["nextCursor"].as_str().unwrap();
     let (second_token, _) = auth::new_session(
         state,
@@ -233,7 +234,7 @@ async fn verify_profile_directory(
             .await
             .unwrap()
             .status(),
-        400
+        422
     );
     assert_eq!(
         client
@@ -244,7 +245,7 @@ async fn verify_profile_directory(
             .await
             .unwrap()
             .status(),
-        400
+        422
     );
     assert_eq!(
         client
@@ -255,7 +256,7 @@ async fn verify_profile_directory(
             .await
             .unwrap()
             .status(),
-        400
+        422
     );
     for limit in [0, 101] {
         assert_eq!(
@@ -267,7 +268,7 @@ async fn verify_profile_directory(
                 .await
                 .unwrap()
                 .status(),
-            400
+            422
         );
     }
     let found: Value = client
@@ -296,7 +297,7 @@ async fn verify_profile_directory(
     let continued = client
         .get(&route)
         .bearer_auth(token)
-        .query(&[("cursor", cursor)])
+        .query(&[("cursor", cursor), ("limit", "50")])
         .send()
         .await
         .unwrap();
@@ -370,7 +371,7 @@ async fn verify_private_scope(
             .await
             .unwrap()
             .status(),
-        200
+        201
     );
     let public: Value = client
         .get(format!("{route}/quota"))
@@ -531,7 +532,7 @@ async fn verify_managed_private_scope(
             .await
             .unwrap()
             .status(),
-        200
+        201
     );
     let rejected = client
         .post(&requests)
@@ -587,9 +588,9 @@ async fn verify_managed_private_scope(
     assert_eq!(
         keys,
         std::collections::BTreeSet::from([
-            "auto_approve",
-            "daily_limit",
-            "profile_id",
+            "autoApprove",
+            "dailyLimit",
+            "profileId",
             "protected",
             "revision"
         ])
@@ -617,7 +618,7 @@ async fn verify_managed_private_scope(
             .await
             .unwrap()
             .status(),
-        400
+        422
     );
     let visible: Vec<Value> = client
         .get(&requests)

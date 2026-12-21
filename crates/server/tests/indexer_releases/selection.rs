@@ -97,7 +97,7 @@ async fn selected_releases_recheck_request_and_indexer_before_download() {
         )
         .await
         .unwrap();
-        assert_eq!(library.status(), 200);
+        assert_eq!(library.status(), 201);
         let download_host = downloader::start(&state).await;
         let created: Value = call(
             Method::POST,
@@ -404,14 +404,14 @@ async fn selected_releases_recheck_request_and_indexer_before_download() {
             .unwrap();
         assert_eq!(
             call(
-                Method::PATCH,
-                format!("/requests/{request}"),
-                json!({"status":"monitoring"})
+                Method::POST,
+                format!("/requests/{request}/retry"),
+                Value::Null
             )
             .await
             .unwrap()
             .status(),
-            204
+            200
         );
         sqlx::query("UPDATE jobs SET state='done' WHERE state='queued'")
             .execute(&state.db)

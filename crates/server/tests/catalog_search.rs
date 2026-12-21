@@ -124,20 +124,20 @@ async fn indexed_catalog_search_stable_continuations_and_effective_access() {
         assert_eq!(ids(&viewer.page(&base).await)[0], new);
         let mut tampered = base.to_vec();
         tampered.push(("cursor", format!("{}{}", if cursor.starts_with('0') { '1' } else { '0' }, &cursor[1..])));
-        assert_eq!(viewer.get(&tampered).await.status(), 400);
+        assert_eq!(viewer.get(&tampered).await.status(), 422);
         tampered[2].1 = "ab".repeat(513);
-        assert_eq!(viewer.get(&tampered).await.status(), 400);
+        assert_eq!(viewer.get(&tampered).await.status(), 422);
         next[2].1 = cursor.clone();
         next.push(("query", "catalog".into()));
-        assert_eq!(viewer.get(&next).await.status(), 400);
+        assert_eq!(viewer.get(&next).await.status(), 422);
         next.pop();
         next.push(("favorites", "true".into()));
-        assert_eq!(viewer.get(&next).await.status(), 400);
+        assert_eq!(viewer.get(&next).await.status(), 422);
         next.pop();
-        assert_eq!(admin.get(&next).await.status(), 400);
+        assert_eq!(admin.get(&next).await.status(), 422);
         let (other_token, _) = auth::new_session(&state, identities[1].account_id, identities[1].profile_id, "Second session", false).await.unwrap();
         let other_session = CatalogClient { client: Client::new(), origin: origin.clone(), token: other_token };
-        assert_eq!(other_session.get(&next).await.status(), 400);
+        assert_eq!(other_session.get(&next).await.status(), 422);
         sqlx::query("DELETE FROM library_grants WHERE library_id=$1 AND profile_id=$2")
             .bind(public).bind(identities[1].profile_id).execute(&state.db).await.unwrap();
         assert!(ids(&viewer.page(&next).await).is_empty());
@@ -150,7 +150,7 @@ async fn indexed_catalog_search_stable_continuations_and_effective_access() {
         let private_parameters = [("library_id",protected.to_string()),("cursor",private_page["nextCursor"].as_str().unwrap().into())];
         sqlx::query("UPDATE sessions SET unlocked_until=NULL WHERE id=$1")
             .bind(identities[0].session_id).execute(&state.db).await.unwrap();
-        assert_eq!(admin.get(&private_parameters).await.status(), 400);
+        assert_eq!(admin.get(&private_parameters).await.status(), 422);
         let scoped = original[0];
         sqlx::query("INSERT INTO favorites(profile_id,item_id) VALUES($1,$2)")
             .bind(identities[0].profile_id).bind(scoped).execute(&state.db).await.unwrap();
@@ -169,7 +169,7 @@ async fn indexed_catalog_search_stable_continuations_and_effective_access() {
             assert_eq!(ids(&admin.page(&[("query",query.into())]).await),vec![scoped]);
         }
         for parameter in [("offset","50"),("limit","0"),("limit","201"),("section","unknown"),("sort","unknown"),("query","\n")] {
-            assert_eq!(admin.get(&[(parameter.0,parameter.1.into())]).await.status(),400);
+            assert_eq!(admin.get(&[(parameter.0,parameter.1.into())]).await.status(),422);
         }
         sqlx::query("UPDATE items SET metadata=jsonb_build_object('aliases',42) WHERE id=$1")
             .bind(scoped).execute(&state.db).await.unwrap();

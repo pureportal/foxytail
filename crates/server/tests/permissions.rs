@@ -86,7 +86,7 @@ async fn permission_changes_reject_stale_clients_relock_cancel_tickets_and_close
         assert_eq!(call(Method::GET, &format!("/api/v1/items/{item}"), Some(before), false, &login.csrf).await.unwrap().status(), 200);
         let invalid = client.get(format!("{origin}/api/v1/me")).bearer_auth(&token)
             .header("X-Foxytail-Permissions", "invalid").send().await.unwrap();
-        assert_eq!(invalid.status(), 400);
+        assert_eq!(invalid.status(), 422);
         assert_eq!(invalid.json::<Value>().await.unwrap()["reason"], "invalid_permission_scope");
         let denied = call(Method::PUT, &format!("/api/v1/items/{item}/favorite"), Some(before), true, "wrong").await.unwrap();
         assert_eq!(denied.status(), 403);

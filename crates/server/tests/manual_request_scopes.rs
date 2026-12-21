@@ -97,7 +97,7 @@ async fn verify_case(
             json!({"kind":case.kind,"title":case.title,"scope":case.scope}),
         )
         .await;
-    assert_eq!(response.status(), 200);
+    assert_eq!(response.status(), 201);
     let request: Value = response.json().await.unwrap();
     let request_id: Uuid = serde_json::from_value(request["id"].clone()).unwrap();
     let expected: Vec<(i32, i32, Option<String>)> = sqlx::query_as(
@@ -266,7 +266,7 @@ async fn verify_case(
     .fetch_one(&state.db)
     .await
     .unwrap();
-    assert_eq!(user["provenance"]["requestId"], request_id.to_string());
+    assert_eq!(user["provenance"]["request_id"], request_id.to_string());
     assert!(
         user["catalog"]["series_anchor"]
             .as_str()

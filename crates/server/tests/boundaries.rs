@@ -29,7 +29,7 @@ fn range_boundaries_never_exceed_the_source() {
 }
 #[test]
 fn incompatible_hdr_never_gets_a_direct_plan() {
-    let source = json!({"streams":[{"codec_type":"video","codec_name":"hevc","colorTransfer":"smpte2084","width":3840,"height":2160}],"format":{"format_name":"mp4","bit_rate":"30000000"}});
+    let source = json!({"streams":[{"codec_type":"video","codec_name":"hevc","color_transfer":"smpte2084","width":3840,"height":2160}],"format":{"format_name":"mp4","bit_rate":"30000000"}});
     let caps = Capabilities {
         containers: vec!["mp4".into()],
         video_codecs: vec!["hevc".into()],

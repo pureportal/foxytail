@@ -167,7 +167,7 @@ pub(super) async fn exercise(
             )
             .await
             .status(),
-        400
+        422
     );
 
     sqlx::query("UPDATE requests SET status='cancelled' WHERE id=ANY($1)")

@@ -70,7 +70,7 @@ async fn verify_local(fixture: &Fixture) {
             .is_empty()
     );
     let mismatch = fixture.request(&fixture.owner, Method::PUT, &selection, json!({"mode":"provider","integrationId":provider,"reference":{"entity":"media","id":"1","locale":"en"}})).await;
-    assert_eq!(mismatch.status(), 400);
+    assert_eq!(mismatch.status(), 422);
     assert_eq!(
         fixture.api(Method::GET, &selection, Value::Null).await["artwork"]["fingerprint"],
         original

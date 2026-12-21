@@ -223,7 +223,7 @@ async fn deleting_libraries_keeps_files_and_history_but_waits_for_running_work()
         let child = call(Method::DELETE, format!("/libraries/{private}"), Value::Null)
             .await
             .unwrap();
-        assert_eq!(child.status(), StatusCode::BAD_REQUEST);
+        assert_eq!(child.status(), StatusCode::UNPROCESSABLE_ENTITY);
         let removed = call(Method::DELETE, format!("/libraries/{standard}"), Value::Null)
             .await
             .unwrap();

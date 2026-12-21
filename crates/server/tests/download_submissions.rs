@@ -190,7 +190,7 @@ async fn lost_leases_cannot_submit_and_explicit_rejection_keeps_the_request_reco
         assert!(!value.to_string().contains("private-provider-path"));
         let request:Value=fixture.call(Method::GET,&format!("/api/v1/requests/{rejected}"),Value::Null,&fixture.token).await.json().await.unwrap();
         assert_eq!(request["request"]["status"],"needs_attention");
-        assert_eq!(fixture.call(Method::PATCH,&format!("/api/v1/requests/{rejected}"),json!({"status":"monitoring"}),&fixture.token).await.status(),204);
+        assert_eq!(fixture.call(Method::POST,&format!("/api/v1/requests/{rejected}/retry"),Value::Null,&fixture.token).await.status(),200);
         *fixture.service.mode.write().await=Mode::Normal;
         let retry=fixture.start(rejected).await;
         fixture.dispatch(retry).await;

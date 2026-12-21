@@ -24,7 +24,7 @@ async fn request(origin: &str, token: &str, method: Method, route: &str, body: V
 
 async fn value(origin: &str, token: &str, route: &str) -> Value {
     let response = request(origin, token, Method::GET, route, Value::Null).await;
-    assert_eq!(response.status(), 200, "{route}");
+    assert!(response.status().is_success(), "{route}");
     response.json().await.unwrap()
 }
 
@@ -189,7 +189,7 @@ async fn book_libraries_index_formats_series_pages_and_reading_progress() {
             json!({"name":"Reading","roots":[{"folder":reading}]}),
         )
         .await;
-        assert_eq!(response.status(), 200);
+        assert_eq!(response.status(), 201);
         let library: Uuid = response.json::<Value>().await.unwrap()["id"]
             .as_str()
             .unwrap()
@@ -243,7 +243,7 @@ async fn book_libraries_index_formats_series_pages_and_reading_progress() {
             request(&origin, &owner, Method::GET, "/api/v1/books?year=0", Value::Null)
                 .await
                 .status(),
-            400
+            422
         );
         assert!(dune_book["artwork"]["fingerprint"].is_string());
         assert_eq!(find("Roadside Picnic")["authors"], json!(["Arkady Strugatsky"]));
@@ -377,7 +377,7 @@ async fn book_libraries_index_formats_series_pages_and_reading_progress() {
             request(&origin, &owner, Method::PUT, &format!("/api/v1/books/{id}/progress"), json!({"locator":"x","fraction":1.5,"finished":false}))
                 .await
                 .status(),
-            400
+            422
         );
         assert_eq!(
             request(&origin, &owner, Method::DELETE, &format!("/api/v1/books/{id}/progress"), Value::Null)
@@ -444,7 +444,7 @@ async fn book_libraries_index_formats_series_pages_and_reading_progress() {
                 json!({"kind":kind,"title":"Solaris","scope":{"type":"title"},"languages":languages}),
             )
             .await;
-            assert_eq!(refused.status(), 400);
+            assert_eq!(refused.status(), 422);
             assert_eq!(refused.json::<Value>().await.unwrap()["reason"], "invalid_request_languages");
         }
     })

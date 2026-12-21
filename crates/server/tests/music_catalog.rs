@@ -99,7 +99,7 @@ async fn albums_editions_credits_pagination_metadata_and_library_access() {
         track(&state.config.ffmpeg,&edition.join("first.flac"),[("TITLE","First deluxe"),("MUSICBRAINZ_ALBUMID",release_b),("MUSICBRAINZ_TRACKID",recording_a),("DISCNUMBER","1/1"),("TRACKNUMBER","1/1"),("EDITION","Deluxe"),("ARTIST","Track artist"),("LABEL","Blue Note")]).await;
         let original=jobs::fingerprint(&music.join("first.flac")).await.unwrap();
         let created=call(Method::POST,"/api/v1/libraries".into(),json!({"name":"Music","roots":[{"folder":media}]})).await.unwrap();
-        assert_eq!(created.status(),200);
+        assert_eq!(created.status(),201);
         let library:Value=created.json().await.unwrap();
         let library_id:Uuid=library["id"].as_str().unwrap().parse().unwrap();
         for _ in 0..2 { assert!(job_dispatch::run_next(&state).await.unwrap()); }
@@ -148,13 +148,13 @@ async fn albums_editions_credits_pagination_metadata_and_library_access() {
         assert!(filtered["nextCursor"].is_string());
         assert_eq!(call(Method::GET,format!("/api/v1/artists?cursor={}",Uuid::new_v4()),Value::Null).await.unwrap().status(),404);
         assert_eq!(call(Method::GET,format!("/api/v1/albums/{album_id}/tracks?cursor={}",Uuid::new_v4()),Value::Null).await.unwrap().status(),404);
-        assert_eq!(call(Method::GET,"/api/v1/albums?limit=201".into(),Value::Null).await.unwrap().status(),400);
+        assert_eq!(call(Method::GET,"/api/v1/albums?limit=201".into(),Value::Null).await.unwrap().status(),422);
         assert_eq!(album["genres"],json!(["Jazz","Rock"]));
         for (path,expected) in [("/api/v1/albums?genre=rock",2),("/api/v1/albums?label=blue%20note",1),("/api/v1/albums?year=2026&genre=jazz",2),("/api/v1/albums?year=1999",0)] {
             let page:Value=call(Method::GET,path.into(),Value::Null).await.unwrap().json().await.unwrap();
             assert_eq!(page["items"].as_array().unwrap().len(),expected,"{path}");
         }
-        assert_eq!(call(Method::GET,"/api/v1/albums?year=0".into(),Value::Null).await.unwrap().status(),400);
+        assert_eq!(call(Method::GET,"/api/v1/albums?year=0".into(),Value::Null).await.unwrap().status(),422);
         let facets:Value=call(Method::GET,"/api/v1/albums/facets".into(),Value::Null).await.unwrap().json().await.unwrap();
         assert_eq!(facets["genres"],json!([{"name":"Jazz","count":2},{"name":"Rock","count":2}]));
         let first_uuid:Uuid=first_id.parse().unwrap();
@@ -164,7 +164,7 @@ async fn albums_editions_credits_pagination_metadata_and_library_access() {
         let mut metadata=first["item"]["metadata"].clone();
         metadata["artist_credits"]=json!([{"name":"Guest one","canonical_name":"Canonical artist","artist_id":"00000000-0000-4000-8000-000000000040","joinphrase":" feat. "},{"name":"Guest two"}]);
         let edited=call(Method::PATCH,format!("/api/v1/items/{first_id}"),json!({"title":"Retitled","metadata":metadata,"lockedFields":["title","artist_credits"]})).await.unwrap();
-        assert_eq!(edited.status(),204);
+        assert_eq!(edited.status(),200);
         let updated:Value=call(Method::GET,format!("/api/v1/albums/{album_id}/tracks"),Value::Null).await.unwrap().json().await.unwrap();
         assert_eq!(updated["items"][0]["item"]["title"],"Retitled");
         assert_eq!(updated["items"][0]["recordingTitle"],first["recordingTitle"]);
@@ -179,7 +179,7 @@ async fn albums_editions_credits_pagination_metadata_and_library_access() {
         assert!(!restored.to_string().contains("Guest one"));
         assert_eq!(jobs::fingerprint(&music.join("first.flac")).await.unwrap(),original);
         let clear=call(Method::POST,"/api/v1/accounts".into(),json!({"name":"listener","adult":false})).await.unwrap();
-        assert_eq!(clear.status(),200);
+        assert_eq!(clear.status(),201);
         let listener_login=browser::login(&state, "listener").await;
         let listener_cookie=listener_login.headers()["set-cookie"].to_str().unwrap().split(';').next().unwrap().to_owned();
         let listener_identity:Value=listener_login.json().await.unwrap();

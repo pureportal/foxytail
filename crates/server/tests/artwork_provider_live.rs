@@ -103,7 +103,7 @@ async fn verify_cover_art(fixture: &Fixture) {
             )
             .await
             .status(),
-        204
+        200
     );
     let credits = fixture
         .api(
@@ -133,7 +133,7 @@ async fn verify_cover_art(fixture: &Fixture) {
             )
             .await
             .status(),
-        204
+        200
     );
     let key = format!("foxytail:{}:artwork_writer", fixture.state.config.schema);
     let mut writer = fixture.state.db.acquire().await.unwrap().detach();

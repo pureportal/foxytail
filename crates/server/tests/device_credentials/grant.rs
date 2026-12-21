@@ -40,6 +40,13 @@ async fn error(response: Response, status: u16) -> String {
         .to_owned()
 }
 
+async fn reason(response: Response, status: u16) -> String {
+    response_json(response, status).await["reason"]
+        .as_str()
+        .unwrap()
+        .to_owned()
+}
+
 #[tokio::test]
 #[ignore = "Uses configured PostgreSQL/Redis and an isolated schema"]
 async fn device_grant_issues_playback_tokens_only_to_the_tv_app_after_account_approval() {
@@ -153,7 +160,7 @@ async fn device_grant_issues_playback_tokens_only_to_the_tv_app_after_account_ap
                 json!({"userCode":user_code}),
             )
             .await;
-        assert_eq!(error(bearer, 403).await, "account_session_required");
+        assert_eq!(reason(bearer, 403).await, "account_session_required");
         let review = response_json(
             fixture
                 .browser_request(
@@ -229,7 +236,7 @@ async fn denied_expired_and_disabled_device_grants_issue_nothing() {
         let owner = fixture.actor("grant-denier", true, true).await;
         for _ in 0..10 {
             let unknown = fixture.browser_request(Method::GET, "/api/v1/device-pairings/challenge?code=BCDF-GHJK", &owner, Value::Null).await;
-            assert_eq!(error(unknown, 404).await, "invalid_or_expired_code");
+            assert_eq!(reason(unknown, 404).await, "invalid_or_expired_code");
         }
         let limited = fixture.browser_request(Method::GET, "/api/v1/device-pairings/challenge?code=BCDF-GHJK", &owner, Value::Null).await;
         assert_eq!(limited.status(), 429);

@@ -78,7 +78,7 @@ async fn local_metadata_rescans_overrides_history_and_protected_access() {
         assert_eq!(updated["title"], "Updated NFO");
         assert_eq!(updated["metadata"]["album"], "Updated Album");
         let response = call(Method::PATCH, format!("/api/v1/items/{item}"), json!({"title":"Manual title","metadata":{"album":"Manual album"},"lockedFields":["title","album"]})).await.unwrap();
-        assert_eq!(response.status(), 204);
+        assert_eq!(response.status(), 200);
         tokio::fs::write(&nfo, "<song><title>Conflicting NFO</title><album>Conflicting Album</album><genre>Jazz</genre><uniqueid type='musicbrainz'>after-edit</uniqueid></song>").await.unwrap();
         jobs::scan_library(&cached, library).await.unwrap();
         let manual: Value = call(Method::GET, route.clone(), Value::Null).await.unwrap().json().await.unwrap();
@@ -86,9 +86,9 @@ async fn local_metadata_rescans_overrides_history_and_protected_access() {
         assert_eq!(manual["metadata"]["album"], "Manual album");
         assert_eq!(manual["metadata"]["genres"], json!(["Jazz"]));
         assert_eq!(manual["externalIds"]["musicbrainz:recording"]["id"], "after-edit");
-        let history: Value = call(Method::GET, format!("{route}/history"), Value::Null).await.unwrap().json().await.unwrap();
-        let revision = history.as_array().unwrap().iter().find(|entry| entry["previous"]["title"] == "Updated NFO").unwrap()["id"].as_i64().unwrap();
-        assert_eq!(call(Method::POST, format!("{route}/history/{revision}/restore"), Value::Null).await.unwrap().status(), 204);
+        let history: Value = call(Method::GET, format!("/api/v1/items/{item}/metadata-history"), Value::Null).await.unwrap().json().await.unwrap();
+        let revision = history["items"].as_array().unwrap().iter().find(|entry| entry["previous"]["title"] == "Updated NFO").unwrap()["id"].as_i64().unwrap();
+        assert_eq!(call(Method::POST, format!("/api/v1/items/{item}/restore-metadata"), json!({"historyId":revision})).await.unwrap().status(), 200);
         jobs::scan_library(&cached, library).await.unwrap();
         let restored: Value = call(Method::GET, route.clone(), Value::Null).await.unwrap().json().await.unwrap();
         assert_eq!(restored["title"], "Updated NFO");
@@ -98,7 +98,7 @@ async fn local_metadata_rescans_overrides_history_and_protected_access() {
         jobs::scan_library(&cached, library).await.unwrap();
         let preserved: Value = call(Method::GET, route.clone(), Value::Null).await.unwrap().json().await.unwrap();
         assert_eq!(preserved["externalIds"]["musicbrainz:recording"]["id"], "before-edit");
-        assert_eq!(call(Method::PATCH, format!("/api/v1/items/{item}"), json!({"title":"Bad metadata","metadata":{},"lockedFields":["../path"]})).await.unwrap().status(), 400);
+        assert_eq!(call(Method::PATCH, format!("/api/v1/items/{item}"), json!({"title":"Bad metadata","metadata":{},"lockedFields":["../path"]})).await.unwrap().status(), 422);
         sqlx::query("UPDATE libraries SET protected=true WHERE id=$1").bind(library).execute(&state.db).await.unwrap();
         for suffix in ["", "/history"] { assert_eq!(call(Method::GET, format!("{route}{suffix}"), Value::Null).await.unwrap().status(), 404); }
         assert_eq!(call(Method::POST, format!("{route}/history/{revision}/restore"), Value::Null).await.unwrap().status(), 404);

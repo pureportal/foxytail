@@ -70,18 +70,18 @@ async fn external_subtitles_preserve_originals_and_enforce_file_manifest_and_pri
         jobs::scan_library(&state,library).await.unwrap();
         let item:Uuid=sqlx::query_scalar("SELECT id FROM items WHERE library_id=$1").bind(library).fetch_one(&state.db).await.unwrap();
         let tracks:Value=call(Method::GET,format!("/api/v1/items/{item}/tracks"),Value::Null).await.unwrap().json().await.unwrap();
-        let file=tracks[0]["fileId"].as_str().unwrap();
-        assert_eq!(tracks[0]["sidecars"].as_array().unwrap().len(),5);
+        let file=tracks["files"][0]["fileId"].as_str().unwrap();
+        assert_eq!(tracks["files"][0]["sidecars"].as_array().unwrap().len(),5);
         let oversized=root.join("Film.oversized.srt");
         std::fs::File::create(&oversized).unwrap().set_len(8*1024*1024+1).unwrap();
         tokio::fs::write(root.join("Film.invalid.srt"),[0xff,0xfe,0xaf]).await.unwrap();
         jobs::scan_library(&state,library).await.unwrap();
         let with_invalid:Value=call(Method::GET,format!("/api/v1/items/{item}/tracks"),Value::Null).await.unwrap().json().await.unwrap();
-        assert_eq!(with_invalid[0]["sidecars"].as_array().unwrap().len(),6);
-        assert_eq!(with_invalid[0]["sidecars"].as_array().unwrap().iter().find(|row|row["title"]=="Film.invalid.srt").unwrap()["selectable"],false);
+        assert_eq!(with_invalid["files"][0]["sidecars"].as_array().unwrap().len(),6);
+        assert_eq!(with_invalid["files"][0]["sidecars"].as_array().unwrap().iter().find(|row|row["title"]=="Film.invalid.srt").unwrap()["selectable"],false);
         let untouched:Value=call(Method::POST,"/api/v1/playback-sessions".into(),json!({"itemId":item,"capabilities":{"containers":["mp4"],"videoCodecs":["h264"],"audioCodecs":["aac"]}})).await.unwrap().json().await.unwrap();
         assert_eq!(client.get(untouched["mediaUrl"].as_str().unwrap()).send().await.unwrap().status(),200);
-        let sidecars=tracks[0]["sidecars"].as_array().unwrap();
+        let sidecars=tracks["files"][0]["sidecars"].as_array().unwrap();
         let english=sidecars.iter().find(|row|row["language"]=="en").unwrap()["id"].as_str().unwrap();
         let spanish=sidecars.iter().find(|row|row["language"]=="es").unwrap()["id"].as_str().unwrap();
         assert!(sidecars.iter().find(|row|row["language"]=="en").unwrap()["forced"].as_bool().unwrap());
@@ -91,7 +91,7 @@ async fn external_subtitles_preserve_originals_and_enforce_file_manifest_and_pri
         for input in [json!({"subtitleFileId":english}),json!({"fileId":file,"subtitleFileId":english,"subtitleTrack":2}),json!({"fileId":file,"subtitleFileId":english,"subtitleOffsetMs":600001}),json!({"fileId":file,"subtitleOffsetMs":1000})] {
             let mut body=input;
             body["itemId"]=json!(item);body["capabilities"]=caps.clone();
-            assert_eq!(call(Method::POST,"/api/v1/playback-sessions".into(),body).await.unwrap().status(),400);
+            assert_eq!(call(Method::POST,"/api/v1/playback-sessions".into(),body).await.unwrap().status(),422);
         }
         for row in sidecars.iter().filter(|row|row["language"]=="ja" || row["language"]=="fr") {
             assert_eq!(row["selectable"],false);
@@ -148,7 +148,7 @@ async fn external_subtitles_preserve_originals_and_enforce_file_manifest_and_pri
         jobs::scan_library(&state,library).await.unwrap();
         assert_eq!(client.get(caption).send().await.unwrap().status(),404);
         let removed:Value=call(Method::GET,format!("/api/v1/items/{item}/tracks"),Value::Null).await.unwrap().json().await.unwrap();
-        assert!(!removed[0]["sidecars"].as_array().unwrap().iter().any(|row|row["id"]==english));
+        assert!(!removed["files"][0]["sidecars"].as_array().unwrap().iter().any(|row|row["id"]==english));
         tokio::fs::write(&srt,srt_text).await.unwrap();
         jobs::scan_library(&state,library).await.unwrap();
         let restored_id:Uuid=sqlx::query_scalar("SELECT id FROM media_subtitles WHERE file_id=$1 AND path=$2").bind(file.parse::<Uuid>().unwrap()).bind(jobs::safe_path(&root,&srt).await.unwrap().to_str().unwrap()).fetch_one(&state.db).await.unwrap();
@@ -156,7 +156,7 @@ async fn external_subtitles_preserve_originals_and_enforce_file_manifest_and_pri
         sqlx::query("UPDATE libraries SET protected=true WHERE id=$1").bind(library).execute(&state.db).await.unwrap();
         sqlx::query("INSERT INTO library_grants(library_id,profile_id) VALUES($1,$2)").bind(library).bind(identity["profileId"].as_str().unwrap().parse::<Uuid>().unwrap()).execute(&state.db).await.unwrap();
         assert_eq!(call(Method::GET,format!("/api/v1/items/{item}/tracks"),Value::Null).await.unwrap().status(),404);
-        assert_eq!(call(Method::PUT,"/api/v1/settings/protected-pin".into(),json!({"pin":"87654321"})).await.unwrap().status(),204);
+        assert_eq!(call(Method::PUT,"/api/v1/settings/protected-pin".into(),json!({"pin":"87654321"})).await.unwrap().status(),200);
         assert_eq!(call(Method::POST,"/api/v1/protected-libraries/unlock".into(),json!({"pin":"87654321"})).await.unwrap().status(),200);
         let private:Value=call(Method::POST,"/api/v1/playback-sessions".into(),json!({"itemId":item,"fileId":file,"subtitleFileId":english,"capabilities":caps})).await.unwrap().json().await.unwrap();
         assert!(jobs::run_one(&state,jobs::Workload::Playback).await.unwrap());
@@ -165,7 +165,7 @@ async fn external_subtitles_preserve_originals_and_enforce_file_manifest_and_pri
         assert_eq!(client.head(private_url).send().await.unwrap().status(),200);
         let range=client.get(private_url).header("Range","bytes=0-5").send().await.unwrap();
         assert_eq!(range.status(),206);assert_eq!(range.text().await.unwrap(),"WEBVTT");
-        assert_eq!(call(Method::POST,"/api/v1/protected-libraries/lock".into(),json!({})).await.unwrap().status(),204);
+        assert_eq!(call(Method::POST,"/api/v1/protected-libraries/lock".into(),json!({})).await.unwrap().status(),200);
         for method in [Method::GET,Method::HEAD] {assert_eq!(client.request(method,private_url).header("Range","bytes=0-5").send().await.unwrap().status(),404);}
         assert_eq!(jobs::fingerprint(&movie).await.unwrap(),original);
         assert_eq!(jobs::fingerprint(&srt).await.unwrap(),caption_hash);

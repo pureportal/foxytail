@@ -181,8 +181,8 @@ async fn acquired_captions_are_manifest_bound_recoverable_and_protected() {
         assert_eq!(sqlx::query_scalar::<_, i64>("SELECT count(*) FROM import_journal WHERE acquisition_id=$1").bind(id).fetch_one(&state.db).await.unwrap(), 5);
         let item: Uuid = sqlx::query_scalar("SELECT item_id FROM media_files WHERE path=$1").bind(target.join("Film.mp4").to_str().unwrap()).fetch_one(&state.db).await.unwrap();
         let tracks: Value = browser.request(Method::GET, &format!("/api/v1/items/{item}/tracks"), Value::Null).await.json().await.unwrap();
-        assert_eq!(tracks[0]["sidecars"].as_array().unwrap().len(), 2);
-        let session: Value = browser.request(Method::POST, "/api/v1/playback-sessions", json!({"itemId":item,"fileId":tracks[0]["fileId"],"subtitleFileId":tracks[0]["sidecars"][0]["id"],"capabilities":{"containers":["mp4"],"videoCodecs":["h264"],"audioCodecs":[]}})).await.json().await.unwrap();
+        assert_eq!(tracks["files"][0]["sidecars"].as_array().unwrap().len(), 2);
+        let session: Value = browser.request(Method::POST, "/api/v1/playback-sessions", json!({"itemId":item,"fileId":tracks["files"][0]["fileId"],"subtitleFileId":tracks["files"][0]["sidecars"][0]["id"],"capabilities":{"containers":["mp4"],"videoCodecs":["h264"],"audioCodecs":[]}})).await.json().await.unwrap();
         assert!(jobs::run_one(&state, jobs::Workload::Subtitles).await.unwrap());
         let caption = session["subtitleUrl"].as_str().unwrap();
         let delivered = client.get(caption).send().await.unwrap();

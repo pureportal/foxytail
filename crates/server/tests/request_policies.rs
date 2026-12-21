@@ -66,7 +66,7 @@ async fn request(client: &Client, route: &str, token: &str, title: &str, protect
         .send()
         .await
         .unwrap();
-    assert_eq!(response.status(), 200);
+    assert_eq!(response.status(), 201);
     response.json().await.unwrap()
 }
 
@@ -177,7 +177,7 @@ async fn verify_locked_policy(
         .bind(profile).execute(&mut *transaction).await.unwrap();
     transaction.commit().await.unwrap();
     let response = response.await.unwrap().unwrap();
-    assert_eq!(response.status(), 200);
+    assert_eq!(response.status(), 201);
     let result: Value = response.json().await.unwrap();
     assert_eq!(result["status"], "awaiting_approval");
     assert_eq!(

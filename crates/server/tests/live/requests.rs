@@ -154,7 +154,7 @@ pub(super) async fn verify(admin: &Browser, viewer: &Browser, state: &AppState) 
             )
             .await
             .status(),
-        204
+        200
     );
     other
         .json(
@@ -221,7 +221,7 @@ pub(super) async fn verify(admin: &Browser, viewer: &Browser, state: &AppState) 
             )
             .await
             .status(),
-        400
+        422
     );
     assert_eq!(
         admin
@@ -232,7 +232,7 @@ pub(super) async fn verify(admin: &Browser, viewer: &Browser, state: &AppState) 
             )
             .await
             .status(),
-        400
+        422
     );
     assert_eq!(
         admin
@@ -243,7 +243,7 @@ pub(super) async fn verify(admin: &Browser, viewer: &Browser, state: &AppState) 
             )
             .await
             .status(),
-        400
+        422
     );
     assert_eq!(
         sqlx::query_scalar::<_, String>("SELECT status FROM requests WHERE id=$1")
@@ -291,7 +291,7 @@ pub(super) async fn verify(admin: &Browser, viewer: &Browser, state: &AppState) 
             )
             .await
             .status(),
-        204
+        200
     );
     assert_eq!(
         other
@@ -302,7 +302,7 @@ pub(super) async fn verify(admin: &Browser, viewer: &Browser, state: &AppState) 
             )
             .await
             .status(),
-        204
+        200
     );
     assert_eq!(
         admin

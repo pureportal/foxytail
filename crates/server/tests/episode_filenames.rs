@@ -150,8 +150,8 @@ async fn verify_catalog(state: &AppState, api: &Api, original: &Path, root: &Pat
         .find(|(title, _, _)| title == "Explicit special")
         .unwrap();
     assert_eq!(special.1["season"], 0);
-    assert_eq!(special.1["episodeNumbers"], json!([7]));
-    assert_eq!(special.2["episodeNumbers"]["source"], "nfo");
+    assert_eq!(special.1["episode_numbers"], json!([7]));
+    assert_eq!(special.2["episode_numbers"]["source"], "nfo");
     let reviews = api.get("/api/v1/series/reviews").await;
     assert!(
         reviews["items"]

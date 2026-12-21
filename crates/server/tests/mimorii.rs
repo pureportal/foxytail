@@ -127,7 +127,7 @@ async fn enrollment_reports_persists_redacts_and_disconnects() {
                 .request(Method::PUT, path, Some(&owner.token), body)
                 .await
                 .status(),
-            400
+            422
         );
         assert!(reports.try_recv().is_err());
         let saved: String = sqlx::query_scalar("SELECT encrypted_token FROM mimorii_connection")

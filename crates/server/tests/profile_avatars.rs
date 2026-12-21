@@ -36,7 +36,7 @@ async fn verify(fixture: &Fixture) {
 
     assert_eq!(
         upload(fixture, b"not an image".to_vec()).await.status(),
-        400
+        422
     );
 
     let path = fixture.root.path().join("portrait.png");
@@ -54,10 +54,18 @@ async fn verify(fixture: &Fixture) {
         saved["dataUrl"]
     );
 
-    let removed = fixture
-        .api(Method::DELETE, "/api/v1/avatars/me", Value::Null)
-        .await;
-    assert!(removed["dataUrl"].is_null());
+    assert_eq!(
+        fixture
+            .request(
+                &fixture.owner,
+                Method::DELETE,
+                "/api/v1/avatars/me",
+                Value::Null
+            )
+            .await
+            .status(),
+        204
+    );
     assert!(
         fixture
             .api(Method::GET, "/api/v1/avatars/me", Value::Null)
@@ -77,7 +85,7 @@ async fn account(fixture: &Fixture, username: &str) -> Uuid {
 async fn listed(fixture: &Fixture, id: Uuid) -> Value {
     fixture
         .api(Method::GET, "/api/v1/accounts", Value::Null)
-        .await
+        .await["items"]
         .as_array()
         .unwrap()
         .iter()
@@ -122,31 +130,36 @@ async fn verify_administration(fixture: &Fixture) {
             .status(),
         403
     );
-    let removed = fixture.api(Method::DELETE, &route, Value::Null).await;
-    assert!(removed["dataUrl"].is_null());
+    assert_eq!(
+        fixture
+            .request(&fixture.owner, Method::DELETE, &route, Value::Null)
+            .await
+            .status(),
+        204
+    );
     assert!(listed(fixture, viewer).await["avatar"].is_null());
 
     assert_eq!(
         patch(fixture, viewer, json!({"name":" entity-renamed "}))
             .await
             .status(),
-        204
+        200
     );
     assert_eq!(listed(fixture, viewer).await["name"], "entity-renamed");
     assert_eq!(
         patch(fixture, owner, json!({"name":"owner-renamed"}))
             .await
             .status(),
-        204
+        200
     );
     assert_eq!(listed(fixture, owner).await["name"], "owner-renamed");
     assert_eq!(
         patch(fixture, viewer, json!({"name":"  "})).await.status(),
-        400
+        422
     );
 
     let child_admin = json!({"admin":true,"adult":false,"child":true,"birthYear":2016});
-    assert_eq!(patch(fixture, viewer, child_admin).await.status(), 400);
+    assert_eq!(patch(fixture, viewer, child_admin).await.status(), 422);
 }
 
 async fn run(check: for<'a> fn(&'a Fixture) -> futures_util::future::BoxFuture<'a, ()>) {

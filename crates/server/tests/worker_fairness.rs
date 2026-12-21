@@ -112,7 +112,7 @@ async fn old_download_submissions_keep_fifo_order_during_fresh_reconciliation() 
                 enqueue(
                     &fixture,
                     "download_submit",
-                    json!({"acquisitionId": Uuid::new_v4()}),
+                    json!({"acquisition_id": Uuid::new_v4()}),
                 )
                 .await,
             );
@@ -133,7 +133,7 @@ async fn old_download_submissions_keep_fifo_order_during_fresh_reconciliation() 
                 enqueue(
                     &fixture,
                     "reconcile",
-                    json!({"integrationId": Uuid::new_v4()}),
+                    json!({"integration_id": Uuid::new_v4()}),
                 )
                 .await,
             );
@@ -184,17 +184,17 @@ async fn generated_job_workloads_cover_all_six_execution_workloads() {
             ),
             (
                 "download_submit",
-                json!({"acquisitionId": Uuid::new_v4()}),
+                json!({"acquisition_id": Uuid::new_v4()}),
                 "control",
             ),
             (
                 "reconcile",
-                json!({"integrationId": Uuid::new_v4()}),
+                json!({"integration_id": Uuid::new_v4()}),
                 "control",
             ),
             (
                 "provider_operation",
-                json!({"operationId": Uuid::new_v4()}),
+                json!({"operation_id": Uuid::new_v4()}),
                 "provider",
             ),
             (
@@ -204,10 +204,10 @@ async fn generated_job_workloads_cover_all_six_execution_workloads() {
             ),
             (
                 "provider_operation",
-                json!({"operationId": Uuid::new_v4(), "workload": "artwork"}),
+                json!({"operation_id": Uuid::new_v4(), "workload": "artwork"}),
                 "artwork",
             ),
-            ("scan", json!({"libraryId": Uuid::new_v4()}), "library"),
+            ("scan", json!({"library_id": Uuid::new_v4()}), "library"),
             (
                 "release_history_maintenance",
                 json!({"fairness_test_id": Uuid::new_v4()}),
@@ -276,7 +276,7 @@ async fn held_artwork_capacity_does_not_block_provider_jobs() {
         let provider = enqueue(
             &fixture,
             "provider_operation",
-            json!({"operationId": Uuid::new_v4()}),
+            json!({"operation_id": Uuid::new_v4()}),
         )
         .await;
 

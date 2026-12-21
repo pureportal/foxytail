@@ -50,17 +50,17 @@ impl Caller {
             Value::Null,
             200,
         )
-        .await
-        .as_array()
-        .unwrap()
-        .iter()
-        .map(|receiver| {
-            (
-                receiver["name"].as_str().unwrap().to_owned(),
-                receiver["local"].as_bool().unwrap(),
-            )
-        })
-        .collect()
+        .await["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|receiver| {
+                (
+                    receiver["name"].as_str().unwrap().to_owned(),
+                    receiver["local"].as_bool().unwrap(),
+                )
+            })
+            .collect()
     }
 }
 
@@ -184,14 +184,14 @@ async fn televisions_receive_commands_only_from_permitted_senders() {
 
         let ids: Vec<String> = caller
             .expect(&owner_browser, "192.168.1.10", Method::GET, "/api/v1/remote-receivers", Value::Null, 200)
-            .await
+            .await["items"]
             .as_array()
             .unwrap()
             .iter()
             .map(|receiver| receiver["id"].as_str().unwrap().to_owned())
             .collect();
         let movie = Uuid::new_v4();
-        let command = json!({"type":"movie","movieId":movie,"editionId":null,"fileId":null,"expectedFingerprint":null,"resume":true,"start_at":null});
+        let command = json!({"type":"movie","movieId":movie,"editionId":null,"fileId":null,"expectedFingerprint":null,"resume":true,"startPosition":null});
         let unavailable = caller
             .expect(
                 &bea_browser,
@@ -210,7 +210,7 @@ async fn televisions_receive_commands_only_from_permitted_senders() {
                 Method::POST,
                 &format!("/api/v1/remote-receivers/{}/commands", ids[0]),
                 command.clone(),
-                204,
+                200,
             )
             .await;
         caller
@@ -220,7 +220,7 @@ async fn televisions_receive_commands_only_from_permitted_senders() {
                 Method::POST,
                 &format!("/api/v1/remote-receivers/{}/commands", ids[2]),
                 json!({"type":"stop"}),
-                204,
+                200,
             )
             .await;
         caller
@@ -230,7 +230,7 @@ async fn televisions_receive_commands_only_from_permitted_senders() {
                 Method::POST,
                 &format!("/api/v1/remote-receivers/{}/commands", ids[2]),
                 json!({"type":"music","items":[],"position":0}),
-                400,
+                422,
             )
             .await;
         assert_eq!(

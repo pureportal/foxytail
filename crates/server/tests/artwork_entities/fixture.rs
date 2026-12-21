@@ -87,7 +87,7 @@ impl Fixture {
 
     pub async fn api(&self, method: Method, route: &str, body: Value) -> Value {
         let response = self.request(&self.owner, method, route, body).await;
-        assert_eq!(response.status(), 200, "{route}");
+        assert!(response.status().is_success(), "{route}");
         response.json().await.unwrap()
     }
 

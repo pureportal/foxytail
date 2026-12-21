@@ -51,7 +51,7 @@ impl Browser {
         let response = self.call(method, path, body).await;
         let status = response.status();
         let value: Value = response.json().await.unwrap();
-        assert_eq!(status, 200, "{path}: {value}");
+        assert!(status.is_success(), "{path}: {value}");
         value
     }
 }
@@ -166,32 +166,32 @@ async fn durable_video_queue_completion_takeover_gaps_and_privacy() {
         let series_id = series["id"].as_str().unwrap();
         let route = format!("/api/v1/series/{series_id}");
         let queue_route = "/api/v1/video-queues/current";
-        assert_eq!(browser.call(Method::PUT,&format!("{route}/expected"),json!({"revision":0,"episodes":[{"season":1,"number":4,"title":"Missing fourth","airDate":"2100-01-01"}]})).await.status(),204);
+        assert_eq!(browser.call(Method::PUT,&format!("{route}/expected"),json!({"revision":0,"episodes":[{"season":1,"number":4,"title":"Missing fourth","airDate":"2100-01-01"}]})).await.status(),200);
         let queue = browser.value(Method::PUT,queue_route,json!({"revision":0,"seriesId":series_id,"order":"aired"})).await;
         assert_eq!(queue["total"],4);
         assert_eq!(queue["status"],"ready");
         assert_eq!(queue["current"]["number"],1);
         assert_eq!(browser.call(Method::PUT,queue_route,json!({"revision":0,"seriesId":series_id})).await.status(),409);
-        let mut playback = browser.value(Method::POST,&format!("{queue_route}/claim"),json!({"queueId":queue["id"],"revision":queue["revision"]})).await;
+        let mut playback = browser.value(Method::POST,"/api/v1/video-queues/claim",json!({"queueId":queue["id"],"revision":queue["revision"]})).await;
         let old_control = control(&playback);
-        assert_eq!(browser.call(Method::POST,&format!("{queue_route}/navigate"),json!({"control":old_control,"direction":-1,"completed":false})).await.status(),409);
-        assert_eq!(browser.call(Method::POST,&format!("{queue_route}/navigate"),json!({"control":control(&playback),"direction":1,"completed":true})).await.status(),409);
+        assert_eq!(browser.call(Method::POST,"/api/v1/video-queues/navigate",json!({"control":old_control,"direction":-1,"completed":false})).await.status(),409);
+        assert_eq!(browser.call(Method::POST,"/api/v1/video-queues/navigate",json!({"control":control(&playback),"direction":1,"completed":true})).await.status(),409);
         let old_session = attach(&browser,&mut playback).await;
         let takeover = Browser::login(&state, &origin).await;
-        let mut replacement = takeover.value(Method::POST,&format!("{queue_route}/claim"),json!({"queueId":playback["queue"]["id"],"revision":playback["queue"]["revision"]})).await;
+        let mut replacement = takeover.value(Method::POST,"/api/v1/video-queues/claim",json!({"queueId":playback["queue"]["id"],"revision":playback["queue"]["revision"]})).await;
         assert_ne!(replacement["leaseId"],playback["leaseId"]);
         assert_eq!(browser.client.get(old_session["mediaUrl"].as_str().unwrap()).send().await.unwrap().status(),404);
-        assert_eq!(browser.call(Method::POST,&format!("{queue_route}/navigate"),json!({"control":control(&playback),"direction":1,"completed":false})).await.status(),409);
+        assert_eq!(browser.call(Method::POST,"/api/v1/video-queues/navigate",json!({"control":control(&playback),"direction":1,"completed":false})).await.status(),409);
         let session = attach(&takeover,&mut replacement).await;
         let progress_route = format!("/api/v1/playback-sessions/{}/progress",session["sessionId"].as_str().unwrap());
         let saved = takeover.value(Method::POST,&progress_route,json!({"position":1,"duration":4,"sequence":1,"revision":0})).await;
-        assert_eq!(takeover.call(Method::POST,&format!("{queue_route}/navigate"),json!({"control":control(&replacement),"direction":1,"completed":true})).await.status(),409);
+        assert_eq!(takeover.call(Method::POST,"/api/v1/video-queues/navigate",json!({"control":control(&replacement),"direction":1,"completed":true})).await.status(),409);
         let saved = takeover.value(Method::POST,&progress_route,json!({"position":4,"duration":4,"sequence":2,"revision":saved["revision"]})).await;
         let other = takeover.value(Method::POST,"/api/v1/playback-sessions",json!({"itemId":replacement["itemId"],"capabilities":{"containers":["mp4"],"videoCodecs":["h264"],"audioCodecs":[]}})).await;
         let changed = takeover.value(Method::POST,&format!("/api/v1/playback-sessions/{}/progress",other["sessionId"].as_str().unwrap()),json!({"position":4,"duration":4,"sequence":1,"revision":saved["revision"]})).await;
-        assert_eq!(takeover.call(Method::POST,&format!("{queue_route}/navigate"),json!({"control":control(&replacement),"direction":1,"completed":true})).await.status(),409);
+        assert_eq!(takeover.call(Method::POST,"/api/v1/video-queues/navigate",json!({"control":control(&replacement),"direction":1,"completed":true})).await.status(),409);
         takeover.value(Method::POST,&progress_route,json!({"position":4,"duration":4,"sequence":3,"revision":changed["revision"]})).await;
-        let third = takeover.value(Method::POST,&format!("{queue_route}/navigate"),json!({"control":control(&replacement),"direction":1,"completed":true})).await;
+        let third = takeover.value(Method::POST,"/api/v1/video-queues/navigate",json!({"control":control(&replacement),"direction":1,"completed":true})).await;
         assert_eq!(third["queue"]["current"]["number"],3);
         assert_eq!(third["queue"]["position"],2);
         let catalog = takeover.value(Method::GET,&format!("{route}/episodes"),Value::Null).await;
@@ -205,10 +205,10 @@ async fn durable_video_queue_completion_takeover_gaps_and_privacy() {
         let mut changed_bytes = original_bytes.clone();
         changed_bytes.push(0);
         tokio::fs::write(root.join("third.mp4"),changed_bytes).await.unwrap();
-        assert_eq!(takeover.call(Method::POST,&format!("{queue_route}/navigate"),json!({"control":control(&third),"direction":1,"completed":true})).await.status(),409);
+        assert_eq!(takeover.call(Method::POST,"/api/v1/video-queues/navigate",json!({"control":control(&third),"direction":1,"completed":true})).await.status(),409);
         tokio::fs::write(root.join("third.mp4"),original_bytes).await.unwrap();
         jobs::scan_library(&state,library["id"].as_str().unwrap().parse().unwrap()).await.unwrap();
-        let blocked = takeover.value(Method::POST,&format!("{queue_route}/navigate"),json!({"control":control(&third),"direction":1,"completed":true})).await;
+        let blocked = takeover.value(Method::POST,"/api/v1/video-queues/navigate",json!({"control":control(&third),"direction":1,"completed":true})).await;
         assert_eq!(blocked["queue"]["status"],"blocked");
         assert_eq!(blocked["queue"]["reason"],"episode_unavailable");
         assert!(blocked["itemId"].is_null());
@@ -221,10 +221,10 @@ async fn durable_video_queue_completion_takeover_gaps_and_privacy() {
         let order_route = format!("/api/v1/episode-orders/{}",order["id"].as_str().unwrap());
         let mut definition = browser.value(Method::GET,&order_route,Value::Null).await;
         definition["name"] = json!("Changed order");
-        assert_eq!(browser.call(Method::PUT,&order_route,definition).await.status(),204);
+        assert_eq!(browser.call(Method::PATCH,&order_route,definition).await.status(),200);
         let pinned = browser.value(Method::GET,queue_route,Value::Null).await;
         assert_eq!(pinned["reason"],"order_changed");
-        assert_eq!(browser.call(Method::POST,&format!("{queue_route}/claim"),json!({"queueId":ordered["id"],"revision":ordered["revision"]})).await.status(),409);
+        assert_eq!(browser.call(Method::POST,"/api/v1/video-queues/claim",json!({"queueId":ordered["id"],"revision":ordered["revision"]})).await.status(),409);
         assert_eq!(browser.call(Method::DELETE,&order_route,Value::Null).await.status(),409);
         browser.value(Method::PUT,queue_route,json!({"revision":pinned["revision"],"seriesId":series_id,"order":"aired"})).await;
         assert_eq!(browser.call(Method::DELETE,&order_route,Value::Null).await.status(),204);

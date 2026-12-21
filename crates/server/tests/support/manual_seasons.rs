@@ -23,7 +23,7 @@ pub(super) async fn verify(
         let response = api.call(Method::POST, "/api/v1/requests", json!({
             "kind":"series","title":"Invalid manual season","scope":scope,"episodeNumbers":numbers
         })).await;
-        assert_eq!(response.status(), 400);
+        assert_eq!(response.status(), 422);
         assert_eq!(
             response.json::<Value>().await.unwrap()["reason"],
             "invalid_request_episodes"
@@ -33,13 +33,13 @@ pub(super) async fn verify(
     let response = api
         .call(Method::POST, "/api/v1/requests", input.clone())
         .await;
-    assert_eq!(response.status(), 200);
+    assert_eq!(response.status(), 201);
     let created: Value = response.json().await.unwrap();
     let request: Uuid = serde_json::from_value(created["id"].clone()).unwrap();
     let mut reordered = input.clone();
     reordered["episodeNumbers"] = json!([1, 3]);
     let duplicate = api.call(Method::POST, "/api/v1/requests", reordered).await;
-    assert_eq!(duplicate.status(), 200);
+    assert_eq!(duplicate.status(), 201);
     assert_eq!(
         duplicate.json::<Value>().await.unwrap()["id"],
         created["id"]

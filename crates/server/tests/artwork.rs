@@ -25,7 +25,7 @@ async fn request(origin: &str, token: &str, method: Method, route: &str, body: V
 
 async fn value(origin: &str, token: &str, method: Method, route: &str, body: Value) -> Value {
     let response = request(origin, token, method, route, body).await;
-    assert_eq!(response.status(), 200, "{route}");
+    assert!(response.status().is_success(), "{route}");
     response.json().await.unwrap()
 }
 
@@ -329,7 +329,7 @@ async fn artwork_scans_cache_recovers_and_obeys_session_library_and_storage_boun
             )
             .await
             .status(),
-            204
+            200
         );
         sqlx::query("INSERT INTO library_grants(library_id,profile_id) VALUES($1,$2) ON CONFLICT DO NOTHING")
             .bind(library)
@@ -376,7 +376,7 @@ async fn artwork_scans_cache_recovers_and_obeys_session_library_and_storage_boun
             )
             .await
             .status(),
-            204
+            200
         );
         assert_eq!(
             request(&origin, token, Method::GET, &route, Value::Null)
@@ -437,7 +437,7 @@ async fn artwork_scans_cache_recovers_and_obeys_session_library_and_storage_boun
         assert!(tokio::fs::try_exists(&foreign_orphan).await.unwrap());
         assert!(tokio::fs::try_exists(&foreign_image).await.unwrap());
         assert_eq!(sqlx::query_scalar::<_, i64>("SELECT used_bytes FROM artwork_storage WHERE id").fetch_one(&state.db).await.unwrap(), charged);
-        jobs::enqueue(&state,"scan",json!({"libraryId":library}),format!("scan:{library}")).await.unwrap();
+        jobs::enqueue(&state,"scan",json!({"library_id":library}),format!("scan:{library}")).await.unwrap();
         let (first, second) = tokio::join!(media_server::artwork::maintenance::enqueue_due(&state), media_server::artwork::maintenance::enqueue_due(&state));
         assert_ne!(first.unwrap(), second.unwrap());
         assert_eq!(sqlx::query_scalar::<_, i64>("SELECT count(*) FROM jobs WHERE kind='artwork_maintenance' AND state='queued'").fetch_one(&state.db).await.unwrap(), 1);

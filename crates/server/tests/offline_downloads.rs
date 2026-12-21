@@ -258,7 +258,7 @@ async fn converted_copies_prepare_the_whole_title_before_delivery() {
                 &fixture.token,
             )
             .await;
-        assert_eq!(completed.status(), 204);
+        assert_eq!(completed.status(), 200);
         let cancelled: bool =
             sqlx::query_scalar("SELECT bool_and(cancelled) FROM playback_sessions")
                 .fetch_one(&fixture.state.db)

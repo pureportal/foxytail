@@ -124,14 +124,14 @@ async fn accounts_switch_with_pins_approve_settings_and_restrict_children() {
             .await;
         assert_eq!(denied["reason"], "administrator_required");
         let kids = caller
-            .expect(&browser, Method::POST, "/api/v1/libraries", library, 200)
+            .expect(&browser, Method::POST, "/api/v1/libraries", library, 201)
             .await["id"]
             .as_str()
             .unwrap()
             .to_owned();
 
         caller
-            .expect(&tv, Method::POST, "/api/v1/sessions/lock", Value::Null, 204)
+            .expect(&tv, Method::POST, "/api/v1/sessions/lock", Value::Null, 200)
             .await;
         let locked = caller
             .expect(&tv, Method::GET, "/api/v1/me", Value::Null, 403)
@@ -151,11 +151,11 @@ async fn accounts_switch_with_pins_approve_settings_and_restrict_children() {
                 Method::PUT,
                 "/api/v1/settings/protected-pin",
                 json!({"pin":"4711"}),
-                204,
+                200,
             )
             .await;
         caller
-            .expect(&tv, Method::POST, "/api/v1/sessions/lock", Value::Null, 204)
+            .expect(&tv, Method::POST, "/api/v1/sessions/lock", Value::Null, 200)
             .await;
         let required = caller
             .expect(&tv, Method::POST, "/api/v1/sessions/resume", json!({}), 403)
@@ -190,7 +190,7 @@ async fn accounts_switch_with_pins_approve_settings_and_restrict_children() {
             )
             .await;
         caller
-            .expect(&tv, Method::POST, "/api/v1/sessions/lock", Value::Null, 204)
+            .expect(&tv, Method::POST, "/api/v1/sessions/lock", Value::Null, 200)
             .await;
         caller
             .expect(
@@ -220,7 +220,7 @@ async fn accounts_switch_with_pins_approve_settings_and_restrict_children() {
                 Method::POST,
                 "/api/v1/accounts",
                 json!({"name":"Mila","adult":true,"child":true}),
-                400,
+                422,
             )
             .await;
         let child = caller
@@ -229,7 +229,7 @@ async fn accounts_switch_with_pins_approve_settings_and_restrict_children() {
                 Method::POST,
                 "/api/v1/accounts",
                 json!({"name":"Mila","adult":false,"child":true,"birthYear":2016}),
-                200,
+                201,
             )
             .await["id"]
             .as_str()
@@ -324,7 +324,7 @@ async fn accounts_switch_with_pins_approve_settings_and_restrict_children() {
                 Method::PATCH,
                 &format!("/api/v1/accounts/{child}"),
                 json!({"name":"Mila S.","adult":true}),
-                400,
+                422,
             )
             .await;
         caller
@@ -333,7 +333,7 @@ async fn accounts_switch_with_pins_approve_settings_and_restrict_children() {
                 Method::PATCH,
                 &format!("/api/v1/accounts/{child}"),
                 json!({"name":"Mila S.","child":false}),
-                204,
+                200,
             )
             .await;
         let promoted = caller
@@ -377,7 +377,7 @@ async fn accounts_switch_with_pins_approve_settings_and_restrict_children() {
                 Method::PATCH,
                 "/api/v1/me",
                 json!({"unlockMinutes":7}),
-                400,
+                422,
             )
             .await;
         caller
@@ -386,7 +386,7 @@ async fn accounts_switch_with_pins_approve_settings_and_restrict_children() {
                 Method::PUT,
                 "/api/v1/settings/protected-pin",
                 json!({"pin":"2580"}),
-                204,
+                200,
             )
             .await;
         let unlocked = caller

@@ -222,14 +222,14 @@ async fn scheduled_searches_follow_indexer_priority_and_fall_back_when_nothing_m
                 .collect::<Vec<_>>()
         };
         assert_eq!(listed().await, [first, second]);
-        let reorder = |order: Vec<Uuid>| call(Method::PUT, "/indexer-priority".into(), json!({"indexerIds":order}));
-        assert_eq!(reorder(vec![second, first]).await.unwrap().status(), 204);
+        let reorder = |order: Vec<Uuid>| call(Method::PUT, "/settings/indexer-priority".into(), json!({"indexerIds":order}));
+        assert_eq!(reorder(vec![second, first]).await.unwrap().status(), 200);
         assert_eq!(listed().await, [second, first]);
         for invalid in [vec![second], vec![second, second], vec![first, second, Uuid::new_v4()]] {
-            assert_eq!(reorder(invalid).await.unwrap().status(), 400);
+            assert_eq!(reorder(invalid).await.unwrap().status(), 422);
         }
         assert_eq!(listed().await, [second, first]);
-        assert_eq!(reorder(vec![first, second]).await.unwrap().status(), 204);
+        assert_eq!(reorder(vec![first, second]).await.unwrap().status(), 200);
         assert_eq!(listed().await, [first, second]);
 
         let root = directory.path().join("movies");
@@ -241,7 +241,7 @@ async fn scheduled_searches_follow_indexer_priority_and_fall_back_when_nothing_m
         )
         .await
         .unwrap();
-        assert_eq!(library.status(), 200);
+        assert_eq!(library.status(), 201);
         let download_host = downloader::start(state).await;
         sqlx::query("UPDATE jobs SET state='done'")
             .execute(&state.db)
@@ -341,7 +341,7 @@ async fn scheduled_searches_follow_indexer_priority_and_fall_back_when_nothing_m
                 .await
                 .unwrap()
                 .status(),
-            204
+            200
         );
         provider.stock(&["first", "second"]);
         let request = monitored().await;
@@ -355,7 +355,7 @@ async fn scheduled_searches_follow_indexer_priority_and_fall_back_when_nothing_m
                 .await
                 .unwrap()
                 .status(),
-            204
+            200
         );
         let request = Uuid::new_v4();
         sqlx::query("INSERT INTO requests(id,profile_id,kind,title,status) VALUES($1,$2,'movie','Unsearchable','monitoring')")

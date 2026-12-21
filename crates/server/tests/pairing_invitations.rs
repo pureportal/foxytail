@@ -33,7 +33,7 @@ async fn invitations_require_owned_consent_and_single_use_and_cancel_issued_acce
         assert_eq!(stored,security::digest(&values["invitation"]));
         assert_ne!(stored,values["invitation"]);
         let wrong=fixture.request(Method::POST,"/api/v1/device-invitations/claim",None,json!({"clientId":"foxytail-tv","serverId":Uuid::new_v4(),"invitationCode":values["invitation"],"deviceName":"Wrong server"})).await;
-        assert_eq!(wrong.status(),400);
+        assert_eq!(wrong.status(),422);
         let (first,second)=tokio::join!(fixture.claim(&invitation),fixture.claim(&invitation));
         let challenge=if first.status()==200 {assert_eq!(second.status(),404);first} else {assert_eq!(first.status(),404);second};
         let challenge=response_json(challenge,200).await;
@@ -59,7 +59,7 @@ async fn invitations_require_owned_consent_and_single_use_and_cancel_issued_acce
         assert_eq!(fixture.poll(&challenge).await.status(),400);
         let (cancelled,device_cancelled)=tokio::join!(fixture.browser_request(Method::DELETE,&review_path,&owner,Value::Null),fixture.request(Method::POST,"/api/v1/device-pairings/cancel",None,json!({"deviceCode":challenge["deviceCode"]})));
         assert_eq!(cancelled.status(),204);
-        assert_eq!(device_cancelled.status(),204);
+        assert_eq!(device_cancelled.status(),200);
         assert_eq!(fixture.request(Method::GET,"/api/v1/me",Some(token),Value::Null).await.status(),401);
         let pending=fixture.invite(&owner).await;
         assert_eq!(fixture.browser_request(Method::DELETE,&format!("/api/v1/device-invitations/{}",pending["id"].as_str().unwrap()),&owner,Value::Null).await.status(),204);
@@ -80,7 +80,7 @@ async fn phones_claim_invitations_and_redeem_them_as_android() {
         let uri: url::Url = invitation["invitationUri"].as_str().unwrap().parse().unwrap();
         let values: std::collections::HashMap<_, _> =
             url::form_urlencoded::parse(uri.fragment().unwrap().as_bytes()).into_owned().collect();
-        let claimed = fixture.request(Method::POST, "/api/v1/device-invitations/claim", None, json!({"clientId":"foxytail-android","serverId":values["serverId"],"invitationCode":values["invitation"],"deviceName":"Android"})).await;
+        let claimed = fixture.request(Method::POST, "/api/v1/device-invitations/claim", None, json!({"clientId":"foxytail-android","serverId":values["server_id"],"invitationCode":values["invitation"],"deviceName":"Android"})).await;
         let challenge = response_json(claimed, 200).await;
         assert_eq!(fixture.approve(&owner, &challenge).await.status(), 200);
         assert_eq!(response_json(fixture.poll(&challenge).await, 400).await["error"], "invalid_grant");

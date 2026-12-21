@@ -69,7 +69,7 @@ fn playback(buffer_behind: u32) -> Value {
         "subtitlePosition": "bottom",
         "subtitleStyle": "system",
         "subtitleColor": "white",
-        "subtitleFont": "sans-serif",
+        "subtitleFont": "sans_serif",
         "bufferAhead": 30,
         "bufferBehind": buffer_behind
     })
@@ -99,7 +99,7 @@ async fn administrators_and_approved_viewers_configure_paired_devices() {
             .send()
             .await
             .unwrap();
-        assert_eq!(pin.status(), 204);
+        assert_eq!(pin.status(), 200);
         let (owner_browser, _) = auth::new_session(&state, owner.0, owner.1, "Browser", false)
             .await
             .unwrap();
@@ -202,7 +202,7 @@ async fn administrators_and_approved_viewers_configure_paired_devices() {
             200,
         )
         .await;
-        let listed = devices
+        let listed = devices["items"]
             .as_array()
             .unwrap()
             .iter()
@@ -226,7 +226,7 @@ async fn administrators_and_approved_viewers_configure_paired_devices() {
             Method::PUT,
             &remote,
             json!({"offline": {"quality": "original", "wifiOnly": true, "smartDownloads": true}}),
-            400,
+            422,
         )
         .await;
         sqlx::query("UPDATE device_settings SET buffer_limited_at=now() WHERE session_id=$1")
@@ -393,8 +393,8 @@ async fn stalls_caused_by_keep_behind_flag_the_paired_device() {
             &browser,
             Method::POST,
             "/api/v1/libraries",
-            json!({"name": "Movies", "folders": [{"kind": "movie", "path": root}]}),
-            200,
+            json!({"name": "Movies", "roots": [{"folder": root}]}),
+            201,
         )
         .await;
         jobs::scan_library(&state, library["id"].as_str().unwrap().parse().unwrap())

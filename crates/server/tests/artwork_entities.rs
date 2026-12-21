@@ -252,7 +252,7 @@ async fn verify(fixture: &Fixture) {
             )
             .await
             .status(),
-        204
+        200
     );
     sqlx::query("UPDATE libraries SET protected=true WHERE id=$1")
         .bind(movie_library)
@@ -305,7 +305,7 @@ async fn verify(fixture: &Fixture) {
             )
             .await
             .status(),
-        204
+        200
     );
     assert_eq!(
         fixture

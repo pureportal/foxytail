@@ -129,7 +129,7 @@ async fn account_sessions_carry_the_household_context_and_end_with_the_kit_sessi
                 )
                 .await
                 .status(),
-            204
+            200
         );
         let signed_out = fixture
             .client
@@ -203,25 +203,25 @@ async fn device_listing_excludes_account_sessions_and_unusable_grants() {
         let challenge = response_json(fixture.claim(&invitation).await, 200).await;
         assert_eq!(fixture.approve(&owner, &challenge).await.status(), 200);
         let credentials = response_json(fixture.poll(&challenge).await, 200).await;
-        let paired: Uuid = credentials["sessionId"].as_str().unwrap().parse().unwrap();
+        let paired: Uuid = credentials["session_id"].as_str().unwrap().parse().unwrap();
         sqlx::query("UPDATE sessions SET access_expires_at=clock_timestamp()-interval '1 second' WHERE id=$1")
             .bind(paired).execute(&fixture.state.db).await.unwrap();
         sqlx::query("UPDATE sessions SET last_seen=clock_timestamp()-interval '1 hour' WHERE id=$1")
             .bind(owner.session).execute(&fixture.state.db).await.unwrap();
         let response = fixture.client.get(format!("{}/api/v1/devices", fixture.origin)).bearer_auth(&owner.token).header("user-agent", AGENT).send().await.unwrap();
         let devices = response_json(response, 200).await;
-        assert_eq!(devices.as_array().unwrap().len(), 2);
-        assert_eq!(devices[0]["id"], json!(owner.session));
-        assert_eq!(devices[0]["userAgent"], AGENT);
-        assert!(devices.as_array().unwrap().iter().any(|entry| entry["id"] == json!(paired)));
-        assert!(!devices.as_array().unwrap().iter().any(|entry| entry["id"] == json!(owner.browser.session_id)));
+        assert_eq!(devices["items"].as_array().unwrap().len(), 2);
+        assert_eq!(devices["items"][0]["id"], json!(owner.session));
+        assert_eq!(devices["items"][0]["userAgent"], AGENT);
+        assert!(devices["items"].as_array().unwrap().iter().any(|entry| entry["id"] == json!(paired)));
+        assert!(!devices["items"].as_array().unwrap().iter().any(|entry| entry["id"] == json!(owner.browser.session_id)));
         let updated: bool = sqlx::query_scalar("SELECT last_seen>clock_timestamp()-interval '10 seconds' FROM sessions WHERE id=$1")
             .bind(owner.session).fetch_one(&fixture.state.db).await.unwrap();
         assert!(updated);
         sqlx::query("UPDATE sessions SET expires_at=clock_timestamp()-interval '1 second' WHERE id=$1")
             .bind(paired).execute(&fixture.state.db).await.unwrap();
         let devices = response_json(fixture.request(Method::GET, "/api/v1/devices", Some(&owner.token), Value::Null).await, 200).await;
-        assert_eq!(devices.as_array().unwrap().len(), 1);
+        assert_eq!(devices["items"].as_array().unwrap().len(), 1);
         fixture.request(Method::DELETE, &format!("/api/v1/devices/{}", foreign.session), Some(&owner.token), Value::Null).await;
         assert_eq!(fixture.request(Method::GET, "/api/v1/me", Some(&foreign.token), Value::Null).await.status(), 200);
         fixture.request(Method::DELETE, &format!("/api/v1/devices/{}", owner.browser.session_id), Some(&owner.token), Value::Null).await;

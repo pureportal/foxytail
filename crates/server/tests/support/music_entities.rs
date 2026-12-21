@@ -67,7 +67,7 @@ pub(crate) async fn catalog(fixture: &Fixture, actor: &Actor) -> Catalog {
                 json!({"name":"Music","roots":[{"folder":library_root}]}),
             )
             .await,
-        200,
+        201,
     )
     .await;
     let library: Uuid = library["id"].as_str().unwrap().parse().unwrap();

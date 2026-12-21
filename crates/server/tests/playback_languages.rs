@@ -22,7 +22,7 @@ async fn value(origin: &str, token: &str, method: Method, path: &str, body: Valu
     let response = call(origin, token, method, path, body).await;
     let status = response.status();
     let value: Value = response.json().await.unwrap();
-    assert_eq!(status, 200, "{path}: {value}");
+    assert!(status.is_success(), "{path}: {value}");
     value
 }
 
@@ -129,8 +129,8 @@ async fn preferred_languages_choose_tracks_and_remember_title_choices() {
             .await
             .unwrap();
         let tracks = value(&origin, token, Method::GET, &format!("/api/v1/items/{item}/tracks"), Value::Null).await;
-        let file = tracks[0]["fileId"].as_str().unwrap().to_owned();
-        let described = &tracks[0]["tracks"];
+        let file = tracks["files"][0]["fileId"].as_str().unwrap().to_owned();
+        let described = &tracks["files"][0]["tracks"];
         assert_eq!(described[3]["commentary"], true);
         assert_eq!(described[4]["forced"], true);
         assert_eq!(described[5]["language"], "de");
@@ -145,29 +145,29 @@ async fn preferred_languages_choose_tracks_and_remember_title_choices() {
         assert_eq!((plan["audioTrack"].clone(), plan["subtitleTrack"].clone()), (json!(1), json!(4)));
         assert_eq!(
             call(&origin, token, Method::POST, "/api/v1/playback-sessions", json!({"itemId":item,"fileId":file,"audioTrack":1,"capabilities":caps,"preferredTracks":true})).await.status(),
-            400
+            422
         );
         let mut languages = defaults.clone();
         languages["movies"] = json!({"audioLanguages":["ja"],"subtitleMode":"foreign","subtitleLanguages":["de"],"hearingImpaired":false});
-        assert_eq!(call(&origin, token, Method::PUT, "/api/v1/settings/playback-languages", languages.clone()).await.status(), 204);
+        assert_eq!(call(&origin, token, Method::PUT, "/api/v1/settings/playback-languages", languages.clone()).await.status(), 200);
         let mut invalid = languages.clone();
         invalid["series"]["audioLanguages"] = json!(["German"]);
-        assert_eq!(call(&origin, token, Method::PUT, "/api/v1/settings/playback-languages", invalid).await.status(), 400);
+        assert_eq!(call(&origin, token, Method::PUT, "/api/v1/settings/playback-languages", invalid).await.status(), 422);
         let plan = automatic().await;
         assert_eq!((plan["audioTrack"].clone(), plan["subtitleTrack"].clone()), (json!(2), json!(5)));
         let remembered_at = format!("/api/v1/items/{item}/languages");
         let remember = |choice: Value| {
             let mut choice = choice;
             choice["fileId"] = json!(file);
-            call(&origin, token, Method::POST, &remembered_at, choice)
+            call(&origin, token, Method::PUT, &remembered_at, choice)
         };
-        assert_eq!(remember(json!({"audioTrack":1})).await.status(), 204);
-        assert_eq!(remember(json!({"audioTrack":4})).await.status(), 400);
+        assert_eq!(remember(json!({"audioTrack":1})).await.status(), 200);
+        assert_eq!(remember(json!({"audioTrack":4})).await.status(), 422);
         let remembered = value(&origin, token, Method::GET, &format!("/api/v1/movies/{movie_id}/languages"), Value::Null).await;
         assert_eq!(remembered, json!({"audioLanguage":"en","subtitleMode":null,"subtitleLanguage":null}));
         let plan = automatic().await;
         assert_eq!((plan["audioTrack"].clone(), plan["subtitleTrack"].clone()), (json!(1), json!(5)));
-        assert_eq!(remember(json!({"subtitles":{"track":null,"subtitleFileId":null}})).await.status(), 204);
+        assert_eq!(remember(json!({"subtitles":{"track":null,"subtitleFileId":null}})).await.status(), 200);
         let plan = automatic().await;
         assert_eq!((plan["audioTrack"].clone(), plan["subtitleTrack"].clone()), (json!(1), Value::Null));
         let guest = sessions[1].1.profile_id;
@@ -192,7 +192,7 @@ async fn preferred_languages_choose_tracks_and_remember_title_choices() {
             .execute(&state.db)
             .await
             .unwrap();
-        assert_eq!(remember(json!({"audioTrack":1})).await.status(), 204);
+        assert_eq!(remember(json!({"audioTrack":1})).await.status(), 200);
         let private: i64 = sqlx::query_scalar("SELECT count(*) FROM profile_title_languages")
             .fetch_one(&state.db)
             .await

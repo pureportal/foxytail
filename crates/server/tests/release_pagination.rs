@@ -101,15 +101,15 @@ async fn release_cursors_and_continuations_recheck_session_permissions_request_a
         let page=fixture.page(&query(search,None)).await;
         let cursor=page["nextCursor"].as_str().unwrap();
         let path=format!("/api/v1/requests/{}/releases{}",fixture.request,query(search,Some(cursor)));
-        assert_eq!(fixture.client.get(format!("{}{path}",fixture.origin)).bearer_auth(&fixture.second).send().await.unwrap().status(),400);
+        assert_eq!(fixture.client.get(format!("{}{path}",fixture.origin)).bearer_auth(&fixture.second).send().await.unwrap().status(),422);
         for suffix in ["?limit=0".to_owned(),"?limit=101".to_owned(),query(&Uuid::new_v4().to_string(),Some(cursor)),query(search,Some("tampered")),"?unknown=value".to_owned()] {
-            assert_eq!(fixture.call(Method::GET,&format!("/requests/{}/releases{suffix}",fixture.request),Value::Null).await.status(),400);
+            assert_eq!(fixture.call(Method::GET,&format!("/requests/{}/releases{suffix}",fixture.request),Value::Null).await.status(),422);
         }
         sqlx::query("UPDATE profiles SET permissions_version=gen_random_uuid() WHERE id=$1").bind(fixture.profile).execute(&fixture.state.db).await.unwrap();
-        assert_eq!(fixture.call(Method::GET,path.trim_start_matches("/api/v1"),Value::Null).await.status(),400);
+        assert_eq!(fixture.call(Method::GET,path.trim_start_matches("/api/v1"),Value::Null).await.status(),422);
         let other=Uuid::new_v4();
         sqlx::query("INSERT INTO requests(id,profile_id,kind,title,status) VALUES($1,$2,'music','Other album','monitoring')").bind(other).bind(fixture.profile).execute(&fixture.state.db).await.unwrap();
-        assert_eq!(fixture.call(Method::GET,&format!("/requests/{other}/releases{}",query(search,Some(cursor))),Value::Null).await.status(),400);
+        assert_eq!(fixture.call(Method::GET,&format!("/requests/{other}/releases{}",query(search,Some(cursor))),Value::Null).await.status(),422);
         sqlx::query("UPDATE requests SET title='Changed album' WHERE id=$1").bind(fixture.request).execute(&fixture.state.db).await.unwrap();
         assert_eq!(fixture.next(search,100).await.status(),409);
         sqlx::query("UPDATE requests SET title='Paged album' WHERE id=$1").bind(fixture.request).execute(&fixture.state.db).await.unwrap();

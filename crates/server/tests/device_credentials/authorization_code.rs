@@ -85,9 +85,9 @@ async fn native_apps_redeem_a_pkce_bound_single_use_code_and_revoke_their_sessio
             (ANDROID_REDIRECT, "foxytail-tv"),
         ] {
             let mut body = decision(redirect_uri, false);
-            body["client_id"] = json!(client_id);
+            body["clientId"] = json!(client_id);
             assert_eq!(
-                response_json(decide(&fixture, &owner, body).await, 400).await["error"],
+                response_json(decide(&fixture, &owner, body).await, 422).await["reason"],
                 "invalid_authorization_request"
             );
         }

@@ -251,7 +251,7 @@ async fn unlocked_owner_searches_protected_anime_with_romanized_titles() {
         )
         .await
         .unwrap();
-        assert_eq!(library.status(), 200);
+        assert_eq!(library.status(), 201);
         let monitor = json!({
             "generation":null,
             "enabled":true,

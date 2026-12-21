@@ -110,7 +110,7 @@ async fn revision_scans_detect_changes_preserve_item_state_and_invalidate_stale_
         modified(&path,time);
         tokio::fs::write(library_root.join("Track.txt"),"Original verse").await.unwrap();
         let response=call(&origin,&token,Method::POST,"/api/v1/libraries",json!({"name":"Precise revisions","roots":[{"folder":media_root}]})).await;
-        assert_eq!(response.status(),200);
+        assert_eq!(response.status(),201);
         let library:Uuid=response.json::<Value>().await.unwrap()["id"].as_str().unwrap().parse().unwrap();
         for _ in 0..2 { assert!(job_dispatch::run_next(&state).await.unwrap()); }
         let item:Uuid=sqlx::query_scalar("SELECT id FROM items WHERE library_id=$1").bind(library).fetch_one(&state.db).await.unwrap();

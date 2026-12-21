@@ -173,7 +173,7 @@ async fn book_requests_search_books_reject_audiobooks_and_import_every_format() 
                 .json(&body)
                 .send()
         };
-        assert_eq!(call(Method::POST, "/integrations".into(), json!({"kind":"newznab","name":"Books indexer","baseUrl":format!("{boundary_origin}/indexer"),"secret":"test-indexer-key"})).await.unwrap().status(), 200);
+        assert_eq!(call(Method::POST, "/integrations".into(), json!({"kind":"newznab","name":"Books indexer","baseUrl":format!("{boundary_origin}/indexer"),"secret":"test-indexer-key"})).await.unwrap().status(), 201);
         let incoming = directory.path().join("incoming");
         let root = directory.path().join("books");
         tokio::fs::create_dir_all(&incoming).await.unwrap();
@@ -293,7 +293,7 @@ async fn book_requests_keep_searching_until_every_requested_language_is_imported
                 .json(&body)
                 .send()
         };
-        assert_eq!(call(Method::POST, "/integrations".into(), json!({"kind":"newznab","name":"Books indexer","baseUrl":format!("{boundary_origin}/indexer"),"secret":"test-indexer-key"})).await.unwrap().status(), 200);
+        assert_eq!(call(Method::POST, "/integrations".into(), json!({"kind":"newznab","name":"Books indexer","baseUrl":format!("{boundary_origin}/indexer"),"secret":"test-indexer-key"})).await.unwrap().status(), 201);
         let incoming = directory.path().join("incoming");
         let root = directory.path().join("books");
         tokio::fs::create_dir_all(&incoming).await.unwrap();

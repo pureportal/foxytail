@@ -188,7 +188,7 @@ async fn owners_search_their_own_words_and_pick_releases_below_the_minimum() {
         )
         .await
         .unwrap();
-        assert_eq!(library.status(), 200, "{}", library.text().await.unwrap());
+        assert_eq!(library.status(), 201, "{}", library.text().await.unwrap());
         let request: Value = call(
             Method::POST,
             "/requests".into(),
@@ -295,7 +295,7 @@ async fn owners_search_their_own_words_and_pick_releases_below_the_minimum() {
         )
         .await
         .unwrap();
-        assert_eq!(invalid.status(), 400);
+        assert_eq!(invalid.status(), 422);
         let custom = operate(
             call(
                 Method::POST,
@@ -320,8 +320,8 @@ async fn owners_search_their_own_words_and_pick_releases_below_the_minimum() {
         operate(
             call(
                 Method::POST,
-                format!("{search_path}/{search_id}/next"),
-                json!({"offset":1}),
+                format!("/requests/{request}/find-more-releases"),
+                json!({"searchId":search_id,"offset":1}),
             )
             .await
             .unwrap(),

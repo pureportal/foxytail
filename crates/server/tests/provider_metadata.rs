@@ -82,7 +82,7 @@ async fn provider_cache_merge_authorization_and_shared_circuit_control() {
         kind: "tmdb".into(),
         base_url: format!("https://provider-{}.test", Uuid::new_v4().simple()),
         encrypted_secret: security::encrypt("test-key", &state.config.master_key).unwrap(),
-        options: json!({"cacheTtlSeconds":3600}),
+        options: json!({"cache_ttl_seconds":3600}),
     };
     sqlx::query("INSERT INTO integrations(id,kind,name,base_url,encrypted_secret,options) VALUES($1,$2,'Provider boundary test',$3,$4,$5)").bind(integration.id).bind(&integration.kind).bind(&integration.base_url).bind(&integration.encrypted_secret).bind(&integration.options).execute(&state.db).await.unwrap();
     let server_state = state.clone();
@@ -132,12 +132,12 @@ async fn provider_cache_merge_authorization_and_shared_circuit_control() {
         let identity:Value=login.json().await.unwrap();
         let call=|method,path:String,body:Value| client.request(method,format!("{origin}{path}")).header("Cookie",&cookie).header("X-CSRF-Token",identity["csrf"].as_str().unwrap()).header("Origin", origin.to_string()).json(&body).send();
         let manifests:Value=call(Method::GET,"/api/v1/metadata-providers".into(),Value::Null).await.unwrap().json().await.unwrap();
-        assert_eq!(manifests.as_array().unwrap().len(),4);
-        let omdb = manifests.as_array().unwrap().iter().find(|m|m["provider"]=="omdb").unwrap();
+        assert_eq!(manifests["items"].as_array().unwrap().len(),4);
+        let omdb = manifests["items"].as_array().unwrap().iter().find(|m|m["provider"]=="omdb").unwrap();
         assert_eq!(omdb["search"],false);
         assert_eq!(omdb["artwork"],false);
-        assert!(manifests.as_array().unwrap().iter().filter(|m|m["provider"]!="omdb" && m["provider"]!="mdblist").all(|m| m["episodeOrders"]==false && m["artwork"]==true && !m["artworkEntities"].as_array().unwrap().is_empty()));
-        assert!(manifests.as_array().unwrap().iter().all(|m| !m["artworkEntities"].as_array().unwrap().iter().any(|entity|entity=="artist")));
+        assert!(manifests["items"].as_array().unwrap().iter().filter(|m|m["provider"]!="omdb" && m["provider"]!="mdblist").all(|m| m["episodeOrders"]==false && m["artwork"]==true && !m["artworkEntities"].as_array().unwrap().is_empty()));
+        assert!(manifests["items"].as_array().unwrap().iter().all(|m| !m["artworkEntities"].as_array().unwrap().iter().any(|entity|entity=="artist")));
         let library=Uuid::new_v4();
         let item=Uuid::new_v4();
         sqlx::query("WITH library AS (INSERT INTO libraries(id,name) VALUES($1,'Movies') RETURNING id) INSERT INTO library_folders(id,library_id,kind,path,section,root) SELECT gen_random_uuid(),id,'movie','/read-only','movies/tv','/read-only' FROM library").bind(library).execute(&state.db).await.unwrap();
@@ -163,7 +163,7 @@ async fn provider_cache_merge_authorization_and_shared_circuit_control() {
         let policy_route=format!("/api/v1/libraries/{library}/metadata-policy");
         let policy:Value=call(Method::GET,policy_route.clone(),Value::Null).await.unwrap().json().await.unwrap();
         assert_eq!(policy["order"],json!(["file","provider","tags","nfo","user"]));
-        assert_eq!(call(Method::PUT,policy_route.clone(),json!({"order":["file","provider","provider","nfo","user"],"fields":{}})).await.unwrap().status(),400);
+        assert_eq!(call(Method::PUT,policy_route.clone(),json!({"order":["file","provider","provider","nfo","user"],"fields":{}})).await.unwrap().status(),422);
         let preferred=json!({"order":["file","nfo","tags","provider","user"],"fields":{}});
         assert_eq!(call(Method::PUT,policy_route.clone(),preferred.clone()).await.unwrap().status(),204);
         complete_metadata_merge(&state,library).await;
@@ -179,16 +179,16 @@ async fn provider_cache_merge_authorization_and_shared_circuit_control() {
         let count:i64=sqlx::query_scalar("SELECT count(*) FROM metadata_history WHERE item_id=$1").bind(item).fetch_one(&state.db).await.unwrap();
         complete_refresh(&state,call(Method::POST,format!("{route}/refresh"),body.clone()).await.unwrap()).await;
         assert_eq!(sqlx::query_scalar::<_,i64>("SELECT count(*) FROM metadata_history WHERE item_id=$1").bind(item).fetch_one(&state.db).await.unwrap(),count);
-        assert_eq!(call(Method::PATCH,format!("/api/v1/items/{item}"),json!({"title":"Manual title","metadata":{"overview":"Manual overview"},"lockedFields":["title","overview"]})).await.unwrap().status(),204);
+        assert_eq!(call(Method::PATCH,format!("/api/v1/items/{item}"),json!({"title":"Manual title","metadata":{"overview":"Manual overview"},"lockedFields":["title","overview"]})).await.unwrap().status(),200);
         complete_refresh(&state,call(Method::POST,format!("{route}/refresh"),body.clone()).await.unwrap()).await;
         let locked:Value=call(Method::GET,route.clone(),Value::Null).await.unwrap().json().await.unwrap();
         assert_eq!(locked["title"],"Manual title");
         assert_eq!(locked["metadata"]["overview"],"Manual overview");
-        assert_eq!(call(Method::PATCH,format!("/api/v1/items/{item}"),json!({"title":"Manual title","metadata":{},"lockedFields":[]})).await.unwrap().status(),204);
+        assert_eq!(call(Method::PATCH,format!("/api/v1/items/{item}"),json!({"title":"Manual title","metadata":{},"lockedFields":[]})).await.unwrap().status(),200);
         complete_refresh(&state,call(Method::POST,format!("{route}/refresh"),body.clone()).await.unwrap()).await;
         let cleared:Value=call(Method::GET,route.clone(),Value::Null).await.unwrap().json().await.unwrap();
         assert!(cleared["metadata"].get("overview").is_none());
-        assert_eq!(call(Method::PATCH,format!("/api/v1/items/{item}"),json!({"title":"Another edit","metadata":{"year":2025},"lockedFields":[]})).await.unwrap().status(),204);
+        assert_eq!(call(Method::PATCH,format!("/api/v1/items/{item}"),json!({"title":"Another edit","metadata":{"year":2025},"lockedFields":[]})).await.unwrap().status(),200);
         complete_refresh(&state,call(Method::POST,format!("{route}/refresh"),body.clone()).await.unwrap()).await;
         let still_cleared:Value=call(Method::GET,route.clone(),Value::Null).await.unwrap().json().await.unwrap();
         assert!(still_cleared["metadata"].get("overview").is_none());
@@ -200,7 +200,7 @@ async fn provider_cache_merge_authorization_and_shared_circuit_control() {
         assert_eq!(call(Method::GET,policy_route.clone(),Value::Null).await.unwrap().status(),404);
         assert_eq!(call(Method::PUT,policy_route,preferred).await.unwrap().status(),404);
         assert_eq!(call(Method::DELETE,format!("{route}/fields/overview/override"),Value::Null).await.unwrap().status(),404);
-        assert_eq!(call(Method::POST,"/api/v1/integrations".into(),json!({"kind":"musicbrainz","name":"Missing contact","baseUrl":"https://musicbrainz.org","secret":""})).await.unwrap().status(),400);
+        assert_eq!(call(Method::POST,"/api/v1/integrations".into(),json!({"kind":"musicbrainz","name":"Missing contact","baseUrl":"https://musicbrainz.org","secret":""})).await.unwrap().status(),422);
         transport::acquire(&state,&integration).await.unwrap();
         assert_eq!(transport::acquire(&state,&Integration{ id:Uuid::new_v4(), ..integration.clone() }).await.unwrap_err().0,StatusCode::TOO_MANY_REQUESTS);
         let limited=client.get(format!("{response_origin}/limited")).send().await.unwrap();

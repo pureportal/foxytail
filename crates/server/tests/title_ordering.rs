@@ -161,7 +161,7 @@ async fn title_ordering_keeps_missing_values_last_and_pages_through_ties() {
             let result = app.clone().oneshot(Request::builder()
                 .uri(format!("{route}?sort=invalid")).header("Authorization", format!("Bearer {token}"))
                 .body(Body::empty()).unwrap()).await.unwrap();
-            assert_eq!(result.status(),400);
+            assert_eq!(result.status(),422);
         }
         let gamma: Uuid = sqlx::query_scalar("SELECT id FROM movie_works WHERE library_id=$1 AND title='Gamma'")
             .bind(library).fetch_one(&state.db).await.unwrap();
@@ -180,7 +180,7 @@ async fn title_ordering_keeps_missing_values_last_and_pages_through_ties() {
         let response = app.clone().oneshot(Request::builder().method("PUT")
             .uri(format!("/api/v1/movies/{gamma}/metadata-links")).header("Authorization",format!("Bearer {token}"))
             .header("Content-Type","application/json").body(Body::from(r#"{"imdb_id":"bad"}"#)).unwrap()).await.unwrap();
-        assert_eq!(response.status(),400);
+        assert_eq!(response.status(),422);
     }).catch_unwind().await;
     sqlx::query(sqlx::AssertSqlSafe(format!(
         "DROP SCHEMA \"{schema}\" CASCADE"

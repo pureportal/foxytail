@@ -500,7 +500,7 @@ async fn identity_review(
     jobs::enqueue(
         &harness.state,
         "acquisition_import",
-        json!({"acquisitionId": acquisition, "libraryId": library}),
+        json!({"acquisition_id": acquisition, "library_id": library}),
         format!("acquisition_import:{acquisition}"),
     )
     .await
@@ -516,7 +516,7 @@ async fn identity_review(
     jobs::enqueue(
         &harness.state,
         "ai_import_review",
-        json!({"acquisitionId": acquisition}),
+        json!({"acquisition_id": acquisition}),
         format!("ai_import_review:{acquisition}"),
     )
     .await
