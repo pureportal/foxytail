@@ -5836,7 +5836,39 @@ export interface components {
       offerId?: string | null;
     };
     PlaybackCommand: {
-      command: components["schemas"]["RemoteCommand"];
+      command:
+        | {
+            editionId?: string | null;
+            expectedFingerprint?: string | null;
+            fileId?: string | null;
+            movieId: string;
+            resume: boolean;
+            startPosition?: number | null;
+            type: "movie";
+          }
+        | {
+            order?: components["schemas"]["EpisodeOrder"] | null;
+            orderId?: string | null;
+            seriesId?: string | null;
+            startEpisodeId?: string | null;
+            type: "series";
+          }
+        | {
+            itemId: string;
+            type: "item";
+          }
+        | {
+            items: string[];
+            position: number;
+            type: "music";
+          }
+        | {
+            bookId: string;
+            type: "book";
+          }
+        | {
+            type: "stop";
+          };
     };
     PlaybackLanguages: {
       anime: components["schemas"]["LanguageDefaults"];
@@ -5999,7 +6031,23 @@ export interface components {
       protected?: boolean;
       reference: components["schemas"]["Reference"];
       resolution?: number | null;
-      scope?: components["schemas"]["RequestScope"];
+      scope?:
+        | {
+            type: "title";
+          }
+        | {
+            season: number;
+            type: "season";
+          }
+        | {
+            episode: number;
+            season: number;
+            type: "episode";
+          }
+        | {
+            episode: number;
+            type: "absolute_episode";
+          };
     };
     ProviderSearchInput: {
       entity?: string | null;
@@ -6333,7 +6381,23 @@ export interface components {
       kind: string;
       languages?: string[];
       protected?: boolean;
-      scope?: components["schemas"]["RequestScope"];
+      scope?:
+        | {
+            type: "title";
+          }
+        | {
+            season: number;
+            type: "season";
+          }
+        | {
+            episode: number;
+            season: number;
+            type: "episode";
+          }
+        | {
+            episode: number;
+            type: "absolute_episode";
+          };
       title: string;
     };
     RequestPolicy: {
@@ -6953,21 +7017,20 @@ export interface components {
     };
     WatchlistInput: {
       saved: boolean;
-      target: components["schemas"]["WatchlistTarget"];
+      target:
+        | {
+            id: string;
+            type: "series";
+          }
+        | {
+            id: string;
+            type: "movie";
+          };
     };
     WatchlistPage: {
       items: components["schemas"]["WatchlistEntry"][];
       nextCursor?: string | null;
     };
-    WatchlistTarget:
-      | {
-          id: string;
-          type: "series";
-        }
-      | {
-          id: string;
-          type: "movie";
-        };
     WebSource: {
       title: string;
       url: string;

@@ -38,6 +38,7 @@ pub struct RequestInput {
     #[schema(max_length = 300)]
     title: String,
     #[serde(default)]
+    #[schema(schema_with = crate::api::closed_variants::<scope::RequestScope>)]
     scope: scope::RequestScope,
     #[serde(default)]
     #[schema(max_items = 2000)]

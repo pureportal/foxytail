@@ -31,6 +31,7 @@ pub mod movies;
 pub mod music;
 pub mod naming;
 mod oauth;
+mod open;
 pub mod pairing;
 pub mod playback;
 pub mod provider_operations;
@@ -247,6 +248,9 @@ pub fn router(state: AppState) -> anyhow::Result<Router> {
         .route("/api/v1/events",get(requests::events))
         .route("/api/v1/uploads/{id}/content",put(uploads::append).layer(axum::extract::DefaultBodyLimit::max(uploads::CHUNK_BODY_LIMIT)))
         .route("/api/{*path}",any(|| async { error::ApiError(StatusCode::NOT_FOUND,"not_found") }))
+        .route("/open/{entity_type}/{id}",get(open::open))
+        .route_service("/icon.svg",ServeFile::new(state.config.web_root.join("brand/foxytail.svg")))
+        .route_service("/icon-512.png",ServeFile::new(state.config.web_root.join("brand/icon-512.png")))
         .merge(operations.with_state(()))
         .merge(mcp.router().with_state(()))
         .merge(pureportal_api::oauth::oauth_router(endpoints).with_state(()))

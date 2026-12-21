@@ -35,6 +35,7 @@ pub struct RemoteCommands {
 #[schema(rename_all = "camelCase")]
 #[serde(deny_unknown_fields)]
 pub struct PlaybackCommand {
+    #[schema(schema_with = crate::api::closed_variants::<RemoteCommand>)]
     pub command: RemoteCommand,
 }
 

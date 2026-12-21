@@ -64,6 +64,7 @@ pub struct ProviderRequestInput {
     #[schema(max_length = 40)]
     pub kind: String,
     #[serde(default)]
+    #[schema(schema_with = crate::api::closed_variants::<RequestScope>)]
     pub scope: RequestScope,
     #[serde(default)]
     pub protected: bool,

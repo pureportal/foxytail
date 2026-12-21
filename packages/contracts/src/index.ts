@@ -31,7 +31,7 @@ export type CollectionChoicePage = components["schemas"]["CollectionChoicePage"]
 export type CollectionEntryPage = components["schemas"]["CollectionEntryPage"];
 export type CollectionAction = components["schemas"]["CollectionAction"];
 export type WatchlistPage = components["schemas"]["WatchlistPage"];
-export type WatchlistTarget = components["schemas"]["WatchlistTarget"];
+export type WatchlistTarget = components["schemas"]["WatchlistInput"]["target"];
 export type WatchlistKind = NonNullable<
   NonNullable<operations["list_watchlist"]["parameters"]["query"]>["kind"]
 >;

@@ -28,7 +28,7 @@ use utoipa_axum::router::OpenApiRouter;
 
 pub(crate) use access::Access;
 pub(crate) use case::to_camel;
-pub(crate) use schemas::{Binary, labels, languages};
+pub(crate) use schemas::{Binary, closed_variants, labels, languages};
 
 pub const TITLE: &str = "Foxytail";
 pub(crate) const DEFAULT_LIMIT: u32 = 25;

@@ -217,6 +217,7 @@ pub enum CollectionAction {
 #[schema(rename_all = "camelCase")]
 #[serde(deny_unknown_fields)]
 pub struct WatchlistInput {
+    #[schema(schema_with = crate::api::closed_variants::<WatchlistTarget>)]
     pub target: WatchlistTarget,
     pub saved: bool,
 }

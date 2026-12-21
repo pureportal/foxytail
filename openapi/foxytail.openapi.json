@@ -9684,7 +9684,191 @@
         "additionalProperties": false,
         "properties": {
           "command": {
-            "$ref": "#/components/schemas/RemoteCommand"
+            "oneOf": [
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "editionId": {
+                    "format": "uuid",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "expectedFingerprint": {
+                    "maxLength": 128,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "fileId": {
+                    "format": "uuid",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "movieId": {
+                    "format": "uuid",
+                    "type": "string"
+                  },
+                  "resume": {
+                    "type": "boolean"
+                  },
+                  "startPosition": {
+                    "format": "double",
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "type": {
+                    "enum": [
+                      "movie"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "movieId",
+                  "resume",
+                  "type"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "order": {
+                    "oneOf": [
+                      {
+                        "$ref": "#/components/schemas/EpisodeOrder"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "orderId": {
+                    "format": "uuid",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "seriesId": {
+                    "format": "uuid",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "startEpisodeId": {
+                    "format": "uuid",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "type": {
+                    "enum": [
+                      "series"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "type"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "itemId": {
+                    "format": "uuid",
+                    "type": "string"
+                  },
+                  "type": {
+                    "enum": [
+                      "item"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "itemId",
+                  "type"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "items": {
+                    "items": {
+                      "format": "uuid",
+                      "type": "string"
+                    },
+                    "maxItems": 10000,
+                    "type": "array"
+                  },
+                  "position": {
+                    "format": "int32",
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "type": {
+                    "enum": [
+                      "music"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "items",
+                  "position",
+                  "type"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "bookId": {
+                    "format": "uuid",
+                    "type": "string"
+                  },
+                  "type": {
+                    "enum": [
+                      "book"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "bookId",
+                  "type"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "type": {
+                    "enum": [
+                      "stop"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "type"
+                ],
+                "type": "object"
+              }
+            ]
           }
         },
         "required": [
@@ -10434,7 +10618,92 @@
             ]
           },
           "scope": {
-            "$ref": "#/components/schemas/RequestScope"
+            "oneOf": [
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "type": {
+                    "enum": [
+                      "title"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "type"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "season": {
+                    "format": "int32",
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "type": {
+                    "enum": [
+                      "season"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "season",
+                  "type"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "episode": {
+                    "format": "int32",
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "season": {
+                    "format": "int32",
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "type": {
+                    "enum": [
+                      "episode"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "season",
+                  "episode",
+                  "type"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "episode": {
+                    "format": "int32",
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "type": {
+                    "enum": [
+                      "absolute_episode"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "episode",
+                  "type"
+                ],
+                "type": "object"
+              }
+            ]
           }
         },
         "required": [
@@ -12079,7 +12348,92 @@
             "type": "boolean"
           },
           "scope": {
-            "$ref": "#/components/schemas/RequestScope"
+            "oneOf": [
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "type": {
+                    "enum": [
+                      "title"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "type"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "season": {
+                    "format": "int32",
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "type": {
+                    "enum": [
+                      "season"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "season",
+                  "type"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "episode": {
+                    "format": "int32",
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "season": {
+                    "format": "int32",
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "type": {
+                    "enum": [
+                      "episode"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "season",
+                  "episode",
+                  "type"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "episode": {
+                    "format": "int32",
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "type": {
+                    "enum": [
+                      "absolute_episode"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "episode",
+                  "type"
+                ],
+                "type": "object"
+              }
+            ]
           },
           "title": {
             "maxLength": 300,
@@ -15175,7 +15529,48 @@
             "type": "boolean"
           },
           "target": {
-            "$ref": "#/components/schemas/WatchlistTarget"
+            "oneOf": [
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "id": {
+                    "format": "uuid",
+                    "type": "string"
+                  },
+                  "type": {
+                    "enum": [
+                      "series"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "type"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "id": {
+                    "format": "uuid",
+                    "type": "string"
+                  },
+                  "type": {
+                    "enum": [
+                      "movie"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "type"
+                ],
+                "type": "object"
+              }
+            ]
           }
         },
         "required": [
@@ -15204,48 +15599,6 @@
           "items"
         ],
         "type": "object"
-      },
-      "WatchlistTarget": {
-        "oneOf": [
-          {
-            "properties": {
-              "id": {
-                "format": "uuid",
-                "type": "string"
-              },
-              "type": {
-                "enum": [
-                  "series"
-                ],
-                "type": "string"
-              }
-            },
-            "required": [
-              "id",
-              "type"
-            ],
-            "type": "object"
-          },
-          {
-            "properties": {
-              "id": {
-                "format": "uuid",
-                "type": "string"
-              },
-              "type": {
-                "enum": [
-                  "movie"
-                ],
-                "type": "string"
-              }
-            },
-            "required": [
-              "id",
-              "type"
-            ],
-            "type": "object"
-          }
-        ]
       },
       "WebSource": {
         "properties": {
@@ -22764,6 +23117,7 @@
             }
           },
           {
+            "description": "One entry per series, movie or album, shown as its newest episode, file or track, instead of one entry per item.",
             "in": "query",
             "name": "groupTitles",
             "required": false,
