@@ -6,6 +6,7 @@ import {
   openSettingsPage,
   type Page,
   enterCredentials,
+  sendAppOrigin,
 } from "./fixtures";
 import AxeBuilder from "@axe-core/playwright";
 import { copyFile, mkdir, writeFile } from "node:fs/promises";
@@ -38,8 +39,9 @@ async function accessible(page: Page) {
 }
 
 test.describe.serial("Title filters and navigation", () => {
-  test.beforeAll(async ({ browser }) => {
+  test.beforeAll(async ({ browser, baseURL }) => {
     const page = await browser.newPage();
+    sendAppOrigin(page.context().request, new URL(baseURL!).origin);
     await signIn(page);
     await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
     const identity: Identity = await (await page.request.get("/api/v1/me")).json();
@@ -111,7 +113,7 @@ test.describe.serial("Title filters and navigation", () => {
     await expect(posters).toHaveCount(4);
     const sheet = await openFilters(page);
     await sheet
-      .getByRole("group", { name: "Genres", exact: true })
+      .getByRole("group", { name: /^Genres/ })
       .getByRole("checkbox", { name: "Drama", exact: true })
       .check();
     await expect(posters).toHaveCount(2);
@@ -149,13 +151,13 @@ test.describe.serial("Title filters and navigation", () => {
     await expect(region.getByRole("heading", { name: "No matching movies" })).toBeVisible();
     await region.locator(".empty-state").getByRole("button", { name: "Clear filters" }).click();
     await expect(search).toHaveValue("");
-    await expect(page).toHaveURL(/\/movies$/);
+    await expect(page).toHaveURL(/\/movies\?sort=year$/);
     await accessible(page);
     await expect(page.getByRole("alert")).toHaveCount(0);
   });
 
   test("quick and advanced movie filters combine", async ({ page }) => {
-    await signIn(page, `/movies?q=${token}`);
+    await signIn(page, `/movies?q=${token}&sort=title`);
     const region = page.getByRole("region", { name: "Movie library" });
     const posters = region.getByRole("list", { name: "Movies", exact: true }).getByRole("listitem");
     await expect(posters).toHaveCount(4);
@@ -171,7 +173,7 @@ test.describe.serial("Title filters and navigation", () => {
       ["Beta", "Delta"].map((name) => `${token} ${name}`),
     );
     await expect(page).toHaveURL(/without=Drama/);
-    const genres = sheet.getByRole("group", { name: "Genres", exact: true });
+    const genres = sheet.getByRole("group", { name: /^Genres/ });
     await genres.getByRole("checkbox", { name: "Comedy", exact: true }).check();
     await genres.getByRole("checkbox", { name: "Mystery", exact: true }).check();
     await expect(region.getByRole("heading", { name: "No matching movies" })).toBeVisible();
@@ -219,7 +221,7 @@ test.describe.serial("Title filters and navigation", () => {
     await expect(page).toHaveURL(new RegExp(`/movies\\?q=${token}&genre=Comedy$`));
     await page.goto("/movies/00000000-0000-4000-8000-000000000000");
     await expect(page.getByRole("heading", { name: "Movies", exact: true })).toBeVisible();
-    await expect(page).toHaveURL(/\/movies$/);
+    await expect(page).toHaveURL(/\/movies\?genre=Comedy$/);
     await expect(page.getByRole("alert")).toBeVisible();
     await page.goto("/settings/libraries");
     await expect(page.getByRole("tab", { name: "Libraries", exact: true })).toHaveAttribute(
@@ -238,7 +240,7 @@ test.describe.serial("Title filters and navigation", () => {
     const region = page.getByRole("region", { name: "Series library" });
     const sheet = await openFilters(page);
     await sheet
-      .getByRole("group", { name: "Genres", exact: true })
+      .getByRole("group", { name: /^Genres/ })
       .getByRole("checkbox", { name: "Mystery", exact: true })
       .check();
     await sheet.getByRole("button", { name: "Done", exact: true }).click();
@@ -269,7 +271,7 @@ test.describe.serial("Title filters and navigation", () => {
     await expect(more).toBeFocused();
     const sheet = await openFilters(page);
     await sheet
-      .getByRole("group", { name: "Genres", exact: true })
+      .getByRole("group", { name: /^Genres/ })
       .getByRole("checkbox", { name: "Thriller", exact: true })
       .check();
     await sheet.getByRole("button", { name: "Done", exact: true }).click();

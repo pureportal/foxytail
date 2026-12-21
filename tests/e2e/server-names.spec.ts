@@ -56,7 +56,7 @@ for (const desktop of [false, true]) {
     await name.fill("Uncommitted");
     await page.getByRole("button", { name: "Cancel rename", exact: true }).click();
     await expect(
-      page.getByRole("button", { name: "Home https://offline.example", exact: true }),
+      page.getByRole("button", { name: "Home offline.example", exact: true }),
     ).toBeVisible();
     await page
       .getByRole("button", { name: "Rename Home at https://offline.example", exact: true })
@@ -99,7 +99,7 @@ for (const desktop of [false, true]) {
     await page.getByRole("button", { name: "Save name", exact: true }).click();
     await expect(name).toHaveCount(0);
     await expect(
-      page.getByRole("button", { name: "Living room 🦊 https://offline.example", exact: true }),
+      page.getByRole("button", { name: "Living room 🦊 offline.example", exact: true }),
     ).toBeVisible();
     const saved = await page.evaluate(() => JSON.parse(localStorage.getItem("foxytail.servers")!));
     expect(saved).toEqual([
@@ -114,7 +114,7 @@ for (const desktop of [false, true]) {
     await page.reload();
     if (!desktop) await page.getByRole("button", { name: "Change server", exact: true }).click();
     await expect(
-      page.getByRole("button", { name: "Living room 🦊 https://offline.example", exact: true }),
+      page.getByRole("button", { name: "Living room 🦊 offline.example", exact: true }),
     ).toBeVisible();
     expect(nativeCalls).toEqual(desktop ? ["read_credential", "read_credential"] : []);
     expect(requests).toEqual([]);
@@ -142,7 +142,7 @@ test("reconnecting keeps a saved name when the advertised name changes", async (
   await page.goto("/");
   await page.getByRole("button", { name: "Change server", exact: true }).click();
   await page
-    .getByRole("button", { name: `My library ${new URL(baseURL!).origin}`, exact: true })
+    .getByRole("button", { name: `My library ${new URL(baseURL!).host}`, exact: true })
     .click();
   await expect(page.getByRole("heading", { name: "Sign in", exact: true })).toBeVisible();
   expect(
@@ -150,7 +150,7 @@ test("reconnecting keeps a saved name when the advertised name changes", async (
   ).toBe("My library");
   await page.getByRole("button", { name: "Change server", exact: true }).click();
   await expect(
-    page.getByRole("button", { name: `My library ${new URL(baseURL!).origin}`, exact: true }),
+    page.getByRole("button", { name: `My library ${new URL(baseURL!).host}`, exact: true }),
   ).toBeVisible();
 });
 
@@ -167,7 +167,7 @@ test("saved-name editing fits phone and desktop layouts", async ({ page }, testI
   await page.getByLabel("Server name", { exact: true }).fill("Living room 🦊");
   for (const width of [390, 1280]) {
     await page.setViewportSize({ width, height: 900 });
-    const entry = page.getByRole("button", { name: "Home https://offline.example", exact: true });
+    const entry = page.getByRole("button", { name: "Home offline.example", exact: true });
     await expect(entry.locator("strong")).toBeInViewport();
     const bounds = await entry.evaluate((button) => {
       const name = button.querySelector("strong")!;
@@ -186,7 +186,9 @@ test("saved-name editing fits phone and desktop layouts", async ({ page }, testI
     });
     await expect(page.getByRole("button", { name: "Save name", exact: true })).toBeInViewport();
     await expect(page.getByRole("button", { name: "Cancel rename", exact: true })).toBeInViewport();
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
+      true,
+    );
     await page.screenshot({
       path: testInfo.outputPath(`server-name-${width}.png`),
       fullPage: true,

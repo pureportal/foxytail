@@ -76,7 +76,9 @@ test("browsing choices stay with their profile and view tabs survive reopening",
         settingsApproved: true,
         settingsUntil: new Date(Date.now() + 3_600_000).toISOString(),
         deviceSettings: "open",
-        temporary: false,
+        shared: false,
+        ageLimit: null,
+        party: [],
         unlockMinutes: 15,
         unlocked: false,
         unlockedUntil: null,
@@ -107,7 +109,7 @@ test("browsing choices stay with their profile and view tabs survive reopening",
   ).toHaveAttribute("aria-current", "page");
   profile = "second-profile";
   await page.goto("/movies");
-  await expectOrder(page, "Title");
+  await expectOrder(page, "Date added");
   await chooseOrder(page, "Release year");
   profile = "first-profile";
   await page.goto("/movies");

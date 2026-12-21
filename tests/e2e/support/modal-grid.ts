@@ -19,8 +19,8 @@ export async function modalGridFixture(page: Page) {
     episodeCount: 8,
     watchedCount: 0,
   }));
-  await page.route(/\/api\/v1\/(movies|television\/series)\?/, (route) =>
-    route.fulfill({ json: { items: rows, next_cursor: null } }),
+  await page.route(/\/api\/v1\/(movies|series)\?/, (route) =>
+    route.fulfill({ json: { items: rows, nextCursor: null } }),
   );
   return unhandled;
 }

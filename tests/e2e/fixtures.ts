@@ -222,10 +222,19 @@ export async function createCollection(page: Page, name: string, library: string
   await expect(saved.getByRole("heading", { name, exact: true })).toBeVisible();
 }
 
-export async function addCollectionItems(page: Page, titles: string[]) {
+export async function addCollectionItems(
+  page: Page,
+  titles: string[],
+  type?: "Movies" | "Series" | "Music" | "Books",
+) {
   const saved = page.getByRole("region", { name: "Saved library" });
   await saved.getByRole("button", { name: "Add items", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Add items", exact: true });
+  if (type)
+    await dialog
+      .getByRole("navigation", { name: "Type", exact: true })
+      .getByRole("button", { name: type, exact: true })
+      .click();
   for (const title of titles) {
     await dialog.getByRole("button", { name: `Add ${title}`, exact: true }).click();
     await expect(

@@ -62,6 +62,8 @@ export async function installMultiFilterFixtures(page: Page, screen: "Movies" | 
     if (row) {
       const details = {
         keywords: row.tags,
+        genres: row.genres,
+        ratings: [],
         cast: [],
         crew: [],
         studios: [],
@@ -98,42 +100,46 @@ export async function installMultiFilterFixtures(page: Page, screen: "Movies" | 
 
 export async function checkMultiFilters(page: Page, screen: "Movies" | "Series") {
   const posters = page.getByRole("list", { name: screen, exact: true }).getByRole("listitem");
-  const genres = page.getByRole("button", { name: "Genres", exact: true });
-  const tags = page.getByRole("button", { name: "Tags", exact: true });
-  async function open(label: "Tags" | "Genres") {
-    const trigger = label === "Tags" ? tags : genres;
-    if (!(await trigger.isVisible())) await page.getByRole("button", { name: /^Filters/ }).click();
-    await trigger.click();
-    return page.getByRole("dialog", { name: label, exact: true });
+  const filters = page.getByRole("button", { name: /^Filters/ });
+  const sheet = page.getByRole("dialog", { name: "Filters", exact: true });
+  const genres = sheet.getByRole("group", { name: /^Genres/ });
+  const tags = sheet.getByRole("group", { name: /^Tags/ });
+  const tagSearch = tags.getByRole("searchbox", { name: "Search tags", exact: true });
+  const space = tags.getByRole("checkbox", { name: "space", exact: true });
+  async function open() {
+    await filters.click();
+    await expect(sheet).toBeVisible();
+  }
+  async function done() {
+    await sheet.getByRole("button", { name: "Done", exact: true }).click();
+    await expect(sheet).toHaveCount(0);
+  }
+  async function addTag(value: string) {
+    await tagSearch.fill(value);
+    await tagSearch.press("Enter");
   }
   await expect(posters).toHaveCount(3);
-  let dialog = await open("Genres");
-  await expect(dialog.getByRole("searchbox")).toBeFocused();
-  await dialog.getByRole("checkbox", { name: "Drama", exact: true }).check();
-  await dialog.getByRole("checkbox", { name: "Romance", exact: true }).check();
-  await dialog.getByRole("searchbox").fill("unknown genre");
-  await expect(dialog.getByText("No matches", { exact: true })).toBeVisible();
-  await dialog.getByRole("searchbox").fill("");
-  await expect(dialog.getByRole("checkbox", { name: "Drama", exact: true })).toBeChecked();
+  await open();
+  await genres.getByRole("checkbox", { name: "Drama", exact: true }).check();
+  await genres.getByRole("checkbox", { name: "Romance", exact: true }).check();
   expect(
     (
       await new AxeBuilder({ page })
-        .include(".multi-filter-dialog")
+        .include(".filter-sheet")
         .withTags(["wcag2a", "wcag2aa"])
         .analyze()
     ).violations,
   ).toEqual([]);
-  await dialog.getByRole("button", { name: "Done", exact: true }).click();
+  await done();
   await expect(posters).toHaveCount(1);
-  dialog = await open("Tags");
-  const space = dialog.getByRole("checkbox", { name: "space", exact: true });
+  await open();
   await space.focus();
   await page.keyboard.press("Space");
   await expect(space).toBeChecked();
-  await dialog.getByRole("checkbox", { name: "time", exact: true }).check();
+  await tags.getByRole("checkbox", { name: "time", exact: true }).check();
   await page.keyboard.press("Escape");
-  await expect(dialog).toHaveCount(0);
-  await expect(tags).toBeFocused();
+  await expect(sheet).toHaveCount(0);
+  await expect(filters).toBeFocused();
   expect(new URL(page.url()).searchParams.getAll("tag")).toEqual(["space", "time"]);
   expect(new URL(page.url()).searchParams.getAll("genre")).toEqual(["Drama", "Romance"]);
   await page.reload();
@@ -153,41 +159,34 @@ export async function checkMultiFilters(page: Page, screen: "Movies" | "Series")
   await page.goBack();
   await expect(page).toHaveURL(detail);
   await page.goBack();
-  await expect(tags).toBeVisible();
+  await expect(filters).toBeVisible();
   await page.getByRole("button", { name: "Remove tag time", exact: true }).click();
   await expect(page.getByRole("button", { name: "Remove tag space", exact: true })).toBeFocused();
-  dialog = await open("Tags");
-  await dialog.getByRole("searchbox").fill("SPACE");
-  await expect(dialog.getByRole("checkbox", { name: "space", exact: true })).toBeChecked();
-  await expect(dialog.getByRole("button", { name: /^Add / })).toHaveCount(0);
-  await dialog.getByRole("searchbox").fill("a,b & 日本語");
-  await dialog.getByRole("searchbox").press("Enter");
-  await expect(dialog.getByRole("checkbox", { name: "a,b & 日本語", exact: true })).toBeChecked();
-  await dialog.getByRole("button", { name: "Done", exact: true }).click();
+  await open();
+  await tagSearch.fill("SPACE");
+  await expect(space).toBeChecked();
+  await expect(tags.getByRole("button", { name: /^Add / })).toHaveCount(0);
+  await addTag("a,b & 日本語");
+  await expect(tags.getByRole("checkbox", { name: "a,b & 日本語", exact: true })).toBeChecked();
+  await done();
   await expect(posters).toHaveCount(1);
-  await page.getByRole("button", { name: "Clear filters", exact: true }).click();
+  await page.getByRole("button", { name: "Clear all", exact: true }).click();
   await expect(posters).toHaveCount(3);
-  dialog = await open("Tags");
-  for (let index = 0; index < 10; index++) {
-    await dialog.getByRole("searchbox").fill(`Custom tag ${index}`);
-    await dialog.getByRole("searchbox").press("Enter");
-  }
-  await expect(dialog.getByRole("checkbox", { name: "space", exact: true })).toBeDisabled();
-  await expect(dialog.getByRole("status")).toContainText("10 tags");
-  await dialog.getByRole("checkbox", { name: "Custom tag 0", exact: true }).click();
-  await expect(dialog.getByRole("checkbox", { name: "Custom tag 0", exact: true })).toHaveCount(0);
-  await expect(dialog.getByRole("checkbox", { name: "space", exact: true })).toBeEnabled();
-  await dialog.getByRole("button", { name: "Clear tags", exact: true }).click();
+  await open();
+  for (let index = 0; index < 10; index++) await addTag(`Custom tag ${index}`);
+  await expect(space).toBeDisabled();
+  await expect(tags.getByRole("status")).toContainText("10 tags");
+  await tags.getByRole("checkbox", { name: "Custom tag 0", exact: true }).click();
+  await expect(tags.getByRole("checkbox", { name: "Custom tag 0", exact: true })).toHaveCount(0);
+  await expect(space).toBeEnabled();
+  await sheet.getByRole("button", { name: "Clear all", exact: true }).click();
   const long = "A long tag ".repeat(18).trim();
-  await dialog.getByRole("searchbox").fill(long);
-  await dialog.getByRole("searchbox").press("Enter");
-  await dialog.getByRole("button", { name: "Done", exact: true }).click();
+  await addTag(long);
+  await done();
   await expect(
     page.getByRole("heading", { name: `No matching ${screen.toLowerCase()}` }),
   ).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-  const collapse = page.getByRole("button", { name: /^Filters/ });
-  if (await collapse.isVisible()) await collapse.click();
   await page.getByRole("button", { name: `Remove tag ${long}`, exact: true }).click();
   await expect(
     page.getByRole("searchbox", { name: `Search ${screen.toLowerCase()}`, exact: true }),

@@ -59,7 +59,7 @@ test("saved canonical series and music releases open their actual catalog views"
       const saved = savedLibrary(page);
       await createCollection(page, name, library.id);
       const title = kind === "series" ? "Synthetic Series" : "Test Album (2024)";
-      await addCollectionItems(page, [title]);
+      await addCollectionItems(page, [title], kind === "series" ? "Series" : "Music");
       await saved
         .getByRole("list", { name: "Collection entries" })
         .getByRole("button", { name: title, exact: true })
@@ -222,12 +222,13 @@ test("protected collections clear when the library is locked", async ({ page }) 
           data: { pin: "123456" },
         })
       ).status(),
-    ).toBe(204);
+    ).toBe(200);
     await page.getByRole("button", { name: "Unlock protected libraries" }).click();
     await page.getByLabel("PIN", { exact: true }).fill("123456");
     await page.getByRole("button", { name: "Unlock", exact: true }).click();
     await expect(page.getByRole("button", { name: "Hide protected libraries" })).toBeVisible();
-    const libraries = (await (await page.request.get("/api/v1/libraries")).json()) as {
+    const libraries = (await (await page.request.get("/api/v1/libraries?limit=100")).json())
+      .items as {
       id: string;
       parentId?: string | null;
     }[];
@@ -278,7 +279,9 @@ test("protected collections clear when the library is locked", async ({ page }) 
     await expect(saved).not.toContainText("Private saved library (Private)");
     await expect(saved).not.toContainText("Private saved video");
     await expect(saved).not.toContainText("Private saved collection");
-    expect((await (await page.request.get("/api/v1/collections")).json()).items).toHaveLength(0);
+    expect(
+      (await (await page.request.get("/api/v1/collections?limit=100")).json()).items,
+    ).toHaveLength(0);
   } finally {
     await removeTestLibraries([...new Set([library?.id ?? parent.id, parent.id])]);
   }

@@ -24,10 +24,12 @@ async function choose(page: Page, group: string, option: string) {
 async function openAdvanced(page: Page) {
   await appearance(page).getByText("Advanced", { exact: true }).click();
 }
-function saved(page: Page) {
+function savedMotion(page: Page, motion: string) {
   return page.waitForRequest(
     (request) =>
-      request.url().endsWith("/api/v1/settings/appearance") && request.method() === "PUT",
+      request.url().endsWith("/api/v1/settings/appearance") &&
+      request.method() === "PUT" &&
+      parseTheme(JSON.stringify(request.postDataJSON().theme)).layout.motion === motion,
   );
 }
 async function fits(page: Page) {
@@ -49,10 +51,9 @@ test("appearance saves to the profile, exports and imports", async ({ page }, te
   await choose(page, "Size", "Large");
   await choose(page, "Font", "Serif");
   await dialog.getByLabel("Backdrops", { exact: true }).uncheck();
-  const stored = saved(page);
+  const stored = savedMotion(page, "reduced");
   await dialog.getByLabel("Reduce motion", { exact: true }).check();
-  const body = (await stored).postDataJSON();
-  expect(parseTheme(JSON.stringify(body.theme)).layout.motion).toBe("reduced");
+  await stored;
   await expect(page.locator("html")).toHaveAttribute("data-navigation", "top");
   await expect(page.locator(".appearance-preview")).toHaveAttribute("data-navigation", "top");
   await openAdvanced(page);
@@ -68,6 +69,7 @@ test("appearance saves to the profile, exports and imports", async ({ page }, te
     posterWidth: 208,
     backdrops: false,
     motion: "reduced",
+    rating: "off",
   });
   expect(exported.typography).toEqual({ scale: 115, family: "serif" });
   await page.keyboard.press("Escape");
@@ -262,10 +264,12 @@ test("custom colors are checked live and damaged storage falls back to the defau
   await openAdvanced(page);
   const colors = dialog.locator(".theme-colors");
   await colors.getByLabel("Theme name", { exact: true }).fill("My design");
-  await colors.getByLabel("Text", { exact: true }).fill(defaultTheme.colors.background);
+  await colors
+    .getByRole("textbox", { name: "Text", exact: true })
+    .fill(defaultTheme.colors.background);
   await expect(dialog.getByRole("alert")).toContainText("4.5:1");
   await expect(colors.getByRole("button", { name: "Apply colors", exact: true })).toBeDisabled();
-  await colors.getByLabel("Text", { exact: true }).fill(defaultTheme.colors.text);
+  await colors.getByRole("textbox", { name: "Text", exact: true }).fill(defaultTheme.colors.text);
   await colors.getByRole("button", { name: "Apply colors", exact: true }).click();
   await expect(dialog.getByRole("alert")).toHaveCount(0);
   const cached = await page.evaluate((key) => localStorage.getItem(key), themeStorageKey);
@@ -282,11 +286,11 @@ test("layout changes preserve custom color drafts and preset selection includes 
   await openAdvanced(page);
   const colors = dialog.locator(".theme-colors");
   await colors.getByLabel("Theme name", { exact: true }).fill("Cinema");
-  await colors.getByLabel("Accent", { exact: true }).fill("#ffffff");
+  await colors.getByRole("textbox", { name: "Accent", exact: true }).fill("#ffffff");
   await choose(page, "Spacing", "Compact");
   await choose(page, "Navigation", "Top bar");
   await expect(colors.getByLabel("Theme name", { exact: true })).toHaveValue("Cinema");
-  await expect(colors.getByLabel("Accent", { exact: true })).toHaveValue("#ffffff");
+  await expect(colors.getByRole("textbox", { name: "Accent", exact: true })).toHaveValue("#ffffff");
   await colors.getByRole("button", { name: "Apply colors", exact: true }).click();
   const cached = await page.evaluate((key) => localStorage.getItem(key), themeStorageKey);
   expect(parseTheme(cached!)).toMatchObject({
