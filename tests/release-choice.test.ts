@@ -97,6 +97,23 @@ test("no release choice while automation is still working or nothing can be chos
   );
 });
 
+test("a pending submission reopens only for the admin who started it", () => {
+  assert.equal(
+    offersReleaseChoice(
+      request({ submissionPending: true, submissionOperationId: "operation" }),
+      now,
+    ),
+    true,
+  );
+  assert.equal(
+    offersReleaseChoice(
+      request({ submissionPending: true, submissionOperationId: "operation", status: "selected" }),
+      now,
+    ),
+    false,
+  );
+});
+
 test("release searches stay selectable for a day", () => {
   const search = (expiresAt: string) =>
     ({

@@ -7,7 +7,8 @@ const automaticDeadEnds = new Set([
 ]);
 
 export function offersReleaseChoice(request: MediaRequest, now = new Date()) {
-  if (request.status !== "monitoring" || request.submissionPending) return false;
+  if (request.status !== "monitoring") return false;
+  if (request.submissionPending) return Boolean(request.submissionOperationId);
   const activity = request.activity;
   if (!request.automaticAcquisition || !activity) return true;
   if (requestRelease(request, now)?.upcoming) return false;
