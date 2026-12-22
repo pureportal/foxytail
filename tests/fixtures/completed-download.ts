@@ -1,58 +1,29 @@
-import { createServer } from "node:http";
+import type { APIRequestContext } from "@playwright/test";
 import { randomUUID } from "node:crypto";
+import { mkdir } from "node:fs/promises";
+import path from "node:path";
+import { newsServer } from "./news-server";
 
-export async function completedDownload(id: string) {
-  const secret = randomUUID();
-  const server = createServer(async (request, response) => {
-    const chunks: Buffer[] = [];
-    for await (const chunk of request) chunks.push(Buffer.from(chunk));
-    const fields = new URLSearchParams(Buffer.concat(chunks).toString());
-    response.setHeader("Content-Type", "application/json");
-    if (fields.get("apikey") !== secret || request.url !== "/api") {
-      response.writeHead(403).end(JSON.stringify({ error: "Invalid fixture request" }));
-      return;
-    }
-    switch (fields.get("mode")) {
-      case "version":
-        response.end(JSON.stringify({ version: "5.1.3" }));
-        break;
-      case "queue":
-        response.end(JSON.stringify({ queue: { slots: [] } }));
-        break;
-      case "history":
-        response.end(
-          JSON.stringify({
-            history: {
-              slots: [
-                {
-                  nzo_id: id,
-                  name: `foxytail-${id}`,
-                  status: "Completed",
-                  loaded: false,
-                  storage: `/downloads/foxytail-${id}`,
-                },
-              ],
-            },
-          }),
-        );
-        break;
-      default:
-        response.writeHead(400).end(JSON.stringify({ error: "Unsupported fixture operation" }));
-    }
+export async function completedDownload(
+  request: APIRequestContext,
+  headers: Record<string, string>,
+) {
+  const news = await newsServer();
+  const configured = await request.put("/api/v1/settings/downloader", {
+    headers,
+    data: news.settings,
   });
-  await new Promise<void>((resolve, reject) => {
-    server.once("error", reject);
-    server.listen(0, "127.0.0.1", resolve);
-  });
-  const address = server.address();
-  if (!address || typeof address === "string") throw new Error("Missing fixture address");
-  return {
-    url: `http://127.0.0.1:${address.port}`,
-    secret,
-    close: () =>
-      new Promise<void>((resolve, reject) => {
-        server.close((error) => (error ? reject(error) : resolve()));
-        server.closeAllConnections();
-      }),
-  };
+  if (!configured.ok()) {
+    await news.close();
+    throw new Error(`Downloader setup failed with ${configured.status()}`);
+  }
+  const id = randomUUID();
+  const directory = path.resolve(
+    "data",
+    process.env.MEDIA_DB_SCHEMA!,
+    "downloads",
+    `foxytail-${id}`,
+  );
+  await mkdir(directory, { recursive: true });
+  return { id, directory, close: news.close };
 }

@@ -88,18 +88,6 @@ export async function showAdvancedSettings(page: Page) {
   await toggle.check();
 }
 
-export async function openSabnzbdForm(page: Page) {
-  await openScreen(page, "Settings");
-  await showAdvancedSettings(page);
-  await openSettingsPage(page, "Downloaders");
-  const add = page.getByRole("button", { name: "Add downloader", exact: true });
-  const form = page.getByRole("form", { name: "Connect downloader", exact: true });
-  await expect(add.or(form)).toBeVisible();
-  if (await add.isVisible()) await add.click();
-  await form.getByRole("combobox", { name: "Downloader", exact: true }).selectOption("sabnzbd");
-  return form;
-}
-
 async function openAccountSettings(page: Page) {
   await openScreen(page, "Settings");
   await openSettingsPage(page, "Account");
@@ -268,12 +256,9 @@ export async function browseLibrary(page: Page, screen: "Movies" | "Series", lib
   await expect(page.getByRole("heading", { level: 1, name: screen, exact: true })).toBeVisible();
 }
 
-export async function openDownloads(page: Page, service: string) {
+export async function openDownloads(page: Page) {
   await openScreen(page, "Downloads");
-  const toolbar = page.locator(".download-toolbar");
-  await expect(toolbar).toBeVisible();
-  const picker = toolbar.getByRole("combobox", { name: "Service", exact: true });
-  if (await picker.count()) await picker.selectOption(service);
+  await expect(page.getByRole("navigation", { name: "Downloads", exact: true })).toBeVisible();
 }
 
 export async function openPlayerTracks(player: Locator) {

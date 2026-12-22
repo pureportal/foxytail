@@ -11,10 +11,8 @@ test("mixed season NFO review reinspects changed files and imports individual ep
 }, testInfo) => {
   test.setTimeout(240000);
   await page.setViewportSize({ width: 390, height: 844 });
-  const id = randomUUID();
   const request = randomUUID();
-  const title = `NFO review ${id}`;
-  const service = await completedDownload(id);
+  const title = `NFO review ${request}`;
   const db = new pg.Client({
     host: process.env.DB_HOST,
     port: Number(process.env.DB_PORT),
@@ -23,28 +21,10 @@ test("mixed season NFO review reinspects changed files and imports individual ep
     password: process.env.DB_PASSWORD,
   });
   const data = path.resolve("data", process.env.MEDIA_DB_SCHEMA!);
-  const incoming = path.join(data, `nfo-incoming-${id}`);
-  const root = path.join(data, `nfo-library-${id}`);
+  const root = path.join(data, `nfo-library-${request}`);
   const shows = sectionFolder(root, "series");
-  const folder = `foxytail-${id}`;
-  const source = path.join(incoming, folder);
-  await mkdir(source, { recursive: true });
   await mkdir(root);
-  await copyFile(
-    path.join(data, "movies", "Synthetic Movie.mp4"),
-    path.join(source, "Combined.mp4"),
-  );
-  await writeFile(path.join(source, "tvshow.nfo"), `<tvshow><title>${title}</title></tvshow>`);
-  for (const [season, number, name] of [
-    [1, 12, "Last orbit"],
-    [2, 1, "First sunrise"],
-  ] as const)
-    await writeFile(
-      path.join(source, `Combined-S0${season}E${String(number).padStart(2, "0")}.nfo`),
-      `<episodedetails><title>${name}</title><aired>2026-10-01</aired></episodedetails>`,
-    );
-  let integration: string | undefined;
-  let connected = false;
+  let service: Awaited<ReturnType<typeof completedDownload>> | undefined;
   try {
     await page.goto("/");
     await enterCredentials(page);
@@ -58,28 +38,31 @@ test("mixed season NFO review reinspects changed files and imports individual ep
     });
     expect(created.status()).toBe(201);
     const library = (await created.json()).id;
-    const createdIntegration = await page.request.post("/api/v1/integrations", {
-      headers,
-      data: {
-        name: title,
-        kind: "sabnzbd",
-        baseUrl: service.url,
-        secret: service.secret,
-        options: { download_path: { remote_root: "/downloads", local_root: incoming } },
-      },
-    });
-    expect(createdIntegration.status()).toBe(201);
-    integration = (await createdIntegration.json()).id;
+    service = await completedDownload(page.request, headers);
+    const { id, directory: source } = service;
+    const folder = path.basename(source);
+    await copyFile(
+      path.join(data, "movies", "Synthetic Movie.mp4"),
+      path.join(source, "Combined.mp4"),
+    );
+    await writeFile(path.join(source, "tvshow.nfo"), `<tvshow><title>${title}</title></tvshow>`);
+    for (const [season, number, name] of [
+      [1, 12, "Last orbit"],
+      [2, 1, "First sunrise"],
+    ] as const)
+      await writeFile(
+        path.join(source, `Combined-S0${season}E${String(number).padStart(2, "0")}.nfo`),
+        `<episodedetails><title>${name}</title><aired>2026-10-01</aired></episodedetails>`,
+      );
     await db.connect();
-    connected = true;
     expect(process.env.MEDIA_DB_SCHEMA).toMatch(/^e2e_[a-f0-9]{16}$/);
     await db.query(`SET search_path TO "${process.env.MEDIA_DB_SCHEMA}"`);
     const snapshot = {
       provider: "tmdb",
       reference: { entity: "tv", id: "7002", locale: "en-US" },
       fields: { title },
-      externalIds: { "tmdb:tv": { entity: "tv", id: "7002" } },
-      fetchedAt: new Date().toISOString(),
+      external_ids: { "tmdb:tv": { entity: "tv", id: "7002" } },
+      fetched_at: new Date().toISOString(),
       attribution: "Fixture provider",
     };
     await db.query(
@@ -100,22 +83,22 @@ test("mixed season NFO review reinspects changed files and imports individual ep
         number,
       ]);
     await db.query(
-      "INSERT INTO acquisitions(id,request_id,integration_id,library_id,fingerprint,nzo_id,status,source_directory) VALUES($1,$2,$3,$4,$5,$5,'validating',$6)",
-      [id, request, integration, library, id, `/downloads/${folder}`],
+      "INSERT INTO acquisitions(id,request_id,library_id,fingerprint,download_id,status,source_directory) VALUES($1,$2,$3,$4,$4,'validating',$5)",
+      [id, request, library, id, source],
     );
-    const action = `/api/v1/integrations/${integration}/action`;
+    const action = "/api/v1/downloads/control";
     expect(
       (
         await page.request.post(action, {
           headers,
-          data: { action: "import", nzo_id: id, libraryId: library },
+          data: { action: "import", downloadId: id },
         })
       ).status(),
     ).toBe(200);
     const status = async () =>
       (await (await page.request.get(`/api/v1/requests/${request}`)).json()).request.status;
     await expect.poll(status, { timeout: 60000 }).toBe("needs_attention");
-    await openDownloads(page, integration!);
+    await openDownloads(page);
     await page.getByRole("button", { name: "History", exact: true }).click();
     const row = page
       .locator("li")
@@ -131,7 +114,7 @@ test("mixed season NFO review reinspects changed files and imports individual ep
     ).toBeChecked();
     await review.getByText("Metadata files", { exact: true }).click();
     await expect(review.getByText("Combined-S02E01.nfo", { exact: true })).toBeVisible();
-    const reviewRoute = `/api/v1/integrations/${integration}/downloads/${id}/import-review`;
+    const reviewRoute = `/api/v1/downloads/${id}/import-review`;
     const previous = await (await page.request.get(reviewRoute)).json();
     const changed = path.join(source, "Combined-S02E01.nfo");
     await writeFile(
@@ -153,8 +136,7 @@ test("mixed season NFO review reinspects changed files and imports individual ep
           headers,
           data: {
             action: "import",
-            nzo_id: id,
-            libraryId: library,
+            downloadId: id,
             confirmation: {
               manifestHash: previous.manifestHash,
               identityConfirmed: true,
@@ -229,11 +211,6 @@ test("mixed season NFO review reinspects changed files and imports individual ep
       .toBeGreaterThan(0.1);
     await page.getByRole("button", { name: "Close player", exact: true }).click();
   } finally {
-    try {
-      if (integration && connected)
-        await db.query("UPDATE integrations SET enabled=false WHERE id=$1", [integration]);
-    } finally {
-      await Promise.all([db.end(), service.close()]);
-    }
+    await Promise.all([db.end(), service?.close()]);
   }
 });

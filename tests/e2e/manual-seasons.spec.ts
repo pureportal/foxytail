@@ -19,9 +19,7 @@ test("manual seasons retain their expected episodes through partial imports and 
   const title = `Manual season ${randomUUID()}`;
   const data = path.resolve("data", process.env.MEDIA_DB_SCHEMA!);
   const root = path.join(data, `manual-season-${randomUUID()}`);
-  const incoming = path.join(data, `manual-incoming-${randomUUID()}`);
   await mkdir(root);
-  await mkdir(incoming);
   const libraryResponse = await page.request.post("/api/v1/libraries", {
     headers,
     data: { name: title, roots: [{ folder: root }] },
@@ -53,7 +51,7 @@ test("manual seasons retain their expected episodes through partial imports and 
   const request = (await response.json()).id;
   const row = page.locator(`li[data-request-id="${request}"]`);
   await expect(row.getByText("Season 0", { exact: true })).toBeVisible();
-  await row.getByRole("button", { name: "View episodes", exact: true }).click();
+  await row.getByRole("button", { name: "Episodes", exact: true }).click();
   const episodes = row.getByRole("region", { name: "Requested episodes" });
   await expect(episodes.getByRole("listitem")).toHaveCount(2);
   await expect(episodes.getByText("Missing", { exact: true })).toHaveCount(2);
@@ -79,7 +77,6 @@ test("manual seasons retain their expected episodes through partial imports and 
     user: process.env.DB_USERNAME,
     password: process.env.DB_PASSWORD,
   });
-  const integrations: string[] = [];
   const services: Awaited<ReturnType<typeof completedDownload>>[] = [];
   const failures: unknown[] = [];
   await db.connect();
@@ -87,39 +84,28 @@ test("manual seasons retain their expected episodes through partial imports and 
     expect(process.env.MEDIA_DB_SCHEMA).toMatch(/^e2e_[a-f0-9]{16}$/);
     await db.query(`SET search_path TO "${process.env.MEDIA_DB_SCHEMA}"`);
     for (const number of [1, 3]) {
-      const acquisition = randomUUID();
-      const folder = `foxytail-${acquisition}`;
-      const source = path.join(incoming, folder, "episode.mp4");
-      const destination = path.join(sectionFolder(root, "series"), folder, "episode.mp4");
-      await mkdir(path.dirname(source));
-      await copyFile(path.join(data, "movies", "Synthetic Movie.mp4"), source);
+      const service = await completedDownload(page.request, headers);
+      services.push(service);
+      const acquisition = service.id;
+      const original = path.join(data, "movies", "Synthetic Movie.mp4");
+      const destination = path.join(
+        sectionFolder(root, "series"),
+        path.basename(service.directory),
+        "episode.mp4",
+      );
+      await copyFile(original, path.join(service.directory, "episode.mp4"));
       await writeFile(
-        path.join(path.dirname(source), "episode.nfo"),
+        path.join(service.directory, "episode.nfo"),
         `<episodedetails><title>Manual episode ${number}</title><season>0</season><episode>${number}</episode></episodedetails>`,
       );
-      const service = await completedDownload(acquisition);
-      services.push(service);
-      const integrationResponse = await page.request.post("/api/v1/integrations", {
-        headers,
-        data: {
-          name: `${title} ${number}`,
-          kind: "sabnzbd",
-          baseUrl: service.url,
-          secret: service.secret,
-          options: { download_path: { remote_root: "/downloads", local_root: incoming } },
-        },
-      });
-      expect(integrationResponse.status()).toBe(201);
-      const integration = (await integrationResponse.json()).id;
-      integrations.push(integration);
       await db.query("UPDATE requests SET status='validating' WHERE id=$1", [request]);
       await db.query(
-        "INSERT INTO acquisitions(id,request_id,integration_id,library_id,fingerprint,nzo_id,status,source_directory) VALUES($1,$2,$3,$4,$5,$5,'validating',$6)",
-        [acquisition, request, integration, library, acquisition, `/downloads/${folder}`],
+        "INSERT INTO acquisitions(id,request_id,library_id,fingerprint,download_id,status,source_directory) VALUES($1,$2,$3,$4,$4,'validating',$5)",
+        [acquisition, request, library, acquisition, service.directory],
       );
-      const imported = await page.request.post(`/api/v1/integrations/${integration}/action`, {
+      const imported = await page.request.post("/api/v1/downloads/control", {
         headers,
-        data: { action: "import", nzo_id: acquisition, libraryId: library },
+        data: { action: "import", downloadId: acquisition },
       });
       expect(imported.status()).toBe(200);
       const detail = async () => (await page.request.get(`/api/v1/requests/${request}`)).json();
@@ -143,7 +129,16 @@ test("manual seasons retain their expected episodes through partial imports and 
       expect(expected.rows[0].payload.map((episode: { number: number }) => episode.number)).toEqual(
         [1, 3],
       );
-      expect(await readFile(destination)).toEqual(await readFile(source));
+      expect(await readFile(destination)).toEqual(await readFile(original));
+      if (number === 3) {
+        await page.getByRole("button", { name: "Refresh requests", exact: true }).click();
+        await expect(row).toBeHidden();
+        await page
+          .getByRole("group", { name: "Quick filters", exact: true })
+          .getByRole("button", { name: /^Available/ })
+          .click();
+        await row.getByRole("button", { name: "Episodes", exact: true }).click();
+      }
       await episodes.getByRole("button", { name: "Refresh episodes", exact: true }).click();
       await expect(episodes.getByText("Available", { exact: true })).toHaveCount(
         number === 3 ? 2 : 1,
@@ -161,12 +156,6 @@ test("manual seasons retain their expected episodes through partial imports and 
   } catch (error) {
     failures.push(error);
   } finally {
-    try {
-      for (const integration of integrations)
-        await db.query("UPDATE integrations SET enabled=false WHERE id=$1", [integration]);
-    } catch (error) {
-      failures.push(error);
-    }
     const results = await Promise.allSettled([
       db.end(),
       ...services.map((service) => service.close()),
@@ -194,7 +183,7 @@ test("season episode review keeps bounded pages and accepts seasonal anime", asy
   const row = page
     .locator("li[data-request-id]")
     .filter({ has: page.getByRole("heading", { name: title, exact: true }) });
-  await row.getByRole("button", { name: "View episodes", exact: true }).click();
+  await row.getByRole("button", { name: "Episodes", exact: true }).click();
   const episodes = row.getByRole("region", { name: "Requested episodes", exact: true });
   await expect(episodes.getByRole("listitem")).toHaveCount(50);
   await expect(

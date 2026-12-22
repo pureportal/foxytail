@@ -3,7 +3,6 @@ import { layoutFixture } from "./support/layout-fixture";
 import { containerSectionFolder } from "../support/library-sections";
 
 const integrationId = "2a7d0c4e-5b1f-4e3a-9c8d-7e6f5a4b3c21";
-const downloaderId = "9b1c7a2e-5d43-4a7f-8e21-3c4bd8a1e555";
 const requestId = "6c1e2d3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f";
 
 const entry = (
@@ -77,15 +76,18 @@ async function mockProviders(page: Page) {
               entry("book", "OL17930368W", "Atomic Habits", ["James Clear"]),
             ];
     await route.fulfill({
-      json: { integrationId: integrationId, items, page: 1, total_pages: 1 },
+      json: { integrationId: integrationId, items, nextCursor: null },
     });
   });
   await page.route("**/api/v1/genres?**", (route) =>
     route.fulfill({
-      json:
-        new URL(route.request().url()).searchParams.get("category") === "manga"
-          ? [{ id: "Horror", name: "Horror" }]
-          : [{ id: "fantasy", name: "Fantasy" }],
+      json: {
+        items:
+          new URL(route.request().url()).searchParams.get("category") === "manga"
+            ? [{ id: "Horror", name: "Horror" }]
+            : [{ id: "fantasy", name: "Fantasy" }],
+        nextCursor: null,
+      },
     }),
   );
   await page.route("**/api/v1/title-details?**", (route) =>
@@ -104,27 +106,34 @@ async function mockProviders(page: Page) {
     }),
   );
   await page.route("**/api/v1/discover/images/**", (route) => route.fulfill({ status: 404 }));
-  await page.route("**/api/v1/libraries", (route) =>
-    route.fulfill({
-      json: (["manga", "music"] as const).map((kind) => ({
-        id: `${kind}-library`,
-        name: kind,
-        kinds: [kind],
-        folders: [folder(kind)],
-        protected: false,
-        available: true,
-        balanced: true,
-        count: 0,
-      })),
-    }),
+  await page.route(
+    (url) => url.pathname === "/api/v1/libraries",
+    (route) =>
+      route.fulfill({
+        json: {
+          items: (["manga", "music"] as const).map((kind) => ({
+            id: `${kind}-library`,
+            name: kind,
+            kinds: [kind],
+            folders: [folder(kind)],
+            protected: false,
+            available: true,
+            balanced: true,
+            count: 0,
+          })),
+          nextCursor: null,
+        },
+      }),
   );
-  await page.route("**/api/v1/integrations", (route) =>
-    route.fulfill({
-      json: [
-        { id: "indexer", kind: "newznab", name: "Indexer", enabled: true, can_import: false },
-        { id: downloaderId, kind: "sabnzbd", name: "SABnzbd", enabled: true, can_import: true },
-      ],
-    }),
+  await page.route(
+    (url) => url.pathname === "/api/v1/integrations",
+    (route) =>
+      route.fulfill({
+        json: {
+          items: [{ id: "indexer", kind: "newznab", name: "Indexer", enabled: true }],
+          nextCursor: null,
+        },
+      }),
   );
   await page.route("**/api/v1/requests/from-provider", async (route) => {
     posted.push(route.request().postDataJSON());
@@ -135,9 +144,9 @@ async function mockProviders(page: Page) {
       json: {
         id: "c4a7e1f2-0b3d-4c5e-8f9a-1b2c3d4e5f60",
         operation: "request",
-        state: "ready",
+        status: "completed",
         expiresAt: "2030-01-01T00:00:00Z",
-        result: { request: { id: requestId, status: "monitoring" } },
+        result: { type: "request", request: { id: requestId, status: "monitoring" } },
       },
     }),
   );
@@ -201,13 +210,14 @@ test("finds books and manga from the library and requests a series for download"
       integrationId: integrationId,
       reference: { entity: "manga", id: "30664", locale: "en" },
       kind: "manga",
+      resolution: null,
       scope: { type: "title" },
       protected: false,
       languages: ["en", "de"],
     },
   ]);
   expect(monitors).toHaveLength(1);
-  expect(monitors[0]).toMatchObject({ enabled: true, automatic: { downloader_id: downloaderId } });
+  expect(monitors[0]).toMatchObject({ enabled: true, automatic: true });
 });
 
 test("browses music lists and requests an album", async ({ page }) => {
@@ -246,6 +256,7 @@ test("browses music lists and requests an album", async ({ page }) => {
         locale: "en",
       },
       kind: "music",
+      resolution: null,
       scope: { type: "title" },
       protected: false,
       languages: [],

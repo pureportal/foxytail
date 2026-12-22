@@ -19,10 +19,8 @@ test("import review copies selected video captions and plays their original cues
   page,
 }) => {
   test.setTimeout(240000);
-  const id = randomUUID();
   const requestId = randomUUID();
-  const title = `Caption acquisition ${id}`;
-  const service = await completedDownload(id);
+  const title = `Caption acquisition ${requestId}`;
   const db = new pg.Client({
     host: process.env.DB_HOST,
     port: Number(process.env.DB_PORT),
@@ -31,23 +29,12 @@ test("import review copies selected video captions and plays their original cues
     password: process.env.DB_PASSWORD,
   });
   const data = path.resolve("data", process.env.MEDIA_DB_SCHEMA!);
-  const incoming = path.join(data, `captions-incoming-${id}`);
-  const libraryRoot = path.join(data, `captions-library-${id}`);
+  const libraryRoot = path.join(data, `captions-library-${requestId}`);
   const root = sectionFolder(libraryRoot, "movie");
-  const source = path.join(incoming, `foxytail-${id}`);
   const filename = "Acquired Video.mp4";
   const caption = "Acquired Video.en.forced.srt";
-  await mkdir(source, { recursive: true });
   await mkdir(root, { recursive: true });
-  await copyFile(path.join(data, "movies", "Synthetic Movie.mp4"), path.join(source, filename));
-  await copyFile(path.join(source, filename), path.join(source, "Other Video.mp4"));
-  const text = "1\n00:00:00,000 --> 00:00:12,000\nAcquired subtitle\n";
-  await writeFile(path.join(source, caption), text);
-  await writeFile(path.join(source, "Other Video.en.srt"), text);
-  await writeFile(path.join(source, "Orphan.srt"), text);
-  await writeFile(path.join(source, "Acquired Video.ja.ass"), "[Script Info]\n");
-  await writeFile(path.join(source, "Acquired Video.font.ttf"), "Untrusted font");
-  let integration: string | undefined;
+  let service: Awaited<ReturnType<typeof completedDownload>> | undefined;
   try {
     await page.goto("/");
     await enterCredentials(page);
@@ -61,18 +48,16 @@ test("import review copies selected video captions and plays their original cues
     });
     expect(createdLibrary.status()).toBe(201);
     const library = (await createdLibrary.json()).id;
-    const createdIntegration = await page.request.post("/api/v1/integrations", {
-      headers,
-      data: {
-        name: "Completed caption download",
-        kind: "sabnzbd",
-        baseUrl: service.url,
-        secret: service.secret,
-        options: { download_path: { remote_root: "/downloads", local_root: incoming } },
-      },
-    });
-    expect(createdIntegration.status()).toBe(201);
-    integration = (await createdIntegration.json()).id;
+    service = await completedDownload(page.request, headers);
+    const { id, directory: source } = service;
+    await copyFile(path.join(data, "movies", "Synthetic Movie.mp4"), path.join(source, filename));
+    await copyFile(path.join(source, filename), path.join(source, "Other Video.mp4"));
+    const text = "1\n00:00:00,000 --> 00:00:12,000\nAcquired subtitle\n";
+    await writeFile(path.join(source, caption), text);
+    await writeFile(path.join(source, "Other Video.en.srt"), text);
+    await writeFile(path.join(source, "Orphan.srt"), text);
+    await writeFile(path.join(source, "Acquired Video.ja.ass"), "[Script Info]\n");
+    await writeFile(path.join(source, "Acquired Video.font.ttf"), "Untrusted font");
     await db.connect();
     expect(process.env.MEDIA_DB_SCHEMA).toMatch(/^e2e_[a-f0-9]{16}$/);
     await db.query(`SET search_path TO "${process.env.MEDIA_DB_SCHEMA}"`);
@@ -80,8 +65,8 @@ test("import review copies selected video captions and plays their original cues
       provider: "tmdb",
       reference: { entity: "movie", id: "314159", locale: "en-US" },
       fields: { title },
-      externalIds: { "tmdb:movie": { entity: "movie", id: "314159" } },
-      fetchedAt: new Date().toISOString(),
+      external_ids: { "tmdb:movie": { entity: "movie", id: "314159" } },
+      fetched_at: new Date().toISOString(),
       attribution: "TMDB",
     };
     await db.query(
@@ -93,15 +78,15 @@ test("import review copies selected video captions and plays their original cues
       identity.profileId,
     ]);
     await db.query(
-      "INSERT INTO acquisitions(id,request_id,integration_id,library_id,fingerprint,nzo_id,status,source_directory) VALUES($1,$2,$3,$4,$5,$5,'validating',$6)",
-      [id, requestId, integration, library, id, `/downloads/foxytail-${id}`],
+      "INSERT INTO acquisitions(id,request_id,library_id,fingerprint,download_id,status,source_directory) VALUES($1,$2,$3,$4,$4,'validating',$5)",
+      [id, requestId, library, id, source],
     );
-    const action = `/api/v1/integrations/${integration}/action`;
+    const action = "/api/v1/downloads/control";
     expect(
       (
         await page.request.post(action, {
           headers,
-          data: { action: "import", nzo_id: id, libraryId: library },
+          data: { action: "import", downloadId: id },
         })
       ).status(),
     ).toBe(200);
@@ -115,7 +100,7 @@ test("import review copies selected video captions and plays their original cues
     expect(
       (await (await page.request.get(`/api/v1/requests/${requestId}`)).json()).request.reason,
     ).toBe("import_identity_review");
-    await openDownloads(page, integration!);
+    await openDownloads(page);
     await page.getByRole("button", { name: "History", exact: true }).click();
     const row = page
       .locator("li")
@@ -160,7 +145,9 @@ test("import review copies selected video captions and plays their original cues
         createHash("sha256").update(original).digest("hex"),
       );
     }
-    await expect(stat(path.join(root, `foxytail-${id}`))).rejects.toMatchObject({ code: "ENOENT" });
+    await expect(stat(path.join(root, path.basename(source)))).rejects.toMatchObject({
+      code: "ENOENT",
+    });
     await playFromCard(page, await recentlyAdded(page, "movies", title));
     const dialog = page.getByRole("main", { name: "Video player" });
     await openPlayerTracks(dialog);
@@ -186,18 +173,7 @@ test("import review copies selected video captions and plays their original cues
     await dialog.getByRole("button", { name: "Close player", exact: true }).click();
     await expect(dialog).toHaveCount(0);
   } finally {
-    if (integration) {
-      const identity = await (await page.request.get("/api/v1/me")).json();
-      expect(
-        (
-          await page.request.patch(`/api/v1/integrations/${integration}/enabled`, {
-            headers: { "X-CSRF-Token": identity.csrf },
-            data: { enabled: false },
-          })
-        ).status(),
-      ).toBe(204);
-    }
     await db.end();
-    await service.close();
+    await service?.close();
   }
 });

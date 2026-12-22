@@ -5,7 +5,6 @@ import { mkdir, readdir, stat } from "node:fs/promises";
 import path from "node:path";
 import pg from "pg";
 import { seasonPackFixture, type FixtureRelease } from "../fixtures/season-pack";
-import { sectionFolder } from "../support/library-sections";
 
 async function signIn(page: Page) {
   await page.goto("/");
@@ -16,15 +15,23 @@ async function signIn(page: Page) {
   return { headers: { "X-CSRF-Token": identity.csrf } };
 }
 
-async function setup(page: Page, releases: (season: string | null) => FixtureRelease[]) {
+function showName() {
+  const suffix = randomUUID()
+    .replace(/[^a-f]/g, "")
+    .slice(0, 8);
+  const title = `Pack Show ${suffix}`;
+  return { title, release: title.replaceAll(" ", ".") };
+}
+
+async function setup(
+  page: Page,
+  title: string,
+  releases: (season: string | null) => FixtureRelease[],
+) {
   const data = path.resolve("data", process.env.MEDIA_DB_SCHEMA!);
-  const incoming = path.join(data, `pack-incoming-${randomUUID()}`);
   const libraryRoot = path.join(data, `pack-library-${randomUUID()}`);
-  const root = sectionFolder(libraryRoot, "series");
-  await mkdir(incoming);
-  await mkdir(root, { recursive: true });
+  await mkdir(libraryRoot);
   const fixture = await seasonPackFixture(
-    incoming,
     path.join(data, "movies", "Synthetic Movie.mp4"),
     releases,
   );
@@ -40,27 +47,15 @@ async function setup(page: Page, releases: (season: string | null) => FixtureRel
   const { headers } = await signIn(page);
   const create = async (route: string, body: unknown) => {
     const response = await page.request.post(`/api/v1/${route}`, { headers, data: body });
-    expect(response.status()).toBe(200);
+    expect(response.status()).toBe(201);
     return response.json();
   };
-  const title = `Pack Show ${randomUUID().slice(0, 8)}`;
-  const indexer = (
-    await create("integrations", {
-      kind: "newznab",
-      name: `${title} indexer`,
-      baseUrl: fixture.indexer,
-      secret: fixture.secret,
-    })
-  ).id;
-  const downloader = (
-    await create("integrations", {
-      kind: "sabnzbd",
-      name: `${title} downloader`,
-      baseUrl: fixture.downloader,
-      secret: fixture.secret,
-      options: { download_path: { remote_root: "/downloads", local_root: incoming } },
-    })
-  ).id;
+  const configured = await page.request.put("/api/v1/settings/downloader", {
+    headers,
+    data: fixture.downloader,
+  });
+  expect(configured.status()).toBe(200);
+  let indexer: string | undefined;
   const library = (
     await create("libraries", {
       name: title,
@@ -89,20 +84,28 @@ async function setup(page: Page, releases: (season: string | null) => FixtureRel
         provider: "tmdb",
         reference: { entity: "tv", id: String(Date.now()), locale: "en-US" },
         fields: { title, year: 2020 },
-        externalIds: { "imdb:tv": { entity: "tv", id: fixture.identity.imdb } },
-        fetchedAt: new Date().toISOString(),
+        external_ids: { "imdb:tv": { entity: "tv", id: fixture.identity.imdb } },
+        fetched_at: new Date().toISOString(),
         attribution: "TMDB fixture",
       },
     ]);
   };
   const monitor = async (id: string) => {
+    indexer ??= (
+      await create("integrations", {
+        kind: "newznab",
+        name: `${title} indexer`,
+        baseUrl: fixture.indexer,
+        secret: fixture.secret,
+      })
+    ).id;
     const saved = await page.request.put(`/api/v1/requests/${id}/search-monitor`, {
       headers,
       data: {
         generation: null,
         enabled: true,
         intervalSeconds: 300,
-        automatic: { downloader_id: downloader, libraryId: library, category: "" },
+        automatic: true,
       },
     });
     expect(saved.status()).toBe(200);
@@ -111,12 +114,20 @@ async function setup(page: Page, releases: (season: string | null) => FixtureRel
     db,
     fixture,
     title,
-    root,
     headers,
     library,
     request,
     prepare,
     monitor,
+    imported: async () => {
+      const { rows } = await db.query(
+        "SELECT path FROM media_files WHERE available AND strpos(path, $1) > 0 LIMIT 1",
+        [title],
+      );
+      const file: string = rows[0].path;
+      const root = file.slice(0, file.indexOf(title) - 1);
+      return { root, files: (await listFiles(root)).filter((name) => name.startsWith(title)) };
+    },
     detail: async (id: string) =>
       (await (await page.request.get(`/api/v1/requests/${id}`)).json()) as {
         request: { status: string; reason: string | null };
@@ -140,8 +151,7 @@ async function setup(page: Page, releases: (season: string | null) => FixtureRel
         .toBe("available");
     },
     close: async () => {
-      for (const id of [indexer, downloader])
-        await db.query("UPDATE integrations SET enabled=false WHERE id=$1", [id]);
+      if (indexer) await db.query("UPDATE integrations SET enabled=false WHERE id=$1", [indexer]);
       await db.end();
       await fixture.close();
     },
@@ -163,18 +173,19 @@ test("a messy season pack imports what it can and a later release fills the gap"
   page,
 }, testInfo) => {
   test.setTimeout(240000);
+  const show = showName();
   const pack: FixtureRelease = {
     guid: "pack",
-    title: "Pack.Show.S01.COMPLETE.1080p.BluRay.x265-TEAM",
+    title: `${show.release}.S01.COMPLETE.1080p.BluRay.x265-TEAM`,
     files: [
       "Pack.Show.S01E01.1080p.BluRay.x265-TEAM.mp4",
-      "Season 1/02 - Bare Number.mp4",
+      "02 - Bare Number.mp4",
       "Pack.Show.S01E03E04.1080p.BluRay.x265-TEAM.mp4",
       "Pack.Show.S01E05.1080p.BluRay.x265-TEAM.mp4",
       "Pack.Show.S01E05.PROPER.mp4",
       "Pack.Show.S02E01.mp4",
       "Featurette.mp4",
-      "Sample/sample.mp4",
+      "sample.mp4",
     ],
     sidecars: {
       "Pack.Show.S01E05.1080p.BluRay.x265-TEAM.nfo": "  ___\n /_ _\\ Scene notes\n",
@@ -183,10 +194,10 @@ test("a messy season pack imports what it can and a later release fills the gap"
   };
   const single: FixtureRelease = {
     guid: "single",
-    title: "Pack.Show.S01E06.1080p.WEB-DL.H.264-TEAM",
+    title: `${show.release}.S01E06.1080p.WEB-DL.H.264-TEAM`,
     files: ["Pack.Show.S01E06.1080p.WEB-DL.H.264-TEAM.mp4"],
   };
-  const context = await setup(page, () => [single, pack]);
+  const context = await setup(page, show.title, () => [single, pack]);
   try {
     const request = await context.request({ type: "season", season: 1 } as { type: string });
     await context.prepare(request, [
@@ -217,7 +228,7 @@ test("a messy season pack imports what it can and a later release fills the gap"
     await expect(row.getByText("Not part of this request")).toBeVisible();
     await expect(row.getByText("Episode number not recognised")).toBeVisible();
     await expect(row.getByText("Another copy was kept")).toBeVisible();
-    await row.getByRole("button", { name: "View episodes", exact: true }).click();
+    await row.getByRole("button", { name: "Episodes", exact: true }).click();
     const episodes = row.getByRole("region", { name: "Requested episodes", exact: true });
     await expect(episodes.getByText("5 of 6", { exact: true })).toBeVisible();
     await expect(episodes.getByText("Four", { exact: true })).toBeVisible();
@@ -225,7 +236,7 @@ test("a messy season pack imports what it can and a later release fills the gap"
     await context.available(request, 150000);
     expect(context.fixture.grabbed).toEqual(["pack", "single"]);
     expect(context.fixture.errors).toEqual([]);
-    const files = await listFiles(context.root);
+    const { files } = await context.imported();
     const folders = new Set(files.map((file) => file.split("/")[0]));
     expect([...folders]).toHaveLength(1);
     expect([...folders][0]).toContain(`${context.title} (2020) [tmdbid=`);
@@ -250,15 +261,16 @@ test("a whole-series request walks missing seasons and honours a custom folder s
   page,
 }) => {
   test.setTimeout(240000);
+  const show = showName();
   const seasonPack = (season: number): FixtureRelease => ({
     guid: `season-${season}`,
-    title: `Pack.Show.S0${season}.1080p.WEB-DL.H.265-TEAM`,
+    title: `${show.release}.S0${season}.1080p.WEB-DL.H.265-TEAM`,
     files: [
       `Pack.Show.S0${season}E01.1080p.WEB-DL.H.265-TEAM.mp4`,
       `Pack.Show.S0${season}E02.1080p.WEB-DL.H.265-TEAM.mp4`,
     ],
   });
-  const context = await setup(page, (season) =>
+  const context = await setup(page, show.title, (season) =>
     season === null ? [] : [seasonPack(Number(season))],
   );
   const custom = {
@@ -268,12 +280,12 @@ test("a whole-series request walks missing seasons and honours a custom folder s
   try {
     expect(
       (
-        await page.request.put("/api/v1/naming-schemes/series", {
+        await page.request.patch("/api/v1/naming-schemes/series", {
           headers: context.headers,
           data: custom,
         })
       ).status(),
-    ).toBe(204);
+    ).toBe(200);
     const request = await context.request({ type: "title" });
     await context.prepare(request, [
       [1, 1, null],
@@ -286,7 +298,7 @@ test("a whole-series request walks missing seasons and honours a custom folder s
     expect(context.fixture.grabbed).toEqual(["season-1", "season-2"]);
     expect(context.fixture.searches.slice(0, 2)).toEqual([null, "1"]);
     expect(context.fixture.searches).toContain("2");
-    const files = await listFiles(context.root);
+    const { root, files } = await context.imported();
     const name = context.title;
     expect(files).toEqual(
       [1, 2].flatMap((season) =>
@@ -296,9 +308,9 @@ test("a whole-series request walks missing seasons and honours a custom folder s
         ),
       ),
     );
-    await stat(path.join(context.root, name, "Season 01"));
+    await stat(path.join(root, name, "Season 01"));
   } finally {
-    await page.request.put("/api/v1/naming-schemes/series", {
+    await page.request.patch("/api/v1/naming-schemes/series", {
       headers: context.headers,
       data: {
         folder: "{title}< ({year})>< [tmdbid={tmdb}]>< [imdbid={imdb}]>",

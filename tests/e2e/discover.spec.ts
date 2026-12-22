@@ -24,41 +24,36 @@ const movie = (id: number, title: string, extra: Record<string, unknown> = {}) =
 
 const integrationId = "18d277f9-f095-4ca3-a92e-deca44446e19";
 const libraryId = "8c2d5a4e-6c1b-4f0e-9d37-2f1ad9b0c111";
-const downloaderId = "9b1c7a2e-5d43-4a7f-8e21-3c4bd8a1e222";
 const indexerId = "7a3e1f5d-2c64-4b8a-9f10-4d5ce9b2f333";
 
 async function mockAcquisitionIntegrations(page: Page) {
-  await page.route("**/api/v1/integrations", async (route) => {
-    if (route.request().method() !== "GET") return route.fallback();
-    await route.fulfill({
-      json: [
-        {
-          id: integrationId,
-          kind: "tmdb",
-          name: "TMDB",
-          baseUrl: "https://tmdb",
-          enabled: true,
-          can_import: false,
+  await page.route(
+    (url) => url.pathname === "/api/v1/integrations",
+    async (route) => {
+      if (route.request().method() !== "GET") return route.fallback();
+      await route.fulfill({
+        json: {
+          nextCursor: null,
+          items: [
+            {
+              id: integrationId,
+              kind: "tmdb",
+              name: "TMDB",
+              baseUrl: "https://tmdb",
+              enabled: true,
+            },
+            {
+              id: indexerId,
+              kind: "newznab",
+              name: "Indexer",
+              baseUrl: "https://index",
+              enabled: true,
+            },
+          ],
         },
-        {
-          id: indexerId,
-          kind: "newznab",
-          name: "Indexer",
-          baseUrl: "https://index",
-          enabled: true,
-          can_import: false,
-        },
-        {
-          id: downloaderId,
-          kind: "sabnzbd",
-          name: "SABnzbd",
-          baseUrl: "http://sab",
-          enabled: true,
-          can_import: true,
-        },
-      ],
-    });
-  });
+      });
+    },
+  );
 }
 
 async function signIn(page: Page) {
@@ -83,11 +78,11 @@ async function mockDiscover(page: Page) {
           ? [movie(3, "Released Title")]
           : [movie(4, `${list} Title`)];
     await route.fulfill({
-      json: { integrationId: integrationId, items, page: 1, total_pages: 1 },
+      json: { integrationId: integrationId, items, nextCursor: null },
     });
   });
   await page.route("**/api/v1/genres?**", (route) =>
-    route.fulfill({ json: [{ id: "27", name: "Horror" }] }),
+    route.fulfill({ json: { items: [{ id: "27", name: "Horror" }], nextCursor: null } }),
   );
   await page.route("**/api/v1/title-details?**", (route) =>
     route.fulfill({
@@ -99,35 +94,41 @@ async function mockDiscover(page: Page) {
 
 test("discovers titles and requests one into the chosen library", async ({ page }) => {
   const calls = await mockDiscover(page);
-  await page.route("**/api/v1/libraries", async (route) => {
-    if (route.request().method() !== "GET") return route.fallback();
-    await route.fulfill({
-      json: [
-        {
-          id: libraryId,
-          name: "Movies 4K",
-          kinds: ["movie"],
-          folders: [
+  await page.route(
+    (url) => url.pathname === "/api/v1/libraries",
+    async (route) => {
+      if (route.request().method() !== "GET") return route.fallback();
+      await route.fulfill({
+        json: {
+          nextCursor: null,
+          items: [
             {
-              id: "5f0e2b7a-1c4d-4e8f-9a6b-3d2c1b0a9f88",
-              kind: "movie",
-              section: "movies/tv",
-              root: "/media/movies-4k",
-              path: "/media/movies-4k/Movies/TV",
+              id: libraryId,
+              name: "Movies 4K",
+              kinds: ["movie"],
+              folders: [
+                {
+                  id: "5f0e2b7a-1c4d-4e8f-9a6b-3d2c1b0a9f88",
+                  kind: "movie",
+                  section: "movies/tv",
+                  root: "/media/movies-4k",
+                  path: "/media/movies-4k/Movies/TV",
+                  available: true,
+                  freeBytes: 500_000_000_000,
+                  totalBytes: 1_000_000_000_000,
+                },
+              ],
+              protected: false,
+              balanced: false,
               available: true,
-              freeBytes: 500_000_000_000,
-              totalBytes: 1_000_000_000_000,
+              count: 0,
+              scannedAt: null,
             },
           ],
-          protected: false,
-          balanced: false,
-          available: true,
-          count: 0,
-          scannedAt: null,
         },
-      ],
-    });
-  });
+      });
+    },
+  );
   await mockAcquisitionIntegrations(page);
   let requested: Record<string, unknown> | null = null;
   let monitor: Record<string, unknown> | null = null;
@@ -141,9 +142,9 @@ test("discovers titles and requests one into the chosen library", async ({ page 
       json: {
         id: "op",
         operation: "request",
-        state: "ready",
+        status: "completed",
         result: { type: "request", request: { id: requestId, status: "monitoring" } },
-        errorCode: null,
+        error: null,
         expiresAt: new Date(Date.now() + 60000).toISOString(),
       },
     }),
@@ -226,8 +227,7 @@ async function mockSpotlight(page: Page) {
         items: spotlightTitles.map((title, index) =>
           movie(index + 21, title, { backdrop: `/backdrop-${index}.jpg` }),
         ),
-        page: 1,
-        total_pages: 1,
+        nextCursor: null,
       },
     });
   });
@@ -344,8 +344,7 @@ test("unlocked Discover offers adult and hentai titles as protected requests", a
         items: [
           movie(kind === "adult" ? 61 : 62, kind === "adult" ? "Adult Title" : "Hentai Title"),
         ],
-        page: 1,
-        total_pages: 1,
+        nextCursor: null,
       },
     });
   });
@@ -371,20 +370,25 @@ test("unlocked Discover offers adult and hentai titles as protected requests", a
     count: 0,
     scannedAt: null,
   };
-  await page.route("**/api/v1/libraries", (route) =>
-    route.request().method() === "GET"
-      ? route.fulfill({
-          json: [
-            {
-              ...protectedLibrary,
-              id: "7b2e4d9c-3e5f-4a0b-9c8d-5f4e3d2c1b0a",
-              name: "Movies",
-              protected: false,
+  await page.route(
+    (url) => url.pathname === "/api/v1/libraries",
+    (route) =>
+      route.request().method() === "GET"
+        ? route.fulfill({
+            json: {
+              nextCursor: null,
+              items: [
+                {
+                  ...protectedLibrary,
+                  id: "7b2e4d9c-3e5f-4a0b-9c8d-5f4e3d2c1b0a",
+                  name: "Movies",
+                  protected: false,
+                },
+                protectedLibrary,
+              ],
             },
-            protectedLibrary,
-          ],
-        })
-      : route.fallback(),
+          })
+        : route.fallback(),
   );
   await mockAcquisitionIntegrations(page);
   let requested: Record<string, unknown> | null = null;
@@ -406,12 +410,12 @@ test("unlocked Discover offers adult and hentai titles as protected requests", a
       json: {
         id: "op",
         operation: "request",
-        state: "ready",
+        status: "completed",
         result: {
           type: "request",
           request: { id: "2a3b4c5d-6e7f-4809-9a1b-2c3d4e5f6a7b", status: "monitoring" },
         },
-        errorCode: null,
+        error: null,
         expiresAt: new Date(Date.now() + 60000).toISOString(),
       },
     }),
@@ -433,7 +437,7 @@ test("unlocked Discover offers adult and hentai titles as protected requests", a
         data: { pin: "3579" },
       })
     ).status(),
-  ).toBe(204);
+  ).toBe(200);
   expect(
     (
       await page.request.post("/api/v1/protected-libraries/unlock", {
@@ -480,7 +484,7 @@ test("unlocked Discover offers adult and hentai titles as protected requests", a
   });
   expect(monitor).toMatchObject({ enabled: true, automatic: true });
   expect((await page.request.post("/api/v1/protected-libraries/lock", { headers })).status()).toBe(
-    204,
+    200,
   );
 });
 
@@ -495,46 +499,53 @@ test("owned movies offer the missing resolutions as extra versions", async ({ pa
             versions: [{ resolution: 1080, held: true, request: null }],
           }),
         ],
-        page: 1,
-        total_pages: 1,
+        nextCursor: null,
       },
     }),
   );
-  await page.route("**/api/v1/genres?**", (route) => route.fulfill({ json: [] }));
+  await page.route("**/api/v1/genres?**", (route) =>
+    route.fulfill({ json: { items: [], nextCursor: null } }),
+  );
   await page.route("**/api/v1/title-details?**", (route) =>
     route.fulfill({
       json: { tagline: null, runtime: 98, status: "Released", genres: [], seasons: [] },
     }),
   );
-  await page.route("**/api/v1/libraries", async (route) => {
-    if (route.request().method() !== "GET") return route.fallback();
-    await route.fulfill({
-      json: [
-        {
-          id: libraryId,
-          name: "Movies",
-          kinds: ["movie"],
-          folders: [
+  await page.route(
+    (url) => url.pathname === "/api/v1/libraries",
+    async (route) => {
+      if (route.request().method() !== "GET") return route.fallback();
+      await route.fulfill({
+        json: {
+          nextCursor: null,
+          items: [
             {
-              id: "5f0e2b7a-1c4d-4e8f-9a6b-3d2c1b0a9f88",
-              kind: "movie",
-              section: "movies/tv",
-              root: "/media/movies",
-              path: "/media/movies/Movies/TV",
+              id: libraryId,
+              name: "Movies",
+              kinds: ["movie"],
+              folders: [
+                {
+                  id: "5f0e2b7a-1c4d-4e8f-9a6b-3d2c1b0a9f88",
+                  kind: "movie",
+                  section: "movies/tv",
+                  root: "/media/movies",
+                  path: "/media/movies/Movies/TV",
+                  available: true,
+                  freeBytes: 500_000_000_000,
+                  totalBytes: 1_000_000_000_000,
+                },
+              ],
+              protected: false,
+              balanced: false,
               available: true,
-              freeBytes: 500_000_000_000,
-              totalBytes: 1_000_000_000_000,
+              count: 1,
+              scannedAt: null,
             },
           ],
-          protected: false,
-          balanced: false,
-          available: true,
-          count: 1,
-          scannedAt: null,
         },
-      ],
-    });
-  });
+      });
+    },
+  );
   await mockAcquisitionIntegrations(page);
   const requested: Record<string, unknown>[] = [];
   let monitor: Record<string, unknown> | null = null;
@@ -548,9 +559,9 @@ test("owned movies offer the missing resolutions as extra versions", async ({ pa
       json: {
         id: "version-op",
         operation: "request",
-        state: "ready",
+        status: "completed",
         result: { type: "request", request: { id: requestId, status: "monitoring" } },
-        errorCode: null,
+        error: null,
         expiresAt: new Date(Date.now() + 60000).toISOString(),
       },
     }),

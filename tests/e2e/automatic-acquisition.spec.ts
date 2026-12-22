@@ -12,14 +12,15 @@ for (const unconfirmed of [false, true])
       : "automatic release scheduling imports verified media and plays it",
     async ({ page }, testInfo) => {
       test.setTimeout(180000);
-      const title = `Automatic movie ${randomUUID()}`;
+      const suffix = randomUUID()
+        .replace(/[^a-f]/g, "")
+        .slice(0, 8);
+      const title = `Automatic movie ${suffix}`;
       const data = path.resolve("data", process.env.MEDIA_DB_SCHEMA!);
-      const incoming = path.join(data, `automatic-incoming-${randomUUID()}`),
-        root = path.join(data, `automatic-library-${randomUUID()}`);
-      await mkdir(incoming);
+      const root = path.join(data, `automatic-library-${randomUUID()}`);
       await mkdir(root);
       const source = path.join(data, "movies", "Synthetic Movie.mp4");
-      const fixture = await automaticDownloadFixture(title, incoming, source);
+      const fixture = await automaticDownloadFixture(title, source);
       fixture.setUnconfirmed(unconfirmed);
       const db = new pg.Client({
         host: process.env.DB_HOST,
@@ -28,7 +29,7 @@ for (const unconfirmed of [false, true])
         user: process.env.DB_USERNAME,
         password: process.env.DB_PASSWORD,
       });
-      let integration: string | undefined, downloader: string | undefined;
+      let integration: string | undefined;
       try {
         await db.connect();
         await db.query(`SET search_path TO "${process.env.MEDIA_DB_SCHEMA!}",public`);
@@ -40,26 +41,14 @@ for (const unconfirmed of [false, true])
         const headers = { "X-CSRF-Token": identity.csrf };
         const create = async (route: string, body: unknown) => {
           const response = await page.request.post(`/api/v1/${route}`, { headers, data: body });
-          expect(response.status()).toBe(200);
+          expect(response.status()).toBe(201);
           return response.json();
         };
-        integration = (
-          await create("integrations", {
-            kind: "newznab",
-            name: title,
-            baseUrl: fixture.indexer,
-            secret: fixture.secret,
-          })
-        ).id;
-        downloader = (
-          await create("integrations", {
-            kind: "sabnzbd",
-            name: title,
-            baseUrl: fixture.downloader,
-            secret: fixture.secret,
-            options: { download_path: { remote_root: "/downloads", local_root: incoming } },
-          })
-        ).id;
+        const configured = await page.request.put("/api/v1/settings/downloader", {
+          headers,
+          data: fixture.downloader,
+        });
+        expect(configured.status()).toBe(200);
         const library = (
           await create("libraries", {
             name: title,
@@ -71,14 +60,22 @@ for (const unconfirmed of [false, true])
           provider: "tmdb",
           reference: { entity: "movie", id: fixture.identity.tmdb, locale: "en-US" },
           fields: { title },
-          externalIds: {
+          external_ids: {
             "imdb:movie": { entity: "movie", id: fixture.identity.imdb },
             "tmdb:movie": { entity: "movie", id: fixture.identity.tmdb },
           },
-          fetchedAt: new Date().toISOString(),
+          fetched_at: new Date().toISOString(),
           attribution: "TMDB fixture",
         };
         await db.query("UPDATE requests SET source_metadata=$2 WHERE id=$1", [request, metadata]);
+        integration = (
+          await create("integrations", {
+            kind: "newznab",
+            name: title,
+            baseUrl: fixture.indexer,
+            secret: fixture.secret,
+          })
+        ).id;
         await openScreen(page, "Requests");
         const row = page.locator(`li[data-request-id="${request}"]`);
         await row.getByRole("button", { name: "Choose release", exact: true }).click();
@@ -87,19 +84,13 @@ for (const unconfirmed of [false, true])
           .getByRole("combobox", { name: "Indexer", exact: true })
           .selectOption(integration!);
         await review
-          .getByRole("combobox", { name: "Format", exact: true })
-          .selectOption("video1080p");
-        await review.getByText("Preferences", { exact: true }).click();
-        await review.getByLabel("Minimum size (MiB)", { exact: true }).fill("0.001");
-        await review.getByLabel("Preferred groups", { exact: true }).fill("TEAM");
+          .getByRole("combobox", { name: "Resolution", exact: true })
+          .selectOption({ label: "1080p" });
         await review.getByText("Search schedule", { exact: true }).click();
         await review.getByLabel("Repeat search", { exact: true }).check();
         await review
           .getByLabel("Download matching releases automatically", { exact: true })
           .check();
-        await review
-          .getByRole("combobox", { name: "Automatic downloader", exact: true })
-          .selectOption(downloader!);
         const saved = page.waitForResponse(
           (response) =>
             response.url().endsWith("/search-monitor") && response.request().method() === "PUT",
@@ -120,7 +111,7 @@ for (const unconfirmed of [false, true])
               { timeout: 20000 },
             )
             .toBe("automatic_identity_review");
-          expect(fixture.stats()).toEqual({ searches: 1, grabs: 0, submissions: 0, errors: [] });
+          expect(fixture.stats()).toEqual({ searches: 1, grabs: 0, downloads: 0, errors: [] });
           await review.getByLabel("Interval (minutes)", { exact: true }).fill("15");
           await db.query(
             "UPDATE request_search_monitors SET generation=$2,interval_seconds=600 WHERE request_id=$1",
@@ -157,12 +148,18 @@ for (const unconfirmed of [false, true])
             .getByRole("dialog", { name: `Releases for ${title}`, exact: true })
             .getByRole("button", { name: "Close", exact: true })
             .click();
-          expect(fixture.stats().submissions).toBe(0);
+          expect(fixture.stats().downloads).toBe(0);
         } else {
           await expect
             .poll(async () => (await detail()).status, { timeout: 60000 })
             .toBe("available");
-          expect(fixture.stats()).toEqual({ searches: 1, grabs: 1, submissions: 1, errors: [] });
+          expect(fixture.stats()).toEqual({ searches: 1, grabs: 1, downloads: 1, errors: [] });
+          await page.getByRole("button", { name: "Refresh requests", exact: true }).click();
+          await expect(row).toBeHidden();
+          await page
+            .getByRole("group", { name: "Quick filters", exact: true })
+            .getByRole("button", { name: /^Available/ })
+            .click();
           await row.getByRole("button", { name: "View media", exact: true }).click();
           await row.getByRole("button", { name: "Play", exact: true }).click();
           await expect
@@ -183,8 +180,8 @@ for (const unconfirmed of [false, true])
           });
         }
       } finally {
-        for (const id of [integration, downloader])
-          if (id) await db.query("UPDATE integrations SET enabled=false WHERE id=$1", [id]);
+        if (integration)
+          await db.query("UPDATE integrations SET enabled=false WHERE id=$1", [integration]);
         await db.end();
         await fixture.close();
       }

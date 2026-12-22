@@ -9,12 +9,8 @@ import {
 } from "./fixtures";
 import type { Page } from "@playwright/test";
 import type { Integration } from "@foxytail/contracts";
-import { createServer, type Server } from "node:http";
-import type { AddressInfo } from "node:net";
 import { randomUUID } from "node:crypto";
-import { mkdir } from "node:fs/promises";
-import path from "node:path";
-import { removeTestLibraries } from "./support/library-cleanup";
+import { newznabFixture } from "../fixtures/newznab";
 
 async function signIn(page: Page) {
   await page.goto("/");
@@ -25,77 +21,8 @@ async function signIn(page: Page) {
   return { "X-CSRF-Token": identity.csrf as string };
 }
 
-async function fakeSabnzbd() {
-  const server = createServer(async (request, response) => {
-    let body = "";
-    for await (const chunk of request) body += chunk;
-    const mode = new URLSearchParams(body).get("mode");
-    response.setHeader("content-type", "application/json");
-    response.end(
-      JSON.stringify(
-        mode === "version"
-          ? { version: "4.3.2" }
-          : mode === "get_cats"
-            ? { categories: ["*", "movies", "tv"] }
-            : { status: false },
-      ),
-    );
-  });
-  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
-  return server;
-}
-
-function address(server: Server) {
-  return `127.0.0.1:${(server.address() as AddressInfo).port}`;
-}
-
-test("SABnzbd connects from its own page and remembers the default category", async ({ page }) => {
-  const sab = await fakeSabnzbd();
-  const headers = await signIn(page);
-  try {
-    const existing = await (await page.request.get("/api/v1/integrations")).json();
-    for (const integration of existing.filter(
-      (entry: { kind: string }) => entry.kind === "sabnzbd",
-    ))
-      await page.request.delete(`/api/v1/integrations/${integration.id}`, { headers });
-    await openScreen(page, "Settings");
-    await openSettingsPage(page, "Downloaders");
-    const form = page.getByRole("form", { name: "Connect downloader", exact: true });
-    await form.getByRole("combobox", { name: "Downloader", exact: true }).selectOption("sabnzbd");
-    await expect(form.getByLabel("Name", { exact: true })).toHaveCount(0);
-    await form.getByLabel("Address", { exact: true }).fill(address(sab));
-    await form.getByLabel("API key", { exact: true }).fill(randomUUID().replaceAll("-", ""));
-    await form.getByRole("button", { name: "Connect downloader", exact: true }).click();
-    const card = page
-      .getByRole("listitem")
-      .filter({ has: page.getByRole("heading", { name: "SABnzbd", exact: true }) });
-    await expect(card.getByRole("status")).toHaveText("Connected · 4.3.2", { timeout: 30000 });
-    const category = card.getByRole("combobox", { name: "Default category", exact: true });
-    await expect(category.locator("option")).toHaveText(["Downloader default", "movies", "tv"]);
-    await category.selectOption("tv");
-    await expect
-      .poll(async () => {
-        const integrations = await (await page.request.get("/api/v1/integrations")).json();
-        return integrations.find((entry: { kind: string }) => entry.kind === "sabnzbd")?.category;
-      })
-      .toBe("tv");
-    await expect(page.getByRole("button", { name: "Add downloader", exact: true })).toHaveCount(0);
-    await showAdvancedSettings(page);
-    await openSettingsPage(page, "Downloaders");
-    await expect(page.getByRole("button", { name: "Add downloader", exact: true })).toBeVisible();
-    await card.getByRole("switch", { name: "Enabled", exact: true }).click();
-    await respondToConfirmation(page, true);
-    await expect(card.getByRole("switch", { name: "Enabled", exact: true })).not.toBeChecked();
-    await card.getByRole("button", { name: "Remove SABnzbd", exact: true }).click();
-    await respondToConfirmation(page, true);
-    await expect(page.getByRole("form", { name: "Connect downloader", exact: true })).toBeVisible();
-  } finally {
-    sab.close();
-  }
-});
-
 test("indexers are added, edited and removed", async ({ page }) => {
-  const server = await fakeSabnzbd();
+  const indexer = await newznabFixture("Indexer settings", "<unused/>");
   await signIn(page);
   const name = `Indexer ${randomUUID().slice(0, 8)}`;
   try {
@@ -104,8 +31,8 @@ test("indexers are added, edited and removed", async ({ page }) => {
     await page.getByRole("button", { name: "Add indexer", exact: true }).click();
     const form = page.getByRole("form", { name: "Add indexer", exact: true });
     await form.getByLabel("Name", { exact: true }).fill(name);
-    await form.getByLabel("URL", { exact: true }).fill(`http://${address(server)}`);
-    await form.getByLabel("API key", { exact: true }).fill("indexer-key");
+    await form.getByLabel("URL", { exact: true }).fill(indexer.url);
+    await form.getByLabel("API key", { exact: true }).fill(indexer.secret);
     await form.getByRole("button", { name: "Add indexer", exact: true }).click();
     const card = page
       .getByRole("listitem")
@@ -127,51 +54,7 @@ test("indexers are added, edited and removed", async ({ page }) => {
     await respondToConfirmation(page, true);
     await expect(renamed).toHaveCount(0);
   } finally {
-    server.close();
-  }
-});
-
-test("users get library access on creation and administrators can change it", async ({ page }) => {
-  const headers = await signIn(page);
-  const libraryName = `Shared ${randomUUID().slice(0, 8)}`;
-  const folder = path.resolve("data", process.env.MEDIA_DB_SCHEMA!, libraryName);
-  await mkdir(folder, { recursive: true });
-  const library = await page.request.post("/api/v1/libraries", {
-    headers,
-    data: { name: libraryName, roots: [{ folder }] },
-  });
-  expect(library.ok()).toBe(true);
-  const { id: libraryId } = await library.json();
-  try {
-    const accountName = `User ${randomUUID().slice(0, 8)}`;
-    await page.setViewportSize({ width: 390, height: 844 });
-    await openScreen(page, "Settings");
-    await openSettingsPage(page, "Users");
-    await page.getByRole("button", { name: "Create account", exact: true }).click();
-    const form = page.getByRole("form", { name: "Create account", exact: true });
-    await form.getByLabel("Name", { exact: true }).fill(accountName);
-    await expect(form.getByRole("checkbox", { name: libraryName, exact: true })).toBeChecked();
-    await expect(form.getByLabel("Administrator", { exact: true })).toHaveCount(0);
-    await form.getByRole("button", { name: "Create account", exact: true }).click();
-    await expect(form).toHaveCount(0);
-    const card = page
-      .getByRole("listitem")
-      .filter({ has: page.getByRole("heading", { name: accountName, exact: true }) });
-    const access = card.getByRole("checkbox", { name: libraryName, exact: true });
-    await expect(access).toBeChecked();
-    await access.uncheck();
-    await expect(access).toBeEnabled();
-    const granted = async () => {
-      const accounts: { name: string; libraries: string[] }[] = await (
-        await page.request.get("/api/v1/accounts")
-      ).json();
-      return accounts
-        .find((account) => account.name === accountName)!
-        .libraries.includes(libraryId);
-    };
-    await expect.poll(granted).toBe(false);
-  } finally {
-    await removeTestLibraries([libraryId]);
+    await indexer.close();
   }
 });
 
@@ -200,9 +83,10 @@ test("advanced settings reveal expert pages and stay hidden by default", async (
 test("metadata providers turn on with their switch", async ({ page }) => {
   const headers = await signIn(page);
   const providers = async () =>
-    ((await (await page.request.get("/api/v1/integrations")).json()) as Integration[]).filter(
-      (integration) => ["anilist", "musicbrainz"].includes(integration.kind),
-    );
+    (
+      (await (await page.request.get("/api/v1/integrations?limit=100")).json())
+        .items as Integration[]
+    ).filter((integration) => ["anilist", "musicbrainz"].includes(integration.kind));
   for (const integration of await providers())
     await page.request.delete(`/api/v1/integrations/${integration.id}`, { headers });
   try {

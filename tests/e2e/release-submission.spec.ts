@@ -11,7 +11,7 @@ import { mkdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import pg from "pg";
 import { newznabFixture } from "../fixtures/newznab";
-import { submissionDownloader } from "../fixtures/submission-downloader";
+import { newsServer } from "../fixtures/news-server";
 import { submittedDownload } from "../fixtures/submissions";
 
 test("release submission resumes after navigation, cancels retrieval, and queues uploads without downloader availability", async ({
@@ -19,9 +19,17 @@ test("release submission resumes after navigation, cancels retrieval, and queues
 }) => {
   test.setTimeout(150000);
   const title = `Durable submission ${randomUUID()}`;
-  const nzb = await readFile("crates/server/tests/fixtures/valid.nzb", "utf8");
+  const downloader = await newsServer();
+  downloader.hold(true);
+  const nzb = downloader.publish([
+    {
+      name: "track.flac",
+      content: await readFile(
+        path.resolve("data", process.env.MEDIA_DB_SCHEMA!, "music", "track.flac"),
+      ),
+    },
+  ]);
   const indexer = await newznabFixture(title, nzb);
-  const downloader = await submissionDownloader();
   const db = new pg.Client({
     host: process.env.DB_HOST,
     port: Number(process.env.DB_PORT),
@@ -34,15 +42,8 @@ test("release submission resumes after navigation, cancels retrieval, and queues
     process.env.MEDIA_DB_SCHEMA!,
     `submission-library-${randomUUID()}`,
   );
-  const incoming = path.resolve(
-    "data",
-    process.env.MEDIA_DB_SCHEMA!,
-    `submission-incoming-${randomUUID()}`,
-  );
   await mkdir(root);
-  await mkdir(incoming);
   let indexerId: string | undefined;
-  let downloaderId: string | undefined;
   let held = false;
   const capacity = `foxytail:${process.env.MEDIA_DB_SCHEMA}:Control`;
   try {
@@ -62,9 +63,11 @@ test("release submission resumes after navigation, cancels retrieval, and queues
       expect(response.status()).toBe(201);
       return (await response.json()).id as string;
     };
-    downloaderId = await create("sabnzbd", downloader.url, downloader.secret, {
-      download_path: { remote_root: "/downloads", local_root: incoming },
+    const configured = await page.request.put("/api/v1/settings/downloader", {
+      headers,
+      data: downloader.settings,
     });
+    expect(configured.status()).toBe(200);
     const library = await page.request.post("/api/v1/libraries", {
       headers,
       data: { name: title, roots: [{ folder: root }] },
@@ -91,12 +94,10 @@ test("release submission resumes after navigation, cancels retrieval, and queues
       .locator("li")
       .filter({ has: page.getByRole("heading", { name: `${title}.FLAC-TEST`, exact: true }) });
     await candidate.getByRole("button", { name: "Select release", exact: true }).click();
-    await review
-      .getByRole("combobox", { name: "Downloader", exact: true })
-      .selectOption(downloaderId);
     indexer.pauseRetrieval();
     const acceptance = page.waitForResponse(
-      (response) => response.url().endsWith("/submit") && response.request().method() === "POST",
+      (response) =>
+        response.url().endsWith("/download-release") && response.request().method() === "POST",
     );
     await review.getByRole("button", { name: "Download release", exact: true }).click();
     const accepted = await acceptance;
@@ -111,15 +112,15 @@ test("release submission resumes after navigation, cancels retrieval, and queues
     await row.getByRole("button", { name: "Choose release", exact: true }).click();
     await review.getByRole("button", { name: "Cancel submission", exact: true }).click();
     await expect
-      .poll(async () => (await (await page.request.get(`/api/v1/jobs/${operation}`)).json()).state)
+      .poll(async () => (await (await page.request.get(`/api/v1/jobs/${operation}`)).json()).status)
       .toBe("cancelled");
     indexer.resumeRetrieval();
     await expect(row.getByText("Waiting to search", { exact: true })).toBeVisible();
-    expect(downloader.posts()).toBe(0);
+    expect(downloader.requested).toEqual([]);
     await releaseDialog.getByRole("button", { name: "Close", exact: true }).click();
     await db.query("SELECT pg_advisory_lock(hashtextextended($1,0))", [capacity]);
     held = true;
-    await openDownloads(page, downloaderId);
+    await openDownloads(page);
     const upload = async () => {
       await page.getByRole("button", { name: "Upload NZB", exact: true }).click();
       await page.getByRole("combobox", { name: "Request", exact: true }).selectOption(requestId!);
@@ -129,11 +130,11 @@ test("release submission resumes after navigation, cancels retrieval, and queues
         buffer: Buffer.from(nzb),
       });
       const queued = page.waitForResponse((response) =>
-        response.url().endsWith(`/integrations/${downloaderId}/action`),
+        response.url().endsWith("/api/v1/downloads/control"),
       );
       await page.getByRole("button", { name: "Submit NZB", exact: true }).click();
       const response = await queued;
-      expect(response.status()).toBe(202);
+      expect(response.status()).toBe(200);
       return (await response.json()).acquisitionId as string;
     };
     const cancelled = await upload();
@@ -143,7 +144,7 @@ test("release submission resumes after navigation, cancels retrieval, and queues
     await expect(download.getByText("Queued", { exact: true })).toBeVisible();
     await download.getByRole("button", { name: "Cancel submission", exact: true }).click();
     await expect(download).toHaveCount(0);
-    expect(downloader.posts()).toBe(0);
+    expect(downloader.requested).toEqual([]);
     const cancelledState = await (
       await page.request.get(`/api/v1/acquisitions/${cancelled}/submission`)
     ).json();
@@ -153,22 +154,14 @@ test("release submission resumes after navigation, cancels retrieval, and queues
     const resumed = await upload();
     const submitted = await submittedDownload(page.request, resumed);
     expect(submitted.requestId).toBe(requestId);
-    expect(downloader.posts()).toBe(1);
+    await expect.poll(() => downloader.requested.length).toBeGreaterThan(0);
     await expect(
       download.getByRole("button", { name: "Pause download", exact: true }),
     ).toBeVisible();
-    await downloader.close();
-    await db.query("UPDATE acquisitions SET last_seen_at=now()-interval '2 minutes' WHERE id=$1", [
-      resumed,
-    ]);
-    await page.getByRole("button", { name: "Refresh downloads", exact: true }).click();
-    await expect(download.getByText("Status unavailable", { exact: true })).toBeVisible();
     await expect(page.getByRole("alert")).toHaveCount(0);
   } finally {
     if (held) await db.query("SELECT pg_advisory_unlock(hashtextextended($1,0))", [capacity]);
     if (indexerId) await db.query("UPDATE integrations SET enabled=false WHERE id=$1", [indexerId]);
-    if (downloaderId)
-      await db.query("UPDATE integrations SET enabled=false WHERE id=$1", [downloaderId]);
     await db.end();
     await indexer.close();
     await downloader.close();
