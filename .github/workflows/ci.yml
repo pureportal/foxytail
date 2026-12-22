@@ -39,6 +39,7 @@ jobs:
       - run: node scripts/bump-version.mjs check
       - run: pnpm typecheck
       - run: pnpm lint
+      - run: pnpm parity:lint
       - run: pnpm format:check
       - run: pnpm test
       - run: pnpm build

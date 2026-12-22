@@ -51,6 +51,7 @@
     "test:containers:artwork": "node tests/containers/artwork.mjs",
     "api:generate": "pnpm --filter @foxytail/api-generator generate",
     "api:check": "pnpm --filter @foxytail/api-generator check",
+    "parity:lint": "pureportal-parity lint apps/web/src apps/android/src apps/windows/src packages",
     "db:check": "node scripts/check-migrations.mjs",
     "verify": "pnpm typecheck && pnpm lint && pnpm format:check && pnpm api:check && pnpm test && pnpm test:dev && pnpm test:e2e",
     "test:containers:provider-artwork": "node tests/containers/artwork-providers.mjs",
