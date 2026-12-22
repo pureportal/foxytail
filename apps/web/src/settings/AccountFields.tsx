@@ -30,7 +30,7 @@ export function IdentityFields({ account }: { account?: Account }) {
         Name
         <input
           name="name"
-          required={account !== undefined}
+          required
           maxLength={64}
           defaultValue={account?.name}
           autoComplete="off"
