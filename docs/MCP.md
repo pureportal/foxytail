@@ -55,6 +55,7 @@ Library titles, movies, series, albums, artists, books, franchises, playlists, r
 
 - `whats_new` summarizes what was added to the library and which requests finished recently.
 - `movie_night` suggests three movies from the library and offers to play one.
+- `add_to_library` checks whether the library has a title and requests it when it does not.
 
 ## Deployment
 
