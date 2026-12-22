@@ -45,9 +45,18 @@ test("playback storage pressure recovers and reuses actual rendered captions", a
     password: process.env.DB_PASSWORD,
   });
   await database.connect();
-  const scope = `foxytail:${schema}:Playback`;
+  const cacheSettings = "/api/v1/settings/playback-cache";
+  const original = (await (await page.request.get(cacheSettings)).json()).policy;
+  let policy = original;
+  const limitCache = async (maxBytes: number) => {
+    const response = await page.request.put(cacheSettings, {
+      headers,
+      data: { ...policy, maxBytes },
+    });
+    expect(response.status()).toBe(200);
+    policy = await response.json();
+  };
   const held: string[] = [];
-  let locked = false;
   try {
     const items = async () =>
       (await (await page.request.get(`/api/v1/items?libraryId=${library.id}`)).json()).items;
@@ -55,30 +64,55 @@ test("playback storage pressure recovers and reuses actual rendered captions", a
     const item = (await items())[0];
     const tracks = await (await page.request.get(`/api/v1/items/${item.id}/tracks`)).json();
     const file = tracks.files[0].fileId;
-    await database.query("SELECT pg_advisory_lock(hashtextextended($1,0))", [scope]);
-    locked = true;
-    let full = false;
-    for (let index = 0; index < 16; index++) {
-      const response = await page.request.post("/api/v1/playback-sessions", {
+    const open = (subtitleOffsetMs: number) =>
+      page.request.post("/api/v1/playback-sessions", {
         headers,
         data: {
           itemId: item.id,
           fileId: file,
           subtitleTrack: 3,
-          subtitleOffsetMs: (index + 1) * 1000,
+          subtitleOffsetMs,
           capabilities: { containers: ["mp4"], videoCodecs: ["h264"], audioCodecs: ["aac"] },
         },
       });
-      if (response.status() === 503) {
-        expect((await response.json()).reason).toBe("playback_cache_full");
-        full = true;
-        break;
-      }
+    const settled = async () =>
+      Number(
+        (
+          await database.query(
+            `SELECT count(*) FROM "${schema}".playback_artifacts WHERE state='evicting' OR (library_id=$1 AND state IN ('queued','building'))`,
+            [library.id],
+          )
+        ).rows[0].count,
+      ) === 0;
+    for (const offset of [1000, 2000]) {
+      const response = await open(offset);
       expect(response.status()).toBe(200);
       held.push((await response.json()).sessionId);
     }
+    const budget = Number(
+      (
+        await database.query(
+          `SELECT a.budget_bytes FROM "${schema}".playback_sessions p JOIN "${schema}".playback_artifacts a ON a.id=p.subtitle_artifact_id WHERE p.id=$1`,
+          [held[0]],
+        )
+      ).rows[0].budget_bytes,
+    );
+    let full = false;
+    for (let attempt = 0; attempt < 8 && !full; attempt++) {
+      await expect.poll(settled, { timeout: 30000 }).toBe(true);
+      const usage = await (await page.request.get(cacheSettings)).json();
+      await limitCache(usage.usedBytes + usage.reservedBytes + budget - 1);
+      const response = await open((held.length + 1) * 1000);
+      if (response.status() === 200) {
+        held.push((await response.json()).sessionId);
+        continue;
+      }
+      expect(response.status()).toBe(503);
+      const { reason } = await response.json();
+      full = reason === "playback_cache_full";
+      if (!full) expect(reason).toBe("playback_cache_cleanup");
+    }
     expect(full).toBe(true);
-    expect(held.length).toBeGreaterThan(0);
     const card = await recentlyAdded(page, "movies", "Cache pressure");
     await playFromCard(page, card);
     const dialog = page.getByRole("main", { name: "Video player" });
@@ -94,22 +128,7 @@ test("playback storage pressure recovers and reuses actual rendered captions", a
       expect(
         (await page.request.delete(`/api/v1/playback-sessions/${id}`, { headers })).status(),
       ).toBe(204);
-    await database.query("SELECT pg_advisory_unlock(hashtextextended($1,0))", [scope]);
-    locked = false;
-    await expect
-      .poll(
-        async () =>
-          Number(
-            (
-              await database.query(
-                `SELECT count(*) FROM "${schema}".playback_artifacts WHERE library_id=$1`,
-                [library.id],
-              )
-            ).rows[0].count,
-          ),
-        { timeout: 30000 },
-      )
-      .toBe(0);
+    await limitCache(original.maxBytes);
     const successful: Array<{ sessionId: string; subtitleUrl: string }> = [];
     for (let attempt = 0; attempt < 2; attempt++) {
       const opened = page.waitForResponse(
@@ -157,7 +176,7 @@ test("playback storage pressure recovers and reuses actual rendered captions", a
       expect((await page.request.get(session.subtitleUrl)).status()).toBe(404);
     }
     const references = await database.query(
-      `SELECT p.artifact_id,a.generation FROM "${schema}".playback_sessions p JOIN "${schema}".playback_artifacts a ON a.id=p.artifact_id WHERE p.id=ANY($1::uuid[])`,
+      `SELECT a.id AS artifact_id,a.generation FROM "${schema}".playback_sessions p JOIN "${schema}".playback_artifacts a ON a.id=p.subtitle_artifact_id WHERE p.id=ANY($1::uuid[])`,
       [successful.map((session) => session.sessionId)],
     );
     expect(references.rows).toHaveLength(2);
@@ -169,8 +188,7 @@ test("playback storage pressure recovers and reuses actual rendered captions", a
     expect(Number(jobs.rows[0].count)).toBe(1);
   } finally {
     try {
-      if (locked)
-        await database.query("SELECT pg_advisory_unlock(hashtextextended($1,0))", [scope]);
+      if (policy.maxBytes !== original.maxBytes) await limitCache(original.maxBytes);
       await database.query(
         `UPDATE "${schema}".playback_sessions SET cancelled=true WHERE file_id IN (SELECT f.id FROM "${schema}".media_files f JOIN "${schema}".items i ON i.id=f.item_id WHERE i.library_id=$1)`,
         [library.id],
