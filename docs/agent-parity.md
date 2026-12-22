@@ -167,7 +167,6 @@
 - `update_collection`
 - `list_collection_entries`
 - `change_collection_entries`
-- `list_connected_app_audit_records`
 - `dismiss_continue_watching`
 - `create_device_invitation`
 - `claim_device_invitation`
