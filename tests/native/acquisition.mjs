@@ -14,9 +14,9 @@ assert.match(serial ?? "", /^emulator-\d+$/);
 assert.match(process.env.NATIVE_TEST_SCHEMA ?? "", /^e2e_[a-f0-9]{16}$/);
 for (const name of [
   "ANDROID_HOME",
-  "SAB_DOWNLOAD_TEST_URL",
-  "SAB_DOWNLOAD_TEST_API_KEY",
-  "E2E_SAB_INCOMING",
+  "NNTP_TEST_HOST",
+  "NNTP_TEST_PORT",
+  "NNTP_TEST_PASSWORD",
   "NNTP_TEST_SHA256",
 ])
   assert(process.env[name], `${name} is required`);
@@ -43,27 +43,26 @@ await command("shell", "input", "keyevent", "KEYCODE_WAKEUP");
 await command("shell", "wm", "dismiss-keyguard");
 process.env.NATIVE_TEST_ADMINISTRATION = "true";
 const { close, origin, api, database, schema, pin } = await import("./start.mjs");
-const incoming = path.resolve(process.env.E2E_SAB_INCOMING);
-assert.equal(incoming, path.resolve("data", schema, "incoming"));
-const service = new URL("api", process.env.SAB_DOWNLOAD_TEST_URL.replace(/\/$/, "") + "/");
-const owned = new Set();
 const results = [];
 const artifacts = {};
 const uploadOnly = process.env.NATIVE_ACQUISITION_UPLOAD_ONLY === "true";
-let paused = false;
-const sab = async (fields) => {
-  const response = await fetch(service, {
-    method: "POST",
-    body: new URLSearchParams({
-      apikey: process.env.SAB_DOWNLOAD_TEST_API_KEY,
-      output: "json",
-      ...fields,
-    }),
-    signal: AbortSignal.timeout(20000),
+const useNewsServer = (host, port, password) =>
+  api("/api/v1/settings/downloader", "PUT", {
+    host,
+    port,
+    username: "fixture",
+    password,
+    connections: 1,
+    tls: false,
+    vpn: "none",
   });
-  assert.equal(response.status, 200, "SABnzbd fixture did not respond");
-  return await response.json();
-};
+async function queueEmpty() {
+  const deadline = performance.now() + 30000;
+  while ((await api("/api/v1/downloads")).queue.length) {
+    assert(performance.now() < deadline, "Downloads stayed in the queue");
+    await new Promise((resolve) => setTimeout(resolve, 250));
+  }
+}
 async function instrument(id, test, title, extra = [], expected = 1) {
   const result = await command(
     "shell",
@@ -99,16 +98,13 @@ async function instrument(id, test, title, extra = [], expected = 1) {
 const nzb = () =>
   `<?xml version="1.0"?><nzb xmlns="http://www.newzbin.com/DTD/2003/nzb"><file poster="fixture" date="${Math.floor(Date.now() / 1000)}" subject='"track.flac" yEnc (1/1)'><groups><group>alt.binaries.foxytail-fixture</group></groups><segments><segment bytes="100000" number="1">foxytail-fixture-${randomUUID()}@media.invalid</segment></segments></file></nzb>`;
 try {
-  assert.equal((await sab({ mode: "version" })).version, "5.1.3");
-  const downloader = await api("/api/v1/integrations", "POST", {
-    kind: "sabnzbd",
-    name: "Native SABnzbd",
-    base_url: process.env.SAB_DOWNLOAD_TEST_URL,
-    secret: process.env.SAB_DOWNLOAD_TEST_API_KEY,
-    options: { download_path: { remote_root: "/downloads", local_root: incoming } },
-  });
   for (const flavor of (process.env.NATIVE_ACQUISITION_FLAVORS ?? "phone,tv").split(",")) {
     assert(["phone", "tv"].includes(flavor));
+    await useNewsServer(
+      process.env.NNTP_TEST_HOST,
+      Number(process.env.NNTP_TEST_PORT),
+      process.env.NNTP_TEST_PASSWORD,
+    );
     const id = `net.foxytail.media${flavor === "tv" ? ".tv" : ""}`;
     const existingDevices = new Set(
       (await database.query(`SELECT id FROM "${schema}".sessions WHERE device`)).rows.map(
@@ -220,12 +216,11 @@ try {
         const request = (await api("/api/v1/requests")).find((request) => request.title === title);
         assert.equal(request.status, "available");
         const acquired = await database.query(
-          `SELECT a.id,a.nzo_id,a.status,a.library_id,a.release_id,a.details->'import_confirmation' confirmation FROM "${schema}".acquisitions a WHERE request_id=$1`,
+          `SELECT a.id,a.download_id,a.status,a.library_id,a.release_id,a.details->'import_confirmation' confirmation FROM "${schema}".acquisitions a WHERE request_id=$1`,
           [request.id],
         );
         assert.equal(acquired.rowCount, 1);
         const acquisition = acquired.rows[0];
-        owned.add(acquisition.nzo_id);
         assert.equal(acquisition.status, "imported");
         assert.equal(acquisition.library_id, library.id);
         assert(acquisition.release_id);
@@ -259,9 +254,8 @@ try {
         assert.equal(indexer.stats().grabs, 1);
         assert.deepEqual(indexer.stats().errors, []);
       }
-      assert.equal((await sab({ mode: "queue" })).queue.slots.length, 0);
-      await sab({ mode: "pause" });
-      paused = true;
+      await queueEmpty();
+      await useNewsServer("127.0.0.1", 9, randomUUID());
       const filename = `Foxytail-${flavor}.nzb`;
       const upload = path.resolve("data", schema, filename);
       await writeFile(upload, nzb());
@@ -282,12 +276,11 @@ try {
       assert.equal(uploaded.status, "monitoring");
       assert.equal(uploaded.reason, "download_cancelled");
       const attempts = await database.query(
-        `SELECT nzo_id,status FROM "${schema}".acquisitions WHERE request_id=$1`,
+        `SELECT download_id,status FROM "${schema}".acquisitions WHERE request_id=$1`,
         [uploaded.id],
       );
       assert.equal(attempts.rowCount, 1);
       assert.equal(attempts.rows[0].status, "cancelled");
-      owned.add(attempts.rows[0].nzo_id);
       await api(`/api/v1/requests/${uploaded.id}`, "PATCH", { status: "cancelled" });
       const paired = (
         await database.query(
@@ -321,7 +314,7 @@ try {
         await rm(privateUpload);
       }
       const privateAttempts = await database.query(
-        `SELECT nzo_id,status FROM "${schema}".acquisitions WHERE request_id=$1`,
+        `SELECT download_id,status FROM "${schema}".acquisitions WHERE request_id=$1`,
         [sensitive.id],
       );
       assert.equal(privateAttempts.rowCount, 1);
@@ -332,15 +325,12 @@ try {
       );
       assert.equal(devices.rowCount, 1);
       assert.equal(devices.rows[0].unlocked_until, null);
-      owned.add(privateAttempts.rows[0].nzo_id);
-      await api(`/api/v1/integrations/${downloader.id}/action`, "POST", {
+      await api("/api/v1/downloads/control", "POST", {
         action: "cancel",
-        nzo_id: privateAttempts.rows[0].nzo_id,
+        downloadId: privateAttempts.rows[0].download_id,
       });
       await api(`/api/v1/requests/${sensitive.id}`, "PATCH", { status: "cancelled" });
-      assert.equal((await sab({ mode: "queue" })).queue.slots.length, 0);
-      await sab({ mode: "resume" });
-      paused = false;
+      await queueEmpty();
       results.push({
         flavor,
         releaseReview: !uploadOnly,
@@ -388,18 +378,5 @@ try {
     `Installed native ${uploadOnly ? "upload" : "acquisition"} verification passed.\n`,
   );
 } finally {
-  try {
-    if (paused) await sab({ mode: "resume" });
-    const acquisitions = await database.query(
-      `SELECT nzo_id FROM "${schema}".acquisitions WHERE nzo_id IS NOT NULL`,
-    );
-    for (const { nzo_id } of acquisitions.rows) owned.add(nzo_id);
-    for (const id of owned) {
-      assert.match(id, /^[a-f0-9-]{36}$/);
-      await sab({ mode: "queue", name: "delete", value: id, del_files: "0" });
-      await sab({ mode: "history", name: "delete", value: id });
-    }
-  } finally {
-    await close();
-  }
+  await close();
 }

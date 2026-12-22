@@ -4,7 +4,6 @@ import { createHash, randomUUID } from "node:crypto";
 import { copyFile, mkdir, readFile, realpath, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
-import { completedDownload } from "../fixtures/completed-download.ts";
 import { sectionFolder } from "../support/library-sections.ts";
 import { androidShellArgument } from "./arguments.mjs";
 
@@ -104,8 +103,7 @@ try {
       const title = `Native ${flavor} ${kind} import`;
       const libraryName = `Imported ${flavor} ${kind}`;
       const root = path.join(data, `imported-${flavor}-${kind}`);
-      const incoming = path.join(data, `incoming-${acquisition}`);
-      const source = path.join(incoming, `foxytail-${acquisition}`);
+      const source = path.join(data, "downloads", `foxytail-${acquisition}`);
       await mkdir(source, { recursive: true });
       await mkdir(root, { recursive: true });
       await copyFile(
@@ -117,20 +115,11 @@ try {
       const original = createHash("sha256")
         .update(await readFile(path.join(source, "Review.mp4")))
         .digest("hex");
-      const service = await completedDownload(acquisition);
-      let integration;
       let instrumented = false;
       try {
         const library = await api("/api/v1/libraries", "POST", {
           name: libraryName,
           roots: [{ folder: root }],
-        });
-        integration = await api("/api/v1/integrations", "POST", {
-          name: title,
-          kind: "sabnzbd",
-          base_url: service.url,
-          secret: service.secret,
-          options: { download_path: { remote_root: "/downloads", local_root: incoming } },
         });
         const provider = kind === "anime" ? "anilist" : "tmdb";
         const entity = kind === "movie" ? "movie" : kind === "anime" ? "anime" : "tv";
@@ -146,7 +135,7 @@ try {
           `INSERT INTO "${schema}".requests(id,profile_id,kind,title,status,scope,source_metadata) VALUES($1,$2,$3,$4,'validating',$5,$6)`,
           [
             request,
-            identity.profile_id,
+            identity.profileId,
             kind,
             title,
             kind === "series" ? { type: "season", season: 1 } : { type: "title" },
@@ -155,7 +144,7 @@ try {
         );
         await database.query(
           `INSERT INTO "${schema}".request_interests(request_id,profile_id) VALUES($1,$2)`,
-          [request, identity.profile_id],
+          [request, identity.profileId],
         );
         for (const number of numbers)
           await database.query(
@@ -163,38 +152,30 @@ try {
             [request, season, number, number === numbers[0] ? "First episode" : "Second episode"],
           );
         await database.query(
-          `INSERT INTO "${schema}".acquisitions(id,request_id,integration_id,library_id,fingerprint,nzo_id,status,source_directory) VALUES($1,$2,$3,$4,$5,$5,'validating',$6)`,
-          [
-            acquisition,
-            request,
-            integration.id,
-            library.id,
-            acquisition,
-            `/downloads/foxytail-${acquisition}`,
-          ],
+          `INSERT INTO "${schema}".acquisitions(id,request_id,library_id,fingerprint,download_id,status,source_directory) VALUES($1,$2,$3,$4,$4,'validating',$5)`,
+          [acquisition, request, library.id, acquisition, source],
         );
-        await api(`/api/v1/integrations/${integration.id}/action`, "POST", {
+        await api("/api/v1/downloads/control", "POST", {
           action: "import",
-          nzo_id: acquisition,
-          library_id: library.id,
+          downloadId: acquisition,
         });
         const pending = await requestAtStatus(request, "needs_attention");
         assert.equal(pending.request.reason, "import_identity_review");
-        const review = await api(
-          `/api/v1/integrations/${integration.id}/downloads/${acquisition}/import-review`,
-        );
-        assert.equal(review.episode_numbering, numbering === "none" ? null : numbering);
+        const review = await api(`/api/v1/downloads/${acquisition}/import-review`);
+        assert.equal(review.episodeNumbering, numbering === "none" ? null : numbering);
         assert.equal(review.files.length, 1);
         assert.deepEqual(
           review.files[0].subtitles.map((subtitle) => subtitle.path),
           ["Review.en.srt"],
         );
-        const downloads = await api(`/api/v1/integrations/${integration.id}/queue`);
-        const downloadable = downloads.history.find((download) => download.nzo_id === acquisition);
+        const downloads = await api("/api/v1/downloads");
+        const downloadable = downloads.history.find(
+          (download) => download.downloadId === acquisition,
+        );
         assert(downloadable, "Reviewed download is absent from the actual history response");
         assert.equal(downloadable.status, "Failed");
-        assert.equal(downloadable.import_state, "needs_attention");
-        assert.equal(downloadable.request_id, request);
+        assert.equal(downloadable.importState, "needs_attention");
+        assert.equal(downloadable.requestId, request);
         await writeFile(
           path.join(directory, `${flavor}-${kind}-history-before-ui.json`),
           JSON.stringify(downloadable, null, 2) + "\n",
@@ -239,7 +220,7 @@ try {
           )
         ).rows[0];
         assert.equal(acquired.status, "imported");
-        assert.equal(acquired.confirmation.manifest_hash, review.manifest_hash);
+        assert.equal(acquired.confirmation.manifest_hash, review.manifestHash);
         assert.deepEqual(acquired.confirmation.files, [
           { file_index: 0, season: numbering === "season" ? season : null, episodes: numbers },
         ]);
@@ -299,15 +280,6 @@ try {
           );
         }
         throw error;
-      } finally {
-        try {
-          if (integration)
-            await database.query(`UPDATE "${schema}".integrations SET enabled=false WHERE id=$1`, [
-              integration.id,
-            ]);
-        } finally {
-          await service.close();
-        }
       }
     }
   }
@@ -321,7 +293,7 @@ try {
         trustedTls: true,
         artifacts,
         results,
-        acquisitionSource: "Controlled completed-download protocol fixture and actual media files",
+        acquisitionSource: "Completed download folder with actual media files",
         caseIsolation:
           "Fresh application data and independent administration consent per import case",
         qualifiesNntpRetrieval: false,

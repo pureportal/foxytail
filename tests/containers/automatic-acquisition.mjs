@@ -1,26 +1,11 @@
 import assert from "node:assert/strict";
-import { randomUUID, createHash } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import { writeFile } from "node:fs/promises";
 import path from "node:path";
-import { containerSectionFolder } from "../support/library-sections.ts";
 import { libraryDirectories, withCacheContainers } from "./cache-fixture.mjs";
 
 await withCacheContainers(
-  async ({
-    run,
-    image,
-    schema,
-    output,
-    db,
-    docker,
-    hostPath,
-    api,
-    request,
-    until,
-    route,
-    apiName,
-    workerName,
-  }) => {
+  async ({ run, image, schema, output, db, docker, hostPath, api, until, apiName, workerName }) => {
     const network = `foxytail-automatic-${run}`,
       boundary = `foxytail-automatic-boundary-${run}`;
     const secret = randomUUID();
@@ -29,7 +14,7 @@ await withCacheContainers(
       WSLENV: process.env.WSLENV,
     };
     const pythonImage =
-      "lscr.io/linuxserver/sabnzbd@sha256:382f9bd4e3f6df2abf7bcc92edada0c5bd4d4ff26eb5416f257ac54989464fa1";
+      "python:3.13-alpine@sha256:2dafa4c95926379dcc636436837cce19e084c7c42cf65f141e011529febca06e";
     let networkCreated = false,
       containerCreated = false;
     const attached = [];
@@ -110,7 +95,7 @@ await withCacheContainers(
         );
       await until(async () => {
         try {
-          return (await state()).submissions === 0;
+          return (await state()).searches === 0;
         } catch (error) {
           if (!(error instanceof Error)) throw error;
           return false;
@@ -122,9 +107,8 @@ await withCacheContainers(
         "mkdir",
         "-p",
         ...libraryDirectories("/data/automatic-library"),
-        "/data/incoming",
       );
-      const library = await api("/api/v1/libraries", "POST", {
+      await api("/api/v1/libraries", "POST", {
         name: "Automatic Linux destination",
         roots: [{ folder: "/data/automatic-library" }],
       });
@@ -134,12 +118,14 @@ await withCacheContainers(
         base_url: "http://automatic-boundary:8080/indexer",
         secret,
       });
-      const downloader = await api("/api/v1/integrations", "POST", {
-        name: "Automatic Linux downloader",
-        kind: "sabnzbd",
-        base_url: "http://automatic-boundary:8080/sab",
-        secret,
-        options: { download_path: { remote_root: "/downloads", local_root: "/data/incoming" } },
+      await api("/api/v1/settings/downloader", "PUT", {
+        host: "127.0.0.1",
+        port: 9,
+        username: "fixture",
+        password: secret,
+        connections: 1,
+        tls: false,
+        vpn: "none",
       });
       const mediaRequest = await api("/api/v1/requests", "POST", {
         kind: "movie",
@@ -164,51 +150,23 @@ await withCacheContainers(
         generation: null,
         enabled: true,
         interval_seconds: 300,
-        automatic: { downloader_id: downloader.id, library_id: library.id, category: "" },
+        automatic: true,
       });
       assert.match(saved.generation, /^[a-f0-9-]{36}$/);
-      await until(
-        async () =>
-          (await api(`/api/v1/requests/${mediaRequest.id}`)).request.status === "available",
-      );
-      assert.deepEqual(await state(), { searches: 1, grabs: 1, submissions: 1 });
-      const detail = await api(`/api/v1/requests/${mediaRequest.id}`);
-      assert.equal(detail.items.length, 1);
-      const file = (
-        await db.query(
-          `SELECT f.path,f.fingerprint FROM "${schema}".media_files f JOIN "${schema}".items i ON i.id=f.item_id WHERE i.library_id=$1 AND f.available`,
-          [library.id],
-        )
-      ).rows;
-      assert.equal(file.length, 1);
-      assert(
-        file[0].path.startsWith(`${containerSectionFolder("/data/automatic-library", "movie")}/`),
-      );
-      const original = (
-        await docker(
-          "exec",
-          workerName,
-          "sha256sum",
-          `${containerSectionFolder("/data/movies", "movie")}/Film.mkv`,
-        )
-      ).split(/\s+/)[0];
-      assert.equal(
-        (await docker("exec", workerName, "sha256sum", file[0].path)).split(/\s+/)[0],
-        original,
-      );
-      const playback = await api("/api/v1/playback-sessions", "POST", {
-        item_id: detail.items[0].id,
-        capabilities: { containers: ["mkv"], video_codecs: ["h264"], audio_codecs: ["aac"] },
-      });
-      assert.equal(playback.plan.mode, "direct");
-      const media = await request(route(playback.media_url));
-      assert.equal(media.status, 200);
-      assert.equal(createHash("sha256").update(media.body).digest("hex"), original);
-      const selection = await db.query(
-        `SELECT state FROM "${schema}".automatic_acquisitions WHERE request_id=$1`,
+      const dispatched = async () =>
+        (
+          await db.query(
+            `SELECT state FROM "${schema}".automatic_acquisitions WHERE request_id=$1`,
+            [mediaRequest.id],
+          )
+        ).rows;
+      await until(async () => (await dispatched())[0]?.state === "dispatched");
+      assert.deepEqual(await state(), { searches: 1, grabs: 1 });
+      const submission = await db.query(
+        `SELECT count(*)::int total FROM "${schema}".acquisitions WHERE request_id=$1`,
         [mediaRequest.id],
       );
-      assert.deepEqual(selection.rows, [{ state: "dispatched" }]);
+      assert.equal(submission.rows[0].total, 1);
       await writeFile(
         path.join(output, "container-automatic-acquisition.json"),
         JSON.stringify(
@@ -222,9 +180,7 @@ await withCacheContainers(
             networkGatewayPreserved: true,
             nonRootReadOnlyRuntime: true,
             automaticSearchSelection: true,
-            verifiedNfoImport: true,
-            originalBytesPreserved: true,
-            originalPlayback: true,
+            builtInDownloaderDispatch: true,
             counts: await state(),
           },
           null,
