@@ -28,7 +28,9 @@ pub struct Person {
 #[schema(rename_all = "camelCase")]
 #[serde(default)]
 pub struct TitleDetails {
+    #[schema(schema_with = crate::api::untrusted_optional_text_with_default)]
     pub overview: Option<String>,
+    #[schema(schema_with = crate::api::untrusted_optional_text_with_default)]
     pub tagline: Option<String>,
     pub genres: Vec<String>,
     pub keywords: Vec<String>,

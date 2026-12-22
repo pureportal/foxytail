@@ -178,6 +178,7 @@ pub struct DiscoverItem {
     pub format: Option<String>,
     pub year: Option<u16>,
     pub release_date: Option<String>,
+    #[schema(schema_with = crate::api::untrusted_optional_text)]
     pub overview: Option<String>,
     pub rating: Option<f32>,
     pub votes: u32,
@@ -264,7 +265,9 @@ pub struct DiscoverSeason {
 #[derive(Default, Serialize, Deserialize, utoipa::ToSchema)]
 #[schema(rename_all = "camelCase")]
 pub struct DiscoverDetails {
+    #[schema(schema_with = crate::api::untrusted_optional_text)]
     pub overview: Option<String>,
+    #[schema(schema_with = crate::api::untrusted_optional_text)]
     pub tagline: Option<String>,
     pub runtime: Option<u32>,
     pub pages: Option<u32>,

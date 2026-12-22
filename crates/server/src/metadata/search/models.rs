@@ -44,6 +44,7 @@ pub struct SearchHit {
     pub year: Option<u16>,
     pub artist: Option<String>,
     pub author: Option<String>,
+    #[schema(schema_with = crate::api::untrusted_optional_text)]
     pub disambiguation: Option<String>,
 }
 

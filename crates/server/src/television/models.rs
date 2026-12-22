@@ -50,6 +50,7 @@ pub struct TelevisionSeason {
 #[schema(rename_all = "camelCase")]
 pub struct TelevisionSeriesDetail {
     #[serde(default)]
+    #[schema(schema_with = crate::api::untrusted_fields)]
     pub metadata: std::collections::BTreeMap<String, serde_json::Value>,
     pub details: Option<crate::metadata::details::TitleDetails>,
     pub series: TelevisionSeries,

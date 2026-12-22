@@ -23,6 +23,7 @@ pub struct ReasonCount {
 #[derive(Deserialize, Serialize, utoipa::ToSchema)]
 #[schema(rename_all = "camelCase")]
 pub struct FoundRelease {
+    #[schema(schema_with = crate::api::untrusted_text)]
     pub title: String,
     pub usable: bool,
     pub score: i64,
@@ -39,6 +40,7 @@ pub struct RequestSearch {
     pub queries: Vec<String>,
     pub found: i64,
     pub usable: i64,
+    #[schema(schema_with = crate::api::untrusted_optional_text)]
     pub chosen: Option<String>,
     pub reasons: Vec<ReasonCount>,
     pub releases: Vec<FoundRelease>,

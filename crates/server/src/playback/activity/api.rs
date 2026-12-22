@@ -22,6 +22,7 @@ pub struct PlaybackRecord {
     pub context: Option<String>,
     pub kind: String,
     pub device_name: String,
+    #[schema(schema_with = crate::api::untrusted_optional_text)]
     pub user_agent: Option<String>,
     pub viewers: Vec<String>,
     pub mode: String,

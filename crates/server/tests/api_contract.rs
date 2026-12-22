@@ -1,5 +1,99 @@
+use pureportal_api::mcp::{UNTRUSTED_DESCRIPTION, project_operations};
 use serde_json::Value;
 use std::collections::HashSet;
+
+const UNTRUSTED_OUTPUTS: [(&str, &str); 36] = [
+    ("get_item", "/properties/metadata"),
+    (
+        "search_library",
+        "/properties/items/items/properties/metadata",
+    ),
+    ("get_request", "/properties/items/items/properties/metadata"),
+    ("get_request", "/properties/request/properties/reason"),
+    ("get_request", "/properties/history/items/properties/reason"),
+    (
+        "get_request",
+        "/properties/request/properties/assistant/oneOf/0/properties/summary",
+    ),
+    (
+        "get_request",
+        "/properties/request/properties/download/oneOf/0/properties/releaseTitle",
+    ),
+    ("list_requests", "/properties/items/items/properties/reason"),
+    (
+        "discover_titles",
+        "/properties/items/items/properties/overview",
+    ),
+    (
+        "get_download_queue",
+        "/properties/queue/items/properties/error",
+    ),
+    (
+        "find_titles",
+        "/properties/result/oneOf/0/oneOf/4/properties/page/properties/items/items/properties/disambiguation",
+    ),
+    (
+        "find_titles",
+        "/properties/result/oneOf/0/oneOf/6/properties/patch/properties/fields",
+    ),
+    (
+        "list_releases",
+        "/properties/items/items/properties/release/properties/title",
+    ),
+    (
+        "list_releases",
+        "/properties/items/items/properties/release/properties/subtitles",
+    ),
+    (
+        "list_release_searches",
+        "/properties/items/items/properties/releases/items/properties/title",
+    ),
+    (
+        "list_release_searches",
+        "/properties/items/items/properties/chosen",
+    ),
+    ("get_item_metadata", "/properties/metadata"),
+    ("get_movie", "/properties/metadata"),
+    (
+        "get_movie",
+        "/properties/details/oneOf/0/properties/overview",
+    ),
+    (
+        "get_movie",
+        "/properties/details/oneOf/0/properties/tagline",
+    ),
+    ("get_series", "/properties/metadata"),
+    ("get_music_metadata", "/properties/sourceFields"),
+    ("get_music_metadata", "/properties/overrides"),
+    ("get_music_metadata", "/properties/fields"),
+    ("get_title_details", "/properties/overview"),
+    ("get_title_details", "/properties/tagline"),
+    ("get_franchise", "/properties/overview"),
+    (
+        "get_franchise",
+        "/properties/parts/items/properties/overview",
+    ),
+    ("get_book", "/properties/overview"),
+    (
+        "get_book_text",
+        "/properties/sections/items/properties/blocks/items/properties/text",
+    ),
+    (
+        "get_youtube_channel",
+        "/properties/channel/properties/description",
+    ),
+    (
+        "get_youtube_channel_playlists",
+        "/properties/items/items/properties/description",
+    ),
+    ("get_youtube_video", "/properties/description"),
+    ("get_downloader_settings", "/properties/message"),
+    (
+        "list_devices",
+        "/properties/items/items/properties/userAgent",
+    ),
+    ("list_plays", "/properties/items/items/properties/userAgent"),
+];
 
 #[test]
 fn operations_use_unique_ids_and_hide_integration_secrets() {
@@ -29,6 +123,45 @@ fn operations_use_unique_ids_and_hide_integration_secrets() {
     assert!(integration.get("enabled").is_some());
     assert!(integration.get("secret").is_none());
     assert!(integration.get("encryptedSecret").is_none());
+}
+
+#[test]
+fn agent_outputs_mark_text_from_people_and_external_systems() {
+    let operations = project_operations(&media_server::api::document().unwrap()).unwrap();
+    let output = |name: &str| {
+        &operations
+            .iter()
+            .find(|operation| operation.name == name)
+            .unwrap_or_else(|| panic!("{name} is not an operation"))
+            .output_schema
+    };
+    for (name, pointer) in UNTRUSTED_OUTPUTS {
+        assert_eq!(
+            output(name)
+                .pointer(pointer)
+                .and_then(|field| field["description"].as_str()),
+            Some(UNTRUSTED_DESCRIPTION),
+            "{name} {pointer}"
+        );
+    }
+    assert!(
+        output("get_item")["properties"]["title"]
+            .get("description")
+            .is_none()
+    );
+    for operation in operations
+        .iter()
+        .filter(|operation| operation.agent_reachable())
+    {
+        assert!(
+            !operation
+                .input_schema
+                .to_string()
+                .contains(UNTRUSTED_DESCRIPTION),
+            "{} marks its input",
+            operation.name
+        );
+    }
 }
 
 #[test]

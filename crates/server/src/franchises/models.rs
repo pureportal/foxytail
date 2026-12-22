@@ -38,6 +38,7 @@ pub struct FranchisePart {
     pub provider_id: String,
     pub title: String,
     pub release_date: Option<String>,
+    #[schema(schema_with = crate::api::untrusted_optional_text)]
     pub overview: Option<String>,
     pub poster: Option<String>,
     pub backdrop: Option<String>,
@@ -82,6 +83,7 @@ pub struct FranchiseAutoRequest {
 #[schema(rename_all = "camelCase")]
 pub struct FranchiseDetail {
     pub franchise: FranchiseSummary,
+    #[schema(schema_with = crate::api::untrusted_optional_text)]
     pub overview: Option<String>,
     pub integration_id: Option<Uuid>,
     pub parts: Vec<FranchisePart>,

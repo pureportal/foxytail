@@ -16,11 +16,11 @@ pub struct MusicEntityMetadata {
     pub id: Uuid,
     pub kind: MusicEntityKind,
     pub revision: i64,
-    #[schema(value_type = std::collections::BTreeMap<String, Value>)]
+    #[schema(schema_with = crate::api::untrusted_fields)]
     pub source_fields: Value,
-    #[schema(value_type = std::collections::BTreeMap<String, Value>)]
+    #[schema(schema_with = crate::api::untrusted_fields)]
     pub overrides: Value,
-    #[schema(value_type = std::collections::BTreeMap<String, Value>)]
+    #[schema(schema_with = crate::api::untrusted_fields)]
     pub fields: Value,
 }
 

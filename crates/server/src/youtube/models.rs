@@ -52,6 +52,7 @@ pub struct YoutubeChannel {
     pub title: String,
     pub avatar: Option<String>,
     pub handle: Option<String>,
+    #[schema(schema_with = crate::api::untrusted_optional_text)]
     pub description: Option<String>,
     pub banner: Option<String>,
     pub subscriber_count: Option<i64>,
@@ -67,6 +68,7 @@ pub struct YoutubePlaylist {
     pub channel_title: Option<String>,
     pub thumbnail: Option<String>,
     pub item_count: Option<i64>,
+    #[schema(schema_with = crate::api::untrusted_optional_text)]
     pub description: Option<String>,
 }
 
@@ -136,6 +138,7 @@ pub enum YoutubeRating {
 #[schema(rename_all = "camelCase")]
 pub struct YoutubeVideoDetail {
     pub video: YoutubeVideo,
+    #[schema(schema_with = crate::api::untrusted_text)]
     pub description: String,
     pub like_count: Option<i64>,
     pub comment_count: Option<i64>,

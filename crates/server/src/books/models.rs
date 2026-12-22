@@ -149,6 +149,7 @@ pub struct BookFile {
 #[schema(rename_all = "camelCase")]
 pub struct BookDetail {
     pub book: Book,
+    #[schema(schema_with = crate::api::untrusted_optional_text)]
     pub overview: Option<String>,
     pub publisher: Option<String>,
     pub isbn: Option<String>,
@@ -162,6 +163,7 @@ pub struct BookDetail {
 #[schema(rename_all = "camelCase")]
 pub struct BookTextBlock {
     pub heading: bool,
+    #[schema(schema_with = crate::api::untrusted_text)]
     pub text: String,
 }
 

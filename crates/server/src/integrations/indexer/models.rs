@@ -31,6 +31,7 @@ pub struct IndexerCapabilities {
 #[derive(Clone, Debug, Deserialize, Serialize, utoipa::ToSchema)]
 #[schema(rename_all = "camelCase")]
 pub struct IndexedRelease {
+    #[schema(schema_with = crate::api::untrusted_text)]
     pub title: String,
     pub size: u64,
     pub published_at: Option<DateTime<Utc>>,
@@ -45,6 +46,7 @@ pub struct IndexedRelease {
     pub season: Option<u32>,
     pub episode: Option<u32>,
     #[serde(default)]
+    #[schema(schema_with = crate::api::untrusted_optional_text)]
     pub subtitles: Option<String>,
 }
 

@@ -32,7 +32,7 @@ use uuid::Uuid;
 #[schema(rename_all = "camelCase")]
 pub struct MetadataRecord {
     pub title: String,
-    #[schema(value_type = std::collections::BTreeMap<String, Value>)]
+    #[schema(schema_with = crate::api::untrusted_fields)]
     pub metadata: Value,
     #[schema(value_type = std::collections::BTreeMap<String, Value>)]
     pub external_ids: Value,

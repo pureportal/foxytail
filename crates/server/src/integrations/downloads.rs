@@ -25,6 +25,7 @@ pub struct Download {
     size: Option<u64>,
     downloaded: Option<u64>,
     speed: Option<f64>,
+    #[schema(schema_with = crate::api::untrusted_optional_text)]
     error: Option<String>,
     import_state: Option<String>,
 }

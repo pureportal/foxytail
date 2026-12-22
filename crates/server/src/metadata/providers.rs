@@ -199,7 +199,7 @@ impl Reference {
 pub struct Patch {
     pub provider: String,
     pub reference: Reference,
-    #[schema(value_type = std::collections::BTreeMap<String, Value>)]
+    #[schema(schema_with = crate::api::untrusted_fields)]
     pub fields: Value,
     #[schema(value_type = std::collections::BTreeMap<String, Value>)]
     pub external_ids: Value,

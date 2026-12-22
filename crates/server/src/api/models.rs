@@ -106,6 +106,7 @@ pub struct Item {
     pub category: Option<crate::catalog::filters::category::TitleCategory>,
     pub library_id: Uuid,
     pub protected: bool,
+    #[schema(schema_with = crate::api::untrusted_fields)]
     pub metadata: BTreeMap<String, Value>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub available: Option<bool>,
@@ -187,6 +188,7 @@ pub struct RequestDownload {
     pub speed: Option<f64>,
     pub waiting: Option<DownloadWait>,
     pub ahead: Option<i64>,
+    #[schema(schema_with = crate::api::untrusted_optional_text)]
     pub release_title: Option<String>,
     pub release_size: Option<u64>,
     pub score: Option<i32>,
@@ -256,6 +258,7 @@ pub struct MediaRequest {
     pub external_id: Option<String>,
     pub protected: bool,
     pub status: String,
+    #[schema(schema_with = crate::api::untrusted_optional_text)]
     pub reason: Option<String>,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
@@ -276,6 +279,7 @@ pub struct RequestRelease {
 pub struct RequestAssistant {
     pub task: crate::ai::Task,
     pub result: Option<crate::ai::RunResult>,
+    #[schema(schema_with = crate::api::untrusted_text)]
     pub summary: String,
     pub created_at: DateTime<Utc>,
 }
@@ -285,6 +289,7 @@ pub struct RequestHistory {
     pub id: i64,
     pub request_id: Uuid,
     pub status: String,
+    #[schema(schema_with = crate::api::untrusted_optional_text)]
     pub reason: Option<String>,
     pub created_at: DateTime<Utc>,
 }
@@ -306,6 +311,7 @@ pub struct Device {
     pub revoked: bool,
     pub current: bool,
     pub created_at: Option<DateTime<Utc>>,
+    #[schema(schema_with = crate::api::untrusted_optional_text)]
     pub user_agent: Option<String>,
     pub account_id: Uuid,
     pub profile_name: String,

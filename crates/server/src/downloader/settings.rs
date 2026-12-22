@@ -64,6 +64,7 @@ pub struct DownloaderSettings {
     has_vpn_secret: bool,
     keep_free: u64,
     state: DownloaderState,
+    #[schema(schema_with = crate::api::untrusted_optional_text)]
     message: Option<String>,
     public_address: Option<String>,
     checked_at: Option<DateTime<Utc>>,
