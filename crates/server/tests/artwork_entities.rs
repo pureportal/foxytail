@@ -137,7 +137,7 @@ async fn verify(fixture: &Fixture) {
                 )
                 .await
                 .status(),
-            404
+            200
         );
     }
     let episodes = fixture
@@ -206,12 +206,6 @@ async fn verify(fixture: &Fixture) {
             .status(),
         404
     );
-    sqlx::query("INSERT INTO library_grants(library_id,profile_id) VALUES($1,$2)")
-        .bind(movie_library)
-        .bind(fixture.viewer_profile)
-        .execute(&fixture.state.db)
-        .await
-        .unwrap();
     assert_eq!(
         fixture
             .request(
@@ -224,9 +218,8 @@ async fn verify(fixture: &Fixture) {
             .status(),
         200
     );
-    sqlx::query("DELETE FROM library_grants WHERE library_id=$1 AND profile_id=$2")
+    sqlx::query("UPDATE libraries SET protected=true WHERE id=$1")
         .bind(movie_library)
-        .bind(fixture.viewer_profile)
         .execute(&fixture.state.db)
         .await
         .unwrap();
@@ -242,20 +235,9 @@ async fn verify(fixture: &Fixture) {
             .status(),
         404
     );
-    assert_eq!(
-        fixture
-            .request(
-                &fixture.owner,
-                Method::PUT,
-                "/api/v1/settings/protected-pin",
-                json!({"pin":"789123"})
-            )
-            .await
-            .status(),
-        200
-    );
-    sqlx::query("UPDATE libraries SET protected=true WHERE id=$1")
-        .bind(movie_library)
+    sqlx::query("UPDATE accounts SET pin_hash=$1 WHERE id=(SELECT account_id FROM sessions WHERE token_hash=$2)")
+        .bind(pureportal_auth::password::hash_password("789123").await.unwrap())
+        .bind(media_server::security::digest(&fixture.owner))
         .execute(&fixture.state.db)
         .await
         .unwrap();

@@ -133,7 +133,7 @@ pub(super) async fn verify(state: &AppState, client: &CatalogClient, identity: &
         parameters.push((filter, "true".into()));
         let page = client.page(&parameters).await;
         assert_eq!(ids(&page), vec![older]);
-        assert_eq!(page["items"][0]["position"], 20);
+        assert_eq!(page["items"][0]["position"], 20.0);
         assert_eq!(page["items"][0]["favorite"], true);
     }
     let mut fresh = base.to_vec();
@@ -158,12 +158,6 @@ pub(super) async fn verify(state: &AppState, client: &CatalogClient, identity: &
         .await
         .unwrap();
     assert!(ids(&client.page(&parameters).await).is_empty());
-    sqlx::query("INSERT INTO library_grants(library_id,profile_id) VALUES($1,$2)")
-        .bind(library)
-        .bind(identity.profile_id)
-        .execute(&state.db)
-        .await
-        .unwrap();
     sqlx::query("UPDATE sessions SET unlocked_until=now()+interval '15 minutes' WHERE id=$1")
         .bind(identity.session_id)
         .execute(&state.db)
@@ -177,5 +171,5 @@ pub(super) async fn verify(state: &AppState, client: &CatalogClient, identity: &
         .unwrap();
     let page = client.page(&parameters).await;
     assert_eq!(ids(&page).len(), 1);
-    assert!(page["items"][0]["artwork"].is_null());
+    assert_eq!(page["items"][0]["artwork"]["kind"], "series");
 }

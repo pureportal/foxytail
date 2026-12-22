@@ -1,12 +1,9 @@
-#[path = "support/job_dispatch.rs"]
-mod job_dispatch;
-
 use futures_util::FutureExt;
 use media_server::{
     AppState,
     auth::{self, AccountInput},
     config::Config,
-    jobs,
+    jobs::{self, Workload},
 };
 use reqwest::{Client, Method, Response};
 use serde_json::{Value, json};
@@ -235,7 +232,7 @@ async fn artwork_scans_cache_recovers_and_obeys_session_library_and_storage_boun
             request(&origin, &sessions[1].0, Method::GET, &route, Value::Null)
                 .await
                 .status(),
-            404
+            200
         );
         let count: i64 = sqlx::query_scalar("SELECT count(*) FROM artwork_blobs")
             .fetch_one(&state.db)
@@ -295,21 +292,14 @@ async fn artwork_scans_cache_recovers_and_obeys_session_library_and_storage_boun
             jpeg(request(&origin, token, Method::GET, &artwork_route(&two), Value::Null).await).await,
             changed_bytes
         );
-        sqlx::query("INSERT INTO library_grants(library_id,profile_id) VALUES($1,$2)")
-            .bind(library)
-            .bind(sessions[1].1.profile_id)
-            .execute(&state.db)
-            .await
-            .unwrap();
         assert_eq!(
             request(&origin, &sessions[1].0, Method::GET, &route, Value::Null)
                 .await
                 .status(),
             200
         );
-        sqlx::query("DELETE FROM library_grants WHERE library_id=$1 AND profile_id=$2")
+        sqlx::query("UPDATE libraries SET protected=true WHERE id=$1")
             .bind(library)
-            .bind(sessions[1].1.profile_id)
             .execute(&state.db)
             .await
             .unwrap();
@@ -319,26 +309,9 @@ async fn artwork_scans_cache_recovers_and_obeys_session_library_and_storage_boun
                 .status(),
             404
         );
-        assert_eq!(
-            request(
-                &origin,
-                token,
-                Method::PUT,
-                "/api/v1/settings/protected-pin",
-                json!({"pin":"123456"})
-            )
-            .await
-            .status(),
-            200
-        );
-        sqlx::query("INSERT INTO library_grants(library_id,profile_id) VALUES($1,$2) ON CONFLICT DO NOTHING")
-            .bind(library)
-            .bind(sessions[0].1.profile_id)
-            .execute(&state.db)
-            .await
-            .unwrap();
-        sqlx::query("UPDATE libraries SET protected=true WHERE id=$1")
-            .bind(library)
+        sqlx::query("UPDATE accounts SET pin_hash=$1 WHERE id=(SELECT account_id FROM sessions WHERE token_hash=$2)")
+            .bind(pureportal_auth::password::hash_password("123456").await.unwrap())
+            .bind(media_server::security::digest(token))
             .execute(&state.db)
             .await
             .unwrap();
@@ -437,13 +410,14 @@ async fn artwork_scans_cache_recovers_and_obeys_session_library_and_storage_boun
         assert!(tokio::fs::try_exists(&foreign_orphan).await.unwrap());
         assert!(tokio::fs::try_exists(&foreign_image).await.unwrap());
         assert_eq!(sqlx::query_scalar::<_, i64>("SELECT used_bytes FROM artwork_storage WHERE id").fetch_one(&state.db).await.unwrap(), charged);
+        sqlx::query("DELETE FROM jobs WHERE state='queued'").execute(&state.db).await.unwrap();
         jobs::enqueue(&state,"scan",json!({"library_id":library}),format!("scan:{library}")).await.unwrap();
         let (first, second) = tokio::join!(media_server::artwork::maintenance::enqueue_due(&state), media_server::artwork::maintenance::enqueue_due(&state));
         assert_ne!(first.unwrap(), second.unwrap());
         assert_eq!(sqlx::query_scalar::<_, i64>("SELECT count(*) FROM jobs WHERE kind='artwork_maintenance' AND state='queued'").fetch_one(&state.db).await.unwrap(), 1);
-        assert!(job_dispatch::run_next(&state).await.unwrap());
+        assert!(jobs::run_one(&state, Workload::Library).await.unwrap());
         assert!(tokio::fs::try_exists(&foreign_orphan).await.unwrap());
-        assert!(job_dispatch::run_next(&state).await.unwrap());
+        assert!(jobs::run_one(&state, Workload::Maintenance).await.unwrap());
         assert!(!tokio::fs::try_exists(&foreign_cache).await.unwrap());
         assert_eq!(sqlx::query_scalar::<_, i64>("SELECT used_bytes FROM artwork_storage WHERE id").fetch_one(&state.db).await.unwrap(), charged-foreign_bytes);
         assert!(sqlx::query_scalar::<_, bool>("SELECT used_bytes=(SELECT coalesce(sum(bytes),0)::bigint FROM artwork_blobs) FROM artwork_storage WHERE id").fetch_one(&state.db).await.unwrap());

@@ -87,7 +87,7 @@ async fn local_lyrics_bind_sources_sessions_and_profiles_without_mutating_audio(
         }
         let route=format!("/api/v1/playback/sessions/{}/lyrics",playback[0]["sessionId"].as_str().unwrap());
         let response=call(&origin,token,Method::GET,&route,Value::Null).await;assert_eq!(response.status(),200);assert_eq!(response.headers()["cache-control"],"private, no-store");
-        let timed:Value=response.json().await.unwrap();assert_eq!(timed["file_id"],playback[0]["fileId"]);assert_eq!(timed["source_fingerprint"],original);assert_eq!(timed["timed"],true);
+        let timed:Value=response.json().await.unwrap();assert_eq!(timed["file_id"],playback[0]["fileId"]);assert_eq!(timed["source_fingerprint"],sqlx::query_scalar::<_,String>("SELECT fingerprint FROM media_files WHERE id=$1").bind(timed["file_id"].as_str().unwrap().parse::<Uuid>().unwrap()).fetch_one(&state.db).await.unwrap());assert_eq!(timed["timed"],true);
         assert_eq!(timed["lines"].as_array().unwrap().iter().map(|line|line["start_ms"].as_u64().unwrap()).collect::<Vec<_>>(),vec![500,2000,3500,5500]);
         let head=call(&origin,token,Method::HEAD,&route,Value::Null).await;assert_eq!(head.status(),200);assert!(head.bytes().await.unwrap().is_empty());
         assert_eq!(call(&origin,&sessions[1].0,Method::GET,&route,Value::Null).await.status(),404);
@@ -109,14 +109,14 @@ async fn local_lyrics_bind_sources_sessions_and_profiles_without_mutating_audio(
             assert_eq!(call(&origin,token,Method::GET,&route,Value::Null).await.status(),404);tokio::fs::remove_file(music.join("Timed.lrc")).await.unwrap();
         }
         tokio::fs::write(music.join("Timed.lrc"),"[00:00]Restored").await.unwrap();
-        sqlx::query("INSERT INTO library_grants(library_id,profile_id) VALUES($1,$2)").bind(library).bind(sessions[1].1.profile_id).execute(&state.db).await.unwrap();
         let current_item=items["items"].as_array().unwrap().iter().find(|item|item["title"]=="Timed").unwrap();
         let viewer=value(&origin,&sessions[1].0,Method::POST,"/api/v1/playback-sessions",json!({"itemId":current_item["id"],"musicOnly":true,"capabilities":{"containers":["flac"],"audioCodecs":["flac"],"videoCodecs":[]}})).await;
         let viewer_route=format!("/api/v1/playback/sessions/{}/lyrics",viewer["sessionId"].as_str().unwrap());
         assert_eq!(call(&origin,&sessions[1].0,Method::GET,&viewer_route,Value::Null).await.status(),200);
-        sqlx::query("DELETE FROM library_grants WHERE library_id=$1 AND profile_id=$2").bind(library).bind(sessions[1].1.profile_id).execute(&state.db).await.unwrap();
+        sqlx::query("UPDATE libraries SET protected=true WHERE id=$1").bind(library).execute(&state.db).await.unwrap();
         assert_eq!(call(&origin,&sessions[1].0,Method::GET,&viewer_route,Value::Null).await.status(),404);
         assert_eq!(call(&origin,&sessions[1].0,Method::HEAD,&viewer_route,Value::Null).await.status(),404);
+        sqlx::query("UPDATE libraries SET protected=false WHERE id=$1").bind(library).execute(&state.db).await.unwrap();
         let cancelled=format!("/api/v1/playback-sessions/{}",playback[1]["sessionId"].as_str().unwrap());
         assert_eq!(call(&origin,token,Method::DELETE,&cancelled,Value::Null).await.status(),204);
         assert_eq!(call(&origin,token,Method::GET,&format!("{cancelled}/lyrics"),Value::Null).await.status(),404);

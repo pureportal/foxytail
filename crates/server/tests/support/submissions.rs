@@ -315,12 +315,6 @@ where
         let library = Uuid::new_v4();
         sqlx::query("WITH library AS (INSERT INTO libraries(id,name,protected) VALUES($1,'Submission library',$4) RETURNING id) INSERT INTO library_folders(id,library_id,kind,path,section,root) SELECT gen_random_uuid(),id,$2,$3,(CASE $2 WHEN 'movie' THEN 'movies/tv' WHEN 'series' THEN 'series/tv' WHEN 'anime' THEN 'series/anime' WHEN 'music' THEN 'music' WHEN 'book' THEN 'books/books' WHEN 'children' THEN 'books/children' WHEN 'comic' THEN 'books/comics' WHEN 'manga' THEN 'books/manga' END),$3 FROM library")
             .bind(library).bind(if protected {"adult"} else {"music"}).bind(folder.to_str().unwrap()).bind(protected).execute(&state.db).await.unwrap();
-        sqlx::query("INSERT INTO library_grants(library_id,profile_id) VALUES($1,$2)")
-            .bind(library)
-            .bind(identity.profile_id)
-            .execute(&state.db)
-            .await
-            .unwrap();
         libraries.push(library);
     }
     sqlx::query("UPDATE jobs SET state='done'")

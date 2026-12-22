@@ -104,7 +104,7 @@ async fn external_subtitles_preserve_originals_and_enforce_file_manifest_and_pri
         assert_eq!(session["plan"]["subtitleFileId"],english);
         assert_eq!(session["plan"]["subtitleOffsetMs"],1250);
         assert_eq!(session["plan"]["subtitleTrack"],Value::Null);
-        assert!(jobs::run_one(&state,jobs::Workload::Playback).await.unwrap());
+        assert!(jobs::run_one(&state,jobs::Workload::Subtitles).await.unwrap());
         let caption=session["subtitleUrl"].as_str().unwrap();
         let text=client.get(caption).send().await.unwrap();assert_eq!(text.status(),200);
         assert!(text.text().await.unwrap().contains("00:00:01.250 --> 00:00:05.250"));
@@ -124,7 +124,7 @@ async fn external_subtitles_preserve_originals_and_enforce_file_manifest_and_pri
         assert_ne!(revised.1,caption_hash);
         assert_eq!(client.get(caption).send().await.unwrap().status(),404);
         let refreshed:Value=call(Method::POST,"/api/v1/playback-sessions".into(),json!({"itemId":item,"fileId":file,"subtitleFileId":english,"capabilities":caps})).await.unwrap().json().await.unwrap();
-        assert!(jobs::run_one(&state,jobs::Workload::Playback).await.unwrap());
+        assert!(jobs::run_one(&state,jobs::Workload::Subtitles).await.unwrap());
         let refreshed_text=client.get(refreshed["subtitleUrl"].as_str().unwrap()).send().await.unwrap();
         assert_eq!(refreshed_text.status(),200);
         assert!(refreshed_text.text().await.unwrap().contains("Replaced caption"));
@@ -134,7 +134,7 @@ async fn external_subtitles_preserve_originals_and_enforce_file_manifest_and_pri
         let restored_hash:String=sqlx::query_scalar("SELECT fingerprint FROM media_subtitles WHERE id=$1 AND available AND metadata->>'selectable'='true'").bind(english.parse::<Uuid>().unwrap()).fetch_one(&state.db).await.unwrap();
         assert_eq!(restored_hash,caption_hash);
         let negative:Value=call(Method::POST,"/api/v1/playback-sessions".into(),json!({"itemId":item,"fileId":file,"subtitleFileId":spanish,"subtitleOffsetMs":-1500,"capabilities":caps})).await.unwrap().json().await.unwrap();
-        assert!(jobs::run_one(&state,jobs::Workload::Playback).await.unwrap());
+        assert!(jobs::run_one(&state,jobs::Workload::Subtitles).await.unwrap());
         let negative_text=client.get(negative["subtitleUrl"].as_str().unwrap()).send().await.unwrap().text().await.unwrap();
         assert!(negative_text.contains("cue-id\n00:00:00.000 --> 00:00:02.500 line:20% position:40%"));
         assert!(negative_text.contains("First <00:00:00.500><i>Second</i>"));
@@ -154,12 +154,12 @@ async fn external_subtitles_preserve_originals_and_enforce_file_manifest_and_pri
         let restored_id:Uuid=sqlx::query_scalar("SELECT id FROM media_subtitles WHERE file_id=$1 AND path=$2").bind(file.parse::<Uuid>().unwrap()).bind(jobs::safe_path(&root,&srt).await.unwrap().to_str().unwrap()).fetch_one(&state.db).await.unwrap();
         assert_eq!(restored_id.to_string(),english);
         sqlx::query("UPDATE libraries SET protected=true WHERE id=$1").bind(library).execute(&state.db).await.unwrap();
-        sqlx::query("INSERT INTO library_grants(library_id,profile_id) VALUES($1,$2)").bind(library).bind(identity["profileId"].as_str().unwrap().parse::<Uuid>().unwrap()).execute(&state.db).await.unwrap();
         assert_eq!(call(Method::GET,format!("/api/v1/items/{item}/tracks"),Value::Null).await.unwrap().status(),404);
+        sqlx::query("UPDATE sessions SET settings_until=now()+interval '10 minutes'").execute(&state.db).await.unwrap();
         assert_eq!(call(Method::PUT,"/api/v1/settings/protected-pin".into(),json!({"pin":"87654321"})).await.unwrap().status(),200);
         assert_eq!(call(Method::POST,"/api/v1/protected-libraries/unlock".into(),json!({"pin":"87654321"})).await.unwrap().status(),200);
         let private:Value=call(Method::POST,"/api/v1/playback-sessions".into(),json!({"itemId":item,"fileId":file,"subtitleFileId":english,"capabilities":caps})).await.unwrap().json().await.unwrap();
-        assert!(jobs::run_one(&state,jobs::Workload::Playback).await.unwrap());
+        assert!(jobs::run_one(&state,jobs::Workload::Subtitles).await.unwrap());
         let private_url=private["subtitleUrl"].as_str().unwrap();
         assert_eq!(client.get(private_url).send().await.unwrap().status(),200);
         assert_eq!(client.head(private_url).send().await.unwrap().status(),200);

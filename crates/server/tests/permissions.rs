@@ -1,3 +1,5 @@
+#[path = "support/browser.rs"]
+mod browser;
 #[path = "support/server.rs"]
 mod server;
 
@@ -42,6 +44,7 @@ async fn permission_changes_reject_stale_clients_relock_cancel_tickets_and_close
             .bind(other).fetch_one(&state.db).await.unwrap();
         let (token, login) = auth::new_session(&state, account, profile, "Permission viewer", true).await.unwrap();
         let (_, other_login) = auth::new_session(&state, other, unrelated, "Unrelated viewer", true).await.unwrap();
+        let browser = browser::for_bearer(&state, &token).await;
         sqlx::query("UPDATE sessions SET unlocked_until=now()+interval '15 minutes'")
             .execute(&state.db).await.unwrap();
         let library = Uuid::new_v4();
@@ -55,9 +58,6 @@ async fn permission_changes_reject_stale_clients_relock_cancel_tickets_and_close
             .bind(file).bind(item).bind(directory.path().join("fixture.mp4").to_str().unwrap()).bind("a".repeat(64)).execute(&state.db).await.unwrap();
         let before = version(&state, profile).await;
         let unrelated_before = version(&state, unrelated).await;
-        sqlx::query("INSERT INTO library_grants(library_id,profile_id) VALUES($1,$2)")
-            .bind(library).bind(profile).execute(&state.db).await.unwrap();
-        assert_eq!(version(&state, profile).await, before);
         let ordinary_library = Uuid::new_v4();
         let ordinary_item = Uuid::new_v4();
         let ordinary_file = Uuid::new_v4();
@@ -78,12 +78,12 @@ async fn permission_changes_reject_stale_clients_relock_cancel_tickets_and_close
         let call = |method, path: &str, scope: Option<Uuid>, cookie: bool, csrf: &str| {
             let mut request = client.request(method, format!("{origin}{path}"))
                 .header("X-CSRF-Token", csrf).header("Origin", origin.to_string()).header("X-Foxytail-Profile", profile.to_string());
-            request = if cookie { request.header("Cookie", format!("media_session={token}")) }
+            request = if cookie { request.header("Cookie", &browser.cookie) }
                 else { request.bearer_auth(&token) };
             if let Some(scope) = scope { request = request.header("X-Foxytail-Permissions", scope.to_string()); }
             request.send()
         };
-        assert_eq!(call(Method::GET, &format!("/api/v1/items/{item}"), Some(before), false, &login.csrf).await.unwrap().status(), 200);
+        assert_eq!(call(Method::GET, &format!("/api/v1/items/{item}"), Some(before), false, &browser.csrf).await.unwrap().status(), 200);
         let invalid = client.get(format!("{origin}/api/v1/me")).bearer_auth(&token)
             .header("X-Foxytail-Permissions", "invalid").send().await.unwrap();
         assert_eq!(invalid.status(), 422);
@@ -93,13 +93,13 @@ async fn permission_changes_reject_stale_clients_relock_cancel_tickets_and_close
         assert_eq!(denied.json::<Value>().await.unwrap()["reason"], "csrf_rejected");
         sqlx::query("INSERT INTO events(profile_id,kind,payload) VALUES($1,'permission_fixture',$2)")
             .bind(profile).bind(json!({"marker":"before-change"})).execute(&state.db).await.unwrap();
-        let mut events = call(Method::GET, "/api/v1/events", None, true, &login.csrf).await.unwrap();
+        let mut events = call(Method::GET, "/api/v1/events", None, true, &browser.csrf).await.unwrap();
         assert_eq!(events.status(), 200);
         let first = tokio::time::timeout(Duration::from_secs(5), events.chunk()).await.unwrap().unwrap().unwrap();
         assert!(String::from_utf8_lossy(&first).contains("before-change"));
         let mut transaction = state.db.begin().await.unwrap();
-        sqlx::query("DELETE FROM library_grants WHERE library_id=$1 AND profile_id=$2")
-            .bind(library).bind(profile).execute(&mut *transaction).await.unwrap();
+        sqlx::query("UPDATE accounts SET admin=false WHERE id=$1")
+            .bind(account).execute(&mut *transaction).await.unwrap();
         transaction.rollback().await.unwrap();
         assert_eq!(version(&state, profile).await, before);
         let mut event_hold = state.db.begin().await.unwrap();
@@ -115,8 +115,8 @@ async fn permission_changes_reject_stale_clients_relock_cancel_tickets_and_close
             assert!(tokio::time::Instant::now() < deadline, "Event read did not reach its authorization race barrier");
             tokio::time::sleep(Duration::from_millis(20)).await;
         }
-        sqlx::query("DELETE FROM library_grants WHERE library_id=$1 AND profile_id=$2")
-            .bind(library).bind(profile).execute(&state.db).await.unwrap();
+        sqlx::query("UPDATE accounts SET admin=false WHERE id=$1")
+            .bind(account).execute(&state.db).await.unwrap();
         let changed = version(&state, profile).await;
         assert_ne!(changed, before);
         assert_eq!(version(&state, unrelated).await, unrelated_before);
@@ -135,17 +135,17 @@ async fn permission_changes_reject_stale_clients_relock_cancel_tickets_and_close
             (Method::PUT, format!("/api/v1/items/{item}/favorite"), false),
             (Method::PUT, format!("/api/v1/items/{item}/favorite"), true),
         ] {
-            let stale = call(method, &path, Some(before), cookie, &login.csrf).await.unwrap();
+            let stale = call(method, &path, Some(before), cookie, &browser.csrf).await.unwrap();
             assert_eq!(stale.status(), 409);
             assert_eq!(stale.json::<Value>().await.unwrap()["reason"], "session_changed");
         }
-        let restored = call(Method::GET, "/api/v1/me", None, true, &login.csrf).await.unwrap();
+        let restored = call(Method::GET, "/api/v1/me", None, true, &browser.csrf).await.unwrap();
         assert_eq!(restored.status(), 200);
         let restored: Value = restored.json().await.unwrap();
-        assert_eq!(restored["sessionId"], json!(login.session_id));
+        assert_eq!(restored["sessionId"], json!(browser.session_id));
         assert_eq!(restored["permissionsVersion"], json!(changed));
         assert_eq!(restored["unlocked"], false);
-        assert_eq!(call(Method::GET, &format!("/api/v1/items/{item}"), Some(changed), false, &login.csrf).await.unwrap().status(), 404);
+        assert_eq!(call(Method::GET, &format!("/api/v1/items/{item}"), Some(changed), false, &browser.csrf).await.unwrap().status(), 404);
         let (revoked, unlocked): (bool, bool) = sqlx::query_as("SELECT revoked,unlocked_until IS NOT NULL FROM sessions WHERE id=$1")
             .bind(login.session_id).fetch_one(&state.db).await.unwrap();
         assert!(!revoked && !unlocked);
@@ -155,18 +155,18 @@ async fn permission_changes_reject_stale_clients_relock_cancel_tickets_and_close
         sqlx::query("UPDATE accounts SET admin=admin,adult=adult WHERE id=$1")
             .bind(account).execute(&state.db).await.unwrap();
         assert_eq!(version(&state, profile).await, changed);
-        sqlx::query("UPDATE accounts SET admin=false WHERE id=$1")
+        sqlx::query("UPDATE accounts SET adult=false WHERE id=$1")
             .bind(account).execute(&state.db).await.unwrap();
         let role_changed = version(&state, profile).await;
         assert_ne!(role_changed, changed);
         assert_eq!(version(&state, unrelated).await, unrelated_before);
-        sqlx::query("UPDATE accounts SET adult=false,child=true WHERE id=$1")
+        sqlx::query("UPDATE accounts SET child=true,birth_year=2016 WHERE id=$1")
             .bind(account).execute(&state.db).await.unwrap();
         assert_ne!(version(&state, profile).await, role_changed);
         assert_eq!(version(&state, unrelated).await, unrelated_before);
         sqlx::query("UPDATE sessions SET revoked=true WHERE id=$1")
-            .bind(login.session_id).execute(&state.db).await.unwrap();
-        let revoked = call(Method::PUT, &format!("/api/v1/items/{item}/favorite"), None, true, &login.csrf).await.unwrap();
+            .bind(browser.session_id).execute(&state.db).await.unwrap();
+        let revoked = call(Method::PUT, &format!("/api/v1/items/{item}/favorite"), None, true, &browser.csrf).await.unwrap();
         assert_eq!(revoked.status(), 401);
         assert_eq!(revoked.json::<Value>().await.unwrap()["reason"], "sign_in_required");
     }).catch_unwind().await;

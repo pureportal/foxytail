@@ -122,8 +122,8 @@ async fn selected_tracks_remux_and_protected_subtitle_authorization() {
         assert_eq!(call(Method::DELETE,format!("/api/v1/playback-sessions/{}",selected["sessionId"].as_str().unwrap()),Value::Null).await.unwrap().status(),204);
         assert_eq!(client.get(subtitles).send().await.unwrap().status(),404);
         sqlx::query("UPDATE libraries SET protected=true WHERE id=$1").bind(library).execute(&state.db).await.unwrap();
-        sqlx::query("INSERT INTO library_grants(library_id,profile_id) VALUES($1,$2)").bind(library).bind(identity["profileId"].as_str().unwrap().parse::<Uuid>().unwrap()).execute(&state.db).await.unwrap();
         assert_eq!(call(Method::GET,format!("/api/v1/items/{item}/tracks"),Value::Null).await.unwrap().status(),404);
+        sqlx::query("UPDATE sessions SET settings_until=now()+interval '10 minutes'").execute(&state.db).await.unwrap();
         assert_eq!(call(Method::PUT,"/api/v1/settings/protected-pin".into(),json!({"pin":"87654321"})).await.unwrap().status(),200);
         assert_eq!(call(Method::POST,"/api/v1/protected-libraries/unlock".into(),json!({"pin":"87654321"})).await.unwrap().status(),200);
         let private: Value = call(Method::POST,"/api/v1/playback-sessions".into(),json!({"itemId":item,"fileId":file,"subtitleTrack":3,"capabilities":caps})).await.unwrap().json().await.unwrap();

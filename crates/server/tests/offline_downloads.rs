@@ -118,7 +118,7 @@ async fn original_copies_resume_rotate_tickets_and_follow_access() {
 
 #[tokio::test]
 #[ignore = "Uses configured PostgreSQL, Redis and real FFmpeg in isolated storage"]
-async fn copies_respect_library_grants_protection_and_temporary_sessions() {
+async fn copies_respect_age_ratings_protection_and_shared_sessions() {
     run_case(|fixture| async move {
         let account = auth::insert_account(
             &fixture.state,
@@ -143,9 +143,12 @@ async fn copies_respect_library_grants_protection_and_temporary_sessions() {
             )
             .await;
         assert_eq!(denied.status(), 404);
-        sqlx::query("INSERT INTO library_grants(library_id,profile_id) VALUES($1,$2)")
-            .bind(fixture.library)
-            .bind(profile)
+        sqlx::query("UPDATE items SET external_ids=jsonb_build_object('tmdb:movie',jsonb_build_object('entity','movie','id','4242')) WHERE id=$1")
+            .bind(fixture.item)
+            .execute(&fixture.state.db)
+            .await
+            .unwrap();
+        sqlx::query("INSERT INTO title_details(provider,entity,provider_id,details) VALUES('tmdb','movie','4242','{\"minimum_age\":6}')")
             .execute(&fixture.state.db)
             .await
             .unwrap();
@@ -153,22 +156,26 @@ async fn copies_respect_library_grants_protection_and_temporary_sessions() {
         let url = granted["mediaUrl"].as_str().unwrap().to_owned();
         assert_eq!(status(&fixture, &url).await, 200);
         let copy = json!({"itemId":fixture.item,"fileId":granted["fileId"],"sourceFingerprint":granted["sourceFingerprint"]});
-        sqlx::query("DELETE FROM library_grants WHERE library_id=$1 AND profile_id=$2")
+        sqlx::query("UPDATE libraries SET protected=true WHERE id=$1")
             .bind(fixture.library)
-            .bind(profile)
             .execute(&fixture.state.db)
             .await
             .unwrap();
         assert_eq!(status(&fixture, &url).await, 404);
         let revoked = sync(&fixture, json!({"copies":[copy],"progress":[]}), &child).await;
         assert_eq!(revoked["copies"][0]["status"], "revoked");
+        sqlx::query("UPDATE libraries SET protected=false WHERE id=$1")
+            .bind(fixture.library)
+            .execute(&fixture.state.db)
+            .await
+            .unwrap();
 
-        sqlx::query("UPDATE sessions SET temporary=true WHERE token_hash=$1")
+        sqlx::query("UPDATE sessions SET shared=true WHERE token_hash=$1")
             .bind(media_server::security::digest(&fixture.second))
             .execute(&fixture.state.db)
             .await
             .unwrap();
-        let temporary = fixture
+        let shared = fixture
             .call(
                 Method::POST,
                 "/api/v1/offline-downloads",
@@ -176,7 +183,7 @@ async fn copies_respect_library_grants_protection_and_temporary_sessions() {
                 &fixture.second,
             )
             .await;
-        assert_eq!(temporary.status(), 403);
+        assert_eq!(shared.status(), 403);
 
         sqlx::query("UPDATE libraries SET protected=true WHERE id=$1")
             .bind(fixture.library)
@@ -184,12 +191,6 @@ async fn copies_respect_library_grants_protection_and_temporary_sessions() {
             .await
             .unwrap();
         sqlx::query("UPDATE sessions SET unlocked_until=now()+interval '5 minutes' WHERE token_hash=$1")
-            .bind(media_server::security::digest(&fixture.token))
-            .execute(&fixture.state.db)
-            .await
-            .unwrap();
-        sqlx::query("INSERT INTO library_grants(library_id,profile_id) SELECT $1,profile_id FROM sessions WHERE token_hash=$2")
-            .bind(fixture.library)
             .bind(media_server::security::digest(&fixture.token))
             .execute(&fixture.state.db)
             .await

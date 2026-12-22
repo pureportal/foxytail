@@ -42,7 +42,6 @@ async fn rules_follow_catalog_scope_favorites_availability_and_revisions() {
         for (id,name,protected) in [(library,"Main",false),(other_library,"Other",false),(protected_library,"Private",true)] {
             sqlx::query("WITH library AS (INSERT INTO libraries(id,name,protected) VALUES($1,$2,$4) RETURNING id) INSERT INTO library_folders(id,library_id,kind,path,section,root) SELECT gen_random_uuid(),id,'music',$3,'music',$3 FROM library").bind(id).bind(name).bind(root.path().join(name).to_str().unwrap()).bind(protected).execute(&state.db).await.unwrap();
         }
-        sqlx::query("INSERT INTO library_grants(profile_id,library_id) VALUES($1,$2)").bind(viewer_profile).bind(library).execute(&state.db).await.unwrap();
         let mut items = Vec::new();
         for (title,scope,available) in [("Aurora",library,true),("Beacon",library,true),("100% Real",library,true),("1000 Real",library,true),("Aurora Gone",library,false),("Aurora Annex",other_library,true),("Aurora Private",protected_library,true)] {
             let id = Uuid::new_v4();
@@ -92,15 +91,16 @@ async fn rules_follow_catalog_scope_favorites_availability_and_revisions() {
         let viewer_id=response.json::<Value>().await.unwrap()["id"].as_str().unwrap().to_owned();
         let viewer_path=format!("/api/v1/playlists/{viewer_id}");
         let scoped=call(&viewer_token,Method::GET,viewer_path.clone(),Value::Null).await.unwrap().json::<Value>().await.unwrap();
-        assert_eq!(scoped["items"].as_array().unwrap().len(),2);
-        assert_eq!(scoped["items"][0]["id"],items[0].to_string());assert_eq!(scoped["items"][1]["id"],items[1].to_string());
+        let scoped:Vec<Uuid>=scoped["items"].as_array().unwrap().iter().map(|item|Uuid::parse_str(item["id"].as_str().unwrap()).unwrap()).collect();
+        assert_eq!(scoped,vec![items[0],items[5],items[1]]);
         sqlx::query("UPDATE libraries SET available=false WHERE id=$1").bind(library).execute(&state.db).await.unwrap();
         let unavailable=call(&viewer_token,Method::GET,viewer_path.clone(),Value::Null).await.unwrap().json::<Value>().await.unwrap();
-        assert!(unavailable["items"].as_array().unwrap().is_empty());
+        assert_eq!(unavailable["items"].as_array().unwrap().iter().map(|item|item["id"].clone()).collect::<Vec<_>>(),vec![json!(items[5])]);
         sqlx::query("UPDATE libraries SET available=true WHERE id=$1").bind(library).execute(&state.db).await.unwrap();
-        sqlx::query("DELETE FROM library_grants WHERE profile_id=$1").bind(viewer_profile).execute(&state.db).await.unwrap();
-        let revoked=call(&viewer_token,Method::GET,viewer_path,Value::Null).await.unwrap().json::<Value>().await.unwrap();
-        assert!(revoked["items"].as_array().unwrap().is_empty());
+        sqlx::query("UPDATE libraries SET protected=true WHERE id=ANY($1)").bind(vec![library,other_library]).execute(&state.db).await.unwrap();
+        let protected=call(&viewer_token,Method::GET,viewer_path,Value::Null).await.unwrap().json::<Value>().await.unwrap();
+        assert!(protected["items"].as_array().unwrap().is_empty());
+        sqlx::query("UPDATE libraries SET protected=false WHERE id=ANY($1)").bind(vec![library,other_library]).execute(&state.db).await.unwrap();
         for invalid in [json!({"mode":"all","conditions":[]}),json!({"mode":"all","conditions":[{"field":"year","from":2026,"to":2020}]}),json!({"mode":"all","conditions":[{"field":"title","contains":"\n"}]}),json!({"mode":"any","conditions":vec![json!({"field":"favorite"});17]})] {
             assert_eq!(call(&token,Method::POST,"/api/v1/playlists".into(),json!({"name":"Invalid","definition":{"kind":"smart","rules":invalid}})).await.unwrap().status(),422);
         }
@@ -113,7 +113,7 @@ async fn rules_follow_catalog_scope_favorites_availability_and_revisions() {
         assert!(list["items"].as_array().unwrap().iter().all(|value|value.get("items").is_none()&&value.get("rules").is_none()&&value["revision"].is_i64()));
         let update=|name|call(&token,Method::PATCH,path.clone(),json!({"revision":revision,"name":name,"definition":{"kind":"smart","rules":favorite}}));
         let (left,right)=tokio::join!(update("First editor"),update("Second editor"));
-        let mut statuses=[left.unwrap().status().as_u16(),right.unwrap().status().as_u16()];statuses.sort();assert_eq!(statuses,[204,409]);
+        let mut statuses=[left.unwrap().status().as_u16(),right.unwrap().status().as_u16()];statuses.sort();assert_eq!(statuses,[200,409]);
         assert_eq!(call(&token,Method::DELETE,format!("{path}?revision={revision}"),Value::Null).await.unwrap().status(),409);
         assert_eq!(call(&token,Method::DELETE,format!("{path}?revision={}",revision+1),Value::Null).await.unwrap().status(),204);
         assert_eq!(call(&token,Method::GET,path,Value::Null).await.unwrap().status(),404);

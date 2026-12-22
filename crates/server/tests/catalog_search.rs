@@ -90,12 +90,6 @@ async fn indexed_catalog_search_stable_continuations_and_effective_access() {
         let protected = library(&state, "protected", true).await;
         let admin = &clients[0];
         let viewer = &clients[1];
-        for profile in [identities[0].profile_id, identities[1].profile_id] {
-            sqlx::query("INSERT INTO library_grants(library_id,profile_id) VALUES($1,$2)")
-                .bind(public).bind(profile).execute(&state.db).await.unwrap();
-        }
-        sqlx::query("INSERT INTO library_grants(library_id,profile_id) VALUES($1,$2)")
-            .bind(protected).bind(identities[0].profile_id).execute(&state.db).await.unwrap();
         sqlx::query("INSERT INTO items(id,library_id,kind,title,sort_title,created_at,metadata) SELECT md5(n::text)::uuid,$1,'movie','Synthetic catalog '||n,n::text,'2026-01-01'::timestamptz,jsonb_build_object('aliases',ARRAY['Étoile Astrale','星界旅行']) FROM generate_series(1,120) n")
             .bind(public).execute(&state.db).await.unwrap();
         sqlx::query("INSERT INTO items(id,library_id,kind,title,sort_title) SELECT md5('private-'||n)::uuid,$1,'movie','Private synthetic '||n,n::text FROM generate_series(1,5) n")
@@ -138,9 +132,11 @@ async fn indexed_catalog_search_stable_continuations_and_effective_access() {
         let (other_token, _) = auth::new_session(&state, identities[1].account_id, identities[1].profile_id, "Second session", false).await.unwrap();
         let other_session = CatalogClient { client: Client::new(), origin: origin.clone(), token: other_token };
         assert_eq!(other_session.get(&next).await.status(), 422);
-        sqlx::query("DELETE FROM library_grants WHERE library_id=$1 AND profile_id=$2")
-            .bind(public).bind(identities[1].profile_id).execute(&state.db).await.unwrap();
+        sqlx::query("UPDATE libraries SET protected=true WHERE id=$1")
+            .bind(public).execute(&state.db).await.unwrap();
         assert!(ids(&viewer.page(&next).await).is_empty());
+        sqlx::query("UPDATE libraries SET protected=false WHERE id=$1")
+            .bind(public).execute(&state.db).await.unwrap();
         let hidden = admin.page(&[("library_id",protected.to_string())]).await;
         assert!(ids(&hidden).is_empty());
         sqlx::query("UPDATE sessions SET unlocked_until=now()+interval '15 minutes' WHERE id=$1")
@@ -210,11 +206,10 @@ async fn hundred_thousand_item_catalog_query_probe() {
         let (token,_) = auth::new_session(&state,account,profile,"Catalog probe",false).await.unwrap();
         let client = CatalogClient { client:Client::new(), origin:origin.clone(), token };
         let library = library(&state,"benchmark",false).await;
-        sqlx::query("INSERT INTO library_grants(library_id,profile_id) VALUES($1,$2)").bind(library).bind(profile).execute(&state.db).await.unwrap();
         let seed = Instant::now();
         sqlx::query("INSERT INTO items(id,library_id,kind,title,sort_title,metadata,created_at) SELECT md5(n::text)::uuid,$1,CASE WHEN n%4=0 THEN 'music' ELSE 'movie' END,CASE WHEN n%10=0 THEN 'Aurora Voyage '||n WHEN n%10=1 THEN '深空旅行 '||n ELSE 'Synthetic catalog '||n END,n::text,jsonb_build_object('aliases',ARRAY['Étoile Astrale '||n,'星界旅行 '||n]),'2026-01-01'::timestamptz+(n/10)*interval '1 second' FROM generate_series(1,100000) n")
             .bind(library).execute(&state.db).await.unwrap();
-        for table in ["items","libraries","library_grants","favorites","progress"] {
+        for table in ["items","libraries","favorites","progress"] {
             sqlx::query(sqlx::AssertSqlSafe(format!("ANALYZE {table}"))).execute(&state.db).await.unwrap();
         }
         let seed_ms = seed.elapsed().as_secs_f64()*1000.;
