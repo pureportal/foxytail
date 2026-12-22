@@ -92,11 +92,11 @@ test("owners pick a release below the minimum and search their own words", async
     expect(created.status()).toBe(201);
     const indexerId = (await created.json()).id;
     disableIndexer = async () => {
-      const disabled = await page.request.patch(`/api/v1/integrations/${indexerId}/enabled`, {
+      const disabled = await page.request.put(`/api/v1/integrations/${indexerId}/enabled`, {
         headers,
         data: { enabled: false },
       });
-      expect(disabled.status()).toBe(204);
+      expect(disabled.status()).toBe(200);
     };
     const folder = path.resolve("data", process.env.MEDIA_DB_SCHEMA!, `movies-${title}`);
     await mkdir(folder, { recursive: true });
@@ -144,9 +144,7 @@ test("owners pick a release below the minimum and search their own words", async
     await expect(target.getByText(/title/i)).toHaveCount(0);
     const submitted = page.waitForResponse(
       (response) =>
-        response.url().includes("/releases/") &&
-        response.url().endsWith("/submit") &&
-        response.request().method() === "POST",
+        response.url().endsWith("/download-release") && response.request().method() === "POST",
     );
     await target.getByRole("button", { name: "Download anyway", exact: true }).click();
     expect((await submitted).status()).toBe(202);

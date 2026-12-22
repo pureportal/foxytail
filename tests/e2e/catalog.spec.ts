@@ -86,7 +86,7 @@ test("movie paging, search and favorites reach actual media and keep multilingua
       (response) => response.url().endsWith("/state") && response.request().method() === "PUT",
     );
     await cardAction(page, recent, "Add to favorites");
-    expect((await savedFavorite).status()).toBe(204);
+    expect((await savedFavorite).status()).toBe(200);
     await browseLibrary(page, "Movies", library.id);
     await page.getByRole("button", { name: "Favorites", exact: true }).click();
     await expect(page.getByRole("button", { name: "Favorites", exact: true })).toHaveAttribute(
@@ -116,7 +116,7 @@ test("movie paging, search and favorites reach actual media and keep multilingua
         lockedFields: [],
       },
     });
-    expect(edited.status()).toBe(204);
+    expect(edited.status()).toBe(200);
     for (const query of ["astrale ÉTOILE", "星界"]) {
       const result = await page.request.get(
         `/api/v1/items?libraryId=${library.id}&query=${encodeURIComponent(query)}`,

@@ -113,7 +113,7 @@ test("smart rules persist, follow favorites, play real audio and require deletio
           headers: { "X-CSRF-Token": identity.csrf },
         })
       ).status(),
-    ).toBe(204);
+    ).toBe(200);
     await panel.getByRole("button", { name: "Reload playlist", exact: true }).click();
     await expect(tracks.getByRole("listitem")).toHaveCount(1);
     await expect(tracks.getByText("Synthetic Track", { exact: true })).toBeVisible();
@@ -184,7 +184,7 @@ test("mobile rule editing preserves conflicting input and reloads the accepted r
       };
       expect(
         (
-          await page.request.put(`/api/v1/playlists/${id}`, {
+          await page.request.patch(`/api/v1/playlists/${id}`, {
             headers: { "X-CSRF-Token": identity.csrf },
             data: {
               revision: 1,
@@ -193,7 +193,7 @@ test("mobile rule editing preserves conflicting input and reloads the accepted r
             },
           })
         ).status(),
-      ).toBe(204);
+      ).toBe(200);
       await form.getByRole("button", { name: "Save playlist", exact: true }).click();
       await expect(page.getByRole("alert")).toContainText("The playlist changed");
       await expect(form.getByLabel("Playlist name", { exact: true })).toHaveValue("My changes");

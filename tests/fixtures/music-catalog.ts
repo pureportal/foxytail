@@ -25,7 +25,7 @@ export async function createMusicCatalog(schema: string, api: FixtureApi, count:
   try {
     let scanned = false;
     for (let attempt = 0; attempt < 120; attempt++) {
-      const libraries = (await api<{ items: Library[] }>("/api/v1/libraries")).items;
+      const libraries = (await api<{ items: Library[] }>("/api/v1/libraries?limit=100")).items;
       if (libraries.find((entry) => entry.id === library.id)?.count === count) {
         scanned = true;
         break;
@@ -38,7 +38,7 @@ export async function createMusicCatalog(schema: string, api: FixtureApi, count:
     let cursor: string | null = null;
     do {
       const page: CatalogPage = await api(
-        `/api/v1/items?section=music&libraryId=${library.id}&limit=200${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`,
+        `/api/v1/items?section=music&libraryId=${library.id}&limit=100${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`,
       );
       items.push(...page.items);
       cursor = page.nextCursor ?? null;
@@ -58,7 +58,7 @@ export async function createMusicCatalog(schema: string, api: FixtureApi, count:
           track: "1",
           disc: "1",
         },
-        locked_fields: [],
+        lockedFields: [],
       });
     }
     return { libraryId: library.id, items };

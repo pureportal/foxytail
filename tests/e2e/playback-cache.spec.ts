@@ -70,7 +70,7 @@ test("playback storage pressure recovers and reuses actual rendered captions", a
         },
       });
       if (response.status() === 503) {
-        expect((await response.json()).error).toBe("playback_cache_full");
+        expect((await response.json()).reason).toBe("playback_cache_full");
         full = true;
         break;
       }

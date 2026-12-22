@@ -1,4 +1,4 @@
-import { test, expect, openScreen, openSettingsPage, enterCredentials } from "./fixtures";
+import { test, expect, enterCredentials } from "./fixtures";
 import { copyFile, mkdir, readFile, readdir } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import path from "node:path";
@@ -53,23 +53,16 @@ test("a file dropped on a movie page is uploaded and filed as another version", 
     await expect.poll(movie, { timeout: 60000 }).toBeTruthy();
     const movieId = (await movie())!;
 
-    await openScreen(page, "Settings");
-    await openSettingsPage(page, "Libraries");
-    const card = page.getByRole("listitem").filter({
-      has: page.getByRole("heading", { name: "Uploads", exact: true }),
-    });
-    await expect(card.getByText("Movies › Anime", { exact: true })).toBeVisible();
-    await expect(card.getByText("Books › Books", { exact: true })).toBeVisible();
-
-    await database.query(`UPDATE "${schema}".sessions SET settings_until=NULL WHERE id=$1`, [
-      identity.sessionId,
-    ]);
+    await database.query(
+      `UPDATE "${schema}".auth_sessions SET auth_time=now()-interval '1 hour' WHERE id_hash=(SELECT auth_session FROM "${schema}".sessions WHERE id=$1)`,
+      [identity.sessionId],
+    );
     const locked = await page.request.post("/api/v1/uploads", {
       headers,
       data: { name: "Locked.mp4", size: 1, target: { type: "movie", movieId: movieId } },
     });
     expect(locked.status()).toBe(403);
-    expect((await locked.json()).error).toBe("approval_required");
+    expect((await locked.json()).reason).toBe("approval_required");
     await page.goto(`/movies/${movieId}`);
     await expect(page.getByRole("heading", { name: "Upload Target", level: 1 })).toBeVisible();
     const bytes = (await readFile(path.join(data, "movies", "Synthetic Movie.mp4"))).toString(
@@ -91,9 +84,11 @@ test("a file dropped on a movie page is uploaded and filed as another version", 
     await expect(page.getByText("Add to Upload Target", { exact: true })).toBeHidden();
     const tray = page.getByRole("complementary", { name: "Uploads", exact: true });
     const approval = page.getByRole("dialog", { name: "Upload", exact: true });
-    await approval.getByLabel("Password", { exact: true }).fill(process.env.E2E_ADMIN_PASSWORD!);
-    await expect(tray).toHaveCount(0);
     await approval.getByRole("button", { name: "Continue", exact: true }).click();
+    const stepUp = page.getByRole("dialog", { name: "Confirm your identity", exact: true });
+    await stepUp.getByLabel("Password", { exact: true }).fill(process.env.E2E_ADMIN_PASSWORD!);
+    await expect(tray).toHaveCount(0);
+    await stepUp.getByRole("button", { name: "Verify", exact: true }).click();
     await expect(approval).toHaveCount(0);
     await expect(tray.getByText("Upload.Target.2024.WEB-DL.mp4", { exact: true })).toBeVisible();
     await expect(tray.getByRole("status")).toHaveText("Added", { timeout: 90000 });

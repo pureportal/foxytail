@@ -15,6 +15,15 @@ test("scheduled release searches persist preferences and respect future starts a
     await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
     const identity = await (await page.request.get("/api/v1/me")).json();
     const headers = { "X-CSRF-Token": identity.csrf };
+    await openScreen(page, "Requests");
+    const requestForm = await openRequestForm(page);
+    await requestForm.getByLabel("Title", { exact: true }).fill(title);
+    await requestForm.getByRole("combobox", { name: "Type", exact: true }).selectOption("music");
+    await requestForm.getByRole("button", { name: "Request", exact: true }).click();
+    const row = page
+      .locator("li")
+      .filter({ has: page.getByRole("heading", { name: title, exact: true }) });
+    await expect(row).toBeVisible();
     const create = await page.request.post("/api/v1/integrations", {
       headers,
       data: {
@@ -27,20 +36,12 @@ test("scheduled release searches persist preferences and respect future starts a
     expect(create.status()).toBe(201);
     const indexerId = (await create.json()).id;
     disableIndexer = async () => {
-      const disabled = await page.request.patch(`/api/v1/integrations/${indexerId}/enabled`, {
+      const disabled = await page.request.put(`/api/v1/integrations/${indexerId}/enabled`, {
         headers,
         data: { enabled: false },
       });
-      expect(disabled.status()).toBe(204);
+      expect(disabled.status()).toBe(200);
     };
-    await openScreen(page, "Requests");
-    const requestForm = await openRequestForm(page);
-    await requestForm.getByLabel("Title", { exact: true }).fill(title);
-    await requestForm.getByRole("combobox", { name: "Type", exact: true }).selectOption("music");
-    await requestForm.getByRole("button", { name: "Request", exact: true }).click();
-    const row = page
-      .locator("li")
-      .filter({ has: page.getByRole("heading", { name: title, exact: true }) });
     await row.getByRole("button", { name: "Choose release", exact: true }).click();
     const review = page.getByRole("region", { name: `Releases for ${title}`, exact: true });
     await review.getByRole("combobox", { name: "Indexer", exact: true }).selectOption(indexerId);

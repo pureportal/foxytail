@@ -96,7 +96,7 @@ test("artist and album edits retain drafts, survive scanning and restore current
       title: "Corrected album",
       year: 1999,
       label: "Edited label",
-      catalogNumber: "CAT-42",
+      catalog_number: "CAT-42",
     });
     const tracks = await (await page.request.get(`/api/v1/albums/${release.id}/tracks`)).json();
     for (const { item } of tracks.items) {
@@ -111,7 +111,7 @@ test("artist and album edits retain drafts, survive scanning and restore current
             },
           })
         ).status(),
-      ).toBe(204);
+      ).toBe(200);
     }
     await library.getByRole("button", { name: "Edit", exact: true }).click();
     editor = page.getByRole("dialog", { name: "Edit album", exact: true });

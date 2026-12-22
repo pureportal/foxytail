@@ -6,6 +6,7 @@ import { randomUUID } from "node:crypto";
 import path from "node:path";
 import { removeMusicCatalog } from "./music-catalog";
 import { sectionFolder } from "../support/library-sections";
+import { enterCredentials } from "../e2e/fixtures";
 
 export async function providerMetadataWorkflow(page: Page) {
   const schema = process.env.MEDIA_DB_SCHEMA!;
@@ -26,8 +27,7 @@ export async function providerMetadataWorkflow(page: Page) {
   const sidecar = path.join(folder, `${title}.nfo`);
   try {
     await page.goto("/");
-    await page.getByLabel("Username", { exact: true }).fill("e2e-admin");
-    await page.getByLabel("Password", { exact: true }).fill(process.env.E2E_ADMIN_PASSWORD!);
+    await enterCredentials(page);
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
     const identity = await (await page.request.get("/api/v1/me")).json();
@@ -41,7 +41,7 @@ export async function providerMetadataWorkflow(page: Page) {
       headers,
       data: { name: title, roots: [{ folder: root }] },
     });
-    expect(created.status()).toBe(200);
+    expect(created.status()).toBe(201);
     ownedLibrary = (await created.json()).id;
     const items = async () =>
       (await (await page.request.get(`/api/v1/items?libraryId=${ownedLibrary}`)).json()).items;
@@ -53,21 +53,21 @@ export async function providerMetadataWorkflow(page: Page) {
       data: {
         title,
         metadata: { overview: "Initial overview", year: 2025 },
-        locked_fields: ["title"],
+        lockedFields: ["title"],
       },
     });
-    expect(edited.status()).toBe(204);
+    expect(edited.status()).toBe(200);
     const configured = await page.request.post("/api/v1/integrations", {
       headers,
       data: {
         kind: "tmdb",
         name: title,
-        base_url: "https://api.themoviedb.org",
+        baseUrl: "https://api.themoviedb.org",
         secret: "Not a live provider key",
         options: { cache_ttl_seconds: 3600 },
       },
     });
-    expect(configured.status()).toBe(200);
+    expect(configured.status()).toBe(201);
     integration = (await configured.json()).id;
     const signature = await providerCacheSignature(database, schema, integration!);
     const patch = {

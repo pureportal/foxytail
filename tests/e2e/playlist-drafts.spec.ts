@@ -157,7 +157,7 @@ test("failed playlist saves retain rules and a real retry prevents duplicate wri
   await form.getByLabel("Contains", { exact: true }).fill("Second");
   const routePattern = `**/api/v1/playlists/${id}`;
   await page.route(routePattern, async (route) => {
-    if (route.request().method() === "PUT")
+    if (route.request().method() === "PATCH")
       await route.fulfill({ status: 503, json: { code: "service_unavailable" } });
     else await route.continue();
   });
@@ -176,10 +176,10 @@ test("failed playlist saves retain rules and a real retry prevents duplicate wri
   });
   let writes = 0;
   await page.route(routePattern, async (route) => {
-    if (route.request().method() !== "PUT") return route.continue();
+    if (route.request().method() !== "PATCH") return route.continue();
     writes++;
     const response = await route.fetch();
-    expect(response.status()).toBe(204);
+    expect(response.status()).toBe(200);
     received();
     await held;
     await route.fulfill({ response });

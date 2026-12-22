@@ -240,7 +240,7 @@ test("protected collections clear when the library is locked", async ({ page }) 
           (
             await (
               await page.request.get(
-                `/api/v1/collections/choices?libraryId=${privateLibrary.id}&kind=adult`,
+                `/api/v1/collections/choices?libraryId=${privateLibrary.id}&kind=movie`,
               )
             ).json()
           ).items.length,

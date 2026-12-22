@@ -578,7 +578,7 @@ test.describe("Player", () => {
     await movies
       .getByRole("combobox", { name: "Add subtitle language", exact: true })
       .selectOption("ja");
-    expect((await saved).status()).toBe(204);
+    expect((await saved).status()).toBe(200);
     await settings
       .getByRole("combobox", { name: "Maximum quality", exact: true })
       .selectOption("360");
@@ -627,7 +627,7 @@ test.describe("Player", () => {
           headers: { "X-CSRF-Token": csrf },
         })
       ).status(),
-    ).toBe(204);
+    ).toBe(200);
     await page.evaluate(() => {
       localStorage.removeItem("foxytail.player.preferences");
       localStorage.removeItem("foxytail.player.title-tracks");

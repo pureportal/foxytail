@@ -120,13 +120,14 @@ test("movie editions, quality versions, chapters, extras, matching and saved wor
         .poll(
           async () =>
             (
-              await details.query(`SELECT state FROM "${schema}".jobs WHERE idempotency_key=$1`, [
-                `title-details:${library.id}`,
-              ])
-            ).rows[0]?.state,
+              await details.query(
+                `SELECT state='failed' OR available_at>now()+interval '1 hour' AS settled FROM "${schema}".jobs WHERE idempotency_key=$1`,
+                [`title-details:${library.id}`],
+              )
+            ).rows[0]?.settled,
           { timeout: 30000 },
         )
-        .toMatch(/^(done|failed)$/);
+        .toBe(true);
       await details.query(
         `INSERT INTO "${schema}".title_details(provider,entity,provider_id,details) VALUES('tmdb','movie','4242',$1) ON CONFLICT (provider,entity,provider_id) DO UPDATE SET details=excluded.details`,
         [

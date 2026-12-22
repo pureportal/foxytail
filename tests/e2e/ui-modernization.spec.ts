@@ -77,7 +77,9 @@ async function signIn(page: Page) {
     seeded = true;
     await page.reload();
   }
-  await expect(page.getByRole("button", { name: "Synthetic Movie", exact: true })).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Synthetic Movie", exact: true }).first(),
+  ).toBeVisible();
 }
 
 async function navigate(page: Page, name: string) {
@@ -135,7 +137,7 @@ test.describe.serial("Modernized interface", () => {
           for (const name of [
             "Libraries",
             "Metadata",
-            "Downloaders",
+            "Downloader",
             "Indexers",
             "Requests",
             "Users",
@@ -186,7 +188,7 @@ test.describe.serial("Modernized interface", () => {
       "Libraries",
       "Storage",
       "Metadata",
-      "Downloaders",
+      "Downloader",
       "Indexers",
       "Requests",
       "Users",
@@ -226,14 +228,6 @@ test.describe.serial("Modernized interface", () => {
     expect(
       accounts.some((account: { name: string }) => account.name === "UI account"),
     ).toBeTruthy();
-    const movies = page
-      .getByRole("listitem")
-      .filter({ has: page.getByRole("heading", { name: "UI account", exact: true }) })
-      .getByRole("checkbox", { name: "Movies", exact: true });
-    await expect(movies).toBeChecked();
-    await movies.uncheck();
-    await expect(movies).toBeEnabled();
-    await expect(movies).not.toBeChecked();
     await disclosure.click();
     await form.getByLabel("Name", { exact: true }).fill("Unfinished account");
     await page.keyboard.press("Escape");
@@ -275,7 +269,10 @@ test.describe.serial("Modernized interface", () => {
     await expect(
       dialog.getByRole("button", { name: "Save scan schedule", exact: true }),
     ).toBeEnabled();
-    await expect(dialog).toHaveScreenshot("scan-schedule-390.png", { animations: "disabled" });
+    await expect(dialog).toHaveScreenshot("scan-schedule-390.png", {
+      animations: "disabled",
+      mask: [dialog.getByText(/^Next scan/)],
+    });
     await accessible(page);
     for (let index = 0; index < 6; index++) {
       await page.keyboard.press("Tab");

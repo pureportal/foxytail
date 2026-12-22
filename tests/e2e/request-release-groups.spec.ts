@@ -148,6 +148,12 @@ test("album requests require one complete edition and recover playable catalog t
       .poll(async () => (await detail()).request.status, { timeout: 60000 })
       .toBe("available");
     expect((await detail()).items).toHaveLength(2);
+    await page.getByRole("button", { name: "Refresh requests", exact: true }).click();
+    await expect(row).toBeHidden();
+    await page
+      .getByRole("group", { name: "Quick filters", exact: true })
+      .getByRole("button", { name: /^Available/ })
+      .click();
     await expect(row.getByRole("button", { name: "Open album", exact: true })).toBeVisible();
     await rename(file, file + ".hidden");
     await scan();

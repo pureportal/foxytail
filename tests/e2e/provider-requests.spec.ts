@@ -30,7 +30,7 @@ test("provider search resolves canonical requests and keeps season and episode i
         name: "Requester provider verification",
         baseUrl: "https://api.themoviedb.org",
         secret: "Controlled cache fixture",
-        options: { cacheTtlSeconds: 3600 },
+        options: { cache_ttl_seconds: 3600 },
       },
     });
     expect(configured.status()).toBe(201);
@@ -148,7 +148,7 @@ test("provider search resolves canonical requests and keeps season and episode i
   } finally {
     if (integration) {
       const identity = await (await page.request.get("/api/v1/me")).json();
-      await page.request.patch(`/api/v1/integrations/${integration}/enabled`, {
+      await page.request.put(`/api/v1/integrations/${integration}/enabled`, {
         headers: { "X-CSRF-Token": identity.csrf },
         data: { enabled: false },
       });

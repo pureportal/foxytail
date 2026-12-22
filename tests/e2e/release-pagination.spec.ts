@@ -26,6 +26,15 @@ test("release review pages stored results and recovers after automatic history r
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
     const identity = await (await page.request.get("/api/v1/me")).json();
+    await openScreen(page, "Requests");
+    const requestForm = await openRequestForm(page);
+    await requestForm.getByLabel("Title", { exact: true }).fill(title);
+    await requestForm.getByRole("combobox", { name: "Type", exact: true }).selectOption("music");
+    await requestForm.getByRole("button", { name: "Request", exact: true }).click();
+    const row = page
+      .locator("li")
+      .filter({ has: page.getByRole("heading", { name: title, exact: true }) });
+    await expect(row).toBeVisible();
     const integration = await page.request.post("/api/v1/integrations", {
       headers: { "X-CSRF-Token": identity.csrf },
       data: {
@@ -37,14 +46,6 @@ test("release review pages stored results and recovers after automatic history r
     });
     expect(integration.status()).toBe(201);
     indexerId = (await integration.json()).id as string;
-    await openScreen(page, "Requests");
-    const requestForm = await openRequestForm(page);
-    await requestForm.getByLabel("Title", { exact: true }).fill(title);
-    await requestForm.getByRole("combobox", { name: "Type", exact: true }).selectOption("music");
-    await requestForm.getByRole("button", { name: "Request", exact: true }).click();
-    const row = page
-      .locator("li")
-      .filter({ has: page.getByRole("heading", { name: title, exact: true }) });
     await row.getByRole("button", { name: "Choose release", exact: true }).click();
     const review = page.getByRole("region", { name: `Releases for ${title}`, exact: true });
     const candidates = review.locator(":scope > ul > li");

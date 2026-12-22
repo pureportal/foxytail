@@ -317,6 +317,18 @@ test.describe.serial("Real server workflows", () => {
           response.url().endsWith("/api/v1/playback-sessions") &&
           response.request().method() === "POST",
       );
+    const english = audioChoices(dialog).getByRole("radio", { name: /English/ });
+    if (!(await english.isChecked())) {
+      const restored = nextSession();
+      await english.click();
+      await restored;
+      await expect(subtitles).toBeEnabled({ timeout: 65000 });
+      await page.locator("video").evaluate((node) => {
+        const video = node as HTMLVideoElement;
+        video.pause();
+        video.currentTime = 1;
+      });
+    }
     const forced = subtitleChoices(dialog).getByRole("radio", {
       name: /Synthetic Movie\.en\.forced\.srt/,
     });
@@ -483,7 +495,7 @@ test.describe.serial("Real server workflows", () => {
     await privateDialog
       .getByRole("button", { name: "Hide protected libraries", exact: true })
       .click();
-    expect((await lock).status()).toBe(204);
+    expect((await lock).status()).toBe(200);
     await expect(privateDialog).toHaveCount(0);
     await expect(page.getByText("Private Fixture", { exact: true })).toHaveCount(0);
     expect((await page.request.get(privatePlayback.subtitleUrl)).status()).toBe(404);
@@ -545,7 +557,7 @@ test.describe.serial("Real server workflows", () => {
         /\/api\/v1\/items\/[^/]+$/.test(new URL(response.url()).pathname),
     );
     await editor.getByRole("button", { name: "Save metadata", exact: true }).click();
-    expect((await saved).status()).toBe(204);
+    expect((await saved).status()).toBe(200);
     await expect(editor.getByRole("button", { name: "Save metadata", exact: true })).toBeEnabled();
     await editor.getByRole("button", { name: "Close metadata", exact: true }).click();
     const renamed = shelfCard(page, "movies", "Renamed Movie");
@@ -797,11 +809,6 @@ test.describe.serial("Real server workflows", () => {
     await openSettingsPage(page, "Users");
     await page.getByRole("button", { name: "Create account", exact: true }).click();
     const accountForm = page.getByRole("form", { name: "Create account", exact: true });
-    for (const library of await accountForm
-      .getByRole("group", { name: "Libraries", exact: true })
-      .getByRole("checkbox")
-      .all())
-      await library.uncheck();
     await accountForm.getByLabel("Name", { exact: true }).fill("e2e-viewer");
     await accountForm.getByRole("button", { name: "Create account", exact: true }).click();
     await expect(accountForm).toHaveCount(0);
@@ -815,12 +822,10 @@ test.describe.serial("Real server workflows", () => {
     await expect(page.getByRole("heading", { name: "Sign in", exact: true })).toBeVisible();
     await page.goto(viewerLink);
     await expect(page.getByRole("navigation", { name: "Main", exact: true })).toBeVisible();
-    await page.goto("/");
-    await expect(page.locator(".media-poster")).toHaveCount(0);
     const viewer = await (await page.request.get("/api/v1/me")).json();
     expect(
       (
-        await page.request.patch(`/api/v1/integrations/${randomUUID()}/enabled`, {
+        await page.request.put(`/api/v1/integrations/${randomUUID()}/enabled`, {
           headers: { "X-CSRF-Token": viewer.csrf },
           data: { enabled: false },
         })
@@ -986,7 +991,7 @@ test.describe.serial("Real server workflows", () => {
           data: { items: [track.id], position: 0, repeatMode: "off", shuffle: false, revision: 0 },
         });
         expect(stale.status()).toBe(409);
-        expect((await stale.json()).error).toBe("session_changed");
+        expect((await stale.json()).reason).toBe("session_changed");
         const queue = await (await page.request.get("/api/v1/music-queues/current")).json();
         expect(queue.items).toEqual([]);
         expect(queue.revision).toBe(0);

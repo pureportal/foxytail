@@ -222,7 +222,7 @@ test("collection renames retain failed edits and a real retry prevents duplicate
   await nameField.fill("Retried rename");
   const pattern = `**/api/v1/collections/${selected.id}`;
   await page.route(pattern, async (route) => {
-    if (route.request().method() === "PUT")
+    if (route.request().method() === "PATCH")
       await route.fulfill({ status: 503, json: { code: "service_unavailable" } });
     else await route.continue();
   });
@@ -240,7 +240,7 @@ test("collection renames retain failed edits and a real retry prevents duplicate
   });
   let writes = 0;
   await page.route(pattern, async (route) => {
-    if (route.request().method() !== "PUT") return route.continue();
+    if (route.request().method() !== "PATCH") return route.continue();
     writes++;
     const response = await route.fetch();
     expect(response.ok()).toBe(true);

@@ -186,7 +186,7 @@ test("AniList artwork search replaces a series poster with an authenticated cred
     });
   } finally {
     if (integration)
-      await page.request.patch(`/api/v1/integrations/${integration}/enabled`, {
+      await page.request.put(`/api/v1/integrations/${integration}/enabled`, {
         data: { enabled: false },
         headers: { "X-CSRF-Token": csrf },
       });

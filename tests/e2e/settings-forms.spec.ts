@@ -81,7 +81,7 @@ test("metadata provider settings reject an invalid cache duration without saving
   let writes = 0;
   page.on("request", (request) => {
     if (
-      request.method() === "PUT" &&
+      request.method() === "PATCH" &&
       new URL(request.url()).pathname.startsWith("/api/v1/integrations/")
     )
       writes++;

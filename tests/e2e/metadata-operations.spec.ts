@@ -58,7 +58,7 @@ test("metadata refresh queues, cancels and finishes after its editor closes with
         kind: "tmdb",
         baseUrl: "https://api.themoviedb.org",
         secret: randomUUID(),
-        options: { cacheTtlSeconds: 3600 },
+        options: { cache_ttl_seconds: 3600 },
       },
     });
     expect(configured.status()).toBe(201);

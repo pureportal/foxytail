@@ -58,7 +58,7 @@ test("large smart matches keep rows bounded and require narrowing before playbac
         },
       },
     });
-    expect(created.status()).toBe(200);
+    expect(created.status()).toBe(201);
     const { id } = await created.json();
     try {
       await openScreen(page, "Music");

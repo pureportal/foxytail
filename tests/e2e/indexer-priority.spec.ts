@@ -23,6 +23,15 @@ test("indexers can be reordered and new ones start last", async ({ page }) => {
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
     const identity = await (await page.request.get("/api/v1/me")).json();
+    const indexers = async () =>
+      (
+        (await (await page.request.get("/api/v1/integrations?limit=100")).json()).items as {
+          id: string;
+          kind: string;
+          name: string;
+        }[]
+      ).filter((integration) => integration.kind === "newznab");
+    const earlier = (await indexers()).map((integration) => integration.name);
     for (const name of ["Treasure", "Finder"]) {
       const response = await page.request.post("/api/v1/integrations", {
         headers: { "X-CSRF-Token": identity.csrf },
@@ -37,13 +46,8 @@ test("indexers can be reordered and new ones start last", async ({ page }) => {
       created.push((await response.json()).id);
     }
     const order = async () =>
-      (
-        (await (await page.request.get("/api/v1/integrations?limit=100")).json()).items as {
-          id: string;
-          kind: string;
-        }[]
-      )
-        .filter((integration) => integration.kind === "newznab" && created.includes(integration.id))
+      (await indexers())
+        .filter((integration) => created.includes(integration.id))
         .map((integration) => integration.id);
     expect(await order()).toEqual(created);
     await openScreen(page, "Settings");
@@ -53,9 +57,12 @@ test("indexers can be reordered and new ones start last", async ({ page }) => {
       .filter({ has: page.getByRole("heading", { name: "Indexers", exact: true }) })
       .getByRole("list");
     const names = list.getByRole("heading", { level: 3 });
-    await expect(names).toHaveText([`${prefix}-Treasure`, `${prefix}-Finder`]);
+    await expect(names).toHaveText([...earlier, `${prefix}-Treasure`, `${prefix}-Finder`]);
     await expect(
-      list.getByRole("button", { name: `Move ${prefix}-Treasure up`, exact: true }),
+      list.getByRole("button", {
+        name: `Move ${earlier[0] ?? `${prefix}-Treasure`} up`,
+        exact: true,
+      }),
     ).toBeDisabled();
     await expect(
       list.getByRole("button", { name: `Move ${prefix}-Finder down`, exact: true }),
@@ -66,13 +73,13 @@ test("indexers can be reordered and new ones start last", async ({ page }) => {
         response.request().method() === "PUT",
     );
     await list.getByRole("button", { name: `Move ${prefix}-Finder up`, exact: true }).click();
-    expect((await saved).status()).toBe(204);
-    await expect(names).toHaveText([`${prefix}-Finder`, `${prefix}-Treasure`]);
+    expect((await saved).status()).toBe(200);
+    await expect(names).toHaveText([...earlier, `${prefix}-Finder`, `${prefix}-Treasure`]);
     expect(await order()).toEqual([created[1], created[0]]);
     await page.reload();
-    await expect(names).toHaveText([`${prefix}-Finder`, `${prefix}-Treasure`]);
+    await expect(names).toHaveText([...earlier, `${prefix}-Finder`, `${prefix}-Treasure`]);
     await list.getByRole("button", { name: `Move ${prefix}-Finder down`, exact: true }).click();
-    await expect(names).toHaveText([`${prefix}-Treasure`, `${prefix}-Finder`]);
+    await expect(names).toHaveText([...earlier, `${prefix}-Treasure`, `${prefix}-Finder`]);
     expect(await order()).toEqual(created);
   } finally {
     if (created.length) {

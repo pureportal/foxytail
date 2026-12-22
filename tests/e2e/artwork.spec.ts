@@ -206,6 +206,7 @@ for (const transition of ["sign-out", "account", "servers"] as const) {
           adult: true,
         });
         await switchAccount(page, account);
+        await openScreen(page, "Home");
       } else {
         await changeServer(page);
         await expect(

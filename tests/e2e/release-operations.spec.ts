@@ -7,7 +7,7 @@ test("manual release searches queue, cancel pending provider reads and finish af
 }) => {
   const title = `Queued album ${randomUUID()}`;
   const indexer = await newznabFixture(title, "<invalid/>");
-  let removeIndexer = async () => {};
+  let disableIndexer = async () => {};
   try {
     await page.goto("/");
     await enterCredentials(page);
@@ -15,6 +15,15 @@ test("manual release searches queue, cancel pending provider reads and finish af
     await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
     const identity = await (await page.request.get("/api/v1/me")).json();
     const headers = { "X-CSRF-Token": identity.csrf };
+    await openScreen(page, "Requests");
+    const requestForm = await openRequestForm(page);
+    await requestForm.getByLabel("Title", { exact: true }).fill(title);
+    await requestForm.getByRole("combobox", { name: "Type", exact: true }).selectOption("music");
+    await requestForm.getByRole("button", { name: "Request", exact: true }).click();
+    const row = page
+      .locator("li")
+      .filter({ has: page.getByRole("heading", { name: title, exact: true }) });
+    await expect(row).toBeVisible();
     const created = await page.request.post("/api/v1/integrations", {
       headers,
       data: {
@@ -26,17 +35,13 @@ test("manual release searches queue, cancel pending provider reads and finish af
     });
     expect(created.status()).toBe(201);
     const indexerId = (await created.json()).id;
-    removeIndexer = async () => {
-      await page.request.delete(`/api/v1/integrations/${indexerId}`, { headers });
+    disableIndexer = async () => {
+      const disabled = await page.request.put(`/api/v1/integrations/${indexerId}/enabled`, {
+        headers,
+        data: { enabled: false },
+      });
+      expect(disabled.status()).toBe(200);
     };
-    await openScreen(page, "Requests");
-    const requestForm = await openRequestForm(page);
-    await requestForm.getByLabel("Title", { exact: true }).fill(title);
-    await requestForm.getByRole("combobox", { name: "Type", exact: true }).selectOption("music");
-    await requestForm.getByRole("button", { name: "Request", exact: true }).click();
-    const row = page
-      .locator("li")
-      .filter({ has: page.getByRole("heading", { name: title, exact: true }) });
     await row.getByRole("button", { name: "Choose release", exact: true }).click();
     const review = page.getByRole("region", { name: `Releases for ${title}`, exact: true });
     await review.getByRole("combobox", { name: "Indexer", exact: true }).selectOption(indexerId);
@@ -44,7 +49,7 @@ test("manual release searches queue, cancel pending provider reads and finish af
     const start = async () => {
       const accepted = page.waitForResponse(
         (response) =>
-          response.url().endsWith("/release-search") && response.request().method() === "POST",
+          response.url().endsWith("/find-releases") && response.request().method() === "POST",
       );
       await review.getByRole("button", { name: "Search releases", exact: true }).click();
       const response = await accepted;
@@ -80,7 +85,7 @@ test("manual release searches queue, cancel pending provider reads and finish af
     expect(indexer.stats()).toEqual({ searches: 2, grabs: 0, errors: [] });
     await expect(page.getByRole("alert")).toHaveCount(0);
   } finally {
-    await removeIndexer();
+    await disableIndexer();
     await indexer.close();
   }
 });

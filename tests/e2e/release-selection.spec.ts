@@ -68,7 +68,8 @@ test("saved release selections reject changed indexers and recover with a new se
       { changed: true },
     ]);
     const rejected = page.waitForResponse(
-      (response) => response.url().endsWith("/submit") && response.request().method() === "POST",
+      (response) =>
+        response.url().endsWith("/download-release") && response.request().method() === "POST",
     );
     await review.getByRole("button", { name: "Download release", exact: true }).click();
     expect((await rejected).status()).toBe(409);
