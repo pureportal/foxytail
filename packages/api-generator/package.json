@@ -6,7 +6,8 @@
   "type": "module",
   "scripts": {
     "generate": "node src/index.mjs",
-    "check": "pureportal-api-style lint ../../openapi/foxytail.openapi.json && pureportal-api-style drift ../../openapi/foxytail.openapi.json -- cargo run --locked --quiet --package media-server -- openapi && node src/index.mjs --check"
+    "check": "pureportal-api-style lint ../../openapi/foxytail.openapi.json && pureportal-api-style drift ../../openapi/foxytail.openapi.json -- cargo run --locked --quiet --package media-server -- openapi && node src/index.mjs --check",
+    "breaking": "pureportal-api-style breaking ../../openapi/foxytail.openapi.json --consumer ../contracts/src/generated.ts"
   },
   "devDependencies": {
     "@pureportal/api-style": "0.15.1",
