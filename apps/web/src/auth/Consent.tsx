@@ -2,13 +2,9 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Api } from "@foxytail/sdk";
 import { SectionSpinner } from "../Spinner";
 import { AccountSignIn } from "./AccountSignIn";
+import { trustLine, type Trust } from "./trust-line";
 
 type Scope = "mcp:read" | "mcp:write" | "mcp:execute";
-
-type Trust =
-  | { kind: "verified"; domain: string }
-  | { kind: "desktop" }
-  | { kind: "unverified"; redirectHost: string };
 
 type ReadyDetails = {
   state: "ready";
@@ -31,12 +27,6 @@ const SCOPE_LABELS: Record<Scope, string> = {
   "mcp:write": "Request titles, change your library and control playback",
   "mcp:execute": "Send events to other services",
 };
-
-function trustLine(trust: Trust): string {
-  if (trust.kind === "verified") return `Sends you back to ${trust.domain}`;
-  if (trust.kind === "desktop") return "Desktop app on this device";
-  return `Unverified app · sends you back to ${trust.redirectHost}`;
-}
 
 export function Consent() {
   const api = useMemo(() => new Api(), []);

@@ -559,6 +559,22 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/connected-apps": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations["list_connected_apps"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/connected-apps/{id}/audit-records": {
     parameters: {
       query?: never;
@@ -4485,6 +4501,17 @@ export interface components {
           id: string;
           type: "movie";
         };
+    ConnectedApp: {
+      createdAt: string;
+      id: string;
+      kind: components["schemas"]["ConnectedAppKind"];
+      lastUsedAt?: string | null;
+      name: string;
+      scopes: components["schemas"]["AccessScope"][];
+      toolCalls: number;
+      trust?: components["schemas"]["Trust"] | null;
+    };
+    ConnectedAppKind: "oauth" | "personal_access_token";
     ConnectionStatus: {
       availableMetrics: components["schemas"]["MetricDefinition"][];
       baseUrl: string;
@@ -5653,6 +5680,10 @@ export interface components {
     };
     Page_AutoRequestRule: {
       items: components["schemas"]["AutoRequestRule"][];
+      nextCursor: string | null;
+    };
+    Page_ConnectedApp: {
+      items: components["schemas"]["ConnectedApp"][];
       nextCursor: string | null;
     };
     Page_Device: {
@@ -6888,6 +6919,18 @@ export interface components {
       fileId: string;
       subtitles?: components["schemas"]["SubtitleChoice"] | null;
     };
+    Trust:
+      | {
+          domain: string;
+          kind: "verified";
+        }
+      | {
+          kind: "desktop";
+        }
+      | {
+          kind: "unverified";
+          redirectHost: string;
+        };
     UpdateSettings: {
       automatic: boolean;
     };
@@ -8730,6 +8773,36 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["Collection"];
+        };
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+    };
+  };
+  list_connected_apps: {
+    parameters: {
+      query?: {
+        cursor?: string;
+        limit?: number;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Page_ConnectedApp"];
         };
       };
       default: {

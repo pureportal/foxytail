@@ -24,6 +24,16 @@ pub enum AccessScope {
     Execute,
 }
 
+impl From<Scope> for AccessScope {
+    fn from(scope: Scope) -> Self {
+        match scope {
+            Scope::Read => AccessScope::Read,
+            Scope::Write => AccessScope::Write,
+            Scope::Execute => AccessScope::Execute,
+        }
+    }
+}
+
 impl From<AccessScope> for Scope {
     fn from(scope: AccessScope) -> Self {
         match scope {

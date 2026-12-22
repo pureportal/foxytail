@@ -1,9 +1,10 @@
 mod agents;
-mod apps;
+pub(crate) mod apps;
 mod consent;
 mod native;
 mod store;
 pub(crate) mod tokens;
+pub(crate) mod trust;
 
 use crate::{config::Config, remote::network};
 use axum::{extract::Request, middleware::Next, response::Response};

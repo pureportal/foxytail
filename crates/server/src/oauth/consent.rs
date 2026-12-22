@@ -1,3 +1,4 @@
+use super::trust::Trust;
 use crate::{
     AppState,
     auth::{self, Identity},
@@ -11,7 +12,7 @@ use axum::{
     response::Response,
     routing::{get, get_service},
 };
-use pureportal_api::oauth::{ConsentState, TrustLine};
+use pureportal_api::oauth::ConsentState;
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 use tower_http::services::ServeFile;
@@ -19,18 +20,6 @@ use tower_http::services::ServeFile;
 #[derive(Deserialize)]
 struct ConsentQuery {
     request: String,
-}
-
-#[derive(Serialize)]
-#[serde(
-    tag = "kind",
-    rename_all = "snake_case",
-    rename_all_fields = "camelCase"
-)]
-enum Trust {
-    Verified { domain: String },
-    Desktop,
-    Unverified { redirect_host: String },
 }
 
 #[derive(Serialize)]
@@ -91,11 +80,7 @@ async fn details(
             csrf: view.csrf,
             client_name: view.client_name,
             logo_uri: view.logo_uri,
-            trust: match view.trust {
-                TrustLine::Verified { domain } => Trust::Verified { domain },
-                TrustLine::Desktop => Trust::Desktop,
-                TrustLine::Unverified { redirect_host } => Trust::Unverified { redirect_host },
-            },
+            trust: view.trust.into(),
             scopes: view.scopes.iter().map(|scope| scope.as_str()).collect(),
             account_name: identity.profile_name,
         },

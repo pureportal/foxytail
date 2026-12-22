@@ -2932,6 +2932,66 @@
           }
         ]
       },
+      "ConnectedApp": {
+        "properties": {
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/ConnectedAppKind"
+          },
+          "lastUsedAt": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "scopes": {
+            "items": {
+              "$ref": "#/components/schemas/AccessScope"
+            },
+            "type": "array"
+          },
+          "toolCalls": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "trust": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Trust"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "kind",
+          "id",
+          "name",
+          "scopes",
+          "createdAt",
+          "toolCalls"
+        ],
+        "type": "object"
+      },
+      "ConnectedAppKind": {
+        "enum": [
+          "oauth",
+          "personal_access_token"
+        ],
+        "type": "string"
+      },
       "ConnectionStatus": {
         "properties": {
           "availableMetrics": {
@@ -8734,6 +8794,27 @@
           "items": {
             "items": {
               "$ref": "#/components/schemas/AutoRequestRule"
+            },
+            "type": "array"
+          },
+          "nextCursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor"
+        ],
+        "type": "object"
+      },
+      "Page_ConnectedApp": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ConnectedApp"
             },
             "type": "array"
           },
@@ -14821,6 +14902,60 @@
         ],
         "type": "object"
       },
+      "Trust": {
+        "oneOf": [
+          {
+            "properties": {
+              "domain": {
+                "type": "string"
+              },
+              "kind": {
+                "enum": [
+                  "verified"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "domain",
+              "kind"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "kind": {
+                "enum": [
+                  "desktop"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "kind": {
+                "enum": [
+                  "unverified"
+                ],
+                "type": "string"
+              },
+              "redirectHost": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "redirectHost",
+              "kind"
+            ],
+            "type": "object"
+          }
+        ]
+      },
       "UpdateSettings": {
         "additionalProperties": false,
         "properties": {
@@ -20010,6 +20145,74 @@
             "remove from collection",
             "reorder"
           ]
+        }
+      }
+    },
+    "/connected-apps": {
+      "get": {
+        "description": "Lists the caller's connected apps and access tokens with who published them and how many tool calls they made in the last 30 days.",
+        "operationId": "list_connected_apps",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "maxLength": 500,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "format": "int32",
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_ConnectedApp"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Problem details"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "summary": "List connected apps",
+        "tags": [
+          "access-tokens"
+        ],
+        "x-pureportal": {
+          "area": "household",
+          "mcp": "excluded",
+          "reason": "The account owner reviews connected apps in settings",
+          "scope": "mcp:read"
         }
       }
     },

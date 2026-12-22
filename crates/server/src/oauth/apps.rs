@@ -1,11 +1,22 @@
-use super::{Authorization, revoke_agent_sessions};
+use super::{Authorization, revoke_agent_sessions, tokens::AccessScope, trust::Trust};
+use crate::{
+    AppState, auth,
+    error::{ApiError, ApiResult},
+};
 use async_trait::async_trait;
+use axum::{
+    Json,
+    extract::{Query, State},
+    http::HeaderMap,
+};
 use chrono::{DateTime, Utc};
-use pureportal_api::oauth;
+use pureportal_api::{cursor::Page, oauth};
 use pureportal_auth::{AppSignIn, ConnectedApp, ConnectedAppKind};
+use serde::Serialize;
 use sqlx::PgPool;
-use std::sync::Arc;
+use std::{collections::HashMap, sync::Arc};
 use time::OffsetDateTime;
+use utoipa::ToSchema;
 use uuid::Uuid;
 
 pub(crate) struct ConnectedApps {
@@ -81,4 +92,73 @@ impl pureportal_auth::ConnectedApps for ConnectedApps {
         }
         Ok(revoked)
     }
+}
+
+#[derive(Serialize, ToSchema)]
+#[schema(as = ConnectedAppKind)]
+#[serde(rename_all = "snake_case")]
+pub enum AppKind {
+    Oauth,
+    PersonalAccessToken,
+}
+
+#[derive(Serialize, ToSchema)]
+#[schema(as = ConnectedApp, rename_all = "camelCase")]
+pub struct App {
+    pub kind: AppKind,
+    pub id: String,
+    pub name: String,
+    pub trust: Option<Trust>,
+    pub scopes: Vec<AccessScope>,
+    pub created_at: DateTime<Utc>,
+    pub last_used_at: Option<DateTime<Utc>>,
+    pub tool_calls: i64,
+}
+
+#[utoipa::path(
+    get,
+    path = "/connected-apps",
+    operation_id = "list_connected_apps",
+    tag = "access-tokens",
+    summary = "List connected apps",
+    description = "Lists the caller's connected apps and access tokens with who published them and how many tool calls they made in the last 30 days.",
+    params(crate::api::Pagination),
+    responses((status = 200, description = "OK", body = Page<App>)),
+    extensions(("x-pureportal" = json!({"mcp": "excluded", "area": "household", "reason": "The account owner reviews connected apps in settings"})))
+)]
+pub async fn list(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Query(page): Query<crate::api::Pagination>,
+) -> ApiResult<Json<Page<App>>> {
+    let identity = auth::authenticate(&state, &headers).await?;
+    identity.require_grown_up()?;
+    let apps = state
+        .oauth
+        .connected_apps(&identity.account_id.to_string())
+        .await
+        .map_err(|error| ApiError(error.status, error.code))?;
+    let calls: HashMap<String, i64> = sqlx::query_as("SELECT grant_id,count(*) FROM tool_call_audit WHERE user_id=$1 AND grant_id IS NOT NULL AND at>clock_timestamp()-interval '30 days' GROUP BY grant_id")
+        .bind(identity.account_id)
+        .fetch_all(&state.db)
+        .await?
+        .into_iter()
+        .collect();
+    let apps = apps
+        .into_iter()
+        .map(|app| App {
+            tool_calls: calls.get(&app.id).copied().unwrap_or_default(),
+            kind: match app.kind {
+                oauth::ConnectedAppKind::Oauth => AppKind::Oauth,
+                oauth::ConnectedAppKind::PersonalAccessToken => AppKind::PersonalAccessToken,
+            },
+            id: app.id,
+            name: app.name,
+            trust: app.trust.map(Trust::from),
+            scopes: app.scopes.into_iter().map(AccessScope::from).collect(),
+            created_at: utc(app.created_at),
+            last_used_at: app.last_used_at.map(utc),
+        })
+        .collect();
+    Ok(Json(page.apply(apps, |app| app.id.clone())?))
 }

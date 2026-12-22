@@ -6,8 +6,8 @@
 | Operations listed as tools | 20 |
 | Operations reachable through the catalog | 174 |
 | View operations | 0 |
-| Excluded operations | 107 |
-| Operations in total | 301 |
+| Excluded operations | 108 |
+| Operations in total | 302 |
 
 ## Excluded
 
@@ -27,6 +27,7 @@
 | `update_my_avatar` | Pictures are uploaded from the user's device |
 | `ask_about_book` | Runs the server's own assistant; agents read the text with get_book_text |
 | `get_book_answer` | Runs the server's own assistant; agents read the text with get_book_text |
+| `list_connected_apps` | The account owner reviews connected apps in settings |
 | `list_connected_app_audit_records` | The account owner reviews agent activity in settings |
 | `create_device_invitation` | Pairing needs the person at the device |
 | `claim_device_invitation` | Pairing needs the person at the device |

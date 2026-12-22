@@ -82,9 +82,12 @@ export function ConnectedAppActivity({
                 : record.tool}
             </strong>
             <span>
-              {record.code
-                ? `${OUTCOME[record.outcome]} (${record.code})`
-                : OUTCOME[record.outcome]}
+              {[
+                record.write ? "Write" : "Read",
+                record.code
+                  ? `${OUTCOME[record.outcome]} (${record.code})`
+                  : OUTCOME[record.outcome],
+              ].join(" · ")}
             </span>
             {record.alerts.map((alert) => (
               <span key={alert} className="device-warning">

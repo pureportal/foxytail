@@ -2165,6 +2165,21 @@ export function list_connected_app_audit_records(
   >(search.size ? `${route}?${search}` : route, "GET", undefined, options);
 }
 
+export function list_connected_apps(
+  api: Api,
+  query?: operations["list_connected_apps"]["parameters"]["query"],
+  options?: RequestOptions,
+): Promise<operations["list_connected_apps"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/connected-apps";
+  const search = new URLSearchParams();
+  for (const [name, value] of Object.entries(query ?? {})) {
+    if (value !== undefined && value !== null) search.set(name, String(value));
+  }
+  return api.request<
+    operations["list_connected_apps"]["responses"][200]["content"]["application/json"]
+  >(search.size ? `${route}?${search}` : route, "GET", undefined, options);
+}
+
 export function list_continue_watching(
   api: Api,
   query?: operations["list_continue_watching"]["parameters"]["query"],

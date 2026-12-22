@@ -1,17 +1,37 @@
-import { SCOPE_TEXT, SCOPES, type Scope } from "@pureportal/catalog";
-import { list_connected_app_audit_records, type Api } from "@foxytail/sdk";
+import type { components } from "@foxytail/contracts";
+import { SCOPE_TEXT } from "@pureportal/catalog";
+import {
+  allPages,
+  list_connected_app_audit_records,
+  list_connected_apps,
+  type Api,
+} from "@foxytail/sdk";
 import { useCallback, useEffect, useState } from "react";
 import { authClient } from "../auth/AuthKit";
+import { trustLine } from "../auth/trust-line";
 import { useConfirm } from "../Confirmation";
 import { Icon } from "../Icon";
 import { ConnectedAppActivity, recentAlerts, type AuditPage } from "./ConnectedAppActivity";
 
-type ConnectedApp = Awaited<ReturnType<typeof authClient.connectedApps>>[number];
+type ConnectedApp = components["schemas"]["ConnectedApp"];
 
 const dateTime = (value: string) =>
   new Date(value).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
 
-const known = (scope: string): scope is Scope => (SCOPES as readonly string[]).includes(scope);
+function origin(app: ConnectedApp) {
+  if (app.kind === "personal_access_token") return "Access token";
+  return app.trust ? trustLine(app.trust) : null;
+}
+
+function usage(app: ConnectedApp) {
+  return [
+    `Connected ${dateTime(app.createdAt)}`,
+    app.lastUsedAt && `Last active ${dateTime(app.lastUsedAt)}`,
+    `${app.toolCalls} tool ${app.toolCalls === 1 ? "call" : "calls"} in the last 30 days`,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
 
 export function ConnectedApps({
   api,
@@ -26,7 +46,7 @@ export function ConnectedApps({
   const [opened, setOpened] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const refresh = useCallback(async () => {
-    const listed = await authClient.connectedApps();
+    const listed = await allPages((query) => list_connected_apps(api, query));
     const pages = await Promise.all(
       listed.map((app) => list_connected_app_audit_records(api, { id: app.id })),
     );
@@ -59,16 +79,9 @@ export function ConnectedApps({
             <Icon name={app.kind === "oauth" ? "link" : "key"} />
             <div className="device-name">
               <strong>{app.name}</strong>
-              <span>
-                {app.scopes
-                  .map((scope) => (known(scope) ? SCOPE_TEXT[scope].en.label : scope))
-                  .join(", ")}
-              </span>
-              <span>
-                {app.lastUsedAt
-                  ? `Last active ${dateTime(app.lastUsedAt)}`
-                  : `Connected ${dateTime(app.createdAt)}`}
-              </span>
+              {origin(app) && <span>{origin(app)}</span>}
+              <span>{app.scopes.map((scope) => SCOPE_TEXT[scope].en.label).join(", ")}</span>
+              <span>{usage(app)}</span>
               {recentAlerts(activity[app.id]).map((alert) => (
                 <span key={alert} className="device-warning">
                   <Icon name="warning" />
