@@ -133,6 +133,7 @@ test.describe.serial("Modernized interface", () => {
           if ([1440, 390].includes(width))
             await expect(page).toHaveScreenshot(`settings-${width}.png`, {
               animations: "disabled",
+              mask: [page.getByRole("button", { name: /^(Set|Change) PIN$/ })],
             });
           for (const name of [
             "Libraries",

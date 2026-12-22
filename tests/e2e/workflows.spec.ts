@@ -28,6 +28,7 @@ import { withMusicLibrary } from "./music-fixture";
 import { sectionFolder } from "../support/library-sections";
 const data = path.resolve("data", process.env.MEDIA_DB_SCHEMA!);
 let adminCookies: Awaited<ReturnType<BrowserContext["cookies"]>> = [];
+let ownMovie = "";
 async function signIn(page: Page) {
   if (adminCookies.length) {
     await page.context().addCookies(adminCookies);
@@ -49,6 +50,11 @@ function shelfCard(page: Page, shelf: "movies" | "music", title: string) {
     .getByRole("region", { name: `Recently added ${shelf}`, exact: true })
     .getByRole("listitem")
     .filter({ has: page.getByRole("button", { name: title, exact: true }) });
+}
+function ownMovieCard(page: Page) {
+  return page
+    .getByRole("region", { name: "Recently added movies", exact: true })
+    .locator(`[data-media-id="${ownMovie}"]`);
 }
 function moviePoster(page: Page, title: string) {
   return page
@@ -76,6 +82,7 @@ test.describe.serial("Real server workflows", () => {
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
     const { csrf } = await (await page.request.get("/api/v1/me")).json();
+    const libraryIds = new Map<string, string>();
     for (const [name, kind, folder] of [
       ["Movies", "movie", "movies"],
       ["Music", "music", "music"],
@@ -88,13 +95,13 @@ test.describe.serial("Real server workflows", () => {
         data: { name, roots: [{ folder: root }] },
       });
       expect(created.status()).toBe(201);
+      libraryIds.set(name, (await created.json()).id);
     }
     await openScreen(page, "Settings");
     await openSettingsPage(page, "Libraries");
     for (const name of ["Movies", "Music"])
       await expect(page.getByRole("heading", { name, exact: true })).toBeVisible();
     await page.getByRole("button", { name: "Home", exact: true }).click();
-    const movies = page.getByRole("region", { name: "Recently added movies", exact: true });
     await expect(async () => {
       const jobsResponse = await page.request.get("/api/v1/worker-jobs?limit=100");
       expect(jobsResponse.status()).toBe(200);
@@ -105,16 +112,29 @@ test.describe.serial("Real server workflows", () => {
             job.state === "failed" || job.errorCode,
         ),
       ).toEqual([]);
+      const recent = (
+        await (
+          await page.request.get(
+            "/api/v1/items?section=movies&sort=added&groupTitles=true&limit=20",
+          )
+        ).json()
+      ).items;
+      const scanned = recent.find(
+        (item: { libraryId: string; title: string }) =>
+          item.libraryId === libraryIds.get("Movies") && item.title === "Synthetic Movie",
+      );
+      expect(scanned).toBeDefined();
+      ownMovie = scanned.id;
       await page.reload();
       await expect(
-        movies.getByRole("button", { name: "Synthetic Movie", exact: true }),
+        ownMovieCard(page).getByRole("button", { name: "Synthetic Movie", exact: true }),
       ).toBeVisible({ timeout: 2000 });
     }).toPass({ timeout: 30000 });
     await expect(page.getByText("Private Fixture", { exact: true })).toHaveCount(0);
   });
   test("home cards open the title details instead of playing", async ({ page }) => {
     await signIn(page);
-    const homeMovie = shelfCard(page, "movies", "Synthetic Movie");
+    const homeMovie = ownMovieCard(page);
     const toggleWatchlist = async (label: string) => {
       await homeMovie
         .getByRole("button", { name: "More for Synthetic Movie", exact: true })
@@ -129,9 +149,7 @@ test.describe.serial("Real server workflows", () => {
       page.getByRole("menuitem", { name: "Add to watchlist", exact: true }),
     ).toBeVisible();
     await page.keyboard.press("Escape");
-    await shelfCard(page, "movies", "Synthetic Movie")
-      .getByRole("button", { name: "Synthetic Movie", exact: true })
-      .click();
+    await ownMovieCard(page).getByRole("button", { name: "Synthetic Movie", exact: true }).click();
     await expect(page).toHaveURL(/\/movies\/[0-9a-f-]{36}$/);
     await expect(
       page.getByRole("heading", { level: 1, name: "Synthetic Movie", exact: true }),
@@ -151,7 +169,7 @@ test.describe.serial("Real server workflows", () => {
   });
   test("favorites, watched state and actual playback", async ({ page }) => {
     await signIn(page);
-    const movie = shelfCard(page, "movies", "Synthetic Movie");
+    const movie = ownMovieCard(page);
     await cardAction(page, movie, "Add to favorites");
     await cardAction(page, movie, "Mark as watched");
     await expect(movie.locator(".media-poster-watched")).toBeVisible();
@@ -232,7 +250,7 @@ test.describe.serial("Real server workflows", () => {
   }) => {
     test.setTimeout(240000);
     await signIn(page);
-    await playFromCard(page, shelfCard(page, "movies", "Synthetic Movie"));
+    await playFromCard(page, ownMovieCard(page));
     const dialog = videoPlayer(page);
     await openPlayerTracks(dialog);
     const ready = subtitleChoices(dialog).getByRole("radio", { name: "Off", exact: true });
@@ -301,7 +319,7 @@ test.describe.serial("Real server workflows", () => {
   }) => {
     test.setTimeout(360000);
     await signIn(page);
-    await playFromCard(page, shelfCard(page, "movies", "Synthetic Movie"));
+    await playFromCard(page, ownMovieCard(page));
     const dialog = videoPlayer(page);
     await openPlayerTracks(dialog);
     const subtitles = subtitleChoices(dialog).getByRole("radio", { name: "Off", exact: true });
@@ -544,7 +562,7 @@ test.describe.serial("Real server workflows", () => {
   });
   test("metadata edits, field locks, and history restoration persist", async ({ page }) => {
     await signIn(page);
-    const movie = shelfCard(page, "movies", "Synthetic Movie");
+    const movie = ownMovieCard(page);
     await cardAction(page, movie, "Edit metadata");
     const editor = page.getByRole("dialog", { name: "Edit metadata", exact: true });
     await editor.getByLabel("Title", { exact: true }).fill("Renamed Movie");

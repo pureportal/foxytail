@@ -134,7 +134,8 @@ test("provider search resolves canonical requests and keeps season and episode i
     ).toHaveCount(2);
     const requests = (await (await page.request.get("/api/v1/requests?limit=100")).json()).items;
     const scoped = requests.filter(
-      (request: { provider: string }) => request.provider === "tmdb:tv",
+      (request: { provider: string; externalId: string }) =>
+        request.provider === "tmdb:tv" && request.externalId === "42000",
     );
     expect(scoped).toHaveLength(2);
     expect(new Set(scoped.map((request: { id: string }) => request.id)).size).toBe(2);

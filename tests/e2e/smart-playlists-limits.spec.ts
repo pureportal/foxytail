@@ -1,6 +1,9 @@
 import { test, expect, openScreen, enterCredentials } from "./fixtures";
 import { withMusicLibrary } from "./music-fixture";
 import type { Identity, Library, Playlist } from "@foxytail/contracts";
+import { randomUUID } from "node:crypto";
+import { mkdir, rm, writeFile } from "node:fs/promises";
+import path from "node:path";
 import pg from "pg";
 
 test("large smart matches keep rows bounded and require narrowing before playback", async ({
@@ -11,7 +14,7 @@ test("large smart matches keep rows bounded and require narrowing before playbac
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
   const identity: Identity = await (await page.request.get("/api/v1/me")).json();
-  await withMusicLibrary(page, "Bounded smart music", async (root) => {
+  await withMusicLibrary(page, "Bounded smart music", async () => {
     const libraries: Library[] = (
       await (await page.request.get("/api/v1/libraries?limit=100")).json()
     ).items;
@@ -26,6 +29,14 @@ test("large smart matches keep rows bounded and require narrowing before playbac
       .toBe(true);
     const schema = process.env.MEDIA_DB_SCHEMA!;
     if (!/^e2e_[a-f0-9]{16}$/.test(schema)) throw new Error("Invalid playlist fixture schema");
+    const seeds = path.resolve("data", schema, `smart-limits-${randomUUID()}`);
+    await mkdir(seeds);
+    for (let start = 0; start <= 10000; start += 500)
+      await Promise.all(
+        Array.from({ length: Math.min(500, 10001 - start) }, (_, offset) =>
+          writeFile(path.join(seeds, `${String(start + offset).padStart(5, "0")}.seed`), ""),
+        ),
+      );
     const db = new pg.Client({
       host: process.env.DB_HOST,
       port: Number(process.env.DB_PORT),
@@ -36,8 +47,8 @@ test("large smart matches keep rows bounded and require narrowing before playbac
     await db.connect();
     try {
       await db.query(
-        `WITH created AS (INSERT INTO "${schema}".items(id,library_id,kind,title,sort_title) SELECT gen_random_uuid(),$1,'music','Window '||lpad(n::text,5,'0'),'Window '||lpad(n::text,5,'0') FROM generate_series(0,10000) n RETURNING id) INSERT INTO "${schema}".media_files(id,item_id,path,size,file_revision,fingerprint,probe) SELECT gen_random_uuid(),id,$2||'/'||id::text||'.flac',1,repeat('a',64),repeat('a',64),'{}'::jsonb FROM created`,
-        [library.id, root],
+        `WITH created AS (INSERT INTO "${schema}".items(id,library_id,kind,title,sort_title) SELECT gen_random_uuid(),$1,'music','Window '||lpad(n::text,5,'0'),'Window '||lpad(n::text,5,'0') FROM generate_series(0,10000) n RETURNING id,title) INSERT INTO "${schema}".media_files(id,item_id,path,size,file_revision,fingerprint,probe) SELECT gen_random_uuid(),id,$2||'/'||split_part(title,' ',2)||'.seed',1,repeat('a',64),repeat('a',64),'{}'::jsonb FROM created`,
+        [library.id, seeds],
       );
     } finally {
       await db.end();
@@ -106,6 +117,7 @@ test("large smart matches keep rows bounded and require narrowing before playbac
         panel.getByRole("navigation", { name: "Playlist pages", exact: true }),
       ).toHaveCount(0);
     } finally {
+      await rm(seeds, { recursive: true, force: true });
       const playlist: Playlist = await (await page.request.get(`/api/v1/playlists/${id}`)).json();
       expect(
         (
