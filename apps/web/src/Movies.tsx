@@ -139,6 +139,7 @@ export function Movies({
         try {
           await model.select(detail);
         } catch (error) {
+          await Promise.allSettled([list]);
           if (!disposed) onRoute({ detail: null, search: route.search }, true);
           throw error;
         }
