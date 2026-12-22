@@ -764,7 +764,7 @@ test.describe("Player", () => {
     expect(frame.status()).toBe(200);
     expect(frame.headers()["content-type"]).toBe("image/jpeg");
     expect((await frame.body()).subarray(0, 2).toString("hex")).toBe("ffd8");
-    expect((await page.request.get(`${previewUrl}&at=-1`)).status()).toBe(400);
+    expect((await page.request.get(`${previewUrl}&at=-1`)).status()).toBe(422);
     expect(
       (
         await page.request.get(previewUrl.replace(/ticket=[^&]+/, "ticket=wrong") + "&at=1")
