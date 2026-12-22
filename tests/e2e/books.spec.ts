@@ -212,3 +212,13 @@ test("books, comics and manga are browsed, read and resumed across formats", asy
   await expect(mobile.locator(".reader-position")).toHaveText("Page 2 of 5");
   await shot(page, "mobile-manga");
 });
+
+test("a link to a missing book returns to Books and says why", async ({ page }) => {
+  await page.goto("/books/00000000-0000-4000-8000-000000000000");
+  await enterCredentials(page);
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Books", exact: true })).toBeVisible();
+  await expect(page).toHaveURL(/\/books$/);
+  await expect(page.getByRole("region", { name: "Books" })).toHaveAttribute("aria-busy", "false");
+  await expect(page.getByRole("alert")).toBeVisible();
+});

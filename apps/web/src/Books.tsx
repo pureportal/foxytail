@@ -102,13 +102,20 @@ export function Books({
   const listKey = bookSearch(routeQuery, filters);
   const [query, setQuery] = useState(routeQuery);
   const loaded = useRef<string | null>(null);
+  const shelf = useRef<BookCategory | "" | null>(null);
   const disabled = state.loading || state.busy;
   useEffect(() => () => model.clear(), [model]);
   useEffect(() => {
     void run(() => model.loadFacets(filters.category, filters.library));
   }, [model, run, filters.category, filters.library]);
   useEffect(() => {
-    if (!route.detail) void run(() => model.loadReading(filters.category));
+    if (route.detail) {
+      shelf.current = null;
+      return;
+    }
+    if (shelf.current === filters.category) return;
+    shelf.current = filters.category;
+    void run(() => model.loadReading(filters.category));
   }, [model, run, filters.category, route.detail]);
   useEffect(() => {
     let disposed = false;
@@ -127,7 +134,15 @@ export function Books({
       try {
         await model.select(detail);
       } catch (error) {
-        if (!disposed) onRoute({ detail: null, search: route.search }, true);
+        await Promise.allSettled([
+          reload ? model.refresh(routeQuery, filters) : null,
+          model.loadReading(filters.category),
+        ]);
+        if (!disposed) {
+          loaded.current = listKey;
+          shelf.current = filters.category;
+          onRoute({ detail: null, search: route.search }, true);
+        }
         throw error;
       }
     });
