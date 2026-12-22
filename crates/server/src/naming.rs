@@ -228,7 +228,7 @@ pub async fn inspect(
     params(("kind" = String, Path, max_length = 40)),
     request_body = NamingInput,
     responses((status = 200, description = "OK", body = NamingSettings)),
-    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "downloads", "synonyms": ["rename files", "templates"]})))
+    extensions(("x-pureportal" = json!({"mcp": "excluded", "area": "downloads", "reason": "Server settings take the administrator's PIN or password"})))
 )]
 pub async fn update(
     State(state): State<AppState>,

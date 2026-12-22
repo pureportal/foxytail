@@ -28,7 +28,7 @@ pub struct RemovedTitles {
     summary = "Count removed titles",
     description = "Counts titles whose files disappeared from disk and that are kept only for their watch history.",
     responses((status = 200, description = "OK", body = RemovedTitles)),
-    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "server", "synonyms": ["missing files", "orphans"]})))
+    extensions(("x-pureportal" = json!({"mcp": "excluded", "area": "server", "reason": "Server settings take the administrator's PIN or password"})))
 )]
 pub async fn count(
     State(state): State<AppState>,
@@ -53,7 +53,7 @@ pub async fn count(
     summary = "Purge removed titles",
     description = "Deletes titles whose files disappeared from disk, with their watch history. Administrators with approved settings access only.",
     responses((status = 204, description = "No Content")),
-    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "server", "synonyms": ["clean up", "forget missing"], "confirm": true})))
+    extensions(("x-pureportal" = json!({"mcp": "excluded", "area": "server", "reason": "Server settings take the administrator's PIN or password"})))
 )]
 pub async fn purge(State(state): State<AppState>, headers: HeaderMap) -> ApiResult<StatusCode> {
     let identity = auth::authenticate(&state, &headers).await?;

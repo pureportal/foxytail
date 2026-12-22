@@ -165,7 +165,7 @@ pub async fn enroll(
     description = "Sets which health data the server reports to Mimorii. Administrators with approved settings access only.",
     request_body=ReportingPolicy,
     responses((status = 200, description = "OK", body = ConnectionStatus)),
-    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "server"})))
+    extensions(("x-pureportal" = json!({"mcp": "excluded", "area": "server", "reason": "Server settings take the administrator's PIN or password"})))
 )]
 pub async fn preferences(
     State(state): State<AppState>,
@@ -203,7 +203,7 @@ pub async fn preferences(
     summary = "Disconnect from Mimorii",
     description = "Stops reporting the server's health to Mimorii. Administrators with approved settings access only.",
     responses((status = 204, description = "No Content")),
-    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "server", "confirm": true})))
+    extensions(("x-pureportal" = json!({"mcp": "excluded", "area": "server", "reason": "Server settings take the administrator's PIN or password"})))
 )]
 pub async fn disconnect(
     State(state): State<AppState>,

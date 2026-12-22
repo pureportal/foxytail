@@ -180,7 +180,7 @@ pub async fn inspect(
     params(("id" = Uuid, Path)),
     request_body = Policy,
     responses((status = 200, description = "OK", body = Policy)),
-    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "library"})))
+    extensions(("x-pureportal" = json!({"mcp": "excluded", "area": "library", "reason": "Server settings take the administrator's PIN or password"})))
 )]
 pub async fn update(
     State(state): State<AppState>,

@@ -175,7 +175,7 @@ async fn editable(
     params(("id" = Uuid, Path)),
     request_body = LibraryUpdate,
     responses((status = 200, description = "OK", body = crate::api::models::Library)),
-    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "server", "synonyms": ["rename library", "protect library"]})))
+    extensions(("x-pureportal" = json!({"mcp": "excluded", "area": "server", "reason": "Server settings take the administrator's PIN or password"})))
 )]
 pub async fn update(
     State(state): State<AppState>,
@@ -224,7 +224,7 @@ pub async fn update(
     description = "Stops including a folder in a library. The files on disk stay. Administrators with approved settings access only.",
     params(("id" = Uuid, Path), ("folderId" = Uuid, Path)),
     responses((status = 204, description = "No Content")),
-    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "server", "synonyms": ["remove path", "remove root"], "confirm": true})))
+    extensions(("x-pureportal" = json!({"mcp": "excluded", "area": "server", "reason": "Server settings take the administrator's PIN or password"})))
 )]
 pub async fn remove_folder(
     State(state): State<AppState>,

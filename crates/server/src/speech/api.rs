@@ -37,7 +37,7 @@ fn unavailable() -> ApiError {
     description = "Sets whether the server transcribes voice searches. Administrators with approved settings access only.",
     request_body = SpeechSetting,
     responses((status = 200, description = "OK", body = SpeechSetting)),
-    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "server", "synonyms": ["voice", "microphone", "speech to text"]})))
+    extensions(("x-pureportal" = json!({"mcp": "excluded", "area": "server", "reason": "Server settings take the administrator's PIN or password"})))
 )]
 pub async fn update(
     State(state): State<AppState>,

@@ -366,7 +366,7 @@ fn valid(input: &BalanceSettings) -> bool {
     description = "Sets how media is spread over the server's disks. Administrators with approved settings access only.",
     request_body = BalanceSettings,
     responses((status = 200, description = "OK", body = BalanceSettings)),
-    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "server"})))
+    extensions(("x-pureportal" = json!({"mcp": "excluded", "area": "server", "reason": "Server settings take the administrator's PIN or password"})))
 )]
 pub async fn update(
     State(state): State<AppState>,
@@ -433,7 +433,7 @@ pub async fn update(
     summary = "Start storage balancing",
     description = "Starts moving media between disks as planned by `preview_storage_balance`. Administrators with approved settings access only.",
     responses((status = 200, description = "OK", body = StorageBalance)),
-    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "server", "confirm": true})))
+    extensions(("x-pureportal" = json!({"mcp": "excluded", "area": "server", "reason": "Server settings take the administrator's PIN or password"})))
 )]
 pub async fn start(
     State(state): State<AppState>,
@@ -464,7 +464,7 @@ pub async fn start(
     summary = "Stop storage balancing",
     description = "Stops a running balancing after the current file. Administrators only.",
     responses((status = 200, description = "OK", body = StorageBalance)),
-    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "server"})))
+    extensions(("x-pureportal" = json!({"mcp": "excluded", "area": "server", "reason": "Server settings take the administrator's PIN or password"})))
 )]
 pub async fn stop(
     State(state): State<AppState>,

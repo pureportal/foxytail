@@ -152,7 +152,7 @@ pub(crate) async fn folder_on(state: &AppState, disk: &str, folder: &str) -> Api
     description = "Lists the server's disks with their size and free space. Administrators only.",
     params(crate::api::Pagination),
     responses((status = 200, description = "OK", body = Page<crate::catalog::disks::StorageDisk>)),
-    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "server", "synonyms": ["storage", "free space", "drives"]})))
+    extensions(("x-pureportal" = json!({"mcp": "excluded", "area": "server", "reason": "Server settings take the administrator's PIN or password"})))
 )]
 pub async fn inspect(
     State(state): State<AppState>,
@@ -186,7 +186,7 @@ pub struct FolderQuery {
     description = "Lists the sub-folders of a folder on the server's disks, to pick library folders. Administrators only.",
     params(FolderQuery, crate::api::Pagination),
     responses((status = 200, description = "OK", body = Page<String>)),
-    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "server", "synonyms": ["browse", "directories"]})))
+    extensions(("x-pureportal" = json!({"mcp": "excluded", "area": "server", "reason": "Server settings take the administrator's PIN or password"})))
 )]
 pub async fn folders(
     State(state): State<AppState>,

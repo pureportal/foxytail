@@ -250,7 +250,7 @@ pub struct IntegrationState {
     params(("id" = Uuid, Path)),
     request_body = IntegrationState,
     responses((status = 200, description = "OK", body = IntegrationState)),
-    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "server", "synonyms": ["enable", "disable", "pause provider"]})))
+    extensions(("x-pureportal" = json!({"mcp": "excluded", "area": "server", "reason": "Server settings take the administrator's PIN or password"})))
 )]
 pub async fn set_enabled(
     State(state): State<AppState>,
@@ -284,7 +284,7 @@ pub async fn set_enabled(
     description = "Disconnects a metadata provider, indexer or download client and forgets its credentials. Administrators with approved settings access only.",
     params(("id" = Uuid, Path)),
     responses((status = 204, description = "No Content")),
-    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "server", "synonyms": ["disconnect", "remove provider"], "confirm": true})))
+    extensions(("x-pureportal" = json!({"mcp": "excluded", "area": "server", "reason": "Server settings take the administrator's PIN or password"})))
 )]
 pub async fn delete(
     State(state): State<AppState>,

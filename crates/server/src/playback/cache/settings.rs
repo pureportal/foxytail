@@ -97,7 +97,7 @@ pub async fn inspect(
     description = "Sets the size and retention of the server's transcoding cache. Administrators with approved settings access only.",
     request_body=CachePolicy,
     responses((status = 200, description = "OK", body = CachePolicy)),
-    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "server"})))
+    extensions(("x-pureportal" = json!({"mcp": "excluded", "area": "server", "reason": "Server settings take the administrator's PIN or password"})))
 )]
 pub async fn update(
     State(state): State<AppState>,

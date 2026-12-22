@@ -26,7 +26,7 @@ struct Member {
     description = "Removes a library and its catalogue entries from the server. The media files on disk stay. Administrators with approved settings access only.",
     params(("id" = Uuid, Path)),
     responses((status = 204, description = "No Content")),
-    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "server", "synonyms": ["remove library"], "confirm": true})))
+    extensions(("x-pureportal" = json!({"mcp": "excluded", "area": "server", "reason": "Server settings take the administrator's PIN or password"})))
 )]
 pub async fn delete(
     State(state): State<AppState>,

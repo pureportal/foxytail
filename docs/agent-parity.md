@@ -3,10 +3,10 @@
 | Layer | Count |
 |---|---|
 | Task tools | 0 |
-| Operations listed as tools | 21 |
-| Operations reachable through the catalog | 199 |
+| Operations listed as tools | 20 |
+| Operations reachable through the catalog | 174 |
 | View operations | 0 |
-| Excluded operations | 81 |
+| Excluded operations | 107 |
 | Operations in total | 301 |
 
 ## Excluded
@@ -37,16 +37,28 @@
 | `get_device_pairing` | Pairing needs the person at the device |
 | `get_current_device_settings` | Changes the caller's own device session |
 | `report_device_settings` | Changes the caller's own device session |
+| `list_disks` | Server settings take the administrator's PIN or password |
+| `list_disk_folders` | Server settings take the administrator's PIN or password |
 | `create_integration` | Integrations take service credentials |
+| `delete_integration` | Server settings take the administrator's PIN or password |
 | `update_integration` | Integrations take service credentials |
+| `set_integration_enabled` | Server settings take the administrator's PIN or password |
 | `fetch_provider_metadata` | Previews a provider's metadata in the match editor; agents match titles directly |
+| `create_library` | Server settings take the administrator's PIN or password |
+| `delete_library` | Server settings take the administrator's PIN or password |
+| `update_library` | Server settings take the administrator's PIN or password |
+| `add_library_folder` | Server settings take the administrator's PIN or password |
+| `delete_library_folder` | Server settings take the administrator's PIN or password |
 | `import_library_catalog` | Imports a catalogue file exported from another media server |
+| `update_metadata_policy` | Server settings take the administrator's PIN or password |
+| `update_scan_schedule` | Server settings take the administrator's PIN or password |
 | `import_licence` | Licence files come from the user's account download |
 | `list_metadata_credits` | Attribution shown in the app's about page |
 | `resolve_movie_playback` | Returns streams for the caller's player |
 | `get_music_queue` | Streams and sessions are for the caller's own player |
 | `set_music_queue` | Streams and sessions are for the caller's own player |
 | `navigate_music_queue` | Streams and sessions are for the caller's own player |
+| `update_naming_scheme` | Server settings take the administrator's PIN or password |
 | `create_offline_download` | Offline copies live on the user's device |
 | `sync_offline_downloads` | Offline copies live on the user's device |
 | `delete_offline_download` | Offline copies live on the user's device |
@@ -60,19 +72,31 @@
 | `stop_playback_session` | Streams and sessions are for the caller's own player |
 | `report_playback_progress` | Streams and sessions are for the caller's own player |
 | `renew_playback_session` | Streams and sessions are for the caller's own player |
+| `update_request_policy` | Server settings take the administrator's PIN or password |
 | `lock_protected_content` | Changes the caller's own device session |
 | `unlock_protected_content` | Unlocking takes the person's PIN |
 | `ask_for_recommendations` | Runs the server's own assistant; agents pick from search_library |
 | `get_recommendations` | Runs the server's own assistant; agents pick from search_library |
 | `receive_remote_commands` | Called by the playing device itself |
+| `count_removed_titles` | Server settings take the administrator's PIN or password |
+| `purge_removed_titles` | Server settings take the administrator's PIN or password |
 | `lock_session` | Changes the caller's own device session |
 | `resume_session` | Changes the caller's own device session |
 | `list_session_viewers` | Changes the caller's own device session |
 | `choose_session_viewers` | Changes the caller's own device session |
 | `approve_settings` | Settings access takes the person's password or PIN |
+| `update_download_space` | Server settings take the administrator's PIN or password |
+| `update_downloader_settings` | Server settings take the administrator's PIN or password |
+| `update_indexer_priority` | Server settings take the administrator's PIN or password |
 | `connect_mimorii` | Enrolment takes a code from Mimorii |
+| `disconnect_mimorii` | Server settings take the administrator's PIN or password |
+| `update_mimorii_reporting` | Server settings take the administrator's PIN or password |
 | `update_pairing_policy` | Sign-in rules are changed by a person in the app |
+| `update_playback_cache` | Server settings take the administrator's PIN or password |
 | `set_protected_pin` | PINs are managed by a person in the app |
+| `update_speech_settings` | Server settings take the administrator's PIN or password |
+| `update_storage_balance` | Server settings take the administrator's PIN or password |
+| `update_wanted_settings` | Server settings take the administrator's PIN or password |
 | `update_youtube_setup` | YouTube setup takes Google API credentials |
 | `delete_youtube_setup` | YouTube setup takes Google API credentials |
 | `sign_out_youtube` | Signing in to YouTube takes the person's Google account |
@@ -80,6 +104,8 @@
 | `save_sign_in_provider` | Sign-in settings are changed by a person in the app |
 | `delete_sign_in_provider` | Sign-in settings are changed by a person in the app |
 | `warm_up_speech` | Prepares the voice search model for the app |
+| `start_storage_balance` | Server settings take the administrator's PIN or password |
+| `stop_storage_balance` | Server settings take the administrator's PIN or password |
 | `list_uploads` | Uploads send files from the user's device |
 | `create_upload` | Uploads send files from the user's device |
 | `get_upload` | Uploads send files from the user's device |

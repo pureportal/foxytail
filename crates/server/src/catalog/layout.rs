@@ -141,7 +141,7 @@ async fn scan(state: &AppState, libraries: &[Uuid]) -> ApiResult<()> {
     description = "Creates a library from folders on the server's disks and starts the first scan. Administrators with approved settings access only.",
     request_body = LibraryInput,
     responses((status = 201, description = "Created", body = crate::api::models::Id)),
-    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "server", "synonyms": ["add library", "new library"]})))
+    extensions(("x-pureportal" = json!({"mcp": "excluded", "area": "server", "reason": "Server settings take the administrator's PIN or password"})))
 )]
 pub async fn create(
     State(state): State<AppState>,
@@ -197,7 +197,7 @@ pub async fn create(
     params(("id" = Uuid, Path)),
     request_body = LibraryRootInput,
     responses((status = 201, description = "Created", body = crate::api::models::Library)),
-    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "server", "synonyms": ["add path", "add root"]})))
+    extensions(("x-pureportal" = json!({"mcp": "excluded", "area": "server", "reason": "Server settings take the administrator's PIN or password"})))
 )]
 pub async fn add_root(
     State(state): State<AppState>,

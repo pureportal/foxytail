@@ -103,7 +103,7 @@ pub async fn inspect_policy(
     request_body = RequestPolicyInput,
     params(("profileId" = Uuid, Path, description = "Profile ID"), RequestPolicyScope),
     responses((status = 200, description = "OK", body = RequestPolicy)),
-    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "requests", "synonyms": ["request limit", "auto approve", "quota"]})))
+    extensions(("x-pureportal" = json!({"mcp": "excluded", "area": "requests", "reason": "Server settings take the administrator's PIN or password"})))
 )]
 pub async fn update_policy(
     State(state): State<AppState>,

@@ -37,7 +37,7 @@ The TV, Android and Windows apps keep their own device sign-in. Their tokens nev
 
 The most common tasks are their own tools; every other operation is reachable through `search_operations`, `run_read_operation`, `run_write_operation` and `run_script`. [MCP tools](mcp-tools.md) lists them, generated from `openapi/foxytail.tools.json`.
 
-Choosing artwork and matching metadata in the editors stay in the app.
+Choosing artwork, matching metadata in the editors and changing server settings stay in the app.
 
 ## Events
 

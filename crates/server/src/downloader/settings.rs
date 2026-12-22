@@ -260,7 +260,7 @@ pub async fn view(
     description = "Sets the built-in download client's servers, connections and speed limits. Administrators with approved settings access only.",
     request_body = DownloaderUpdate,
     responses((status = 200, description = "OK", body = DownloaderSettings)),
-    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "downloads", "synonyms": ["usenet", "speed limit", "news server"]})))
+    extensions(("x-pureportal" = json!({"mcp": "excluded", "area": "downloads", "reason": "Server settings take the administrator's PIN or password"})))
 )]
 pub async fn update(
     State(state): State<AppState>,
@@ -325,7 +325,7 @@ pub async fn update(
     description = "Sets where the download client stores downloads and how much space it keeps free. Administrators with approved settings access only.",
     request_body = DownloaderSpaceUpdate,
     responses((status = 200, description = "OK", body = DownloaderSettings)),
-    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "downloads", "synonyms": ["disk space", "download folder"]})))
+    extensions(("x-pureportal" = json!({"mcp": "excluded", "area": "downloads", "reason": "Server settings take the administrator's PIN or password"})))
 )]
 pub async fn update_space(
     State(state): State<AppState>,

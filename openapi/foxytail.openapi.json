@@ -21113,13 +21113,9 @@
         ],
         "x-pureportal": {
           "area": "server",
-          "mcp": "catalog",
-          "scope": "mcp:read",
-          "synonyms": [
-            "storage",
-            "free space",
-            "drives"
-          ]
+          "mcp": "excluded",
+          "reason": "Server settings take the administrator's PIN or password",
+          "scope": "mcp:read"
         }
       }
     },
@@ -21203,12 +21199,9 @@
         ],
         "x-pureportal": {
           "area": "server",
-          "mcp": "catalog",
-          "scope": "mcp:read",
-          "synonyms": [
-            "browse",
-            "directories"
-          ]
+          "mcp": "excluded",
+          "reason": "Server settings take the administrator's PIN or password",
+          "scope": "mcp:read"
         }
       }
     },
@@ -22803,13 +22796,9 @@
         ],
         "x-pureportal": {
           "area": "server",
-          "confirm": true,
-          "mcp": "catalog",
-          "scope": "mcp:write",
-          "synonyms": [
-            "disconnect",
-            "remove provider"
-          ]
+          "mcp": "excluded",
+          "reason": "Server settings take the administrator's PIN or password",
+          "scope": "mcp:write"
         }
       },
       "patch": {
@@ -23022,13 +23011,9 @@
         ],
         "x-pureportal": {
           "area": "server",
-          "mcp": "catalog",
-          "scope": "mcp:write",
-          "synonyms": [
-            "enable",
-            "disable",
-            "pause provider"
-          ]
+          "mcp": "excluded",
+          "reason": "Server settings take the administrator's PIN or password",
+          "scope": "mcp:write"
         }
       }
     },
@@ -24600,12 +24585,9 @@
         ],
         "x-pureportal": {
           "area": "server",
-          "mcp": "catalog",
-          "scope": "mcp:write",
-          "synonyms": [
-            "add library",
-            "new library"
-          ]
+          "mcp": "excluded",
+          "reason": "Server settings take the administrator's PIN or password",
+          "scope": "mcp:write"
         }
       }
     },
@@ -24662,12 +24644,9 @@
         ],
         "x-pureportal": {
           "area": "server",
-          "confirm": true,
-          "mcp": "catalog",
-          "scope": "mcp:write",
-          "synonyms": [
-            "remove library"
-          ]
+          "mcp": "excluded",
+          "reason": "Server settings take the administrator's PIN or password",
+          "scope": "mcp:write"
         }
       },
       "patch": {
@@ -24739,12 +24718,9 @@
         ],
         "x-pureportal": {
           "area": "server",
-          "mcp": "catalog",
-          "scope": "mcp:write",
-          "synonyms": [
-            "rename library",
-            "protect library"
-          ]
+          "mcp": "excluded",
+          "reason": "Server settings take the administrator's PIN or password",
+          "scope": "mcp:write"
         }
       }
     },
@@ -24826,12 +24802,9 @@
         ],
         "x-pureportal": {
           "area": "server",
-          "mcp": "catalog",
-          "scope": "mcp:write",
-          "synonyms": [
-            "add path",
-            "add root"
-          ]
+          "mcp": "excluded",
+          "reason": "Server settings take the administrator's PIN or password",
+          "scope": "mcp:write"
         }
       }
     },
@@ -24897,13 +24870,9 @@
         ],
         "x-pureportal": {
           "area": "server",
-          "confirm": true,
-          "mcp": "catalog",
-          "scope": "mcp:write",
-          "synonyms": [
-            "remove path",
-            "remove root"
-          ]
+          "mcp": "excluded",
+          "reason": "Server settings take the administrator's PIN or password",
+          "scope": "mcp:write"
         }
       }
     },
@@ -25098,7 +25067,8 @@
         ],
         "x-pureportal": {
           "area": "library",
-          "mcp": "catalog",
+          "mcp": "excluded",
+          "reason": "Server settings take the administrator's PIN or password",
           "scope": "mcp:write"
         }
       }
@@ -25292,12 +25262,9 @@
         ],
         "x-pureportal": {
           "area": "server",
-          "mcp": "catalog",
-          "scope": "mcp:write",
-          "synonyms": [
-            "automatic scan",
-            "scan interval"
-          ]
+          "mcp": "excluded",
+          "reason": "Server settings take the administrator's PIN or password",
+          "scope": "mcp:write"
         }
       }
     },
@@ -27306,12 +27273,9 @@
         ],
         "x-pureportal": {
           "area": "downloads",
-          "mcp": "catalog",
-          "scope": "mcp:write",
-          "synonyms": [
-            "rename files",
-            "templates"
-          ]
+          "mcp": "excluded",
+          "reason": "Server settings take the administrator's PIN or password",
+          "scope": "mcp:write"
         }
       }
     },
@@ -29125,13 +29089,9 @@
         ],
         "x-pureportal": {
           "area": "requests",
-          "mcp": "catalog",
-          "scope": "mcp:write",
-          "synonyms": [
-            "request limit",
-            "auto approve",
-            "quota"
-          ]
+          "mcp": "excluded",
+          "reason": "Server settings take the administrator's PIN or password",
+          "scope": "mcp:write"
         }
       }
     },
@@ -29649,13 +29609,9 @@
         ],
         "x-pureportal": {
           "area": "server",
-          "confirm": true,
-          "mcp": "catalog",
-          "scope": "mcp:write",
-          "synonyms": [
-            "clean up",
-            "forget missing"
-          ]
+          "mcp": "excluded",
+          "reason": "Server settings take the administrator's PIN or password",
+          "scope": "mcp:write"
         }
       },
       "get": {
@@ -29697,12 +29653,9 @@
         ],
         "x-pureportal": {
           "area": "server",
-          "mcp": "catalog",
-          "scope": "mcp:read",
-          "synonyms": [
-            "missing files",
-            "orphans"
-          ]
+          "mcp": "excluded",
+          "reason": "Server settings take the administrator's PIN or password",
+          "scope": "mcp:read"
         }
       }
     },
@@ -32866,12 +32819,9 @@
         ],
         "x-pureportal": {
           "area": "downloads",
-          "mcp": "catalog",
-          "scope": "mcp:write",
-          "synonyms": [
-            "disk space",
-            "download folder"
-          ]
+          "mcp": "excluded",
+          "reason": "Server settings take the administrator's PIN or password",
+          "scope": "mcp:write"
         }
       }
     },
@@ -32973,13 +32923,9 @@
         ],
         "x-pureportal": {
           "area": "downloads",
-          "mcp": "catalog",
-          "scope": "mcp:write",
-          "synonyms": [
-            "usenet",
-            "speed limit",
-            "news server"
-          ]
+          "mcp": "excluded",
+          "reason": "Server settings take the administrator's PIN or password",
+          "scope": "mcp:write"
         }
       }
     },
@@ -33033,12 +32979,9 @@
         ],
         "x-pureportal": {
           "area": "downloads",
-          "mcp": "catalog",
-          "scope": "mcp:write",
-          "synonyms": [
-            "indexer order",
-            "preference"
-          ]
+          "mcp": "excluded",
+          "reason": "Server settings take the administrator's PIN or password",
+          "scope": "mcp:write"
         }
       }
     },
@@ -33086,8 +33029,8 @@
         ],
         "x-pureportal": {
           "area": "server",
-          "confirm": true,
-          "mcp": "catalog",
+          "mcp": "excluded",
+          "reason": "Server settings take the administrator's PIN or password",
           "scope": "mcp:write"
         }
       },
@@ -33194,7 +33137,8 @@
         ],
         "x-pureportal": {
           "area": "server",
-          "mcp": "catalog",
+          "mcp": "excluded",
+          "reason": "Server settings take the administrator's PIN or password",
           "scope": "mcp:write"
         }
       },
@@ -33495,7 +33439,8 @@
         ],
         "x-pureportal": {
           "area": "server",
-          "mcp": "catalog",
+          "mcp": "excluded",
+          "reason": "Server settings take the administrator's PIN or password",
           "scope": "mcp:write"
         }
       }
@@ -33712,13 +33657,9 @@
         ],
         "x-pureportal": {
           "area": "server",
-          "mcp": "catalog",
-          "scope": "mcp:write",
-          "synonyms": [
-            "voice",
-            "microphone",
-            "speech to text"
-          ]
+          "mcp": "excluded",
+          "reason": "Server settings take the administrator's PIN or password",
+          "scope": "mcp:write"
         }
       }
     },
@@ -33820,7 +33761,8 @@
         ],
         "x-pureportal": {
           "area": "server",
-          "mcp": "catalog",
+          "mcp": "excluded",
+          "reason": "Server settings take the administrator's PIN or password",
           "scope": "mcp:write"
         }
       }
@@ -33924,13 +33866,9 @@
         ],
         "x-pureportal": {
           "area": "requests",
-          "mcp": "tool",
-          "scope": "mcp:write",
-          "synonyms": [
-            "wanted list",
-            "monitor",
-            "upgrades"
-          ]
+          "mcp": "excluded",
+          "reason": "Server settings take the administrator's PIN or password",
+          "scope": "mcp:write"
         }
       }
     },
@@ -34519,8 +34457,8 @@
         ],
         "x-pureportal": {
           "area": "server",
-          "confirm": true,
-          "mcp": "catalog",
+          "mcp": "excluded",
+          "reason": "Server settings take the administrator's PIN or password",
           "scope": "mcp:write"
         }
       }
@@ -34576,7 +34514,8 @@
         ],
         "x-pureportal": {
           "area": "server",
-          "mcp": "catalog",
+          "mcp": "excluded",
+          "reason": "Server settings take the administrator's PIN or password",
           "scope": "mcp:write"
         }
       }

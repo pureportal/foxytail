@@ -26,7 +26,6 @@ Generated from `openapi/foxytail.tools.json`.
 | `retry_request` | Search again for a request | Write | Starts a new release search for a request that is monitored or needs attention, for example after a failed download or import. |
 | `save_watchlist_entry` | Add to or remove from the watchlist | Write | Saves a movie or series to the caller's watchlist, or removes it with `saved: false`. |
 | `search_library` | Search the library | Read | Searches and browses the household library: movies, series, episodes, music, books and comics. |
-| `update_wanted_settings` | Change the wanted list settings | Write | Sets which kinds of media the server looks for on its own and in which quality. |
 | `search_operations` | Search operations | Read | Finds operations by what you want to do, in the user's words. |
 | `run_read_operation` | Run a read operation | Read | Runs one read operation found with search_operations, with its input object. |
 | `run_write_operation` | Run a write operation | Write, destructive | Runs one write operation found with search_operations, with its input object. |

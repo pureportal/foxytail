@@ -63,7 +63,7 @@ pub struct IndexerPriorityInput {
     description = "Sets the order in which indexers are searched and preferred. Administrators with approved settings access only.",
     request_body = IndexerPriorityInput,
     responses((status = 200, description = "OK", body = IndexerPriorityInput)),
-    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "downloads", "synonyms": ["indexer order", "preference"]})))
+    extensions(("x-pureportal" = json!({"mcp": "excluded", "area": "downloads", "reason": "Server settings take the administrator's PIN or password"})))
 )]
 pub async fn update(
     State(state): State<AppState>,

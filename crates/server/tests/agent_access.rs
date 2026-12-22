@@ -230,6 +230,7 @@ async fn agents_sign_in_with_the_household_account_and_lose_access_when_revoked(
         for tool in ["search_library", "discover_titles", "request_title", "control_playback"] {
             assert!(names.contains(&tool), "{tool} missing in {names:?}");
         }
+        assert!(!names.contains(&"update_wanted_settings"), "{names:?}");
         let search = mcp_result(
             &fixture,
             access,
@@ -279,6 +280,21 @@ async fn agents_sign_in_with_the_household_account_and_lose_access_when_revoked(
         assert_eq!(alerts.first(), Some(&&json!(["call_spike"])), "{records}");
         assert_eq!(alerts.last(), Some(&&json!(["first_call"])), "{records}");
         assert_eq!(alerts.len(), 7, "{records}");
+        let settings_writes = mcp_result(
+            &fixture,
+            access,
+            "tools/call",
+            json!({"name": "search_operations", "arguments": {"query": "change wanted list settings", "effect": "write"}}),
+        )
+        .await;
+        assert!(
+            settings_writes["structuredContent"]["items"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .all(|item| item["name"] != "update_wanted_settings"),
+            "{settings_writes}"
+        );
         assert_eq!(
             sqlx::query_scalar::<_, i64>(
                 "SELECT count(*) FROM sessions WHERE agent_grant IS NOT NULL AND account_id=$1 AND NOT revoked"

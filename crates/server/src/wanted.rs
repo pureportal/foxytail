@@ -202,7 +202,7 @@ pub async fn inspect(State(state): State<AppState>, headers: HeaderMap) -> ApiRe
     description = "Sets which kinds of media the server looks for on its own and in which quality. Send the `revision` from `get_wanted_settings`; a changed setting answers with a conflict. Administrators with approved settings access only.",
     request_body = WantedInput,
     responses((status = 200, description = "OK", body = Wanted)),
-    extensions(("x-pureportal" = json!({"mcp": "tool", "area": "requests", "synonyms": ["wanted list", "monitor", "upgrades"]})))
+    extensions(("x-pureportal" = json!({"mcp": "excluded", "area": "requests", "reason": "Server settings take the administrator's PIN or password"})))
 )]
 pub async fn update(
     State(state): State<AppState>,

@@ -73,7 +73,7 @@ pub async fn inspect(
     params(("id"=Uuid,Path)),
     request_body=ScanScheduleInput,
     responses((status = 200, description = "OK", body = ScanSchedule)),
-    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "server", "synonyms": ["automatic scan", "scan interval"]})))
+    extensions(("x-pureportal" = json!({"mcp": "excluded", "area": "server", "reason": "Server settings take the administrator's PIN or password"})))
 )]
 pub async fn update(
     State(state): State<AppState>,
