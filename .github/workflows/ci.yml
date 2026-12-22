@@ -51,6 +51,26 @@ jobs:
       - run: pnpm test
       - run: pnpm build
 
+  client-ids:
+    name: Reject literal client IDs
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/checkout@v6
+        with:
+          repository: pureportal/pureportal-kit
+          token: ${{ secrets.PUREPORTAL_KIT_TOKEN }}
+          path: pureportal-kit
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: Reject literal client IDs in OAuth code
+        run: node pureportal-kit/guards/client-id-literals.mjs
+
   server:
     name: Server
     runs-on: ubuntu-24.04
