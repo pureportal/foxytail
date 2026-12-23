@@ -86,7 +86,7 @@ function TaskSelection({
   return (
     <View style={styles.form}>
       <Text accessibilityRole="header" style={styles.section}>
-        {task.label}
+        {task.label.en}
       </Text>
       <Choice<string>
         label="Provider"
