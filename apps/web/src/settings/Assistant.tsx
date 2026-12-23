@@ -56,7 +56,7 @@ export function AssistantSettings({ api, run }: { api: Api; run: Run }) {
         <h2 className="settings-page-title">AI</h2>
       </div>
       {stale && <ErrorNotice message="Status could not be refreshed." />}
-      <AiSettingsPanel client={client} />
+      <AiSettingsPanel client={client} locale="en" />
       {overview?.ready && (
         <>
           <AssistantFeatures api={api} run={run} refresh={refresh} overview={overview} />
