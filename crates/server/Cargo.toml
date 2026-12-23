@@ -29,10 +29,10 @@ mime_guess = "2"
 notify = { version = "=8.2.0", default-features = false }
 percent-encoding = "2"
 async-trait = "0.1"
-pureportal-api = { git = "https://github.com/pureportal/pureportal-kit", rev = "af63ecb32a48d4cae413379644cdabd286866179" }
-pureportal-auth = { git = "https://github.com/pureportal/pureportal-kit", rev = "af63ecb32a48d4cae413379644cdabd286866179" }
-pureportal-ai = { git = "https://github.com/pureportal/pureportal-kit", rev = "ebfc0ddfbb3b5cf586c6f272d12387ff79ea4d77", features = ["axum"] }
-pureportal-billing = { git = "https://github.com/pureportal/pureportal-kit", rev = "af63ecb32a48d4cae413379644cdabd286866179" }
+pureportal-api = { git = "https://github.com/pureportal/pureportal-kit", rev = "1821f6216f1b45f139d00ef5bf84284a27bce783" }
+pureportal-auth = { git = "https://github.com/pureportal/pureportal-kit", rev = "1821f6216f1b45f139d00ef5bf84284a27bce783" }
+pureportal-ai = { git = "https://github.com/pureportal/pureportal-kit", rev = "1821f6216f1b45f139d00ef5bf84284a27bce783", features = ["axum"] }
+pureportal-billing = { git = "https://github.com/pureportal/pureportal-kit", rev = "1821f6216f1b45f139d00ef5bf84284a27bce783" }
 rand = "0.8"
 redis = { version = "0.32", features = ["tokio-comp", "connection-manager"] }
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json", "multipart"] }

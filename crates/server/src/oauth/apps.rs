@@ -24,6 +24,14 @@ pub(crate) struct ConnectedApps {
     pub(crate) db: PgPool,
 }
 
+async fn tool_calls(db: &PgPool, user_id: Uuid) -> sqlx::Result<HashMap<String, i64>> {
+    let counts: Vec<(String, i64)> = sqlx::query_as("SELECT grant_id,count(*) FROM tool_call_audit WHERE user_id=$1 AND grant_id IS NOT NULL AND at>clock_timestamp()-interval '30 days' GROUP BY grant_id")
+        .bind(user_id)
+        .fetch_all(db)
+        .await?;
+    Ok(counts.into_iter().collect())
+}
+
 fn utc(at: OffsetDateTime) -> DateTime<Utc> {
     DateTime::from_timestamp(at.unix_timestamp(), at.nanosecond()).unwrap_or_default()
 }
@@ -35,9 +43,11 @@ impl pureportal_auth::ConnectedApps for ConnectedApps {
             .authorization
             .connected_apps(&user_id.to_string())
             .await?;
+        let calls = tool_calls(&self.db, user_id).await?;
         Ok(apps
             .into_iter()
             .map(|app| ConnectedApp {
+                tool_calls: calls.get(&app.id).map_or(0, |count| count.unsigned_abs()),
                 kind: match app.kind {
                     oauth::ConnectedAppKind::Oauth => ConnectedAppKind::Oauth,
                     oauth::ConnectedAppKind::PersonalAccessToken => {
@@ -138,12 +148,7 @@ pub async fn list(
         .connected_apps(&identity.account_id.to_string())
         .await
         .map_err(|error| ApiError(error.status, error.code))?;
-    let calls: HashMap<String, i64> = sqlx::query_as("SELECT grant_id,count(*) FROM tool_call_audit WHERE user_id=$1 AND grant_id IS NOT NULL AND at>clock_timestamp()-interval '30 days' GROUP BY grant_id")
-        .bind(identity.account_id)
-        .fetch_all(&state.db)
-        .await?
-        .into_iter()
-        .collect();
+    let calls = tool_calls(&state.db, identity.account_id).await?;
     let apps = apps
         .into_iter()
         .map(|app| App {

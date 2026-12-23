@@ -1,7 +1,7 @@
 use crate::{config::Config, security};
 use pureportal_ai::{
-    ApiProvider, Capability, Credential, Error, ErrorCode, Policy, Provider, Service,
-    ServiceOptions, Settings, SettingsStore, Task, async_trait,
+    ApiProvider, Capability, Credential, Error, ErrorCode, LocalizedText, Policy, Provider,
+    Service, ServiceOptions, Settings, SettingsStore, Task, async_trait,
 };
 use sqlx::PgPool;
 use std::{collections::BTreeMap, sync::Arc};
@@ -108,7 +108,10 @@ pub(crate) fn service(config: &Config, db: PgPool) -> anyhow::Result<Service> {
         }),
         tasks: vec![Task {
             id: TASK.into(),
-            label: "Assistant".into(),
+            label: LocalizedText {
+                en: "Assistant".into(),
+                de: "Assistent".into(),
+            },
             needs: vec![Capability::Text, Capability::StructuredOutput],
         }],
         data_directory: config.data_root.join("ai"),
