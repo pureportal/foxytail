@@ -14,7 +14,10 @@ use chrono::{DateTime, Utc};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use sqlx::FromRow;
-use std::path::Path;
+use std::{
+    path::Path,
+    time::{Duration, Instant},
+};
 use tokio::io::{AsyncReadExt, AsyncSeekExt};
 use uuid::Uuid;
 
@@ -31,6 +34,9 @@ mod seek;
 pub mod subtitles;
 pub mod tracks;
 pub use planner::{Capabilities, Conversion, Decision, OutputLimits, PlanInput, Selection, decide};
+
+const CACHE_CLEANUP_WAIT: Duration = Duration::from_secs(12);
+const CACHE_CLEANUP_POLL: Duration = Duration::from_millis(500);
 
 #[derive(FromRow)]
 struct Source {
@@ -288,20 +294,26 @@ pub(crate) async fn open(
     let id = Uuid::new_v4();
     let ticket = security::token();
     let cache_request = cache::request(state, &source, &decision, subtitle_hash.as_deref()).await?;
-    let mut tx = state.db.begin().await?;
-    auth::session_identity(&mut tx, identity.session_id, identity.profile_id).await?;
-    if input.music_only {
-        let ordinary:Option<Uuid>=sqlx::query_scalar("SELECT i.id FROM items i JOIN libraries l ON l.id=i.library_id WHERE i.id=$1 AND i.kind='music' AND NOT l.protected FOR SHARE OF i,l").bind(input.item_id).fetch_optional(&mut *tx).await?;
-        if ordinary.is_none() {
-            return Err(ApiError(StatusCode::NOT_FOUND, "unavailable"));
+    let cleanup_deadline = Instant::now() + CACHE_CLEANUP_WAIT;
+    let (mut tx, artifacts) = loop {
+        let mut tx = state.db.begin().await?;
+        auth::session_identity(&mut tx, identity.session_id, identity.profile_id).await?;
+        if input.music_only {
+            let ordinary:Option<Uuid>=sqlx::query_scalar("SELECT i.id FROM items i JOIN libraries l ON l.id=i.library_id WHERE i.id=$1 AND i.kind='music' AND NOT l.protected FOR SHARE OF i,l").bind(input.item_id).fetch_optional(&mut *tx).await?;
+            if ordinary.is_none() {
+                return Err(ApiError(StatusCode::NOT_FOUND, "unavailable"));
+            }
         }
-    }
-    let artifacts = match cache::claim(&mut tx, state, &source, cache_request).await? {
-        cache::Admission::Attached(artifacts) => artifacts,
-        cache::Admission::Blocked(code) => {
-            tx.commit().await?;
-            return Err(ApiError(StatusCode::SERVICE_UNAVAILABLE, code));
+        match cache::claim(&mut tx, state, &source, &cache_request).await? {
+            cache::Admission::Attached(artifacts) => break (tx, artifacts),
+            cache::Admission::Blocked(code) => {
+                tx.commit().await?;
+                if code != cache::CLEANUP || Instant::now() >= cleanup_deadline {
+                    return Err(ApiError(StatusCode::SERVICE_UNAVAILABLE, code));
+                }
+            }
         }
+        tokio::time::sleep(CACHE_CLEANUP_POLL).await;
     };
     let current: Option<Uuid> = sqlx::query_scalar(
         "SELECT id FROM media_files WHERE id=$1 AND fingerprint=$2 AND file_revision=$3 AND available FOR SHARE",

@@ -38,6 +38,7 @@ pub(in crate::playback) enum Admission {
     Blocked(&'static str),
 }
 
+pub(in crate::playback) const CLEANUP: &str = "playback_cache_cleanup";
 const SUBTITLE_BUDGET: i64 = 8 * 1024 * 1024;
 
 pub(super) async fn lock(tx: &mut Transaction<'_, Postgres>) -> Result<(), sqlx::Error> {
@@ -185,6 +186,11 @@ async fn capacity(
     if !quota && !disk {
         return Ok(None);
     }
+    let evicting: i64 = sqlx::query_scalar(
+        "SELECT COALESCE(sum(bytes),0)::bigint FROM playback_artifacts WHERE state='evicting'",
+    )
+    .fetch_one(&mut **tx)
+    .await?;
     let candidates:Vec<(Uuid,i64)>=sqlx::query_as(sqlx::AssertSqlSafe(format!("SELECT c.id,CASE WHEN c.state='ready' THEN c.bytes ELSE GREATEST(c.bytes,c.budget_bytes) END FROM playback_artifacts c WHERE c.state IN ('ready','failed','queued') AND c.id<>ALL($1) AND NOT {} ORDER BY c.accessed_at,c.id LIMIT 64 FOR UPDATE OF c",active_consumers()))).bind(retained).fetch_all(&mut **tx).await?;
     let needed = used
         .saturating_add(additional as u64)
@@ -195,19 +201,19 @@ async fn capacity(
                 .saturating_add(cache.min_free_bytes)
                 .saturating_sub(free),
         );
-    let mut reclaimed = 0u64;
+    let mut reclaimed = evicting as u64;
     for (id, bytes) in candidates {
+        if reclaimed >= needed {
+            break;
+        }
         sqlx::query("UPDATE playback_artifacts SET state='evicting' WHERE id=$1")
             .bind(id)
             .execute(&mut **tx)
             .await?;
         reclaimed = reclaimed.saturating_add(bytes as u64);
-        if reclaimed >= needed {
-            break;
-        }
     }
     Ok(Some(if reclaimed > 0 {
-        "playback_cache_cleanup"
+        CLEANUP
     } else {
         "playback_cache_full"
     }))
@@ -272,7 +278,7 @@ pub(in crate::playback) async fn claim(
     tx: &mut Transaction<'_, Postgres>,
     state: &AppState,
     source: &Source,
-    request: Request,
+    request: &Request,
 ) -> ApiResult<Admission> {
     let mut attached = Attachment::default();
     if request.media.is_none() && request.subtitles.is_none() {
@@ -280,7 +286,7 @@ pub(in crate::playback) async fn claim(
     }
     lock(tx).await?;
     storage::validate(state, tx).await?;
-    for artifact in [request.media, request.subtitles].into_iter().flatten() {
+    for artifact in [&request.media, &request.subtitles].into_iter().flatten() {
         let kind = artifact.kind;
         let retained: Vec<Uuid> = attached
             .media
@@ -303,7 +309,7 @@ async fn claim_artifact(
     tx: &mut Transaction<'_, Postgres>,
     state: &AppState,
     source: &Source,
-    request: ArtifactRequest,
+    request: &ArtifactRequest,
     retained: &[Uuid],
 ) -> ApiResult<Result<Uuid, &'static str>> {
     let cache = super::settings::load(state).await?;
@@ -315,7 +321,7 @@ async fn claim_artifact(
     .await?;
     if let Some(artifact) = existing {
         if artifact.state == "evicting" {
-            return Ok(Err("playback_cache_cleanup"));
+            return Ok(Err(CLEANUP));
         }
         sqlx::query("UPDATE playback_artifacts SET accessed_at=now() WHERE id=$1")
             .bind(artifact.id)
@@ -353,7 +359,7 @@ async fn claim_artifact(
     if let Some(code) = capacity(tx, state, request.budget, retained).await? {
         return Ok(Err(code));
     }
-    let artifact: Artifact = sqlx::query_as(sqlx::AssertSqlSafe(format!("INSERT INTO playback_artifacts(id,kind,library_id,cache_key,engine_signature,generation,budget_bytes) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING {ARTIFACT_COLUMNS}"))).bind(Uuid::new_v4()).bind(request.kind).bind(source.library_id).bind(request.key).bind(request.signature).bind(Uuid::new_v4()).bind(request.budget).fetch_one(&mut **tx).await?;
+    let artifact: Artifact = sqlx::query_as(sqlx::AssertSqlSafe(format!("INSERT INTO playback_artifacts(id,kind,library_id,cache_key,engine_signature,generation,budget_bytes) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING {ARTIFACT_COLUMNS}"))).bind(Uuid::new_v4()).bind(request.kind).bind(source.library_id).bind(&request.key).bind(&request.signature).bind(Uuid::new_v4()).bind(request.budget).fetch_one(&mut **tx).await?;
     enqueue(tx, &artifact, source.library_id).await?;
     Ok(Ok(artifact.id))
 }

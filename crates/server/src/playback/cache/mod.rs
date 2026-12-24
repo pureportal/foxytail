@@ -9,7 +9,7 @@ mod storage;
 
 use super::{SESSION_ACCESS, SESSION_JOINS, Source, authorized_source};
 use crate::AppState;
-pub(super) use admission::{Admission, claim, prepared_start, request};
+pub(super) use admission::{Admission, CLEANUP, claim, prepared_start, request};
 use axum::http::StatusCode;
 pub(super) use delivery::{Asset, asset, open, prepared_seconds, read_manifest};
 pub(crate) use engine::EncoderIdentity;

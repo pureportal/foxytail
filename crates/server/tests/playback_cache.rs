@@ -227,17 +227,19 @@ async fn shared_output_reuses_bytes_preserves_active_sessions_and_repairs_cache_
                 .status(),
             204
         );
-        let blocked = create().await.unwrap();
-        assert_eq!(blocked.status(), 503);
-        assert_eq!(
-            blocked.json::<Value>().await.unwrap()["reason"],
-            "playback_cache_cleanup"
-        );
-        cache::maintain(&limited).await.unwrap();
+        let maintenance = async {
+            loop {
+                tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+                cache::maintain(&limited).await.unwrap();
+            }
+        };
+        let accepted = tokio::select! {
+            response = create() => response.unwrap(),
+            () = maintenance => unreachable!(),
+        };
+        assert_eq!(accepted.status(), 200);
         assert!(!fixture.directory(different_artifact).exists());
         assert!(fixture.directory(warm_artifact).exists());
-        let accepted = create().await.unwrap();
-        assert_eq!(accepted.status(), 200);
         let accepted: Value = accepted.json().await.unwrap();
         assert!(
             jobs::run_one(&limited, jobs::Workload::Playback)
