@@ -6,6 +6,7 @@ import { useWindowDimensions } from "react-native";
 import { themeMetrics } from "@foxytail/design";
 import { Text } from "./ThemedText";
 import { useProfileAppearance, useTheme } from "./ThemeProvider";
+import { usePalette } from "./palette";
 import { useCallback, useEffect, useState, useRef, useMemo, useSyncExternalStore } from "react";
 import {
   ActivityIndicator,
@@ -133,6 +134,7 @@ export function App() {
   const { width } = useWindowDimensions();
   const styles = useAppStyles();
   const { theme } = useTheme();
+  const palette = usePalette();
   const layout = useNavigationLayout();
   const scope = useRef(0);
   const [origin, setOrigin] = useState("");
@@ -174,6 +176,7 @@ export function App() {
   const [hiding, setHiding] = useState(false);
   const [query, setQuery] = useState("");
   const playIntent = useRef(0);
+  const [startingVideo, setStartingVideo] = useState<number | null>(null);
   const { trail, current, start, visit, back, chooseFranchise, closeTitles } = useTrail();
   const tab = current.tab;
   const [discoverKept, setDiscoverKept] = useState(false);
@@ -1067,9 +1070,32 @@ export function App() {
         }));
         return;
       case "stop":
-        playIntent.current++;
-        return Media.stop();
+        return stopPlayback();
     }
+  }
+  async function startPlayback(intent: number, start: (isCurrent: () => boolean) => Promise<void>) {
+    const generation = scope.current;
+    const isCurrent = () => generation === scope.current && intent === playIntent.current;
+    try {
+      await Media.stop();
+      if (isCurrent()) await start(isCurrent);
+    } catch (error) {
+      if (isCurrent()) throw error;
+    }
+  }
+  async function startVideo(start: (isCurrent: () => boolean) => Promise<void>) {
+    const intent = ++playIntent.current;
+    setStartingVideo(intent);
+    try {
+      await startPlayback(intent, start);
+    } finally {
+      setStartingVideo((current) => (current === intent ? null : current));
+    }
+  }
+  function stopPlayback() {
+    playIntent.current++;
+    setStartingVideo(null);
+    return Media.stop();
   }
   async function startMusic(items?: string[], position = 0) {
     if (!api || !identity || !musicQueue) return;
@@ -1083,20 +1109,18 @@ export function App() {
         position: queue.position,
       });
     }
-    const generation = scope.current;
-    const intent = ++playIntent.current;
-    await Media.stop();
-    if (generation !== scope.current || intent !== playIntent.current) return;
-    await musicQueue.restore();
-    if (items) await musicQueue.replace(items, position);
-    if (generation !== scope.current || intent !== playIntent.current) return;
-    await Media.startMusicQueue(
-      origin,
-      identity.profileId,
-      identity.sessionId,
-      identity.permissionsVersion,
-      items === undefined,
-    );
+    await startPlayback(++playIntent.current, async (isCurrent) => {
+      await musicQueue.restore();
+      if (items) await musicQueue.replace(items, position);
+      if (!isCurrent()) return;
+      await Media.startMusicQueue(
+        origin,
+        identity.profileId,
+        identity.sessionId,
+        identity.permissionsVersion,
+        items === undefined,
+      );
+    });
   }
   async function play(item: Item) {
     if (remoteTarget && item.kind !== "music")
@@ -1106,16 +1130,14 @@ export function App() {
       return;
     }
     if (!identity) return;
-    const generation = scope.current;
-    const intent = ++playIntent.current;
-    await Media.stop();
-    if (generation !== scope.current || intent !== playIntent.current) return;
-    await Media.startVideo(
-      origin,
-      identity.profileId,
-      identity.sessionId,
-      identity.permissionsVersion,
-      item.id,
+    await startVideo(() =>
+      Media.startVideo(
+        origin,
+        identity.profileId,
+        identity.sessionId,
+        identity.permissionsVersion,
+        item.id,
+      ),
     );
   }
   async function playSeries(series?: string, from?: VideoQueueStart) {
@@ -1129,25 +1151,23 @@ export function App() {
         shuffle: from?.shuffle ?? false,
       });
     if (!identity || !videoQueue) return;
-    const generation = scope.current;
-    const intent = ++playIntent.current;
-    await Media.stop();
-    if (generation !== scope.current || intent !== playIntent.current) return;
-    try {
-      await Media.startVideoQueue(
-        origin,
-        identity.profileId,
-        identity.sessionId,
-        identity.permissionsVersion,
-        series ?? null,
-        from?.startEpisodeId ?? null,
-        from?.order ?? null,
-        from?.orderId ?? null,
-        from?.shuffle ?? false,
-      );
-    } finally {
-      if (generation === scope.current && intent === playIntent.current) await videoQueue.restore();
-    }
+    await startVideo(async (isCurrent) => {
+      try {
+        await Media.startVideoQueue(
+          origin,
+          identity.profileId,
+          identity.sessionId,
+          identity.permissionsVersion,
+          series ?? null,
+          from?.startEpisodeId ?? null,
+          from?.order ?? null,
+          from?.orderId ?? null,
+          from?.shuffle ?? false,
+        );
+      } finally {
+        if (isCurrent()) await videoQueue.restore();
+      }
+    });
   }
   async function playMovie(movie: string, input: Omit<MoviePlaybackInput, "capabilities">) {
     if (remoteTarget)
@@ -1161,21 +1181,19 @@ export function App() {
         startPosition: input.startPosition ?? null,
       });
     if (!identity) return;
-    const generation = scope.current;
-    const intent = ++playIntent.current;
-    await Media.stop();
-    if (generation !== scope.current || intent !== playIntent.current) return;
-    await Media.startMovie(
-      origin,
-      identity.profileId,
-      identity.sessionId,
-      identity.permissionsVersion,
-      movie,
-      input.editionId ?? null,
-      input.fileId ?? null,
-      input.expectedFingerprint ?? null,
-      input.resume ?? true,
-      input.startPosition ?? null,
+    await startVideo(() =>
+      Media.startMovie(
+        origin,
+        identity.profileId,
+        identity.sessionId,
+        identity.permissionsVersion,
+        movie,
+        input.editionId ?? null,
+        input.fileId ?? null,
+        input.expectedFingerprint ?? null,
+        input.resume ?? true,
+        input.startPosition ?? null,
+      ),
     );
   }
   function openTitle(target: TitleTarget) {
@@ -1412,6 +1430,22 @@ export function App() {
             <LauncherActions connected={identity !== null} />
           )}
         </AppHeader>
+        {startingVideo !== null && (
+          <ThemedModal
+            title="Video"
+            heading={null}
+            size="full"
+            close={() => void run(stopPlayback)}
+          >
+            <View style={{ flex: 1, justifyContent: "center" }}>
+              <ActivityIndicator
+                size="large"
+                color={palette.accent}
+                accessibilityLabel="Starting video"
+              />
+            </View>
+          </ThemedModal>
+        )}
         {partyOpen && identity && api && (
           <ThemedModal title="Watch party" close={() => setPartyOpen(false)}>
             <ViewerChoices
