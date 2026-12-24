@@ -74,9 +74,12 @@ export function bookActions(options: {
   return [{ title: "Details", action: options.open }, ...stateEntries("book", run, state)];
 }
 
-export function seriesActions(options: Common & { playNext: () => void }): PosterAction[] {
+export function seriesActions(
+  options: Common & { playNext: () => void; shuffle: () => void },
+): PosterAction[] {
   return [
     { title: "Play next", disabled: !options.available, action: options.playNext },
+    { title: "Shuffle", disabled: !options.available, action: options.shuffle },
     { title: "Episodes", action: options.open },
     ...shared("series", options),
   ];

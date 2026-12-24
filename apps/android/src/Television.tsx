@@ -369,6 +369,7 @@ export function Television({
               },
               open: () => openSeries(item.id),
               playNext: () => void run(() => playNext(item.id)),
+              shuffle: () => void run(() => playNext(item.id, { shuffle: true })),
               editArtwork: () => setArtworkSeries(item),
             })
           }

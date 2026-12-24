@@ -46,6 +46,7 @@ const drawings = {
   key: require("./assets/icons/key.png"),
   lightbulb: require("./assets/icons/lightbulb.png"),
   pause: require("./assets/icons/pause.png"),
+  shuffle: require("./assets/icons/shuffle.png"),
   skipBack: require("./assets/icons/skipBack.png"),
   skipForward: require("./assets/icons/skipForward.png"),
   filter: require("./assets/icons/filter.png"),

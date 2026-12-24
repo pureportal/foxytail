@@ -102,8 +102,13 @@ private constructor(
     companion object {
         private const val ROUTE = "/api/v1/video-queues"
 
-        fun start(api: PlaybackApi, series: String?, from: VideoQueueStart?): VideoQueueSession {
-            require(series != null || from == null)
+        fun start(
+            api: PlaybackApi,
+            series: String?,
+            from: VideoQueueStart?,
+            shuffle: Boolean,
+        ): VideoQueueSession {
+            require(series != null || from == null && !shuffle)
             api.verify()
             var queue = api.request("$ROUTE/current")
             if (series != null) {
@@ -111,6 +116,7 @@ private constructor(
                     JSONObject()
                         .put("revision", queue.getLong("revision"))
                         .put("seriesId", playbackId(series))
+                        .put("shuffle", shuffle)
                 if (from != null) {
                     selection.put("startEpisodeId", from.episodeId)
                     from.order?.let { selection.put("order", it) }

@@ -45,6 +45,8 @@ pub struct VideoQueueInput {
     pub order_id: Option<Uuid>,
     pub order_revision: Option<i64>,
     pub start_episode_id: Option<Uuid>,
+    #[serde(default)]
+    pub shuffle: bool,
 }
 #[derive(Deserialize, ToSchema)]
 #[schema(rename_all = "camelCase")]

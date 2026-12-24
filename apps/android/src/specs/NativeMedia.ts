@@ -80,6 +80,7 @@ export interface Spec extends TurboModule {
     startEpisodeId: string | null,
     order: string | null,
     orderId: string | null,
+    shuffle: boolean,
   ): Promise<void>;
   videoSnapshot(): Promise<string>;
   showVideo(playbackId: string): Promise<void>;

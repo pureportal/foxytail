@@ -55,9 +55,13 @@ internal class VideoSessions(
     var queue: VideoQueueSession? = null
         private set
 
-    fun startQueue(series: String?, from: VideoQueueStart?): VideoSource {
+    fun startQueue(
+        series: String?,
+        from: VideoQueueStart?,
+        shuffle: Boolean = false,
+    ): VideoSource {
         require(queue == null)
-        val selected = VideoQueueSession.start(api, series, from)
+        val selected = VideoQueueSession.start(api, series, from, shuffle)
         queue = selected
         return prepare(requireNotNull(selected.state.itemId))
     }

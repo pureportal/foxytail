@@ -45,6 +45,7 @@ const icons = {
   sparkles: "Sparkles",
   key: "KeyRound",
   pause: "Pause",
+  shuffle: "Shuffle",
   skipBack: "SkipBack",
   skipForward: "SkipForward",
   franchises: "GalleryHorizontalEnd",

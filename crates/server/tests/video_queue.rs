@@ -69,6 +69,26 @@ async fn attach(browser: &Browser, playback: &mut Value) -> Value {
         .await;
     session
 }
+async fn play_to_the_end(browser: &Browser, playback: &mut Value) {
+    let session = attach(browser, playback).await;
+    let item = browser
+        .value(
+            Method::GET,
+            &format!("/api/v1/items/{}", playback["itemId"].as_str().unwrap()),
+            Value::Null,
+        )
+        .await;
+    browser
+        .value(
+            Method::POST,
+            &format!(
+                "/api/v1/playback-sessions/{}/progress",
+                session["sessionId"].as_str().unwrap()
+            ),
+            json!({"position":4,"duration":4,"sequence":1,"revision":item["revision"]}),
+        )
+        .await;
+}
 async fn fixture(
     state: &AppState,
     browser: &Browser,
@@ -208,6 +228,7 @@ async fn durable_video_queue_completion_takeover_gaps_and_privacy() {
         assert_eq!(takeover.call(Method::POST,"/api/v1/video-queues/navigate",json!({"control":control(&third),"direction":1,"completed":true})).await.status(),409);
         tokio::fs::write(root.join("third.mp4"),original_bytes).await.unwrap();
         jobs::scan_library(&state,library["id"].as_str().unwrap().parse().unwrap()).await.unwrap();
+        play_to_the_end(&takeover,&mut third).await;
         let blocked = takeover.value(Method::POST,"/api/v1/video-queues/navigate",json!({"control":control(&third),"direction":1,"completed":true})).await;
         assert_eq!(blocked["queue"]["status"],"blocked");
         assert_eq!(blocked["queue"]["reason"],"episode_unavailable");
@@ -228,6 +249,25 @@ async fn durable_video_queue_completion_takeover_gaps_and_privacy() {
         assert_eq!(browser.call(Method::DELETE,&order_route,Value::Null).await.status(),409);
         browser.value(Method::PUT,queue_route,json!({"revision":pinned["revision"],"seriesId":series_id,"order":"aired"})).await;
         assert_eq!(browser.call(Method::DELETE,&order_route,Value::Null).await.status(),204);
+        let current = browser.value(Method::GET,queue_route,Value::Null).await;
+        let shuffled = browser.value(Method::PUT,queue_route,json!({"revision":current["revision"],"seriesId":series_id,"shuffle":true})).await;
+        assert_eq!(shuffled["total"],2);
+        assert_eq!(shuffled["position"],0);
+        assert_eq!(shuffled["status"],"ready");
+        let mut numbers = vec![shuffled["current"]["number"].as_i64().unwrap(),shuffled["next"]["number"].as_i64().unwrap()];
+        numbers.sort_unstable();
+        assert_eq!(numbers,[1,3]);
+        let shuffled = browser.value(Method::PUT,queue_route,json!({"revision":shuffled["revision"],"seriesId":series_id,"shuffle":true,"startEpisodeId":catalog["items"][2]["id"]})).await;
+        assert_eq!(shuffled["current"]["number"],3);
+        assert_eq!(shuffled["next"]["number"],1);
+        let mut playback = browser.value(Method::POST,"/api/v1/video-queues/claim",json!({"queueId":shuffled["id"],"revision":shuffled["revision"]})).await;
+        play_to_the_end(&browser,&mut playback).await;
+        let combined = browser.value(Method::POST,"/api/v1/video-queues/navigate",json!({"control":control(&playback),"direction":1,"completed":true})).await;
+        assert_eq!(combined["queue"]["current"]["number"],1);
+        assert_eq!(combined["queue"]["status"],"ready");
+        let finished = browser.value(Method::POST,"/api/v1/video-queues/navigate",json!({"control":control(&combined),"direction":1,"completed":false})).await;
+        assert_eq!(finished["queue"]["status"],"complete");
+        assert!(finished["itemId"].is_null());
         let library_id: Uuid = library["id"].as_str().unwrap().parse().unwrap();
         sqlx::query("UPDATE libraries SET protected=true WHERE id=$1").bind(library_id).execute(&state.db).await.unwrap();
         let hidden = browser.value(Method::GET,queue_route,Value::Null).await;

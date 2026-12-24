@@ -101,11 +101,13 @@ export function seriesActions(
     state: TitleState;
     watchlist: WatchlistState;
     playNext: () => void;
+    shuffle: () => void;
     open: () => void;
   },
 ): MenuAction[] {
   return [
     { label: "Play next", icon: "play", disabled: !options.available, onSelect: options.playNext },
+    { label: "Shuffle", icon: "shuffle", disabled: !options.available, onSelect: options.shuffle },
     { label: "Episodes", icon: "series", onSelect: options.open },
     "separator",
     ...stateActions("series", options.run, options.state),

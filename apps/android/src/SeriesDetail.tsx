@@ -123,6 +123,12 @@ export function SeriesDetail({
                 disabled={state.loading || playback.busy || show.availableCount === 0}
                 action={() => void run(() => playNext(show.id))}
               />
+              <Button
+                icon="shuffle"
+                title="Shuffle"
+                disabled={state.loading || playback.busy || show.availableCount === 0}
+                action={() => void run(() => playNext(show.id, { shuffle: true }))}
+              />
               <TitleStateButtons
                 type="series"
                 favorite={show.favorite}

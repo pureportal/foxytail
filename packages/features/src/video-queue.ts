@@ -11,9 +11,10 @@ import {
 
 export type VideoQueuePlayer = { lease: string; queue: string; generation: number };
 export type VideoQueueStart = {
-  startEpisodeId: string;
+  startEpisodeId?: string;
   order?: "aired" | "absolute";
   orderId?: string;
+  shuffle?: boolean;
 };
 type Snapshot = { queue: Queue | null; busy: boolean };
 

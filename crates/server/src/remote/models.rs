@@ -58,6 +58,8 @@ pub enum RemoteCommand {
         start_episode_id: Option<Uuid>,
         order: Option<EpisodeOrder>,
         order_id: Option<Uuid>,
+        #[serde(default)]
+        shuffle: bool,
     },
     #[schema(rename_all = "camelCase")]
     Item {
@@ -94,8 +96,9 @@ impl RemoteCommand {
             Self::Series {
                 series_id,
                 start_episode_id,
+                shuffle,
                 ..
-            } if series_id.is_none() && start_episode_id.is_some() => {
+            } if series_id.is_none() && (start_episode_id.is_some() || *shuffle) => {
                 return Err(ApiError(StatusCode::BAD_REQUEST, "invalid_video_queue"));
             }
             Self::Music { items, position }
@@ -138,6 +141,7 @@ mod tests {
             json!({"type":"movie","movie_id":movie,"edition_id":null,"file_id":null,"expected_fingerprint":null,"resume":true,"start_position":null}),
             json!({"type":"series","series_id":movie,"start_episode_id":null,"order":"aired","order_id":null}),
             json!({"type":"series","series_id":null,"start_episode_id":null,"order":null,"order_id":null}),
+            json!({"type":"series","series_id":movie,"start_episode_id":null,"order":null,"order_id":null,"shuffle":true}),
             json!({"type":"item","item_id":movie}),
             json!({"type":"music","items":[movie],"position":0}),
             json!({"type":"book","book_id":movie}),
@@ -154,6 +158,7 @@ mod tests {
             json!({"type":"movie","movie_id":id,"edition_id":null,"file_id":null,"expected_fingerprint":null,"resume":true,"start_position":30.0}),
             json!({"type":"movie","movie_id":id,"edition_id":null,"file_id":null,"expected_fingerprint":"abc","resume":true,"start_position":null}),
             json!({"type":"series","series_id":null,"start_episode_id":id,"order":null,"order_id":null}),
+            json!({"type":"series","series_id":null,"start_episode_id":null,"order":null,"order_id":null,"shuffle":true}),
             json!({"type":"music","items":[],"position":0}),
             json!({"type":"music","items":[id],"position":1}),
         ] {

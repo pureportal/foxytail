@@ -86,10 +86,14 @@ pub async fn set(
     if revision != input.revision {
         return Err(ApiError(StatusCode::CONFLICT, "video_queue_changed"));
     }
-    let sql = format!(
-        "{} SELECT id,occurrence_id,resume_at FROM (SELECT DISTINCT ON(id) id,occurrence_id,resume_at,ordinal FROM ordered WHERE (NOT watched AND NOT special) OR id=$9 ORDER BY id,ordinal) entries ORDER BY ordinal LIMIT 10001",
-        super::super::catalog::ordered()
-    );
+    let planned = if input.shuffle {
+        format!(
+            "SELECT id,occurrence_id,NULL::timestamptz AS resume_at FROM (SELECT DISTINCT ON(item_id) id,occurrence_id FROM (SELECT e.id,e.occurrence_id,e.ordinal,{PLAYABLE_ITEM} AS item_id FROM ordered e WHERE NOT e.special OR e.id=$9) playable WHERE item_id IS NOT NULL ORDER BY item_id,(id=$9) DESC NULLS LAST,ordinal) entries ORDER BY (id=$9) DESC NULLS LAST,random() LIMIT 10001"
+        )
+    } else {
+        "SELECT id,occurrence_id,resume_at FROM (SELECT DISTINCT ON(id) id,occurrence_id,resume_at,ordinal FROM ordered WHERE (NOT watched AND NOT special) OR id=$9 ORDER BY id,ordinal) entries ORDER BY ordinal LIMIT 10001".to_owned()
+    };
+    let sql = format!("{} {planned}", super::super::catalog::ordered());
     let entries: Vec<Planned> = sqlx::query_as(sqlx::AssertSqlSafe(sql))
         .bind(identity.age_limit)
         .bind(identity.profile_id)
@@ -127,7 +131,12 @@ pub async fn set(
         .execute(&mut *tx)
         .await?;
     let id = Uuid::new_v4();
-    sqlx::query("INSERT INTO tv_playback_queues(profile_id,id,library_id,series_id,basis,order_id,order_revision,revision,completed,position) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)").bind(identity.profile_id).bind(id).bind(library).bind(input.series_id).bind(selected.basis.value()).bind(selected.order_id).bind(selected.revision).bind(revision+1).bind(entries.is_empty()).bind(position).execute(&mut *tx).await?;
+    let (order_id, order_revision) = if input.shuffle {
+        (None, None)
+    } else {
+        (selected.order_id, selected.revision)
+    };
+    sqlx::query("INSERT INTO tv_playback_queues(profile_id,id,library_id,series_id,basis,order_id,order_revision,revision,completed,position,shuffled) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)").bind(identity.profile_id).bind(id).bind(library).bind(input.series_id).bind(selected.basis.value()).bind(order_id).bind(order_revision).bind(revision+1).bind(entries.is_empty()).bind(position).bind(input.shuffle).execute(&mut *tx).await?;
     let positions: Vec<_> = (0..entries.len() as i32).collect();
     let episodes: Vec<_> = entries.iter().map(|e| e.id).collect();
     let occurrences: Vec<_> = entries.iter().map(|e| e.occurrence_id).collect();
@@ -259,8 +268,12 @@ pub async fn navigate(
         super::completion::verify(&state, &mut tx, &identity, &queue).await?;
     }
     cancel(&mut tx, &queue).await?;
-    let target = queue.position + input.direction;
-    let selected: Option<i32> = if input.completed {
+    let target = if input.direction == 1 {
+        following(&mut tx, &queue, identity.profile_id).await?
+    } else {
+        queue.position - 1
+    };
+    let selected: Option<i32> = if input.completed && !queue.shuffled {
         sqlx::query_scalar("SELECT q.position FROM tv_playback_queue_entries q WHERE q.queue_id=$1 AND q.position>=$2 AND NOT EXISTS(SELECT 1 FROM tv_episode_items m JOIN progress p ON p.item_id=m.item_id AND p.profile_id=$3 WHERE m.episode_id=q.episode_id AND p.watched) ORDER BY q.position LIMIT 1").bind(queue.id).bind(target).bind(identity.profile_id).fetch_optional(&mut *tx).await?
     } else {
         Some(target)

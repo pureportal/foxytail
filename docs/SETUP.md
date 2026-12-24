@@ -490,7 +490,7 @@ Only the announcer uses host networking. It runs without root, added capabilitie
 
 ### Series and anime
 
-Add a library of type `series` or `anime`. Use the Series tab to browse seasons, specials, episode versions, and absolute numbering. Play next resumes an unfinished file or chooses the earliest unwatched episode in the selected order. Specials are excluded from automatic next-up. An unavailable next episode stays visible instead of advancing past the gap.
+Add a library of type `series` or `anime`. Use the Series tab to browse seasons, specials, episode versions, and absolute numbering. Play next resumes an unfinished file or chooses the earliest unwatched episode in the selected order. Specials are excluded from automatic next-up. An unavailable next episode stays visible instead of advancing past the gap. Shuffle plays all episodes on disk in random order, including watched ones; specials are excluded.
 
 Movies and Series both offer **All**, **Movies**/**Series**, and **Anime** tabs once both kinds of titles are present. Anime covers titles whose TMDB details list Animation with Japanese as the original language, plus every series in an `anime` library, so anime films can stay in an ordinary movie library. With more than one library, choose one under the filters.
 

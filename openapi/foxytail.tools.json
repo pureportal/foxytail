@@ -332,6 +332,9 @@
                       "null"
                     ]
                   },
+                  "shuffle": {
+                    "type": "boolean"
+                  },
                   "startEpisodeId": {
                     "format": "uuid",
                     "type": [
@@ -536,6 +539,9 @@
                       "string",
                       "null"
                     ]
+                  },
+                  "shuffle": {
+                    "type": "boolean"
                   },
                   "startEpisodeId": {
                     "format": "uuid",

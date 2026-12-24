@@ -20,6 +20,7 @@ import {
   type HomeShelf,
   type StatefulTitle,
   type TitleTarget,
+  type VideoQueueStart,
 } from "@foxytail/features";
 import { bookActions, movieActions, seriesActions, stateActions } from "./catalogActions";
 import { AskComposer } from "./recommendations/AskComposer";
@@ -97,7 +98,7 @@ export function Home({
   run: (work: () => Promise<void>) => Promise<void>;
   version: number;
   playItem: (item: Item) => void;
-  playSeries: (series: string) => void;
+  playSeries: (series: string, from?: VideoQueueStart) => void;
   openTitle: (target: TitleTarget) => void;
   show: (screen: Screen, detail?: string | null) => void;
   onEdit: (item: Item) => void;
@@ -163,6 +164,7 @@ export function Home({
           state: state({ type: "series", id: target.id }, false),
           watchlist: watchlist({ type: target.type, id: target.id }),
           playNext: () => playSeries(target.id),
+          shuffle: () => playSeries(target.id, { shuffle: true }),
           open,
         });
       case "book":

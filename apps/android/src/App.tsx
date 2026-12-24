@@ -1046,16 +1046,12 @@ export function App() {
           startPosition: command.startPosition,
         });
       case "series":
-        return playSeries(
-          command.seriesId ?? undefined,
-          command.startEpisodeId
-            ? {
-                startEpisodeId: command.startEpisodeId,
-                order: command.order ?? undefined,
-                orderId: command.orderId ?? undefined,
-              }
-            : undefined,
-        );
+        return playSeries(command.seriesId ?? undefined, {
+          startEpisodeId: command.startEpisodeId ?? undefined,
+          order: command.order ?? undefined,
+          orderId: command.orderId ?? undefined,
+          shuffle: command.shuffle,
+        });
       case "item":
         if (api) await play(await get_item(api, { id: command.itemId }));
         return;
@@ -1130,6 +1126,7 @@ export function App() {
         startEpisodeId: from?.startEpisodeId ?? null,
         order: from?.order ?? null,
         orderId: from?.orderId ?? null,
+        shuffle: from?.shuffle ?? false,
       });
     if (!identity || !videoQueue) return;
     const generation = scope.current;
@@ -1146,6 +1143,7 @@ export function App() {
         from?.startEpisodeId ?? null,
         from?.order ?? null,
         from?.orderId ?? null,
+        from?.shuffle ?? false,
       );
     } finally {
       if (generation === scope.current && intent === playIntent.current) await videoQueue.restore();

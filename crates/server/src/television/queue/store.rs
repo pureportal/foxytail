@@ -8,6 +8,8 @@ use serde_json::{Value, json};
 use sqlx::{Postgres, Transaction};
 use uuid::Uuid;
 
+pub(super) const PLAYABLE_ITEM: &str = "(SELECT m.item_id FROM tv_episode_items m JOIN items i ON i.id=m.item_id LEFT JOIN progress p ON p.item_id=i.id AND p.profile_id=$2 WHERE m.episode_id=e.id AND EXISTS(SELECT 1 FROM media_files f WHERE f.item_id=i.id AND f.available AND EXISTS(SELECT 1 FROM jsonb_array_elements(f.probe->'streams') s WHERE s->>'codec_type'='video' AND COALESCE(s->'disposition'->>'attached_pic','0')='0')) ORDER BY CASE WHEN p.position>0 AND NOT p.watched THEN p.updated_at END DESC NULLS LAST,i.title,i.id LIMIT 1)";
+
 #[derive(sqlx::FromRow)]
 pub(super) struct StoredQueue {
     pub id: Uuid,
@@ -18,6 +20,7 @@ pub(super) struct StoredQueue {
     pub revision: i64,
     pub position: i32,
     pub completed: bool,
+    pub shuffled: bool,
     pub lease_id: Option<Uuid>,
     pub owner_session: Option<Uuid>,
     pub playback_session: Option<Uuid>,
@@ -28,7 +31,7 @@ pub(super) async fn load(
     tx: &mut Transaction<'_, Postgres>,
     profile: Uuid,
 ) -> ApiResult<Option<StoredQueue>> {
-    Ok(sqlx::query_as("SELECT id,library_id,series_id,order_id,order_revision,revision,position,completed,lease_id,owner_session,playback_session,item_id,fingerprint FROM tv_playback_queues WHERE profile_id=$1 FOR UPDATE").bind(profile).fetch_optional(&mut **tx).await?)
+    Ok(sqlx::query_as("SELECT id,library_id,series_id,order_id,order_revision,revision,position,completed,shuffled,lease_id,owner_session,playback_session,item_id,fingerprint FROM tv_playback_queues WHERE profile_id=$1 FOR UPDATE").bind(profile).fetch_optional(&mut **tx).await?)
 }
 pub(super) async fn lock(
     tx: &mut Transaction<'_, Postgres>,
@@ -74,7 +77,35 @@ pub(super) async fn candidate(
     profile: Uuid,
     position: i32,
 ) -> ApiResult<Option<(Uuid, Option<Uuid>, bool)>> {
-    Ok(sqlx::query_as("SELECT e.id,(SELECT m.item_id FROM tv_episode_items m JOIN items i ON i.id=m.item_id LEFT JOIN progress p ON p.item_id=i.id AND p.profile_id=$2 WHERE m.episode_id=e.id AND EXISTS(SELECT 1 FROM media_files f WHERE f.item_id=i.id AND f.available AND EXISTS(SELECT 1 FROM jsonb_array_elements(f.probe->'streams') s WHERE s->>'codec_type'='video' AND COALESCE(s->'disposition'->>'attached_pic','0')='0')) ORDER BY CASE WHEN p.position>0 AND NOT p.watched THEN p.updated_at END DESC NULLS LAST,i.title,i.id LIMIT 1),EXISTS(SELECT 1 FROM tv_episode_items m JOIN progress p ON p.item_id=m.item_id AND p.profile_id=$2 WHERE m.episode_id=e.id AND p.watched) FROM tv_playback_queue_entries q JOIN tv_episodes e ON e.id=q.episode_id WHERE q.queue_id=$1 AND q.position=$3").bind(queue.id).bind(profile).bind(position).fetch_optional(&mut **tx).await?)
+    let sql = format!(
+        "SELECT e.id,{PLAYABLE_ITEM},EXISTS(SELECT 1 FROM tv_episode_items m JOIN progress p ON p.item_id=m.item_id AND p.profile_id=$2 WHERE m.episode_id=e.id AND p.watched) FROM tv_playback_queue_entries q JOIN tv_episodes e ON e.id=q.episode_id WHERE q.queue_id=$1 AND q.position=$3"
+    );
+    Ok(sqlx::query_as(sqlx::AssertSqlSafe(sql))
+        .bind(queue.id)
+        .bind(profile)
+        .bind(position)
+        .fetch_optional(&mut **tx)
+        .await?)
+}
+pub(super) async fn following(
+    tx: &mut Transaction<'_, Postgres>,
+    queue: &StoredQueue,
+    profile: Uuid,
+) -> ApiResult<i32> {
+    let target = queue.position + 1;
+    if !queue.shuffled {
+        return Ok(target);
+    }
+    let sql = format!(
+        "SELECT q.position FROM tv_playback_queue_entries q JOIN tv_episodes e ON e.id=q.episode_id WHERE q.queue_id=$1 AND q.position>=$3 AND {PLAYABLE_ITEM} IS NOT NULL ORDER BY q.position LIMIT 1"
+    );
+    let playable: Option<i32> = sqlx::query_scalar(sqlx::AssertSqlSafe(sql))
+        .bind(queue.id)
+        .bind(profile)
+        .bind(target)
+        .fetch_optional(&mut **tx)
+        .await?;
+    Ok(playable.unwrap_or(target))
 }
 pub(super) async fn cancel(
     tx: &mut Transaction<'_, Postgres>,
@@ -121,7 +152,8 @@ pub(super) async fn visible(
         Some((episode, item, _)) => Some(entry(tx, episode, item).await?),
         None => None,
     };
-    let next = match candidate(tx, &queue, identity.profile_id, queue.position + 1).await? {
+    let following = following(tx, &queue, identity.profile_id).await?;
+    let next = match candidate(tx, &queue, identity.profile_id, following).await? {
         Some((episode, Some(item), _)) if !queue.completed => {
             Some(entry(tx, episode, Some(item)).await?)
         }

@@ -26,6 +26,22 @@ async function seriesRoot(schema: string) {
   return root;
 }
 
+async function scanFinished(page: Page, library: string) {
+  await expect
+    .poll(
+      async () => {
+        const libraries = (await (await page.request.get("/api/v1/libraries?limit=100")).json())
+          .items;
+        return (
+          libraries.find((entry: { id: string; scannedAt?: string | null }) => entry.id === library)
+            ?.scannedAt ?? null
+        );
+      },
+      { timeout: 30000 },
+    )
+    .not.toBeNull();
+}
+
 async function removeLibrary(library: string, schema: string) {
   if (!/^e2e_[a-f0-9]{16}$/.test(schema)) throw new Error("Invalid test schema");
   const db = new pg.Client({
@@ -206,6 +222,65 @@ test("TV queue saves its cursor, attaches replacement tracks, advances combined 
   }
 });
 
+test("shuffle plays every available episode once, watched ones included", async ({ page }) => {
+  const schema = process.env.MEDIA_DB_SCHEMA!;
+  await page.goto("/");
+  await enterCredentials(page);
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
+  const identity = await (await page.request.get("/api/v1/me")).json();
+  const created = await page.request.post("/api/v1/libraries", {
+    headers: { "X-CSRF-Token": identity.csrf },
+    data: { name: "Shuffle Series", roots: [{ folder: await seriesRoot(schema) }] },
+  });
+  expect(created.status()).toBe(201);
+  const library = await created.json();
+  try {
+    await expect
+      .poll(
+        async () =>
+          (await (await page.request.get(`/api/v1/series?libraryId=${library.id}`)).json()).items[0]
+            ?.availableCount,
+        { timeout: 30000 },
+      )
+      .toBe(4);
+    await scanFinished(page, library.id);
+    await page.getByRole("button", { name: "Series", exact: true }).click();
+    const catalog = page.getByRole("region", { name: "Series library" });
+    await catalog.getByRole("button", { name: "Synthetic Series", exact: true }).click();
+    await episodeRow(page, catalog, 3)
+      .getByRole("button", { name: "Mark watched", exact: true })
+      .click();
+    await expect(
+      episodeRow(page, catalog, 3).getByRole("button", { name: "Mark unwatched", exact: true }),
+    ).toBeVisible();
+    await catalog.getByRole("button", { name: "Shuffle", exact: true }).click();
+    const player = page.getByRole("main", { name: "Video player" });
+    const playing = player.getByRole("heading", { name: /^(Combined|Third)$/ });
+    const queue = async () => (await page.request.get("/api/v1/video-queues/current")).json();
+    await expect(playing).toBeVisible();
+    await expect.poll(async () => (await queue()).status).toBe("playing");
+    expect((await queue()).total).toBe(2);
+    const first = await playing.innerText();
+    await expect
+      .poll(() => page.locator("video").evaluate((video: HTMLVideoElement) => video.currentTime), {
+        timeout: 20000,
+      })
+      .toBeGreaterThan(0);
+    await player.getByRole("button", { name: "Next episode", exact: true }).click();
+    await expect(
+      player.getByRole("heading", { name: first === "Third" ? "Combined" : "Third", exact: true }),
+    ).toBeVisible();
+    expect((await queue()).next).toBeNull();
+    await openPlayerTracks(player);
+    await expect(audioChoices(player).getByRole("radio").first()).toBeEnabled();
+    await player.getByRole("button", { name: "Close player", exact: true }).click();
+    await expect(page.getByRole("alert")).toHaveCount(0);
+  } finally {
+    await removeLibrary(library.id, schema);
+  }
+});
+
 test("series seasons combined episodes next-up matching and actual playback", async ({ page }) => {
   const schema = process.env.MEDIA_DB_SCHEMA!;
   if (!/^e2e_[a-f0-9]{16}$/.test(schema)) throw new Error("Invalid test schema");
@@ -231,20 +306,7 @@ test("series seasons combined episodes next-up matching and actual playback", as
         { timeout: 30000 },
       )
       .toBe(4);
-    await expect
-      .poll(
-        async () => {
-          const libraries = (await (await page.request.get("/api/v1/libraries?limit=100")).json())
-            .items;
-          return (
-            libraries.find(
-              (entry: { id: string; scannedAt?: string | null }) => entry.id === library.id,
-            )?.scannedAt ?? null
-          );
-        },
-        { timeout: 30000 },
-      )
-      .not.toBeNull();
+    await scanFinished(page, library.id);
     await page.getByRole("button", { name: "Series", exact: true }).click();
     const catalog = page.getByRole("region", { name: "Series library" });
     await catalog.getByRole("button", { name: "Synthetic Series", exact: true }).click();
@@ -320,20 +382,7 @@ test("custom orders persist per profile and expected gaps retain dates and rever
   expect(created.status()).toBe(201);
   const library = await created.json();
   try {
-    await expect
-      .poll(
-        async () => {
-          const libraries = (await (await page.request.get("/api/v1/libraries?limit=100")).json())
-            .items;
-          return (
-            libraries.find(
-              (entry: { id: string; scannedAt?: string | null }) => entry.id === library.id,
-            )?.scannedAt ?? null
-          );
-        },
-        { timeout: 30000 },
-      )
-      .not.toBeNull();
+    await scanFinished(page, library.id);
     await page.getByRole("button", { name: "Series", exact: true }).click();
     const catalog = page.getByRole("region", { name: "Series library" });
     await catalog.getByRole("button", { name: "Synthetic Series", exact: true }).click();

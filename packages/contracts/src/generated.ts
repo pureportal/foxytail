@@ -5915,6 +5915,7 @@ export interface components {
             order?: components["schemas"]["EpisodeOrder"] | null;
             orderId?: string | null;
             seriesId?: string | null;
+            shuffle?: boolean;
             startEpisodeId?: string | null;
             type: "series";
           }
@@ -6362,6 +6363,7 @@ export interface components {
           order?: components["schemas"]["EpisodeOrder"] | null;
           orderId?: string | null;
           seriesId?: string | null;
+          shuffle?: boolean;
           startEpisodeId?: string | null;
           type: "series";
         }
@@ -7037,6 +7039,7 @@ export interface components {
       orderRevision?: number | null;
       revision: number;
       seriesId: string;
+      shuffle?: boolean;
       startEpisodeId?: string | null;
     };
     VideoQueuePlayback: {

@@ -80,6 +80,27 @@ test("profile clear discards a held restore and rejects controls from the previo
   assert.equal(writes, 1);
 });
 
+test("shuffling a series asks the server for a random queue and plays its first episode", async () => {
+  const commands: Array<{ path: string; body: unknown }> = [];
+  const model = new VideoQueue(
+    api(async (path, _method, body) => {
+      commands.push({ path, body });
+      if (path.endsWith("/claim")) return { queue: queue(3), leaseId: "lease", itemId: "item" };
+      if (path.includes("/items/")) return { id: "item", watched: true, position: 25 };
+      return queue(body ? 2 : 1);
+    }),
+  );
+  const started = (await model.start("series", { shuffle: true }))!;
+  assert.deepEqual(
+    [started.item.id, started.item.position],
+    ["item", 0],
+  );
+  assert.deepEqual(commands[1], {
+    path: "/api/v1/video-queues/current",
+    body: { revision: 1, seriesId: "series", shuffle: true },
+  });
+});
+
 test("missing episodes remain blocked without claiming or fetching another item", async () => {
   const paths: string[] = [];
   const model = new VideoQueue(

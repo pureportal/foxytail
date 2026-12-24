@@ -265,6 +265,18 @@ export function Television({
                 {playback.busy ? <Spinner /> : <Icon name="play" filled />}
                 Play next
               </button>
+              <button
+                className="button-with-icon"
+                disabled={
+                  state.loading || playback.busy || state.selected.series.availableCount === 0
+                }
+                onClick={() =>
+                  void run(() => playNext(state.selected!.series.id, { shuffle: true }))
+                }
+              >
+                <Icon name="shuffle" />
+                Shuffle
+              </button>
               <TitleStateButtons
                 type="series"
                 favorite={state.selected.series.favorite}
@@ -547,6 +559,7 @@ export function Television({
                       },
                       open: () => onRoute({ detail: series.id, search: route.search }),
                       playNext: () => void run(() => playNext(series.id)),
+                      shuffle: () => void run(() => playNext(series.id, { shuffle: true })),
                       editArtwork: () =>
                         setArtworkTarget({ kind: "series", id: series.id, title: series.title }),
                     })

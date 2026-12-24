@@ -603,6 +603,7 @@ export function App() {
         startEpisodeId: from?.startEpisodeId ?? null,
         order: from?.order ?? null,
         orderId: from?.orderId ?? null,
+        shuffle: from?.shuffle ?? false,
       });
     sleepTimer.clear();
     const generation = scope.current;
@@ -1419,7 +1420,7 @@ export function App() {
                             run={run}
                             version={homeVersion}
                             playItem={playItem}
-                            playSeries={(series) => void run(() => startVideo(series))}
+                            playSeries={(series, from) => void run(() => startVideo(series, from))}
                             openTitle={openTitle}
                             show={show}
                             onEdit={setEditing}
