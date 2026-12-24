@@ -91,10 +91,7 @@ test("shuffling a series asks the server for a random queue and plays its first 
     }),
   );
   const started = (await model.start("series", { shuffle: true }))!;
-  assert.deepEqual(
-    [started.item.id, started.item.position],
-    ["item", 0],
-  );
+  assert.deepEqual([started.item.id, started.item.position], ["item", 0]);
   assert.deepEqual(commands[1], {
     path: "/api/v1/video-queues/current",
     body: { revision: 1, seriesId: "series", shuffle: true },
