@@ -2,7 +2,7 @@
   "name": "foxytail",
   "private": true,
   "type": "module",
-  "version": "0.52.0",
+  "version": "0.52.1",
   "license": "SEE LICENSE IN LICENSE.md",
   "packageManager": "pnpm@11.25.0",
   "engines": {
@@ -80,10 +80,10 @@
   "devDependencies": {
     "@axe-core/playwright": "4.14.0",
     "@playwright/test": "1.64.1",
-    "@pureportal/catalog": "0.32.0",
-    "@pureportal/conformance": "0.32.0",
-    "@pureportal/evals": "0.32.0",
-    "@pureportal/parity": "0.32.0",
+    "@pureportal/catalog": "0.32.1",
+    "@pureportal/conformance": "0.32.1",
+    "@pureportal/evals": "0.32.1",
+    "@pureportal/parity": "0.32.1",
     "@types/node": "24.19.2",
     "@types/pg": "8.23.1",
     "dotenv": "18.0.9",
