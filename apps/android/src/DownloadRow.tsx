@@ -44,7 +44,6 @@ export function DownloadRow({
   busy,
   action,
   review,
-  reviewFocus,
   importFile,
 }: {
   api: Api;
@@ -55,7 +54,6 @@ export function DownloadRow({
   busy: boolean;
   action: (action: "pause" | "resume" | "cancel" | "retry") => void;
   review: () => void;
-  reviewFocus: { preferredFocus?: boolean; onFocused?: () => void };
   importFile: () => void;
 }) {
   const styles = useStyles();
@@ -186,12 +184,7 @@ export function DownloadRow({
           />
         )}
         {history && download.importState === "needs_attention" && (
-          <Button
-            title="Review import"
-            disabled={busy || !libraries.length}
-            action={review}
-            {...reviewFocus}
-          />
+          <Button title="Review import" disabled={busy || !libraries.length} action={review} />
         )}
         {history ? (
           download.status === "Failed" && (

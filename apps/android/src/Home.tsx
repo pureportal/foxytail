@@ -35,7 +35,6 @@ import { bookActions } from "./catalogActions";
 import { MetadataEditor } from "./metadata/MetadataEditor";
 import { ContinueWatching } from "./ContinueWatching";
 import { Icon, type IconName } from "./Icon";
-import { useListMemory } from "./useListMemory";
 import { FocusRow, useScrollAnchors, type RowAnchor } from "./FocusRow";
 import { usePalette } from "./palette";
 import { Text } from "./ThemedText";
@@ -316,7 +315,6 @@ export function Home({
   ask?: (question: string) => void;
 }) {
   const posterWidth = usePosterWidth();
-  const memory = useListMemory<Item>("home");
   const anchors = useScrollAnchors();
   const { pinnedApps } = useLauncher();
   const [browsingApps, setBrowsingApps] = useState(false);
@@ -344,10 +342,6 @@ export function Home({
       await work();
       setVersion((value) => value + 1);
     });
-  const openItem = (item: Item, target: TitleTarget) => {
-    memory.remember(item.id);
-    open(target);
-  };
   const itemActions = (item: Item, target: TitleTarget | null): PosterAction[] => {
     const playable = !titleOnly(target);
     const watchTarget =
@@ -364,9 +358,7 @@ export function Home({
             },
           ]
         : []),
-      ...(target
-        ? [{ title: titleTargetLabels[target.type], action: () => openItem(item, target) }]
-        : []),
+      ...(target ? [{ title: titleTargetLabels[target.type], action: () => open(target) }] : []),
       ...stateChoices(item, target).map((choice) => ({
         title: choice.label,
         action: () => change(() => applyChoice(api, item, target, choice)),
@@ -407,8 +399,7 @@ export function Home({
             : (item.position ?? 0) / (item.duration || 1)
         }
         width={posterWidth}
-        open={target ? () => openItem(item, target) : undefined}
-        {...memory.focusProps(item.id)}
+        open={target ? () => open(target) : undefined}
         actions={() => itemActions(item, target)}
       />
     );

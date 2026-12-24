@@ -1,6 +1,6 @@
 import { showDialog } from "./ConfirmDialog";
 import { Text } from "./ThemedText";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { FlatList, View, Platform } from "react-native";
 import type { Api } from "@foxytail/sdk";
 import type { Movie, MovieReview, ExtraType, MoviePlaybackInput } from "@foxytail/contracts";
@@ -10,7 +10,7 @@ import {
   extraTypes,
   filterValues,
   titleSorts,
-  type Movies as Model,
+  Movies as Model,
   type MovieFilters,
   type RelatedTitleFilter,
   type TitleTarget,
@@ -21,6 +21,7 @@ import { EmptyCatalog } from "./EmptyCatalog";
 import { MovieDetail } from "./MovieDetail";
 import { CategoryTabs, TitleBrowsing } from "./TitleBrowsing";
 import { PageHeading } from "./PageHeading";
+import { KeptScreen } from "./KeptScreen";
 import { LibraryViewTabs } from "./LibraryViewTabs";
 import { pageScroll, Button, IconButton, Input, SearchField, useStyles, Loading } from "./controls";
 import { AddCatalogTitle } from "./AddCatalogTitle";
@@ -40,7 +41,7 @@ type Row = { type: "movie"; movie: Movie } | { type: "review"; review: MovieRevi
 
 export function Movies({
   api,
-  model,
+  library,
   admin,
   run,
   play,
@@ -53,7 +54,7 @@ export function Movies({
   browsingMemory,
 }: {
   api: Api;
-  model: Model;
+  library: Model;
   admin: boolean;
   run: (work: () => Promise<void>) => Promise<void>;
   play: (movie: string, input: Omit<MoviePlaybackInput, "capabilities">) => Promise<void>;
@@ -67,6 +68,10 @@ export function Movies({
 }) {
   const styles = useStyles();
   const grid = usePosterColumns();
+  const model = useMemo(
+    () => (initialMovie ? new Model(api) : library),
+    [api, initialMovie, library],
+  );
   const state = useSyncExternalStore(model.subscribe, model.getSnapshot);
   const [query, setQuery] = useState("");
   const [resultFocus, setResultFocus] = useState(false);
@@ -79,9 +84,11 @@ export function Movies({
   const [extra, setExtra] = useState<ExtraType | "">("");
   const disabled = state.loading || state.busy;
   const memory = useListMemory<Row>("movies");
+  const [loadedModel, setLoadedModel] = useState<Model | null>(null);
+  const restored = loadedModel === model;
+  const [listing, setListing] = useState(0);
   const [opening, setOpening] = useState(initialMovie ?? null);
   const openMovie = (id: string) => {
-    memory.remember(id);
     setOpening(id);
     void run(() => model.select(id).finally(() => setOpening(null)));
   };
@@ -90,27 +97,25 @@ export function Movies({
     if (selected) void run(() => model.select(selected.movie.id));
   });
   useEffect(() => {
+    if (restored) return;
     let disposed = false;
-    let forget = () => {};
     void run(async () => {
       const filters = await browsingMemory.restore("movies", defaultMovieFilters, titleSorts);
       if (disposed) return;
+      setLoadedModel(model);
       const list = Promise.all([model.refresh("", filters), model.loadFacets()]);
       await Promise.all([
         list,
         initialMovie ? model.select(initialMovie).finally(() => setOpening(null)) : null,
       ]);
-      if (disposed) return;
-      forget = model.subscribe(() =>
-        browsingMemory.remember("movies", { ...model.getSnapshot().filters, related: null }),
-      );
     });
     return () => {
       disposed = true;
-      forget();
-      model.close();
     };
-  }, [model, run, initialMovie, browsingMemory]);
+  }, [model, run, initialMovie, browsingMemory, restored]);
+  useEffect(() => {
+    if (restored) browsingMemory.remember("movies", { ...state.filters, related: null });
+  }, [browsingMemory, restored, state.filters]);
   const closeReview = () => {
     setReviewing(false);
     setReview(null);
@@ -119,10 +124,12 @@ export function Movies({
   const apply = (change: Partial<MovieFilters>) =>
     void run(() => model.refresh(query, { ...state.filters, ...change }));
   const browse = (related: RelatedTitleFilter) => {
+    setListing((current) => current + 1);
     setQuery("");
     void run(() => model.refresh("", { ...defaultMovieFilters, related }));
   };
   const tag = (value: string) => {
+    setListing((current) => current + 1);
     setQuery("");
     void run(() =>
       model.refresh("", {
@@ -152,35 +159,35 @@ export function Movies({
       }),
     );
   };
-  if (!state.selected && opening) return <Loading label="Loading movie" />;
-  if (state.selected)
-    return (
-      <MovieDetail
-        api={api}
-        admin={admin}
-        back={
-          returnTo && state.selected.movie.id === initialMovie
-            ? returnTo
-            : { label: "Back to movies", action: () => model.close() }
-        }
-        model={model}
-        state={state}
-        run={run}
-        play={play}
-        browse={browse}
-        tag={tag}
-        openFranchise={(id) => openFranchise(id, { type: "movie", id: state.selected!.movie.id })}
-      />
-    );
+  const detail = state.selected ? (
+    <MovieDetail
+      api={api}
+      admin={admin}
+      back={
+        returnTo && state.selected.movie.id === initialMovie
+          ? returnTo
+          : { label: "Back to movies", action: () => model.close() }
+      }
+      model={model}
+      state={state}
+      run={run}
+      play={play}
+      browse={browse}
+      tag={tag}
+      openFranchise={(id) => openFranchise(id, { type: "movie", id: state.selected!.movie.id })}
+    />
+  ) : opening ? (
+    <Loading label="Loading movie" />
+  ) : null;
   const rows: Row[] = reviewing
     ? state.reviews.map((review) => ({ type: "review" as const, review }))
     : state.movies.map((movie) => ({ type: "movie" as const, movie }));
   const columns = reviewing ? 1 : grid.columns;
-  return (
+  const list = (
     <FlatList
       removeClippedSubviews={!Platform.isTV}
       {...pageScroll}
-      {...memory.listProps}
+      {...memory}
       refreshControl={pullRefresh}
       key={columns}
       numColumns={columns}
@@ -392,7 +399,6 @@ export function Movies({
             unavailable={row.movie.availableCount === 0}
             columns={columns}
             open={() => openMovie(row.movie.id)}
-            {...memory.focusProps(row.movie.id)}
             {...(resultFocus && !state.loading && index === 0
               ? { preferredFocus: true, onFocused: () => setResultFocus(false) }
               : {})}
@@ -486,5 +492,13 @@ export function Movies({
         </>
       }
     />
+  );
+  return (
+    <>
+      <KeptScreen key={listing} active={!detail}>
+        {list}
+      </KeptScreen>
+      {detail}
+    </>
   );
 }

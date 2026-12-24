@@ -1,15 +1,14 @@
 import { Text } from "./ThemedText";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { FlatList, View, Platform } from "react-native";
 import type { Api } from "@foxytail/sdk";
 import type { Item, TelevisionReviewPage, TelevisionSeries } from "@foxytail/contracts";
 import {
   activeFilterCount,
-  type TelevisionLibrary,
+  TelevisionLibrary,
   defaultSeriesFilters,
   filterValues,
   seriesCardMeta,
-  seriesOverview,
   titleSorts,
   type RelatedTitleFilter,
   type SeriesFilters,
@@ -17,32 +16,20 @@ import {
   type VideoQueueStart,
   type TitleTarget,
 } from "@foxytail/features";
-import { ArtworkDialog, ArtworkEditor } from "./ArtworkEditor";
+import { ArtworkDialog } from "./ArtworkEditor";
 import { seriesActions } from "./catalogActions";
-import { TitleStateButtons } from "./TitleStateButtons";
 import { pageScroll, Button, IconButton, Input, SearchField, useStyles, Loading } from "./controls";
 import { AddCatalogTitle } from "./AddCatalogTitle";
 import { ManageLibraries } from "./ManageLibraries";
 import { EmptyCatalog } from "./EmptyCatalog";
-import { EpisodeRow } from "./EpisodeRow";
-import { DownloadAction } from "./offline/DownloadAction";
+import { KeptScreen } from "./KeptScreen";
 import { LibraryFilter } from "./LibraryFilter";
-import { HeroOverview, MediaHero, MediaPoster, usePosterColumns } from "./MediaPoster";
+import { MediaPoster, usePosterColumns } from "./MediaPoster";
+import { SeriesDetail } from "./SeriesDetail";
 import { TelevisionEditor } from "./TelevisionEditor";
 import { CategoryTabs, TitleBrowsing } from "./TitleBrowsing";
 import { PageHeading } from "./PageHeading";
 import { LibraryViewTabs } from "./LibraryViewTabs";
-import {
-  KeyCrew,
-  TitleAbout,
-  TitleCast,
-  TitleFacts,
-  TitleSection,
-  TitleTagline,
-  TrailerButton,
-} from "./TitleDetails";
-import { RememberedLanguages } from "./RememberedLanguages";
-import { TitleFranchises } from "./TitleFranchises";
 import { useBack, type ReturnTo } from "./useBack";
 import type { BrowsingMemory } from "./browsingMemory";
 import { useListMemory } from "./useListMemory";
@@ -53,7 +40,7 @@ const categoryLabels = { standard: "Series", anime: "Anime", adult: "Adult" } as
 
 export function Television({
   api,
-  model,
+  library,
   admin,
   run,
   play,
@@ -68,7 +55,7 @@ export function Television({
   browsingMemory,
 }: {
   api: Api;
-  model: TelevisionLibrary;
+  library: TelevisionLibrary;
   admin: boolean;
   run: (work: () => Promise<void>) => Promise<void>;
   play: (item: Item) => Promise<void>;
@@ -85,6 +72,10 @@ export function Television({
   const styles = useStyles();
   const grid = usePosterColumns();
   const [editingCatalog, setEditingCatalog] = useState(false);
+  const model = useMemo(
+    () => (initialSeries ? new TelevisionLibrary(api, admin) : library),
+    [api, admin, initialSeries, library],
+  );
   const state = useSyncExternalStore(model.subscribe, model.getSnapshot);
   const playback = useSyncExternalStore(queue.subscribe, queue.getSnapshot);
   const [query, setQuery] = useState("");
@@ -97,29 +88,30 @@ export function Television({
   const [season, setSeason] = useState("");
   const [episodes, setEpisodes] = useState("");
   const [absolute, setAbsolute] = useState("");
+  const [loadedModel, setLoadedModel] = useState<TelevisionLibrary | null>(null);
+  const restored = loadedModel === model;
+  const [listing, setListing] = useState(0);
   const [opening, setOpening] = useState(initialSeries ?? null);
   useEffect(() => {
+    if (restored) return;
     let disposed = false;
-    let forget = () => {};
     void run(async () => {
       const filters = await browsingMemory.restore("series", defaultSeriesFilters, titleSorts);
       if (disposed) return;
+      setLoadedModel(model);
       const list = Promise.all([model.refresh("", filters), model.loadFacets()]);
       await Promise.all([
         list,
         initialSeries ? model.select(initialSeries).finally(() => setOpening(null)) : null,
       ]);
-      if (disposed) return;
-      forget = model.subscribe(() =>
-        browsingMemory.remember("series", { ...model.getSnapshot().filters, related: null }),
-      );
     });
     return () => {
       disposed = true;
-      forget();
-      model.close();
     };
-  }, [model, run, initialSeries, browsingMemory]);
+  }, [model, run, initialSeries, browsingMemory, restored]);
+  useEffect(() => {
+    if (restored) browsingMemory.remember("series", { ...state.filters, related: null });
+  }, [browsingMemory, restored, state.filters]);
   useEffect(() => {
     const selected = model.getSnapshot();
     if (selected.selected && playback.queue?.series?.id === selected.selected.series.id)
@@ -133,7 +125,6 @@ export function Television({
   ]);
   const memory = useListMemory<TelevisionSeries>("series");
   const openSeries = (id: string) => {
-    memory.remember(id);
     setOpening(id);
     void run(() => model.select(id).finally(() => setOpening(null)));
   };
@@ -150,10 +141,12 @@ export function Television({
   const apply = (change: Partial<SeriesFilters>) =>
     void run(() => model.refresh(query, { ...state.filters, ...change }));
   const browse = (related: RelatedTitleFilter) => {
+    setListing((current) => current + 1);
     setQuery("");
     void run(() => model.refresh("", { ...defaultSeriesFilters, related }));
   };
   const tag = (value: string) => {
+    setListing((current) => current + 1);
     setQuery("");
     void run(() =>
       model.refresh("", {
@@ -185,240 +178,33 @@ export function Television({
       }),
     );
   };
-  if (!state.selected && opening) return <Loading label="Loading series" />;
-  if (state.selected && editingCatalog)
-    return <TelevisionEditor model={model} run={run} close={() => setEditingCatalog(false)} />;
-  if (state.selected) {
-    const selected = state.selected;
-    const show = selected.series;
-    const details = selected.details;
-    const overview = seriesOverview(selected.metadata) || (details?.overview ?? "");
-    const firstAired = Number(details?.releaseDate?.slice(0, 4)) || null;
-    const absoluteOrder = state.order === "absolute";
-    const seasonItems =
-      state.season == null
-        ? []
-        : state.episodes.flatMap((episode) => {
-            const item = episode.available
-              ? episode.versions.find((version) => version.available !== false)
-              : undefined;
-            return item && !item.protected ? [item.id] : [];
-          });
-    const seasonName = state.season === 0 ? "Specials" : `Season ${state.season}`;
-    return (
-      <FlatList
-        removeClippedSubviews={!Platform.isTV}
-        {...pageScroll}
-        data={state.episodes}
-        keyExtractor={(episode) => episode.occurrenceId}
-        ListHeaderComponent={
-          <>
-            <View style={styles.row}>
-              <Button icon="back" title={back.label} action={back.action} />
-              {admin && (
-                <ArtworkEditor
-                  api={api}
-                  kind="series"
-                  id={show.id}
-                  title={show.title}
-                  run={run}
-                  onChange={async (artwork) => model.updateArtwork(show.id, artwork)}
-                />
-              )}
-              {admin && (
-                <Button
-                  title="Edit series catalog"
-                  disabled={state.loading}
-                  action={() => setEditingCatalog(true)}
-                />
-              )}
-            </View>
-            <MediaHero api={api} artwork={show.artwork} title={show.title}>
-              <TitleFacts
-                details={details}
-                year={firstAired}
-                genres={show.genres}
-                extra={[
-                  show.episodeCount > 0 ? `${show.episodeCount} episodes` : "",
-                  show.watchedCount > 0 ? `${show.watchedCount} watched` : "",
-                  show.availableCount < show.episodeCount ? `${show.availableCount} available` : "",
-                ]}
-              />
-              <TitleTagline details={details} />
-              {overview !== "" && <HeroOverview text={overview} />}
-              <KeyCrew details={details} browse={browse} />
-              <RememberedLanguages api={api} title={{ kind: "series", id: show.id }} run={run} />
-              {show.availableCount === 0 && <Text style={styles.muted}>Not on disk</Text>}
-              <View style={styles.row}>
-                <Button
-                  primary
-                  preferredFocus
-                  icon="play"
-                  title="Play next"
-                  disabled={state.loading || playback.busy || show.availableCount === 0}
-                  action={() => void run(() => playNext(show.id))}
-                />
-                <TitleStateButtons
-                  type="series"
-                  favorite={show.favorite}
-                  watched={show.episodeCount > 0 && show.watchedCount === show.episodeCount}
-                  started={show.watchedCount > 0}
-                  disabled={state.loading}
-                  onFavorite={(favorite) => void run(() => model.setFavorite(show.id, favorite))}
-                  onWatched={(watched) => void run(() => model.setWatched(show.id, watched))}
-                  watchlisted={show.watchlisted}
-                  onWatchlisted={(watchlisted) =>
-                    void run(() => model.setWatchlisted(show.id, watchlisted))
-                  }
-                />
-                <TrailerButton details={details} run={run} />
-              </View>
-            </MediaHero>
-            {playback.queue?.series?.id === show.id && (
-              <>
-                {playback.queue.status !== "complete" && (
-                  <View style={styles.row}>
-                    <Button
-                      icon="play"
-                      title="Resume queue"
-                      disabled={playback.busy || playback.queue.status === "blocked"}
-                      action={() => void run(() => playNext())}
-                    />
-                  </View>
-                )}
-                {playback.queue.status === "complete" && <Text>Queue finished.</Text>}
-                {playback.queue.reason === "episode_unavailable" && (
-                  <Text>
-                    Episode{" "}
-                    {playback.queue.current?.number ?? playback.queue.current?.absoluteNumber} is
-                    unavailable.
-                  </Text>
-                )}
-                {playback.queue.reason === "order_changed" && (
-                  <Text>The episode order changed. Play next to rebuild the queue.</Text>
-                )}
-                {playback.queue.reason === "library_unavailable" && (
-                  <Text>The library is unavailable. Check its folder and scan it again.</Text>
-                )}
-              </>
-            )}
-            <TitleSection title="Episodes">
-              <View style={styles.row}>
-                {(["aired", "absolute"] as const).map((order) => (
-                  <Button
-                    key={order}
-                    title={order === "aired" ? "By season" : "Absolute"}
-                    selected={state.order === order}
-                    disabled={state.loading}
-                    action={() => void run(() => model.filter(order, null))}
-                  />
-                ))}
-                {state.orders.map((order) => (
-                  <Button
-                    key={order.id}
-                    title={order.name}
-                    selected={state.order === order.id}
-                    disabled={state.loading}
-                    action={() => void run(() => model.filter(order.id, null))}
-                  />
-                ))}
-              </View>
-              {!absoluteOrder && selected.seasons.length > 0 && (
-                <View style={styles.row}>
-                  {[...selected.seasons]
-                    .sort((left, right) => left.number - right.number)
-                    .map((season) => (
-                      <Button
-                        key={season.id}
-                        title={season.number === 0 ? "Specials" : `Season ${season.number}`}
-                        selected={state.season === season.number}
-                        disabled={state.loading}
-                        action={() => void run(() => model.filter(state.order, season.number))}
-                      />
-                    ))}
-                  <Button
-                    title="All seasons"
-                    selected={state.season == null}
-                    disabled={state.loading}
-                    action={() => void run(() => model.filter(state.order, null))}
-                  />
-                </View>
-              )}
-              {seasonItems.length > 1 && (
-                <View style={styles.row}>
-                  <DownloadAction
-                    items={seasonItems}
-                    title={seasonName}
-                    label={
-                      state.season === 0 ? "Download specials" : `Download season ${state.season}`
-                    }
-                  />
-                </View>
-              )}
-            </TitleSection>
-          </>
-        }
-        ListEmptyComponent={
-          state.loading ? (
-            <Loading label="Loading episodes" />
-          ) : (
-            <Text style={[styles.muted, { marginVertical: 12 }]}>
-              No episodes in this selection
-            </Text>
-          )
-        }
-        renderItem={({ item: episode }) => (
-          <EpisodeRow
-            episode={episode}
-            absolute={absoluteOrder}
-            seasonSelected={state.season != null}
-            loading={state.loading}
-            play={(item) => void run(() => play(item))}
-            playFrom={(entry) =>
-              void run(() =>
-                playNext(show.id, {
-                  startEpisodeId: entry.id,
-                  ...(state.order === "aired" || state.order === "absolute"
-                    ? { order: state.order }
-                    : { order_id: state.order }),
-                }),
-              )
-            }
-            watched={(entry) => void run(() => model.watched(entry.id, !entry.watched))}
-          />
-        )}
-        ListFooterComponent={
-          <>
-            {state.episodeCursor && (
-              <Button
-                title="More episodes"
-                disabled={state.loading}
-                action={() => void run(() => model.moreEpisodes())}
-              />
-            )}
-            <TitleCast api={api} details={details} browse={browse} />
-            <TitleFranchises
-              api={api}
-              run={run}
-              filter={{ seriesId: state.selected.series.id }}
-              open={(id) =>
-                openFranchise(id, {
-                  type: "series",
-                  id: state.selected!.series.id,
-                })
-              }
-            />
-            <TitleAbout details={details} browse={browse} tag={tag} />
-          </>
-        }
+  const detail =
+    state.selected && editingCatalog ? (
+      <TelevisionEditor model={model} run={run} close={() => setEditingCatalog(false)} />
+    ) : state.selected ? (
+      <SeriesDetail
+        api={api}
+        admin={admin}
+        back={back}
+        model={model}
+        state={state}
+        run={run}
+        play={play}
+        playback={playback}
+        playNext={playNext}
+        browse={browse}
+        tag={tag}
+        editCatalog={() => setEditingCatalog(true)}
+        openFranchise={(id) => openFranchise(id, { type: "series", id: state.selected!.series.id })}
       />
-    );
-  }
-  return (
+    ) : opening ? (
+      <Loading label="Loading series" />
+    ) : null;
+  const list = (
     <FlatList
       removeClippedSubviews={!Platform.isTV}
       {...pageScroll}
-      {...memory.listProps}
+      {...memory}
       refreshControl={pullRefresh}
       key={grid.columns}
       numColumns={grid.columns}
@@ -562,7 +348,6 @@ export function Television({
             setReview(null);
             openSeries(item.id);
           }}
-          {...memory.focusProps(item.id)}
           {...(resultFocus && !state.loading && index === 0
             ? { preferredFocus: true, onFocused: () => setResultFocus(false) }
             : {})}
@@ -717,5 +502,13 @@ export function Television({
         ) : undefined
       }
     />
+  );
+  return (
+    <>
+      <KeptScreen key={listing} active={!detail}>
+        {list}
+      </KeptScreen>
+      {detail}
+    </>
   );
 }

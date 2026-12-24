@@ -17,6 +17,7 @@ import { MediaGridSkeleton } from "../MediaGridSkeleton";
 import { useCatalogFocus } from "../useCatalogFocus";
 import { FranchisePage } from "./FranchisePage";
 import { LibraryViewTabs } from "./LibraryViewTabs";
+import type { ReturnTo } from "../routes";
 import "./franchises.css";
 
 type View = "all" | "progress";
@@ -58,7 +59,7 @@ export function Franchises({
   media,
   selected,
   onOpen,
-  onBack,
+  back,
   onLibrary,
   openTitle,
   playMovie,
@@ -72,7 +73,7 @@ export function Franchises({
   media: FranchiseMedia;
   selected: string | null;
   onOpen: (id: string) => void;
-  onBack: () => void;
+  back: ReturnTo;
   onLibrary: () => void;
   openTitle: (target: TitleTarget) => void;
   playMovie: (id: string) => Promise<void>;
@@ -120,7 +121,7 @@ export function Franchises({
             heading={focus.heading}
             run={run}
             busy={busy}
-            onBack={onBack}
+            back={back}
             onOpenFranchise={onOpen}
             openTitle={openTitle}
             playMovie={playMovie}

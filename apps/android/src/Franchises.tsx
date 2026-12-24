@@ -47,6 +47,7 @@ import { TitleSection } from "./TitleDetails";
 import { usePalette } from "./palette";
 import { textStyles } from "./typography";
 import { useBack, type ReturnTo } from "./useBack";
+import { KeptScreen } from "./KeptScreen";
 import { useListMemory } from "./useListMemory";
 import { usePullToRefresh } from "./usePullToRefresh";
 
@@ -495,8 +496,8 @@ export function Franchises({
   );
   const shown = progress ? inProgress : (relevant ?? []);
   const columns = Math.max(1, Math.floor(listWidth / franchiseCardWidth));
-  if (selected)
-    return detail?.franchise.id === selected ? (
+  const page =
+    selected && detail?.franchise.id === selected ? (
       <FranchisePage
         api={api}
         identity={identity}
@@ -512,11 +513,11 @@ export function Franchises({
         reload={() => void load(selected)}
       />
     ) : null;
-  return (
+  const franchises = (
     <FlatList
       removeClippedSubviews={!Platform.isTV}
       {...pageScroll}
-      {...memory.listProps}
+      {...memory}
       key={columns}
       numColumns={columns}
       onLayout={(event) => setListWidth(event.nativeEvent.layout.width - focusInset * 2)}
@@ -560,13 +561,15 @@ export function Franchises({
           api={api}
           franchise={item}
           width={`${100 / columns}%`}
-          open={() => {
-            memory.remember(item.id);
-            select(item.id);
-          }}
-          {...memory.focusProps(item.id)}
+          open={() => select(item.id)}
         />
       )}
     />
+  );
+  return (
+    <>
+      <KeptScreen active={!selected}>{franchises}</KeptScreen>
+      {page}
+    </>
   );
 }

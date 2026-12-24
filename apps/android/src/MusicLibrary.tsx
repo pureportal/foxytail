@@ -26,6 +26,7 @@ import {
   usePosterWidth,
   type PosterAction,
 } from "./MediaPoster";
+import { KeptScreen } from "./KeptScreen";
 import { MusicMetadataEditor } from "./MusicMetadataEditor";
 import { useBack, type ReturnTo } from "./useBack";
 import { usePullToRefresh } from "./usePullToRefresh";
@@ -94,168 +95,175 @@ export function MusicLibrary({
       : { label: "Back to albums", action: () => model.closeRelease() };
   useBack(back.action, Boolean(state.selected));
   const [editor, setEditor] = useState<string | null>(null);
+  const [listing, setListing] = useState(0);
   const browse = (change: Partial<MusicBrowse>) => void run(() => model.browse(change));
-  const openArtist = (id: string) => void run(() => model.openArtist(id));
+  const browseFromAlbum = (change: Partial<MusicBrowse>) => {
+    setListing((current) => current + 1);
+    browse({ ...allMusic, ...change });
+  };
+  const openArtist = (id: string) => {
+    setListing((current) => current + 1);
+    void run(() => model.openArtist(id));
+  };
   const selected = state.selected?.release;
   const albumCredits = selected ? releaseCredits(selected.artists) : [];
   const pullRefresh = usePullToRefresh(run, () => model.refresh());
-  if (state.selected && selected)
-    return (
-      <>
-        <FlatList
-          removeClippedSubviews={!Platform.isTV}
-          {...pageScroll}
-          key={state.selected.release.id}
-          accessibilityLabel="Album tracks"
-          data={state.tracks}
-          keyExtractor={(track) => track.item.id}
-          ListHeaderComponent={
-            <View style={styles.form}>
-              <Button title={back.label} action={back.action} />
-              <MediaHero
-                api={api}
-                artwork={selected.artwork}
-                title={selected.title}
-                meta={[
-                  selected.edition,
-                  selected.catalogNumber,
-                  `${selected.trackCount} ${selected.trackCount === 1 ? "track" : "tracks"}`,
-                  !state.trackCursor ? albumDuration(state.tracks) : null,
-                ]
-                  .filter(Boolean)
-                  .join(" · ")}
-                shape="square"
-              >
-                {albumCredits.length > 0 && (
-                  <View style={styles.row}>
-                    {albumCredits.map((credit) => (
-                      <Button
-                        key={credit.artistId}
-                        title={credit.name}
-                        icon="users"
-                        disabled={state.loading}
-                        action={() => openArtist(credit.artistId)}
-                      />
-                    ))}
-                  </View>
-                )}
-                {(selected.year || selected.label || selected.genres.length > 0) && (
-                  <View style={styles.row}>
-                    {!!selected.year && (
-                      <Button
-                        title={String(selected.year)}
-                        disabled={state.loading}
-                        action={() => browse({ ...allMusic, year: selected.year! })}
-                      />
-                    )}
-                    {!!selected.label && (
-                      <Button
-                        title={selected.label}
-                        disabled={state.loading}
-                        action={() => browse({ ...allMusic, label: selected.label! })}
-                      />
-                    )}
-                    {selected.genres.map((genre) => (
-                      <Button
-                        key={genre}
-                        title={genre}
-                        disabled={state.loading}
-                        action={() => browse({ ...allMusic, genre })}
-                      />
-                    ))}
-                  </View>
-                )}
+  const album = state.selected && selected && (
+    <>
+      <FlatList
+        removeClippedSubviews={!Platform.isTV}
+        {...pageScroll}
+        key={state.selected.release.id}
+        accessibilityLabel="Album tracks"
+        data={state.tracks}
+        keyExtractor={(track) => track.item.id}
+        ListHeaderComponent={
+          <View style={styles.form}>
+            <Button title={back.label} action={back.action} />
+            <MediaHero
+              api={api}
+              artwork={selected.artwork}
+              title={selected.title}
+              meta={[
+                selected.edition,
+                selected.catalogNumber,
+                `${selected.trackCount} ${selected.trackCount === 1 ? "track" : "tracks"}`,
+                !state.trackCursor ? albumDuration(state.tracks) : null,
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+              shape="square"
+            >
+              {albumCredits.length > 0 && (
                 <View style={styles.row}>
-                  <Button
-                    primary
-                    preferredFocus
-                    title="Play album"
-                    disabled={state.loading}
-                    action={() => void run(async () => play(await model.albumItems()))}
-                  />
-                  <DownloadAction
-                    items={state.tracks
-                      .filter((track) => track.item.available !== false)
-                      .map((track) => track.item.id)}
-                    title={state.selected.release.title}
-                    label="Download album"
-                    compact
-                  />
+                  {albumCredits.map((credit) => (
+                    <Button
+                      key={credit.artistId}
+                      title={credit.name}
+                      icon="users"
+                      disabled={state.loading}
+                      action={() => openArtist(credit.artistId)}
+                    />
+                  ))}
                 </View>
-              </MediaHero>
-              {admin && (
-                <Button title="Edit album" action={() => setEditor(state.selected!.release.id)} />
               )}
-            </View>
-          }
-          renderItem={({ item: track }) => (
-            <View style={styles.item}>
-              {track.discNumber != null && state.selected!.discs.length > 1 && (
-                <Text style={styles.text}>Disc {track.discNumber}</Text>
+              {(selected.year || selected.label || selected.genres.length > 0) && (
+                <View style={styles.row}>
+                  {!!selected.year && (
+                    <Button
+                      title={String(selected.year)}
+                      disabled={state.loading}
+                      action={() => browseFromAlbum({ year: selected.year! })}
+                    />
+                  )}
+                  {!!selected.label && (
+                    <Button
+                      title={selected.label}
+                      disabled={state.loading}
+                      action={() => browseFromAlbum({ label: selected.label! })}
+                    />
+                  )}
+                  {selected.genres.map((genre) => (
+                    <Button
+                      key={genre}
+                      title={genre}
+                      disabled={state.loading}
+                      action={() => browseFromAlbum({ genre })}
+                    />
+                  ))}
+                </View>
               )}
-              <Text style={styles.text}>
-                {track.positionLabel ? `${track.positionLabel} · ` : ""}
-                {track.item.title}
-                {trackDuration(trackSeconds(track.item))
-                  ? ` · ${trackDuration(trackSeconds(track.item))}`
-                  : ""}
-              </Text>
-              <TrackCredits track={track} albumArtists={creditNames(albumCredits)} />
-              <Button
-                title="Play track"
-                disabled={state.loading}
-                action={() => void run(() => play([track.item.id]))}
-              />
-            </View>
-          )}
-          ListFooterComponent={
-            <View style={styles.form}>
-              {state.trackCursor && (
+              <View style={styles.row}>
                 <Button
-                  title="More album tracks"
+                  primary
+                  preferredFocus
+                  title="Play album"
                   disabled={state.loading}
-                  action={() => void run(() => model.moreTracks())}
+                  action={() => void run(async () => play(await model.albumItems()))}
                 />
-              )}
-              {state.related.length > 0 && albumCredits[0] && (
-                <>
-                  <Text accessibilityRole="header" style={styles.heading}>
-                    More by {albumCredits[0].name}
-                  </Text>
-                  <ScrollView horizontal contentContainerStyle={{ gap: 12 }}>
-                    {state.related.map((release) => (
-                      <MediaPoster
-                        key={release.id}
-                        api={api}
-                        icon="music"
-                        artwork={release.artwork}
-                        title={release.title}
-                        meta={release.year ? String(release.year) : undefined}
-                        shape="square"
-                        width={shelfWidth}
-                        open={() => void run(() => model.selectRelease(release.id))}
-                        actions={() => albumActions(release.id)}
-                      />
-                    ))}
-                  </ScrollView>
-                </>
-              )}
-            </View>
-          }
-        />
-        {editor && admin && (
-          <MusicMetadataEditor
-            api={api}
-            kind="release"
-            id={editor}
-            close={() => setEditor(null)}
-            onChange={() => model.reloadMetadata()}
-            onArtworkChange={async (artwork) => model.updateArtwork("release", editor, artwork)}
-          />
+                <DownloadAction
+                  items={state.tracks
+                    .filter((track) => track.item.available !== false)
+                    .map((track) => track.item.id)}
+                  title={state.selected.release.title}
+                  label="Download album"
+                  compact
+                />
+              </View>
+            </MediaHero>
+            {admin && (
+              <Button title="Edit album" action={() => setEditor(state.selected!.release.id)} />
+            )}
+          </View>
+        }
+        renderItem={({ item: track }) => (
+          <View style={styles.item}>
+            {track.discNumber != null && state.selected!.discs.length > 1 && (
+              <Text style={styles.text}>Disc {track.discNumber}</Text>
+            )}
+            <Text style={styles.text}>
+              {track.positionLabel ? `${track.positionLabel} · ` : ""}
+              {track.item.title}
+              {trackDuration(trackSeconds(track.item))
+                ? ` · ${trackDuration(trackSeconds(track.item))}`
+                : ""}
+            </Text>
+            <TrackCredits track={track} albumArtists={creditNames(albumCredits)} />
+            <Button
+              title="Play track"
+              disabled={state.loading}
+              action={() => void run(() => play([track.item.id]))}
+            />
+          </View>
         )}
-      </>
-    );
-  return (
+        ListFooterComponent={
+          <View style={styles.form}>
+            {state.trackCursor && (
+              <Button
+                title="More album tracks"
+                disabled={state.loading}
+                action={() => void run(() => model.moreTracks())}
+              />
+            )}
+            {state.related.length > 0 && albumCredits[0] && (
+              <>
+                <Text accessibilityRole="header" style={styles.heading}>
+                  More by {albumCredits[0].name}
+                </Text>
+                <ScrollView horizontal contentContainerStyle={{ gap: 12 }}>
+                  {state.related.map((release) => (
+                    <MediaPoster
+                      key={release.id}
+                      api={api}
+                      icon="music"
+                      artwork={release.artwork}
+                      title={release.title}
+                      meta={release.year ? String(release.year) : undefined}
+                      shape="square"
+                      width={shelfWidth}
+                      open={() => void run(() => model.selectRelease(release.id))}
+                      actions={() => albumActions(release.id)}
+                    />
+                  ))}
+                </ScrollView>
+              </>
+            )}
+          </View>
+        }
+      />
+      {editor && admin && (
+        <MusicMetadataEditor
+          api={api}
+          kind="release"
+          id={editor}
+          close={() => setEditor(null)}
+          onChange={() => model.reloadMetadata()}
+          onArtworkChange={async (artwork) => model.updateArtwork("release", editor, artwork)}
+        />
+      )}
+    </>
+  );
+  const list = (
     <FlatList
       removeClippedSubviews={!Platform.isTV}
       {...pageScroll}
@@ -369,5 +377,13 @@ export function MusicLibrary({
         ) : undefined
       }
     />
+  );
+  return (
+    <>
+      <KeptScreen key={listing} active={!album}>
+        {list}
+      </KeptScreen>
+      {album}
+    </>
   );
 }

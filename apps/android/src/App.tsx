@@ -99,11 +99,21 @@ import { Settings, type SettingsPage } from "./Settings";
 import { storedCredentials, type StoredCredential } from "./storedCredentials";
 import { ViewerChoices, WhoIsWatching } from "./ViewerPicker";
 import { BrowsingMemory } from "./browsingMemory";
+import { KeptScreen } from "./KeptScreen";
+import { useTrail } from "./useTrail";
+import type { ReturnTo } from "./useBack";
 import { RemotePlaybackButton } from "./RemotePlayback";
 import { Uploads } from "./uploads/Uploads";
 
 const startupAttempts = 4;
 const startupRetryMillis = 1500;
+
+const titleTabs: Record<TitleTarget["type"], NativeTab> = {
+  movie: "movies",
+  series: "series",
+  book: "books",
+  release: "music",
+};
 
 const sharedIdleMillis = 10 * 60 * 1000;
 const deviceClient = Platform.isTV ? "foxytail-tv" : "foxytail-android";
@@ -164,7 +174,8 @@ export function App() {
   const [hiding, setHiding] = useState(false);
   const [query, setQuery] = useState("");
   const playIntent = useRef(0);
-  const [tab, setTab] = useState<NativeTab>("home");
+  const { trail, current, start, visit, back, chooseFranchise, closeTitles } = useTrail();
+  const tab = current.tab;
   const [discoverKept, setDiscoverKept] = useState(false);
   const [discoverStart, setDiscoverStart] = useState<{
     kind: DiscoverKind;
@@ -192,7 +203,6 @@ export function App() {
       active = false;
     };
   }, [api, identity?.sessionId, identity?.profileId]);
-  const [returnTab, setReturnTab] = useState<NativeTab | null>(null);
   const [offlineLibrary] = useState(
     () => new OfflineLibrary(nativeOfflineStore, nativeCapabilities),
   );
@@ -206,13 +216,6 @@ export function App() {
   useEffect(() => {
     void Media.offlineOwner().then(setStoredOwner);
   }, []);
-  const [seriesTarget, setSeriesTarget] = useState<string | null>(null);
-  const [releaseTarget, setReleaseTarget] = useState<string | null>(null);
-  const [movieTarget, setMovieTarget] = useState<string | null>(null);
-  const [bookTarget, setBookTarget] = useState<string | null>(null);
-  const [franchiseTarget, setFranchiseTarget] = useState<string | null>(null);
-  const [franchiseView, setFranchiseView] = useState(false);
-  const [viewSwitched, setViewSwitched] = useState(false);
   const [browsingSession, setBrowsingSession] = useState(0);
   const browsingScope =
     identity && serverId ? JSON.stringify([serverId, identity.accountId, identity.profileId]) : "";
@@ -220,27 +223,30 @@ export function App() {
     () => new BrowsingMemory(browsingScope),
     [browsingScope, browsingSession],
   );
-  const [returnFranchises, setReturnFranchises] = useState(false);
   const [askQuestion, setAskQuestion] = useState<string | null>(null);
   const [queueRequest, setQueueRequest] = useState(0);
   const [remoteTarget, setRemoteTarget] = useState<RemoteReceiver | null>(null);
   const [remoteReading, setRemoteReading] = useState<{ book: string; request: number } | null>(
     null,
   );
-  const selectTab = useCallback((value: NativeTab) => {
-    setSettingsPage(null);
-    setRemoteReading(null);
-    setReturnTab(null);
-    setReturnFranchises(false);
-    setSeriesTarget(null);
-    setReleaseTarget(null);
-    setMovieTarget(null);
-    setBookTarget(null);
-    setFranchiseTarget(null);
-    setFranchiseView(false);
-    setViewSwitched(false);
-    setTab(value);
-  }, []);
+  const libraries = useMemo(
+    () =>
+      api && identity
+        ? { movies: new MovieLibrary(api), series: new TelevisionLibrary(api, identity.admin) }
+        : null,
+    [api, identity?.sessionId, identity?.profileId, identity?.unlocked, identity?.admin],
+  );
+  const openTab = useCallback(
+    (...destination: Parameters<typeof start>) => {
+      setSettingsPage(null);
+      setRemoteReading(null);
+      libraries?.movies.close();
+      libraries?.series.close();
+      start(...destination);
+    },
+    [libraries, start],
+  );
+  const selectTab = useCallback((value: NativeTab) => openTab(value), [openTab]);
   useOpenPlan(() => {
     selectTab("settings");
     setSettingsPage("plan");
@@ -248,9 +254,10 @@ export function App() {
   const leaveTab = useRef<(() => boolean) | null>(null);
   useEffect(() => {
     leaveTab.current =
-      identity && tab !== "home"
+      identity && (trail.length > 1 || tab !== "home")
         ? () => {
-            selectTab("home");
+            if (trail.length > 1) back();
+            else selectTab("home");
             return true;
           }
         : null;
@@ -265,18 +272,12 @@ export function App() {
   const clearBrowsing = useCallback(() => {
     setPickedNzb(null);
     setQuery("");
-    setTab("home");
-    setReturnTab(null);
-    setReturnFranchises(false);
-    setSeriesTarget(null);
-    setReleaseTarget(null);
-    setMovieTarget(null);
-    setBookTarget(null);
-    setFranchiseTarget(null);
-    setFranchiseView(false);
+    libraries?.movies.close();
+    libraries?.series.close();
+    start("home");
     setDiscoverKept(false);
     setBrowsingSession((session) => session + 1);
-  }, []);
+  }, [libraries, start]);
   const musicClient = useMemo(
     () => (api && identity ? api.sessionClient() : null),
     [api, identity?.sessionId, identity?.profileId, identity?.permissionsVersion],
@@ -289,13 +290,6 @@ export function App() {
   const videoQueue = useMemo(
     () => (api && identity ? new VideoQueue(api) : null),
     [api, identity?.profileId, identity?.unlocked],
-  );
-  const libraries = useMemo(
-    () =>
-      api && identity
-        ? { movies: new MovieLibrary(api), series: new TelevisionLibrary(api, identity.admin) }
-        : null,
-    [api, identity?.sessionId, identity?.profileId, identity?.unlocked, identity?.admin],
   );
   const run = useCallback(async (work: () => Promise<void>) => {
     const generation = scope.current;
@@ -516,11 +510,8 @@ export function App() {
     );
   }, [api, identity?.sessionId, identity?.profileId]);
   useEffect(() => {
-    setSeriesTarget(null);
-    setReleaseTarget(null);
-    setMovieTarget(null);
-    setBookTarget(null);
-  }, [api, identity?.profileId, identity?.unlocked]);
+    closeTitles();
+  }, [api, identity?.profileId, identity?.unlocked, closeTitles]);
   useEffect(() => {
     return () => videoQueue?.clear();
   }, [videoQueue]);
@@ -1073,8 +1064,7 @@ export function App() {
         setQueueRequest((value) => value + 1);
         return startMusic(command.items, command.position);
       case "book":
-        selectTab("books");
-        setBookTarget(command.bookId);
+        openTab("books", { title: command.bookId });
         setRemoteReading((current) => ({
           book: command.bookId,
           request: (current?.request ?? 0) + 1,
@@ -1191,23 +1181,8 @@ export function App() {
     );
   }
   function openTitle(target: TitleTarget) {
-    setReturnTab(tab);
-    setReturnFranchises(franchiseView);
-    setFranchiseView(false);
     setRemoteReading(null);
-    if (target.type === "series") {
-      setSeriesTarget(target.id);
-      setTab("series");
-    } else if (target.type === "movie") {
-      setMovieTarget(target.id);
-      setTab("movies");
-    } else if (target.type === "book") {
-      setBookTarget(target.id);
-      setTab("books");
-    } else {
-      setReleaseTarget(target.id);
-      setTab("music");
-    }
+    visit(titleTabs[target.type], { title: target.id });
   }
   function openSettings(page: SettingsPage) {
     selectTab("settings");
@@ -1218,22 +1193,13 @@ export function App() {
     selectTab("discover");
   }
   function openFranchise(id: string, from?: TitleTarget) {
-    setReturnTab(tab);
-    setReturnFranchises(franchiseView);
-    if (from?.type === "movie") setMovieTarget(from.id);
-    if (from?.type === "series") setSeriesTarget(from.id);
-    setFranchiseTarget(id);
-    setFranchiseView(true);
-    setTab(from?.type === "series" ? "series" : "movies");
+    visit(from?.type === "series" ? "series" : "movies", { franchises: true, franchise: id });
   }
   function openFranchises() {
-    selectTab(tab);
-    setFranchiseView(true);
-    setViewSwitched(true);
+    openTab(tab, { franchises: true, focusViewTabs: true });
   }
   function showLibrary() {
-    selectTab(tab);
-    setViewSwitched(true);
+    openTab(tab, { focusViewTabs: true });
   }
   async function openSaved({ target }: CollectionChoice) {
     if (!api) return;
@@ -1345,31 +1311,18 @@ export function App() {
       </SafeAreaView>
     );
   const owner = identity && serverId ? offlineOwner(serverId, identity.accountId) : null;
-  const returnTo = returnTab
-    ? {
-        label: `Back to ${returnFranchises ? "franchises" : tabLabel(returnTab).toLowerCase()}`,
-        action: () => {
-          const targets = {
-            movie: movieTarget,
-            series: seriesTarget,
-            franchise: franchiseTarget,
-            franchises: returnFranchises,
-          };
-          selectTab(returnTab);
-          if (targets.franchises) {
-            setFranchiseView(true);
-            setFranchiseTarget(targets.franchise);
-          } else if (returnTab === "movies") setMovieTarget(targets.movie);
-          else if (returnTab === "series") setSeriesTarget(targets.series);
-        },
-      }
-    : undefined;
+  const returnTo = (index: number): ReturnTo | undefined => {
+    const origin = trail[index - 1];
+    if (!origin) return undefined;
+    const label = origin.franchises ? "franchises" : tabLabel(origin.tab).toLowerCase();
+    return { label: `Back to ${label}`, action: back };
+  };
   const offlineValue = {
     library: offlineLibrary,
     owner,
     api: identity ? api : null,
     run,
-    open: () => setTab("offline"),
+    open: () => visit("offline", {}),
   };
   const storedDownloads = offlineSnapshot.entries.some((entry) => entry.owner === storedOwner);
   return (
@@ -1536,6 +1489,7 @@ export function App() {
               <Navigation
                 layout={layout}
                 tab={tab}
+                focusSelected={!current.returned}
                 admin={identity.admin}
                 child={identity.child}
                 settings={identity.deviceSettings !== "unavailable"}
@@ -1544,29 +1498,6 @@ export function App() {
               />
             )}
             <View key={identity.party.join()} style={{ flex: 1, minWidth: 0, minHeight: 0 }}>
-              {tab === "home" && (
-                <Home
-                  key={`${identity.profileId}:${identity.unlocked}`}
-                  api={api!}
-                  identity={identity}
-                  query={query}
-                  onQuery={setQuery}
-                  run={run}
-                  play={play}
-                  playSeries={playSeries}
-                  open={openTitle}
-                  openFranchise={openFranchise}
-                  show={selectTab}
-                  ask={
-                    assistant
-                      ? (question) => {
-                          setAskQuestion(question);
-                          selectTab("ask");
-                        }
-                      : undefined
-                  }
-                />
-              )}
               {discoverKept && !identity.child && (
                 <View style={tab === "discover" ? { flex: 1, minHeight: 0 } : { display: "none" }}>
                   <TVFocusGuideView
@@ -1587,181 +1518,215 @@ export function App() {
                   </TVFocusGuideView>
                 </View>
               )}
-              {tab === "requests" && !identity.child && (
-                <Requests
-                  key={`${identity.profileId}:${identity.unlocked}`}
-                  api={api!}
-                  identity={identity}
-                  run={run}
-                  play={play}
-                  openTitle={openTitle}
-                  discover={() => selectTab("discover")}
-                />
-              )}
-              {tab === "downloads" && identity.admin && (
-                <Downloads
-                  key={`${identity.profileId}:${identity.unlocked}`}
-                  api={api!}
-                  run={run}
-                  configure={() => openSettings("downloader")}
-                  selection={{
-                    file: pendingNzbUnlock ? null : (scopedNzb?.file ?? null),
-                    pendingUnlock: pendingNzbUnlock,
-                    choose: chooseNzb,
-                    unlocked: identity.unlocked,
-                    clear: (file) =>
-                      setPickedNzb((current) => (current?.file === file ? null : current)),
-                  }}
-                />
-              )}
-              {tab === "movies" && !franchiseView && (
-                <Movies
-                  key={`${identity.profileId}:${identity.unlocked}`}
-                  api={api!}
-                  model={libraries!.movies}
-                  admin={identity.admin}
-                  run={run}
-                  play={playMovie}
-                  initialMovie={movieTarget}
-                  returnTo={returnTo}
-                  openFranchise={openFranchise}
-                  openFranchises={openFranchises}
-                  focusViewTabs={viewSwitched}
-                  manageLibraries={() => openSettings("libraries")}
-                  browsingMemory={browsingMemory}
-                />
-              )}
-              {tab === "series" && !franchiseView && (
-                <Television
-                  key={`${identity.profileId}:${identity.unlocked}`}
-                  api={api!}
-                  model={libraries!.series}
-                  admin={identity.admin}
-                  run={run}
-                  play={play}
-                  queue={videoQueue!}
-                  playNext={playSeries}
-                  initialSeries={seriesTarget}
-                  returnTo={returnTo}
-                  openFranchise={openFranchise}
-                  openFranchises={openFranchises}
-                  focusViewTabs={viewSwitched}
-                  manageLibraries={() => openSettings("libraries")}
-                  browsingMemory={browsingMemory}
-                />
-              )}
-              {tab === "youtube" && !identity.child && distribution.youtube && (
-                <distribution.youtube.YouTube
-                  key={`${identity.profileId}:${identity.unlocked}`}
-                  api={api!}
-                  identity={identity}
-                  run={run}
-                  openSettings={() => openSettings("youtube")}
-                />
-              )}
-              {tab === "ask" && (
-                <AskAi
-                  key={`${identity.profileId}:${identity.unlocked}`}
-                  api={api!}
-                  identity={identity}
-                  run={run}
-                  openTitle={openTitle}
-                  playMovie={(id) => playMovie(id, { resume: true })}
-                  playSeries={(id) => playSeries(id)}
-                  playMusic={startMusic}
-                  openRequests={() => selectTab("requests")}
-                  question={askQuestion}
-                  questionAsked={() => setAskQuestion(null)}
-                  voice={voice}
-                />
-              )}
-              {(tab === "movies" || tab === "series") && franchiseView && (
-                <Franchises
-                  key={`${identity.profileId}:${identity.unlocked}:${tab}`}
-                  api={api!}
-                  identity={identity}
-                  run={run}
-                  media={tab}
-                  showLibrary={showLibrary}
-                  focusViewTabs={viewSwitched}
-                  selected={franchiseTarget}
-                  select={setFranchiseTarget}
-                  returnTo={returnTo}
-                  openTitle={openTitle}
-                  playMovie={(id) => playMovie(id, { resume: true })}
-                  playSeries={(id) => playSeries(id)}
-                  openRequests={() => selectTab("requests")}
-                />
-              )}
-              {tab === "music" && (
-                <Music
-                  admin={identity.admin}
-                  key={identity.profileId}
-                  api={api!}
-                  run={run}
-                  play={startMusic}
-                  queue={musicQueue!}
-                  showQueue={queueRequest}
-                  initialRelease={releaseTarget}
-                  returnTo={returnTo}
-                />
-              )}
-              {tab === "books" && (
-                <Books
-                  key={`${identity.profileId}:${identity.unlocked}:${remoteReading?.request ?? 0}`}
-                  api={api!}
-                  run={run}
-                  initialBook={bookTarget}
-                  openReader={remoteReading?.book === bookTarget}
-                  readRemotely={
-                    remoteTarget
-                      ? (book) => playRemotely(remoteTarget, { type: "book", bookId: book })
-                      : null
-                  }
-                  returnTo={returnTo}
-                  browsingMemory={browsingMemory}
-                  admin={identity.admin}
-                  findBooks={identity.child ? null : findBooks}
-                  manageLibraries={() => openSettings("libraries")}
-                />
-              )}
-              {tab === "offline" && owner && (
-                <DeviceSettingsProvider value={deviceSettings}>
-                  <Offline
-                    library={offlineLibrary}
-                    owner={owner}
-                    api={api}
-                    run={run}
-                    editableSettings={identity.deviceSettings === "open"}
-                  />
-                </DeviceSettingsProvider>
-              )}
-              {tab === "collections" && (
-                <Collections
-                  key={`${identity.profileId}:${identity.unlocked}`}
-                  api={api!}
-                  run={run}
-                  open={openSaved}
-                />
-              )}
-              {tab === "settings" && identity.deviceSettings !== "unavailable" && (
-                <DeviceSettingsProvider value={deviceSettings}>
-                  <Settings
-                    key={`${identity.sessionId}:${identity.profileId}:${identity.permissionsVersion}:${settingsPage}`}
-                    api={api!}
-                    identity={identity}
-                    run={run}
-                    initialPage={settingsPage}
-                    approve={async (secret) => {
-                      const generation = scope.current;
-                      await acceptIdentity(await api!.approveSettings(secret), generation, api!);
-                    }}
-                    expire={refreshIdentity}
-                    updateAccount={(changes) =>
-                      updateSession((client) => client.updateAccount(changes))
-                    }
-                  />
-                </DeviceSettingsProvider>
+              {trail.map(
+                (place, index) =>
+                  place.tab !== "discover" && (
+                    <KeptScreen key={place.id} active={place === current}>
+                      {place.tab === "home" && (
+                        <Home
+                          key={`${identity.profileId}:${identity.unlocked}`}
+                          api={api!}
+                          identity={identity}
+                          query={query}
+                          onQuery={setQuery}
+                          run={run}
+                          play={play}
+                          playSeries={playSeries}
+                          open={openTitle}
+                          openFranchise={openFranchise}
+                          show={selectTab}
+                          ask={
+                            assistant
+                              ? (question) => {
+                                  setAskQuestion(question);
+                                  selectTab("ask");
+                                }
+                              : undefined
+                          }
+                        />
+                      )}
+                      {place.tab === "requests" && !identity.child && (
+                        <Requests
+                          key={`${identity.profileId}:${identity.unlocked}`}
+                          api={api!}
+                          identity={identity}
+                          run={run}
+                          play={play}
+                          openTitle={openTitle}
+                          discover={() => selectTab("discover")}
+                        />
+                      )}
+                      {place.tab === "downloads" && identity.admin && (
+                        <Downloads
+                          key={`${identity.profileId}:${identity.unlocked}`}
+                          api={api!}
+                          run={run}
+                          configure={() => openSettings("downloader")}
+                          selection={{
+                            file: pendingNzbUnlock ? null : (scopedNzb?.file ?? null),
+                            pendingUnlock: pendingNzbUnlock,
+                            choose: chooseNzb,
+                            unlocked: identity.unlocked,
+                            clear: (file) =>
+                              setPickedNzb((current) => (current?.file === file ? null : current)),
+                          }}
+                        />
+                      )}
+                      {place.tab === "movies" && !place.franchises && (
+                        <Movies
+                          key={`${identity.profileId}:${identity.unlocked}`}
+                          api={api!}
+                          library={libraries!.movies}
+                          admin={identity.admin}
+                          run={run}
+                          play={playMovie}
+                          initialMovie={place.title}
+                          returnTo={returnTo(index)}
+                          openFranchise={openFranchise}
+                          openFranchises={openFranchises}
+                          focusViewTabs={place.focusViewTabs}
+                          manageLibraries={() => openSettings("libraries")}
+                          browsingMemory={browsingMemory}
+                        />
+                      )}
+                      {place.tab === "series" && !place.franchises && (
+                        <Television
+                          key={`${identity.profileId}:${identity.unlocked}`}
+                          api={api!}
+                          library={libraries!.series}
+                          admin={identity.admin}
+                          run={run}
+                          play={play}
+                          queue={videoQueue!}
+                          playNext={playSeries}
+                          initialSeries={place.title}
+                          returnTo={returnTo(index)}
+                          openFranchise={openFranchise}
+                          openFranchises={openFranchises}
+                          focusViewTabs={place.focusViewTabs}
+                          manageLibraries={() => openSettings("libraries")}
+                          browsingMemory={browsingMemory}
+                        />
+                      )}
+                      {place.tab === "youtube" && !identity.child && distribution.youtube && (
+                        <distribution.youtube.YouTube
+                          key={`${identity.profileId}:${identity.unlocked}`}
+                          api={api!}
+                          identity={identity}
+                          run={run}
+                          openSettings={() => openSettings("youtube")}
+                        />
+                      )}
+                      {place.tab === "ask" && (
+                        <AskAi
+                          key={`${identity.profileId}:${identity.unlocked}`}
+                          api={api!}
+                          identity={identity}
+                          run={run}
+                          openTitle={openTitle}
+                          playMovie={(id) => playMovie(id, { resume: true })}
+                          playSeries={(id) => playSeries(id)}
+                          playMusic={startMusic}
+                          openRequests={() => selectTab("requests")}
+                          question={askQuestion}
+                          questionAsked={() => setAskQuestion(null)}
+                          voice={voice}
+                        />
+                      )}
+                      {(place.tab === "movies" || place.tab === "series") && place.franchises && (
+                        <Franchises
+                          key={`${identity.profileId}:${identity.unlocked}`}
+                          api={api!}
+                          identity={identity}
+                          run={run}
+                          media={place.tab}
+                          showLibrary={showLibrary}
+                          focusViewTabs={place.focusViewTabs}
+                          selected={place.franchise}
+                          select={chooseFranchise}
+                          returnTo={returnTo(index)}
+                          openTitle={openTitle}
+                          playMovie={(id) => playMovie(id, { resume: true })}
+                          playSeries={(id) => playSeries(id)}
+                          openRequests={() => selectTab("requests")}
+                        />
+                      )}
+                      {place.tab === "music" && (
+                        <Music
+                          admin={identity.admin}
+                          key={identity.profileId}
+                          api={api!}
+                          run={run}
+                          play={startMusic}
+                          queue={musicQueue!}
+                          showQueue={queueRequest}
+                          initialRelease={place.title}
+                          returnTo={returnTo(index)}
+                        />
+                      )}
+                      {place.tab === "books" && (
+                        <Books
+                          key={`${identity.profileId}:${identity.unlocked}:${remoteReading?.request ?? 0}`}
+                          api={api!}
+                          run={run}
+                          initialBook={place.title}
+                          openReader={remoteReading?.book === place.title}
+                          readRemotely={
+                            remoteTarget
+                              ? (book) => playRemotely(remoteTarget, { type: "book", bookId: book })
+                              : null
+                          }
+                          returnTo={returnTo(index)}
+                          browsingMemory={browsingMemory}
+                          admin={identity.admin}
+                          findBooks={identity.child ? null : findBooks}
+                          manageLibraries={() => openSettings("libraries")}
+                        />
+                      )}
+                      {place.tab === "offline" && owner && (
+                        <DeviceSettingsProvider value={deviceSettings}>
+                          <Offline
+                            library={offlineLibrary}
+                            owner={owner}
+                            api={api}
+                            run={run}
+                            editableSettings={identity.deviceSettings === "open"}
+                          />
+                        </DeviceSettingsProvider>
+                      )}
+                      {place.tab === "collections" && (
+                        <Collections
+                          key={`${identity.profileId}:${identity.unlocked}`}
+                          api={api!}
+                          run={run}
+                          open={openSaved}
+                        />
+                      )}
+                      {place.tab === "settings" && identity.deviceSettings !== "unavailable" && (
+                        <DeviceSettingsProvider value={deviceSettings}>
+                          <Settings
+                            key={`${identity.sessionId}:${identity.profileId}:${identity.permissionsVersion}:${settingsPage}`}
+                            api={api!}
+                            identity={identity}
+                            run={run}
+                            initialPage={settingsPage}
+                            approve={async (secret) => {
+                              const generation = scope.current;
+                              await acceptIdentity(
+                                await api!.approveSettings(secret),
+                                generation,
+                                api!,
+                              );
+                            }}
+                            expire={refreshIdentity}
+                            updateAccount={(changes) =>
+                              updateSession((client) => client.updateAccount(changes))
+                            }
+                          />
+                        </DeviceSettingsProvider>
+                      )}
+                    </KeptScreen>
+                  ),
               )}
               <NowPlaying
                 api={api!}
@@ -1777,6 +1742,7 @@ export function App() {
               <Navigation
                 layout={layout}
                 tab={tab}
+                focusSelected={!current.returned}
                 admin={identity.admin}
                 child={identity.child}
                 settings={identity.deviceSettings !== "unavailable"}

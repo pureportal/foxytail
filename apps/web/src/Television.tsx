@@ -51,7 +51,7 @@ import { KeyCrew, TitleAbout, TitleFacts, TitleTagline, TrailerLink } from "./Ti
 import { MultiValueFilter } from "./MultiValueFilter";
 import { QuickFilters, RefinementFilters, titleSortMenu } from "./RefinementFilters";
 import { MediaGridSkeleton } from "./MediaGridSkeleton";
-import { searchQuery, seriesFilters, seriesSearch } from "./routes";
+import { searchQuery, seriesFilters, seriesSearch, type ReturnTo } from "./routes";
 
 type SeriesRoute = { detail: string | null; search: string };
 
@@ -66,7 +66,7 @@ export function Television({
   playNext,
   route,
   onRoute,
-  onBack,
+  back,
   manage,
   openFranchise,
   openFranchises,
@@ -82,7 +82,7 @@ export function Television({
   playNext: (series?: string, from?: VideoQueueStart) => Promise<void>;
   route: SeriesRoute;
   onRoute: (route: SeriesRoute, replace?: boolean) => void;
-  onBack: () => void;
+  back: ReturnTo;
 }) {
   const model = useMemo(() => new TelevisionLibrary(api, admin), [api, admin]);
   const controlId = useId();
@@ -105,10 +105,6 @@ export function Television({
   const [absolute, setAbsolute] = useState("");
   useEffect(() => {
     void run(() => model.loadFacets());
-    return () => {
-      loaded.current = null;
-      model.clear();
-    };
   }, [model, run]);
   useEffect(() => {
     let disposed = false;
@@ -205,9 +201,9 @@ export function Television({
       ) : state.selected ? (
         <>
           <div className="detail-navigation">
-            <button className="media-back button-with-icon" onClick={onBack}>
+            <button className="media-back button-with-icon" onClick={back.action}>
               <Icon name="back" />
-              Back to series
+              {back.label}
             </button>
             {admin && (
               <ActionDialog label="Edit" title={`Edit ${state.selected.series.title}`} icon="edit">

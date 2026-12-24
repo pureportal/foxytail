@@ -280,12 +280,28 @@ export function bookSearch(query: string, filters: BookFilters) {
   });
 }
 
+export function franchiseMedia(search: string) {
+  return new URLSearchParams(search).get("media") === "series" ? "series" : "movies";
+}
+
 export function readerFile(search: string) {
   const file = new URLSearchParams(search).get("read") ?? "";
   return /^[0-9a-f-]{36}$/i.test(file) ? file : null;
 }
 
-export type Navigate = (route: Route, options?: { replace?: boolean }) => void;
+export type Navigate = (route: Route, options?: { replace?: boolean; restart?: boolean }) => void;
+
+export type Pane = {
+  id: number;
+  route: Route;
+  origin: { screen: Screen; detail: string | null } | null;
+};
+
+export type ReturnTo = { label: string; action: () => void };
+
+export function screenNoun(screen: Screen) {
+  return /^[A-Z][a-z]+$/.test(screen) ? screen.toLowerCase() : screen;
+}
 
 export function returnToParentRoute() {
   if (window.history.state?.parent == null) return false;
@@ -294,29 +310,46 @@ export function returnToParentRoute() {
 }
 
 export function useRouter(enabled: boolean, mayLeave: () => Promise<boolean>) {
-  const [route, setRoute] = useState<Route>(() =>
-    enabled ? readRoute(window.location) : { screen: "Home", detail: null, search: "" },
-  );
-  const current = useRef(route);
-  current.current = route;
+  const [panes, setPanes] = useState<Pane[]>(() => [
+    enabled
+      ? { id: window.history.state?.pane ?? 0, route: readRoute(window.location), origin: null }
+      : { id: 0, route: { screen: "Home", detail: null, search: "" }, origin: null },
+  ]);
+  const shown = useRef(panes);
+  const show = useCallback((next: Pane[]) => {
+    shown.current = next;
+    setPanes(next);
+  }, []);
   const leaving = useRef(mayLeave);
   leaving.current = mayLeave;
   const navigate = useCallback<Navigate>(
-    (next, { replace = false } = {}) => {
+    (next, { replace = false, restart = false } = {}) => {
+      const current = shown.current.at(-1)!;
       if (!enabled) {
-        setRoute(next);
+        show([{ ...current, route: next }]);
         return;
       }
       const url = routeUrl(next);
+      const [pathname = "/", query] = url.split("?");
+      const route = readRoute({ pathname, search: query ? `?${query}` : "" });
+      const covering = route.screen !== current.route.screen;
+      const earlier = covering && !replace ? shown.current : shown.current.slice(0, -1);
+      const pane = covering
+        ? {
+            id: current.id + 1,
+            route,
+            origin:
+              replace || restart ? null : { screen: current.route.screen, detail: route.detail },
+          }
+        : { ...current, route };
       const parent = replace
         ? (window.history.state?.parent ?? null)
         : `${window.location.pathname}${window.location.search}`;
       if (url !== `${window.location.pathname}${window.location.search}`)
-        window.history[replace ? "replaceState" : "pushState"]({ parent }, "", url);
-      const [pathname = "/", query] = url.split("?");
-      setRoute(readRoute({ pathname, search: query ? `?${query}` : "" }));
+        window.history[replace ? "replaceState" : "pushState"]({ parent, pane: pane.id }, "", url);
+      show([...(restart ? [] : earlier), pane]);
     },
-    [enabled],
+    [enabled, show],
   );
   const back = useCallback(
     (fallback: Route) => {
@@ -328,19 +361,34 @@ export function useRouter(enabled: boolean, mayLeave: () => Promise<boolean>) {
   );
   useEffect(() => {
     if (!enabled) return;
-    const normalized = routeUrl(current.current);
-    if (normalized !== `${window.location.pathname}${window.location.search}`)
-      window.history.replaceState(window.history.state, "", normalized);
+    const { id, route } = shown.current.at(-1)!;
+    const url = routeUrl(route);
+    window.history.replaceState(
+      { parent: null, ...window.history.state, pane: id },
+      "",
+      url === `${window.location.pathname}${window.location.search}` ? undefined : url,
+    );
     const restore = () => {
-      const next = readRoute(window.location);
-      const previous = current.current;
+      const route = readRoute(window.location);
+      const previous = shown.current.at(-1)!;
+      const id = window.history.state?.pane ?? previous.id;
       void leaving.current().then((allowed) => {
-        if (allowed) setRoute(next);
-        else window.history.pushState({ parent: null }, "", routeUrl(previous));
+        if (allowed) {
+          const pane = shown.current.find((pane) => pane.id === id);
+          show([
+            ...shown.current.filter((pane) => pane.id < id),
+            pane ? { ...pane, route } : { id, route, origin: null },
+          ]);
+        } else
+          window.history.pushState(
+            { parent: null, pane: previous.id },
+            "",
+            routeUrl(previous.route),
+          );
       });
     };
     window.addEventListener("popstate", restore);
     return () => window.removeEventListener("popstate", restore);
-  }, [enabled]);
-  return { route, navigate, back };
+  }, [enabled, show]);
+  return { panes, navigate, back };
 }

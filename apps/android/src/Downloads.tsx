@@ -31,6 +31,7 @@ import { DownloadSpace } from "./DownloadSpace";
 import { ImportReview } from "./ImportReview";
 import { NzbUpload, type NzbSelection } from "./NzbUpload";
 import { SubmissionRow } from "./SubmissionRow";
+import { KeptScreen } from "./KeptScreen";
 import { useListMemory } from "./useListMemory";
 import { usePullToRefresh } from "./usePullToRefresh";
 
@@ -149,18 +150,6 @@ export function Downloads({
     );
   }
   const pullRefresh = usePullToRefresh(run, refresh);
-  if (review)
-    return (
-      <ImportReview
-        key={review.downloadId}
-        api={api}
-        download={review.downloadId}
-        libraries={targets(review)}
-        run={run}
-        close={() => setReview(null)}
-        changed={refresh}
-      />
-    );
   const rows: Row[] = [];
   if (downloads.submissions.length || downloads.queue.length)
     rows.push({ type: "heading", id: "queue", title: "Queue" });
@@ -186,11 +175,11 @@ export function Downloads({
       history: true,
     })),
   );
-  return (
+  const list = (
     <FlatList
       removeClippedSubviews={!Platform.isTV}
       {...pageScroll}
-      {...memory.listProps}
+      {...memory}
       refreshControl={pullRefresh}
       data={rows}
       keyExtractor={(row) => `${row.type}:${row.id}`}
@@ -278,11 +267,7 @@ export function Downloads({
             libraries={targets(item.value)}
             busy={busy}
             action={(actionName) => action(item.value, actionName)}
-            review={() => {
-              memory.remember(item.value.downloadId);
-              setReview(item.value);
-            }}
-            reviewFocus={memory.focusProps(item.value.downloadId)}
+            review={() => setReview(item.value)}
             importFile={() =>
               change(() =>
                 control_download(api, { action: "import", downloadId: item.value.downloadId }),
@@ -292,5 +277,21 @@ export function Downloads({
         )
       }
     />
+  );
+  return (
+    <>
+      <KeptScreen active={!review}>{list}</KeptScreen>
+      {review && (
+        <ImportReview
+          key={review.downloadId}
+          api={api}
+          download={review.downloadId}
+          libraries={targets(review)}
+          run={run}
+          close={() => setReview(null)}
+          changed={refresh}
+        />
+      )}
+    </>
   );
 }

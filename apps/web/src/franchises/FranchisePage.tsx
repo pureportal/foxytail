@@ -18,6 +18,7 @@ import { ArtworkImage } from "../ArtworkImage";
 import { Icon } from "../Icon";
 import { TabIndicator } from "../TabIndicator";
 import { FilterToggle } from "../TitleFilters";
+import type { ReturnTo } from "../routes";
 import { FranchiseAutoRequest } from "./FranchiseAutoRequest";
 
 const orderStorage = (api: Api, id: string) =>
@@ -59,7 +60,7 @@ export function FranchisePage({
   heading,
   run,
   busy,
-  onBack,
+  back,
   onOpenFranchise,
   openTitle,
   playMovie,
@@ -74,7 +75,7 @@ export function FranchisePage({
   heading: RefObject<HTMLHeadingElement | null>;
   run: (work: () => Promise<void>) => Promise<void>;
   busy: boolean;
-  onBack: () => void;
+  back: ReturnTo;
   onOpenFranchise: (id: string) => void;
   openTitle: (target: TitleTarget) => void;
   playMovie: (id: string) => Promise<void>;
@@ -115,9 +116,9 @@ export function FranchisePage({
   return (
     <>
       <div className="detail-navigation">
-        <button className="media-back button-with-icon" onClick={onBack}>
+        <button className="media-back button-with-icon" onClick={back.action}>
           <Icon name="back" />
-          Back to franchises
+          {back.label}
         </button>
       </div>
       <header className="franchise-hero">

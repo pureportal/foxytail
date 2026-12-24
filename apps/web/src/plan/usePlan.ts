@@ -25,7 +25,10 @@ export function announcePlan(api: Api, plan: PlanState) {
 
 export function openPlan() {
   window.history.pushState(
-    { parent: `${window.location.pathname}${window.location.search}` },
+    {
+      parent: `${window.location.pathname}${window.location.search}`,
+      pane: (window.history.state?.pane ?? 0) + 1,
+    },
     "",
     "/settings/plan",
   );

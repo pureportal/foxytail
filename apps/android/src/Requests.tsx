@@ -55,6 +55,7 @@ import { DownloadActivity } from "./requests/DownloadActivity";
 import { RequestSearches } from "./requests/RequestSearches";
 import { RequestImport } from "./requests/RequestImport";
 import { showDialog } from "./ConfirmDialog";
+import { KeptScreen } from "./KeptScreen";
 import { useListMemory } from "./useListMemory";
 
 type RequestView = "episodes" | "media" | "searches" | "releases" | "files";
@@ -89,7 +90,6 @@ export function Requests({
   const [kinds, setKinds] = useState<readonly string[]>([]);
   const [sort, setSort] = useState<RequestSort>("status");
   const memory = useListMemory<MediaRequest>("requests");
-  const list = memory.listProps.ref;
   const [quota, setQuota] = useState<RequestQuotaUsage | null>(null);
   const [review, setReview] = useState<string | null>(null);
   const [files, setFiles] = useState<string | null>(null);
@@ -221,7 +221,7 @@ export function Requests({
     const index = everything.findIndex((entry) => entry.id === request.id);
     if (index < 0) return;
     requestAnimationFrame(() =>
-      list.current?.scrollToIndex({ index, viewPosition: 0.2, animated: true }),
+      memory.ref.current?.scrollToIndex({ index, viewPosition: 0.2, animated: true }),
     );
   };
   const selected = requests.find((request) => request.id === review);
@@ -230,81 +230,85 @@ export function Requests({
   const episodeRequest = requests.find((request) => request.id === episodes);
   const filesRequest = requests.find((request) => request.id === files);
   const pullRefresh = usePullToRefresh(run, refresh);
-  if (filesRequest?.download?.downloadId)
-    return (
-      <RequestImport
-        key={filesRequest.id}
-        api={api}
-        request={filesRequest}
-        download={filesRequest.download.downloadId}
-        run={run}
-        close={() => setFiles(null)}
-        changed={async () => {
-          setFiles(null);
-          await refresh();
-        }}
-      />
-    );
-  if (searchRequest)
-    return (
-      <RequestSearches
-        key={searchRequest.id}
-        api={api}
-        request={searchRequest}
-        close={() => setSearches(null)}
-      />
-    );
-  if (episodeRequest)
-    return (
-      <RequestEpisodes
-        key={episodeRequest.id}
-        api={api}
-        request={episodeRequest}
-        run={run}
-        close={() => setEpisodes(null)}
-      />
-    );
-  if (media)
-    return (
-      <RequestMedia
-        key={media.id}
-        api={api}
-        request={media}
-        play={play}
-        openTitle={openTitle}
-        run={run}
-        close={() => setAvailable(null)}
-      />
-    );
-  if (selected && selected.status === "monitoring" && identity.admin) {
-    const model = submission(selected.id);
-    return (
-      <ReleaseReview
-        key={selected.id}
-        api={api}
-        request={selected}
-        submission={model}
-        run={run}
-        updated={refresh}
-        close={() => setReview(null)}
-        queue={async (release) => {
-          const scope = generation.current;
-          const acquired = await model.submit(release);
-          if (scope !== generation.current) return;
-          if (acquired) setReview(null);
-          await refresh();
-        }}
-        cancel={async () => {
-          const scope = generation.current;
-          await model.cancel();
-          if (scope === generation.current) await refresh();
-        }}
-      />
-    );
+  function openedView() {
+    if (filesRequest?.download?.downloadId)
+      return (
+        <RequestImport
+          key={filesRequest.id}
+          api={api}
+          request={filesRequest}
+          download={filesRequest.download.downloadId}
+          run={run}
+          close={() => setFiles(null)}
+          changed={async () => {
+            setFiles(null);
+            await refresh();
+          }}
+        />
+      );
+    if (searchRequest)
+      return (
+        <RequestSearches
+          key={searchRequest.id}
+          api={api}
+          request={searchRequest}
+          close={() => setSearches(null)}
+        />
+      );
+    if (episodeRequest)
+      return (
+        <RequestEpisodes
+          key={episodeRequest.id}
+          api={api}
+          request={episodeRequest}
+          run={run}
+          close={() => setEpisodes(null)}
+        />
+      );
+    if (media)
+      return (
+        <RequestMedia
+          key={media.id}
+          api={api}
+          request={media}
+          play={play}
+          openTitle={openTitle}
+          run={run}
+          close={() => setAvailable(null)}
+        />
+      );
+    if (selected && selected.status === "monitoring" && identity.admin) {
+      const model = submission(selected.id);
+      return (
+        <ReleaseReview
+          key={selected.id}
+          api={api}
+          request={selected}
+          submission={model}
+          run={run}
+          updated={refresh}
+          close={() => setReview(null)}
+          queue={async (release) => {
+            const scope = generation.current;
+            const acquired = await model.submit(release);
+            if (scope !== generation.current) return;
+            if (acquired) setReview(null);
+            await refresh();
+          }}
+          cancel={async () => {
+            const scope = generation.current;
+            await model.cancel();
+            if (scope === generation.current) await refresh();
+          }}
+        />
+      );
+    }
+    return null;
   }
-  return (
+  const view = openedView();
+  const list = (
     <FlatList
-      {...memory.listProps}
+      {...memory}
       refreshControl={pullRefresh}
       keyboardShouldPersistTaps="handled"
       removeClippedSubviews={!Platform.isTV}
@@ -312,9 +316,9 @@ export function Requests({
       data={visible}
       keyExtractor={(request) => request.id}
       onScrollToIndexFailed={({ index, averageItemLength }) => {
-        list.current?.scrollToOffset({ offset: averageItemLength * index, animated: true });
+        memory.ref.current?.scrollToOffset({ offset: averageItemLength * index, animated: true });
         setTimeout(
-          () => list.current?.scrollToIndex({ index, viewPosition: 0.2, animated: true }),
+          () => memory.ref.current?.scrollToIndex({ index, viewPosition: 0.2, animated: true }),
           250,
         );
       }}
@@ -416,14 +420,12 @@ export function Requests({
       }
       renderItem={({ item }) => {
         const opened = (view: RequestView) => () => {
-          memory.remember(`${item.id}:${view}`);
           if (view === "episodes") setEpisodes(item.id);
           if (view === "media") setAvailable(item.id);
           if (view === "searches") setSearches(item.id);
           if (view === "releases") setReview(item.id);
           if (view === "files") setFiles(item.id);
         };
-        const returning = (view: RequestView) => memory.focusProps(`${item.id}:${view}`);
         const actions = requestActions(item);
         return (
           <RequestCard api={api} request={item}>
@@ -435,20 +437,10 @@ export function Requests({
               />
             )}
             {identity.admin && offersReleaseChoice(item) && (
-              <Button
-                title="Choose release"
-                primary
-                action={opened("releases")}
-                {...returning("releases")}
-              />
+              <Button title="Choose release" primary action={opened("releases")} />
             )}
             {identity.admin && actions.reviewFiles && (
-              <Button
-                title="Review files"
-                primary
-                action={opened("files")}
-                {...returning("files")}
-              />
+              <Button title="Review files" primary action={opened("files")} />
             )}
             {identity.admin && actions.checkAgain && (
               <Button
@@ -476,23 +468,12 @@ export function Requests({
                 item.reason ?? "",
               )) &&
               (isVideoKind(item.kind) ? (
-                <Button
-                  title="View media"
-                  icon="movies"
-                  action={opened("media")}
-                  {...returning("media")}
-                />
+                <Button title="View media" icon="movies" action={opened("media")} />
               ) : (
                 <Button
                   title={isBookKind(item.kind) ? "Open book" : "Open album"}
                   icon={isBookKind(item.kind) ? "book" : "music"}
-                  action={() =>
-                    void run(async () => {
-                      memory.remember(`${item.id}:media`);
-                      await openRequestTitle(item.id);
-                    })
-                  }
-                  {...returning("media")}
+                  action={() => void run(() => openRequestTitle(item.id))}
                 />
               ))}
             {(item.scope.type === "season" || item.episodeSummary) && (
@@ -500,15 +481,10 @@ export function Requests({
                 title="View episodes"
                 label={`View episodes for ${item.title}`}
                 action={opened("episodes")}
-                {...returning("episodes")}
               />
             )}
             {identity.admin && item.activity?.lastSearchAt && (
-              <Button
-                title="Search history"
-                action={opened("searches")}
-                {...returning("searches")}
-              />
+              <Button title="Search history" action={opened("searches")} />
             )}
             {identity.admin && item.status === "awaiting_approval" && (
               <Button
@@ -528,5 +504,11 @@ export function Requests({
         );
       }}
     />
+  );
+  return (
+    <>
+      <KeptScreen active={!view}>{list}</KeptScreen>
+      {view}
+    </>
   );
 }

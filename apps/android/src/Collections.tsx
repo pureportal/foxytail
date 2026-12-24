@@ -1,6 +1,6 @@
 import { showDialog } from "./ConfirmDialog";
 import { Text } from "./ThemedText";
-import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { FlatList, View, Platform } from "react-native";
 import type { Api } from "@foxytail/sdk";
 import type { ChoiceKind, CollectionChoice } from "@foxytail/contracts";
@@ -46,9 +46,11 @@ export function Collections({
   const [picking, setPicking] = useState(false);
   const disabled = state.loading || state.busy;
   const pullRefresh = usePullToRefresh(run, () => model.refresh());
+  const loadedModel = useRef<Model | null>(null);
   useEffect(() => {
-    void run(() => model.refresh());
-    return () => model.clear();
+    const returning = loadedModel.current === model;
+    loadedModel.current = model;
+    void run(() => (returning ? model.reloadWatchlist() : model.refresh()));
   }, [model, run]);
   useEffect(() => {
     setRename(state.selected?.name ?? "");

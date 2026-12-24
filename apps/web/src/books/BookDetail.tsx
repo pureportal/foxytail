@@ -23,6 +23,7 @@ import { notify } from "../Toasts";
 import { BookCover } from "./BookCover";
 import { BookCard } from "./BookCard";
 import { TitleStateButtons } from "../TitleStateButtons";
+import type { ReturnTo } from "../routes";
 import type { MenuAction } from "../ContextMenu";
 
 function extension(format: string) {
@@ -35,7 +36,7 @@ export function BookDetail({
   related,
   busy,
   heading,
-  onBack,
+  back,
   onRead,
   onOpen,
   actions,
@@ -48,7 +49,7 @@ export function BookDetail({
   related: readonly Book[];
   busy: boolean;
   heading: RefObject<HTMLHeadingElement | null>;
-  onBack: () => void;
+  back: ReturnTo;
   onRead: (file: string) => void;
   onOpen: (book: string) => void;
   actions: (book: Book) => MenuAction[];
@@ -99,9 +100,9 @@ export function BookDetail({
   return (
     <>
       <div className="detail-navigation">
-        <button className="media-back button-with-icon" onClick={onBack}>
+        <button className="media-back button-with-icon" onClick={back.action}>
           <Icon name="back" />
-          Back to books
+          {back.label}
         </button>
       </div>
       <MediaHero

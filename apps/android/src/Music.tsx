@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { View } from "react-native";
 import type { Api } from "@foxytail/sdk";
 import {
@@ -42,16 +42,19 @@ export function Music({
   const library = useMemo(() => new Library(api), [api]);
   const playlists = useMemo(() => new Playlists(api), [api]);
   const smartLocked = useLocked(api, planFeatures.smartPlaylists);
+  const [shownQueue, setShownQueue] = useState(showQueue);
+  if (showQueue !== shownQueue) {
+    setShownQueue(showQueue);
+    setView("queue");
+  }
+  const loadedLibrary = useRef<Library | null>(null);
   useEffect(() => {
-    if (showQueue) setView("queue");
-  }, [showQueue]);
-  useEffect(() => {
+    if (loadedLibrary.current === library) return;
+    loadedLibrary.current = library;
     void run(async () => {
       await library.refresh();
       if (initialRelease) await library.selectRelease(initialRelease);
     });
-    setView("albums");
-    return () => library.clear();
   }, [library, run, initialRelease]);
   useEffect(() => {
     void run(async () => {

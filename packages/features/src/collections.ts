@@ -183,6 +183,19 @@ export class Collections {
       if (generation === this.generation) await this.search(this.state.query);
     });
   }
+  async reloadWatchlist() {
+    const generation = this.generation;
+    const loaded = this.state.watchlist.length;
+    const watchlist: WatchlistPage["items"] = [];
+    let cursor: string | undefined;
+    do {
+      const page = await this.watchlistPage(cursor);
+      watchlist.push(...page.items);
+      cursor = page.nextCursor ?? undefined;
+    } while (cursor && watchlist.length < loaded);
+    if (generation === this.generation)
+      this.publish({ watchlist, watchlistCursor: cursor ?? null });
+  }
   filter(library: string) {
     this.state = {
       ...empty(),

@@ -28,7 +28,7 @@ import { BookCard } from "./books/BookCard";
 import { BookDetail } from "./books/BookDetail";
 import { Icon } from "./Icon";
 import { ReadingShelf } from "./books/ReadingShelf";
-import { bookFilters, bookSearch, readerFile, searchQuery } from "./routes";
+import { bookFilters, bookSearch, readerFile, searchQuery, type ReturnTo } from "./routes";
 import "./books/books.css";
 
 const Reader = lazy(() => import("./reader/Reader").then(({ Reader }) => ({ default: Reader })));
@@ -77,7 +77,7 @@ export function Books({
   run,
   route,
   onRoute,
-  onBack,
+  back,
   manage,
   findBooks,
   readRemotely,
@@ -87,7 +87,7 @@ export function Books({
   run: (work: () => Promise<void>) => Promise<void>;
   route: BookRoute;
   onRoute: (route: BookRoute, replace?: boolean) => void;
-  onBack: () => void;
+  back: ReturnTo;
   manage: (page: string) => void;
   findBooks: (category: BookCategory | "") => void;
   readRemotely: ((book: string) => Promise<void>) | null;
@@ -104,7 +104,6 @@ export function Books({
   const loaded = useRef<string | null>(null);
   const shelf = useRef<BookCategory | "" | null>(null);
   const disabled = state.loading || state.busy;
-  useEffect(() => () => model.clear(), [model]);
   useEffect(() => {
     void run(() => model.loadFacets(filters.category, filters.library));
   }, [model, run, filters.category, filters.library]);
@@ -226,7 +225,7 @@ export function Books({
             related={state.related}
             busy={disabled}
             heading={focus.heading}
-            onBack={onBack}
+            back={back}
             onRead={
               readRemotely
                 ? () => void run(() => readRemotely(state.selected!.book.id))

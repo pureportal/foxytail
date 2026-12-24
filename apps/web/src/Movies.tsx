@@ -51,7 +51,7 @@ import { MediaGridSkeleton } from "./MediaGridSkeleton";
 import { ResolutionPicker } from "./ResolutionPicker";
 import { DownloadButton } from "./offline/DownloadButton";
 import { KeyCrew, TitleAbout, TitleFacts, TitleTagline, TrailerLink } from "./TitleDetails";
-import { movieFilters, movieSearch, searchQuery } from "./routes";
+import { movieFilters, movieSearch, searchQuery, type ReturnTo } from "./routes";
 
 type MovieRoute = { detail: string | null; search: string };
 
@@ -64,7 +64,7 @@ export function Movies({
   play,
   route,
   onRoute,
-  onBack,
+  back,
   playbackOpen,
   manage,
   openFranchise,
@@ -80,7 +80,7 @@ export function Movies({
   ) => Promise<void>;
   route: MovieRoute;
   onRoute: (route: MovieRoute, replace?: boolean) => void;
-  onBack: () => void;
+  back: ReturnTo;
   playbackOpen: boolean;
   manage: (page: string) => void;
   openFranchise: (id: string) => void;
@@ -110,10 +110,6 @@ export function Movies({
   const disabled = state.loading || state.busy;
   useEffect(() => {
     void run(() => model.loadFacets());
-    return () => {
-      loaded.current = null;
-      model.clear();
-    };
   }, [model, run]);
   useEffect(() => {
     let disposed = false;
@@ -269,9 +265,9 @@ export function Movies({
       ) : state.selected ? (
         <>
           <div className="detail-navigation">
-            <button className="media-back button-with-icon" onClick={onBack}>
+            <button className="media-back button-with-icon" onClick={back.action}>
               <Icon name="back" />
-              Back to movies
+              {back.label}
             </button>
             {admin && (
               <button

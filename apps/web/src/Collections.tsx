@@ -1,4 +1,11 @@
-import { useEffect, useMemo, useState, useSyncExternalStore, type CSSProperties } from "react";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type CSSProperties,
+} from "react";
 import type { Api } from "@foxytail/sdk";
 import type { ChoiceKind, Collection, CollectionChoice } from "@foxytail/contracts";
 import {
@@ -87,9 +94,11 @@ export function Collections({
   const [editing, setEditing] = useState(false);
   const [renaming, setRenaming] = useState<Collection | null>(null);
   const disabled = state.busy || state.loading;
+  const loadedModel = useRef<Model | null>(null);
   useEffect(() => {
-    void run(() => model.refresh());
-    return () => model.clear();
+    const returning = loadedModel.current === model;
+    loadedModel.current = model;
+    void run(() => (returning ? model.reloadWatchlist() : model.refresh()));
   }, [model, run]);
   const selected = mode === "collections" ? state.selected : null;
   const entries = state.entries;

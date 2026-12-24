@@ -69,6 +69,7 @@ function Destination({
   label,
   icon,
   selected = false,
+  preferredFocus = false,
   action,
   width,
   role = "tab",
@@ -77,6 +78,7 @@ function Destination({
   label: string;
   icon: IconName;
   selected?: boolean;
+  preferredFocus?: boolean;
   action: () => void;
   width?: number;
   role?: "tab" | "button";
@@ -91,7 +93,7 @@ function Destination({
       accessibilityRole={role}
       accessibilityLabel={label}
       accessibilityState={{ selected }}
-      hasTVPreferredFocus={Platform.isTV && selected}
+      hasTVPreferredFocus={Platform.isTV && preferredFocus}
       onFocus={() => setFocused(true)}
       onBlur={() => setFocused(false)}
       onPress={action}
@@ -188,6 +190,7 @@ function BarItem({
 function DestinationGroups({
   entries,
   tab,
+  focusSelected = false,
   select,
   selectedRef,
   apps,
@@ -195,6 +198,7 @@ function DestinationGroups({
 }: {
   entries: (typeof destinations)[number][];
   tab: NativeTab;
+  focusSelected?: boolean;
   select: (tab: NativeTab) => void;
   selectedRef?: Ref<DestinationElement>;
   apps?: ReactNode;
@@ -211,6 +215,7 @@ function DestinationGroups({
           label={label}
           icon={icon}
           selected={tab === value}
+          preferredFocus={focusSelected && tab === value}
           action={() => select(value)}
         />
       ));
@@ -290,6 +295,7 @@ function TabBar({
 export function Navigation({
   layout,
   tab,
+  focusSelected,
   admin,
   child,
   settings,
@@ -298,6 +304,7 @@ export function Navigation({
 }: {
   layout: NavigationLayout;
   tab: NativeTab;
+  focusSelected: boolean;
   admin: boolean;
   child: boolean;
   settings: boolean;
@@ -338,6 +345,7 @@ export function Navigation({
           <DestinationGroups
             entries={visible}
             tab={tab}
+            focusSelected={focusSelected}
             select={select}
             selectedRef={setSelectedDestination}
             apps={
@@ -387,6 +395,7 @@ export function Navigation({
           label={label}
           icon={icon}
           selected={tab === value}
+          preferredFocus={focusSelected && tab === value}
           width={buttonWidth}
           action={() => select(value)}
         />

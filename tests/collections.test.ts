@@ -87,6 +87,31 @@ test("watchlist filters and choice kinds are sent with every page request", asyn
   assert.equal(model.getSnapshot().choiceKind, "music");
 });
 
+test("reloading the watchlist keeps every loaded page and drops removed titles", async () => {
+  let removed = false;
+  const model = new Collections(
+    api(async (path) => {
+      if (path === "/api/v1/libraries") return [];
+      if (!path.startsWith("/api/v1/watchlist-items")) return { items: [], nextCursor: null };
+      if (path.includes("cursor=third")) return { items: [{ id: "e" }], nextCursor: null };
+      if (path.includes("cursor=second"))
+        return { items: [{ id: "c" }, { id: "d" }], nextCursor: "third" };
+      return { items: removed ? [{ id: "b" }] : [{ id: "a" }, { id: "b" }], nextCursor: "second" };
+    }),
+  );
+  await model.refresh();
+  await model.more("watchlist");
+  removed = true;
+  const reloading = model.reloadWatchlist();
+  assert.equal(model.getSnapshot().loading, false);
+  assert.equal(model.getSnapshot().watchlist.length, 4);
+  await reloading;
+  assert.deepEqual(
+    model.getSnapshot().watchlist.map((entry) => entry.id),
+    ["b", "c", "d", "e"],
+  );
+});
+
 test("entry pagination pins the revision and surfaces a concurrent edit", async () => {
   const paths: string[] = [];
   const model = new Collections(

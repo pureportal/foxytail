@@ -102,7 +102,7 @@ test("navigation supports keyboard use, retains the session and fits narrow scre
         .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth))
         .toBeTruthy();
     }
-    await expect(page.locator(".app-content .page-transition")).toHaveCSS("opacity", "1");
+    await expect(page.locator(".page-transition:visible").last()).toHaveCSS("opacity", "1");
     await page.screenshot({ path: testInfo.outputPath("navigation-320.png") });
     await page.setViewportSize({ width: 1280, height: 900 });
     await expect(navigation).toBeInViewport();

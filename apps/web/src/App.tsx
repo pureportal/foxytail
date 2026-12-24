@@ -64,7 +64,18 @@ import { AppChrome } from "./AppChrome";
 import { CommandPalette } from "./CommandPalette";
 import { UploadsProvider } from "./uploads/UploadsProvider";
 import { UploadButton } from "./uploads/UploadDialog";
-import { bookSearch, searchString, useRouter, type Screen } from "./routes";
+import {
+  bookSearch,
+  franchiseMedia,
+  screenNoun,
+  searchString,
+  useRouter,
+  type Pane,
+  type ReturnTo,
+  type Screen,
+} from "./routes";
+import { KeptScreen } from "./KeptScreen";
+import { ScreenTitle } from "./ScreenTitle";
 import { useProfileAppearance } from "./theme/ThemeProvider";
 import { PageTransition } from "./Reveal";
 import { Spinner } from "./Spinner";
@@ -183,10 +194,10 @@ export function App() {
   const [signingOut, setSigningOut] = useState(false);
   const [hiding, setHiding] = useState(false);
   const [error, setError] = useState("");
-  const { route, navigate, back } = useRouter(!activation, mayLeave);
+  const { panes, navigate, back } = useRouter(!activation, mayLeave);
+  const current = panes.at(-1)!;
+  const route = current.route;
   const screen = route.screen;
-  const franchiseMedia =
-    new URLSearchParams(route.search).get("media") === "series" ? "series" : "movies";
   const seriesFranchises = searchString({ media: "series" });
   const remembered = useRememberedBrowsing(
     api.origin || window.location.origin,
@@ -422,9 +433,6 @@ export function App() {
     if (identity?.deviceSettings === "unavailable" && screen === "Settings")
       show("Home", null, true);
   }, [identity, screen, show]);
-  useEffect(() => {
-    document.title = screen === "Home" ? "Foxytail" : `${screen} · Foxytail`;
-  }, [screen]);
   useEffect(() => {
     if (!playing) setPlayingFile(null);
   }, [playing]);
@@ -962,13 +970,23 @@ export function App() {
     void (async () => {
       if (!(await mayLeave())) return;
       setReleaseTarget(null);
-      navigate({
-        screen: name,
-        detail,
-        search: detail ? "" : name === screen ? route.search : (remembered.current[name] ?? ""),
-      });
+      navigate(
+        {
+          screen: name,
+          detail,
+          search: detail ? "" : name === screen ? route.search : (remembered.current[name] ?? ""),
+        },
+        { restart: !detail },
+      );
       window.scrollTo(0, 0);
     })();
+  };
+  const returnTo = ({ route, origin }: Pane): ReturnTo => {
+    const from = origin?.detail === route.detail ? origin?.screen : undefined;
+    return {
+      label: `Back to ${screenNoun(from ?? route.screen)}`,
+      action: () => (from ? window.history.back() : back({ ...route, detail: null })),
+    };
   };
   const offlineValue = offlineLibrary
     ? {
@@ -990,7 +1008,11 @@ export function App() {
         <div className={browsing ? "app app-connected" : "app"}>
           <AppChrome
             screen={
-              screen === "Franchises" ? (franchiseMedia === "series" ? "Series" : "Movies") : screen
+              screen === "Franchises"
+                ? franchiseMedia(route.search) === "series"
+                  ? "Series"
+                  : "Movies"
+                : screen
             }
             connected={browsing}
             admin={Boolean(identity?.admin)}
@@ -1254,7 +1276,7 @@ export function App() {
                   : serverChooser
                     ? "servers"
                     : identity
-                      ? screen
+                      ? "app"
                       : choosingViewers
                         ? "viewers"
                         : challenge
@@ -1380,275 +1402,291 @@ export function App() {
                 <Activation api={api} identity={identity} run={run} initialCode={activationCode} />
               ) : (
                 <main id="main-content" tabIndex={-1}>
-                  <ScreenLoader
-                    key={`${identity.sessionId}:${identity.profileId}:${identity.unlocked}:${identity.party.join()}:${screen}`}
-                  >
-                    {screen === "Home" && (
-                      <Home
-                        key={`${identity.profileId}:${identity.unlocked}`}
-                        api={api}
-                        identity={identity}
-                        run={run}
-                        version={homeVersion}
-                        playItem={playItem}
-                        playSeries={(series) => void run(() => startVideo(series))}
-                        openTitle={openTitle}
-                        show={show}
-                        onEdit={setEditing}
-                        onError={playbackError}
-                        assistant={assistant}
-                        voice={speech}
-                        ask={askAi}
-                      />
-                    )}
-                    {screen === "Ask AI" && (
-                      <AskAi
-                        key={`${identity.profileId}:${identity.unlocked}:${route.search}`}
-                        api={api}
-                        identity={identity}
-                        run={run}
-                        initialQuestion={new URLSearchParams(route.search).get("q") ?? ""}
-                        initialSpoken={new URLSearchParams(route.search).get("voice") === "1"}
-                        voice={speech}
-                        openTitle={openTitle}
-                        playMovie={playMovieById}
-                        playSeries={(id) => startVideo(id)}
-                        playMusic={startMusic}
-                        openRequests={() => show("Requests")}
-                        openSettings={() => show("Settings")}
-                      />
-                    )}
-                    {screen === "Discover" && (
-                      <Discover
-                        key={`${identity.profileId}:${identity.unlocked}`}
-                        api={api}
-                        identity={identity}
-                        run={run}
-                        route={route}
-                        onRoute={(next, replace) =>
-                          navigate({ screen: "Discover", ...next }, { replace })
-                        }
-                        openRequests={() =>
-                          navigate({ screen: "Requests", detail: null, search: "" })
-                        }
-                        openSettings={(page) =>
-                          navigate({ screen: "Settings", detail: page ?? null, search: "" })
-                        }
-                        openLibrary={(target, query) =>
-                          navigate({
-                            screen: target,
-                            detail: null,
-                            search: target === "Books" ? bookSearch(query, defaultBookFilters) : "",
-                          })
-                        }
-                      />
-                    )}
-                    {screen === "Requests" && (
-                      <Requests
-                        key={`${identity.profileId}:${identity.unlocked}`}
-                        api={api}
-                        identity={identity}
-                        run={run}
-                        play={playItem}
-                        openTitle={openTitle}
-                        discover={() => navigate({ screen: "Discover", detail: null, search: "" })}
-                      />
-                    )}
-                    {screen === "Series" && (
-                      <Television
-                        key={`${identity.profileId}:${identity.unlocked}`}
-                        api={api}
-                        admin={identity.admin}
-                        run={run}
-                        play={playItem}
-                        queue={videoQueue}
-                        playNext={startVideo}
-                        route={route}
-                        onRoute={(next, replace) =>
-                          navigate({ screen: "Series", ...next }, { replace })
-                        }
-                        onBack={() =>
-                          back({ screen: "Series", detail: null, search: route.search })
-                        }
-                        openFranchise={(id) =>
-                          navigate({ screen: "Franchises", detail: id, search: seriesFranchises })
-                        }
-                        openFranchises={() =>
-                          navigate({ screen: "Franchises", detail: null, search: seriesFranchises })
-                        }
-                        manage={(page) => show("Settings", page)}
-                      />
-                    )}
-                    {screen === "Franchises" && (
-                      <Franchises
-                        key={`${identity.profileId}:${identity.unlocked}`}
-                        api={api}
-                        identity={identity}
-                        run={run}
-                        media={franchiseMedia}
-                        selected={route.detail}
-                        onOpen={(id) =>
-                          navigate({ screen: "Franchises", detail: id, search: route.search })
-                        }
-                        onBack={() =>
-                          back({ screen: "Franchises", detail: null, search: route.search })
-                        }
-                        onLibrary={() => show(franchiseMedia === "series" ? "Series" : "Movies")}
-                        openTitle={openTitle}
-                        playMovie={playMovieById}
-                        playSeries={(id) => startVideo(id)}
-                        openRequests={() => show("Requests")}
-                        openSettings={() => show("Settings")}
-                      />
-                    )}
-                    {screen === "Movies" && (
-                      <Movies
-                        key={`${identity.profileId}:${identity.unlocked}`}
-                        api={api}
-                        admin={identity.admin}
-                        run={run}
-                        play={playMovie}
-                        route={route}
-                        onRoute={(next, replace) =>
-                          navigate({ screen: "Movies", ...next }, { replace })
-                        }
-                        onBack={() =>
-                          back({ screen: "Movies", detail: null, search: route.search })
-                        }
-                        openFranchise={(id) => show("Franchises", id)}
-                        openFranchises={() => show("Franchises")}
-                        playbackOpen={Boolean(playing)}
-                        manage={(page) => show("Settings", page)}
-                      />
-                    )}
-                    {screen === "Music" && (
-                      <Music
-                        admin={identity.admin}
-                        key={identity.profileId}
-                        api={api}
-                        run={run}
-                        mayLeave={mayLeave}
-                        queue={musicQueue}
-                        initialRelease={releaseTarget}
-                        play={startMusic}
-                        resume={() => {
-                          const state = musicQueue.getSnapshot().queue;
-                          return remoteTarget
-                            ? startMusic(state.items, state.position)
-                            : playQueued(state.items[state.position] ?? null, scope.current);
-                        }}
-                        clear={async () => {
-                          await musicQueue.clear();
-                          if (queuePlayback === "music") {
-                            sleepTimer.clear();
-                            setPlaying(null);
-                          }
-                        }}
-                      />
-                    )}
-                    {screen === "Books" && (
-                      <Books
-                        key={`${identity.profileId}:${identity.unlocked}`}
-                        api={api}
-                        identity={identity}
-                        run={run}
-                        route={route}
-                        onRoute={(next, replace) =>
-                          navigate({ screen: "Books", ...next }, { replace })
-                        }
-                        onBack={() => back({ screen: "Books", detail: null, search: route.search })}
-                        readRemotely={
-                          remoteTarget
-                            ? (book) => playRemotely(remoteTarget, { type: "book", bookId: book })
-                            : null
-                        }
-                        manage={(page) => show("Settings", page)}
-                        findBooks={(category) =>
-                          navigate({
-                            screen: "Discover",
-                            detail: null,
-                            search: searchString({ kind: "books", category: category || null }),
-                          })
-                        }
-                      />
-                    )}
-                    {screen === "YouTube" && YouTube && !identity.child && (
-                      <YouTube
-                        key={identity.profileId}
-                        api={api}
-                        identity={identity}
-                        run={run}
-                        detail={route.detail}
-                        search={route.search}
-                        onRoute={(next, replace) =>
-                          navigate({ screen: "YouTube", ...next }, { replace })
-                        }
-                        openSettings={() => show("Settings", "youtube")}
-                      />
-                    )}
-                    {screen === "Downloads" && identity.admin && (
-                      <Downloads
-                        key={`${identity.profileId}:${identity.unlocked}`}
-                        api={api}
-                        run={run}
-                        configure={() => show("Settings", "downloader")}
-                        onError={playbackError}
-                      />
-                    )}
-                    {screen === "Offline" && offlineLibrary && owner && (
-                      <DeviceSettingsProvider value={deviceSettings}>
-                        <OfflineScreen
-                          library={offlineLibrary}
-                          owner={owner}
-                          api={api}
-                          syncError={offlineSyncError}
-                          wifiSetting={false}
-                          editableSettings={identity.deviceSettings === "open"}
-                          run={run}
-                          onPlay={(entry, queue) => setOfflinePlaying({ entry, queue })}
-                        />
-                      </DeviceSettingsProvider>
-                    )}
-                    {screen === "Collections" && (
-                      <Collections
-                        key={`${identity.profileId}:${identity.unlocked}`}
-                        api={api}
-                        run={run}
-                        open={openSaved}
-                      />
-                    )}
-                    {screen === "Settings" && (
-                      <DeviceSettingsProvider value={deviceSettings}>
-                        <Settings
-                          changeServer={() =>
-                            void run(async () => {
-                              if (!(await mayLeave())) return;
-                              const session = activeSession.current;
-                              if (identity.unlocked) await hide();
-                              if (session === activeSession.current) setServerChooser(true);
-                            })
-                          }
-                          signOut={() =>
-                            void run(async () => {
-                              if (await mayLeave()) await signOut();
-                            })
-                          }
-                          page={route.detail}
-                          onPage={(page) =>
-                            navigate(
-                              { screen: "Settings", detail: page, search: "" },
-                              { replace: true },
-                            )
-                          }
-                          key={`${identity.profileId}:${identity.unlocked}`}
-                          api={api}
-                          identity={identity}
-                          run={run}
-                          onIdentity={setIdentity}
-                        />
-                      </DeviceSettingsProvider>
-                    )}
-                  </ScreenLoader>
+                  <ScreenTitle screen={screen} />
+                  {panes.map((pane) => {
+                    const { route } = pane;
+                    const { screen } = route;
+                    return (
+                      <KeptScreen
+                        key={`${identity.sessionId}:${identity.profileId}:${identity.unlocked}:${identity.party.join()}:${pane.id}`}
+                        active={pane === current}
+                      >
+                        {screen === "Home" && (
+                          <Home
+                            key={`${identity.profileId}:${identity.unlocked}`}
+                            api={api}
+                            identity={identity}
+                            run={run}
+                            version={homeVersion}
+                            playItem={playItem}
+                            playSeries={(series) => void run(() => startVideo(series))}
+                            openTitle={openTitle}
+                            show={show}
+                            onEdit={setEditing}
+                            onError={playbackError}
+                            assistant={assistant}
+                            voice={speech}
+                            ask={askAi}
+                          />
+                        )}
+                        {screen === "Ask AI" && (
+                          <AskAi
+                            key={`${identity.profileId}:${identity.unlocked}:${route.search}`}
+                            api={api}
+                            identity={identity}
+                            run={run}
+                            initialQuestion={new URLSearchParams(route.search).get("q") ?? ""}
+                            initialSpoken={new URLSearchParams(route.search).get("voice") === "1"}
+                            voice={speech}
+                            openTitle={openTitle}
+                            playMovie={playMovieById}
+                            playSeries={(id) => startVideo(id)}
+                            playMusic={startMusic}
+                            openRequests={() => show("Requests")}
+                            openSettings={() => show("Settings")}
+                          />
+                        )}
+                        {screen === "Discover" && (
+                          <Discover
+                            key={`${identity.profileId}:${identity.unlocked}`}
+                            api={api}
+                            identity={identity}
+                            run={run}
+                            route={route}
+                            onRoute={(next, replace) =>
+                              navigate({ screen: "Discover", ...next }, { replace })
+                            }
+                            openRequests={() =>
+                              navigate({ screen: "Requests", detail: null, search: "" })
+                            }
+                            openSettings={(page) =>
+                              navigate({ screen: "Settings", detail: page ?? null, search: "" })
+                            }
+                            openLibrary={(target, query) =>
+                              navigate({
+                                screen: target,
+                                detail: null,
+                                search:
+                                  target === "Books" ? bookSearch(query, defaultBookFilters) : "",
+                              })
+                            }
+                          />
+                        )}
+                        {screen === "Requests" && (
+                          <Requests
+                            key={`${identity.profileId}:${identity.unlocked}`}
+                            api={api}
+                            identity={identity}
+                            run={run}
+                            play={playItem}
+                            openTitle={openTitle}
+                            discover={() =>
+                              navigate({ screen: "Discover", detail: null, search: "" })
+                            }
+                          />
+                        )}
+                        {screen === "Series" && (
+                          <Television
+                            key={`${identity.profileId}:${identity.unlocked}`}
+                            api={api}
+                            admin={identity.admin}
+                            run={run}
+                            play={playItem}
+                            queue={videoQueue}
+                            playNext={startVideo}
+                            route={route}
+                            onRoute={(next, replace) =>
+                              navigate({ screen: "Series", ...next }, { replace })
+                            }
+                            back={returnTo(pane)}
+                            openFranchise={(id) =>
+                              navigate({
+                                screen: "Franchises",
+                                detail: id,
+                                search: seriesFranchises,
+                              })
+                            }
+                            openFranchises={() =>
+                              navigate({
+                                screen: "Franchises",
+                                detail: null,
+                                search: seriesFranchises,
+                              })
+                            }
+                            manage={(page) => show("Settings", page)}
+                          />
+                        )}
+                        {screen === "Franchises" && (
+                          <Franchises
+                            key={`${identity.profileId}:${identity.unlocked}`}
+                            api={api}
+                            identity={identity}
+                            run={run}
+                            media={franchiseMedia(route.search)}
+                            selected={route.detail}
+                            onOpen={(id) =>
+                              navigate({ screen: "Franchises", detail: id, search: route.search })
+                            }
+                            back={returnTo(pane)}
+                            onLibrary={() =>
+                              show(franchiseMedia(route.search) === "series" ? "Series" : "Movies")
+                            }
+                            openTitle={openTitle}
+                            playMovie={playMovieById}
+                            playSeries={(id) => startVideo(id)}
+                            openRequests={() => show("Requests")}
+                            openSettings={() => show("Settings")}
+                          />
+                        )}
+                        {screen === "Movies" && (
+                          <Movies
+                            key={`${identity.profileId}:${identity.unlocked}`}
+                            api={api}
+                            admin={identity.admin}
+                            run={run}
+                            play={playMovie}
+                            route={route}
+                            onRoute={(next, replace) =>
+                              navigate({ screen: "Movies", ...next }, { replace })
+                            }
+                            back={returnTo(pane)}
+                            openFranchise={(id) => show("Franchises", id)}
+                            openFranchises={() => show("Franchises")}
+                            playbackOpen={Boolean(playing)}
+                            manage={(page) => show("Settings", page)}
+                          />
+                        )}
+                        {screen === "Music" && (
+                          <Music
+                            admin={identity.admin}
+                            key={identity.profileId}
+                            api={api}
+                            run={run}
+                            mayLeave={mayLeave}
+                            queue={musicQueue}
+                            initialRelease={releaseTarget}
+                            play={startMusic}
+                            resume={() => {
+                              const state = musicQueue.getSnapshot().queue;
+                              return remoteTarget
+                                ? startMusic(state.items, state.position)
+                                : playQueued(state.items[state.position] ?? null, scope.current);
+                            }}
+                            clear={async () => {
+                              await musicQueue.clear();
+                              if (queuePlayback === "music") {
+                                sleepTimer.clear();
+                                setPlaying(null);
+                              }
+                            }}
+                          />
+                        )}
+                        {screen === "Books" && (
+                          <Books
+                            key={`${identity.profileId}:${identity.unlocked}`}
+                            api={api}
+                            identity={identity}
+                            run={run}
+                            route={route}
+                            onRoute={(next, replace) =>
+                              navigate({ screen: "Books", ...next }, { replace })
+                            }
+                            back={returnTo(pane)}
+                            readRemotely={
+                              remoteTarget
+                                ? (book) =>
+                                    playRemotely(remoteTarget, { type: "book", bookId: book })
+                                : null
+                            }
+                            manage={(page) => show("Settings", page)}
+                            findBooks={(category) =>
+                              navigate({
+                                screen: "Discover",
+                                detail: null,
+                                search: searchString({ kind: "books", category: category || null }),
+                              })
+                            }
+                          />
+                        )}
+                        {screen === "YouTube" && YouTube && !identity.child && (
+                          <YouTube
+                            key={identity.profileId}
+                            api={api}
+                            identity={identity}
+                            run={run}
+                            detail={route.detail}
+                            search={route.search}
+                            onRoute={(next, replace) =>
+                              navigate({ screen: "YouTube", ...next }, { replace })
+                            }
+                            openSettings={() => show("Settings", "youtube")}
+                          />
+                        )}
+                        {screen === "Downloads" && identity.admin && (
+                          <Downloads
+                            key={`${identity.profileId}:${identity.unlocked}`}
+                            api={api}
+                            run={run}
+                            configure={() => show("Settings", "downloader")}
+                            onError={playbackError}
+                          />
+                        )}
+                        {screen === "Offline" && offlineLibrary && owner && (
+                          <DeviceSettingsProvider value={deviceSettings}>
+                            <OfflineScreen
+                              library={offlineLibrary}
+                              owner={owner}
+                              api={api}
+                              syncError={offlineSyncError}
+                              wifiSetting={false}
+                              editableSettings={identity.deviceSettings === "open"}
+                              run={run}
+                              onPlay={(entry, queue) => setOfflinePlaying({ entry, queue })}
+                            />
+                          </DeviceSettingsProvider>
+                        )}
+                        {screen === "Collections" && (
+                          <Collections
+                            key={`${identity.profileId}:${identity.unlocked}`}
+                            api={api}
+                            run={run}
+                            open={openSaved}
+                          />
+                        )}
+                        {screen === "Settings" && (
+                          <DeviceSettingsProvider value={deviceSettings}>
+                            <Settings
+                              changeServer={() =>
+                                void run(async () => {
+                                  if (!(await mayLeave())) return;
+                                  const session = activeSession.current;
+                                  if (identity.unlocked) await hide();
+                                  if (session === activeSession.current) setServerChooser(true);
+                                })
+                              }
+                              signOut={() =>
+                                void run(async () => {
+                                  if (await mayLeave()) await signOut();
+                                })
+                              }
+                              page={route.detail}
+                              onPage={(page) =>
+                                navigate(
+                                  { screen: "Settings", detail: page, search: "" },
+                                  { replace: true },
+                                )
+                              }
+                              key={`${identity.profileId}:${identity.unlocked}`}
+                              api={api}
+                              identity={identity}
+                              run={run}
+                              onIdentity={setIdentity}
+                            />
+                          </DeviceSettingsProvider>
+                        )}
+                      </KeptScreen>
+                    );
+                  })}
                 </main>
               )}
             </PageTransition>

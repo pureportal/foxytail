@@ -57,7 +57,8 @@ export function AskAi({
   } | null>(null);
   const category = recommendationCategory(kind);
   useEffect(() => {
-    if (initialQuestion) conversation.ask(initialQuestion, undefined, initialSpoken);
+    if (initialQuestion && !conversation.getSnapshot().turns.length)
+      conversation.ask(initialQuestion, undefined, initialSpoken);
   }, [conversation, initialQuestion, initialSpoken]);
   const play = (pick: RecommendedTitle) =>
     void run(() =>
