@@ -79,7 +79,7 @@ export function AccountSettings({
       )}
       {!isWindows() && (
         <section className="settings-section">
-          <AuthKit>
+          <AuthKit locale="en">
             <SecuritySettings onSignedOut={signOut} />
           </AuthKit>
         </section>

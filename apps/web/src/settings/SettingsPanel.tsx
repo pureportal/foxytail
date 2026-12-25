@@ -129,7 +129,7 @@ export function SettingsPanel({
       );
     case "Sign-in":
       return (
-        <AuthKit>
+        <AuthKit locale="en">
           <section className="settings-section">
             <h2 className="settings-page-title">Sign-in</h2>
             <SignInSettingsPanel embedded privacyDetails={privacyDetails} />
