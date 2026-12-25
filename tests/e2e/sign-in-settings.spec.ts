@@ -8,7 +8,7 @@ async function requestCode(browser: Browser, email: string) {
   await page.goto("/");
   await page.getByLabel("Email address or username", { exact: true }).fill(email);
   await page.getByRole("button", { name: "Continue", exact: true }).click();
-  await page.getByRole("button", { name: "Send email code", exact: true }).click();
+  await page.getByRole("button", { name: "Forgot password? Get an email code", exact: true }).click();
   await expect(page.getByLabel("Email code", { exact: true })).toBeVisible();
   return page;
 }
@@ -59,7 +59,6 @@ test("sign-in settings deliver email and decide who can sign up", async ({ page,
     const code = smtp.to("newcomer@example.test")[0]?.data.match(/^Subject: (\d{6}) /m)?.[1];
     expect(code).toBeTruthy();
     await newcomer.getByLabel("Email code", { exact: true }).fill(code!);
-    await newcomer.getByRole("button", { name: "Sign in", exact: true }).click();
     await expect(newcomer.getByRole("navigation", { name: "Main", exact: true })).toBeVisible();
     await newcomer.context().close();
 
