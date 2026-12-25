@@ -1,13 +1,9 @@
 {
   "name": "foxytail",
+  "version": "0.53.0",
   "private": true,
-  "type": "module",
-  "version": "0.52.1",
   "license": "SEE LICENSE IN LICENSE.md",
-  "packageManager": "pnpm@11.25.0",
-  "engines": {
-    "node": ">=24.14.1 <25"
-  },
+  "type": "module",
   "scripts": {
     "dev:server": "node scripts/dev-backend.mjs serve",
     "version:bump": "node scripts/bump-version.mjs",
@@ -80,10 +76,10 @@
   "devDependencies": {
     "@axe-core/playwright": "4.14.0",
     "@playwright/test": "1.64.1",
-    "@pureportal/catalog": "0.32.1",
-    "@pureportal/conformance": "0.32.1",
-    "@pureportal/evals": "0.32.1",
-    "@pureportal/parity": "0.32.1",
+    "@pureportal/catalog": "0.33.0",
+    "@pureportal/conformance": "0.33.0",
+    "@pureportal/evals": "0.33.0",
+    "@pureportal/parity": "0.33.0",
     "@types/node": "24.19.2",
     "@types/pg": "8.23.1",
     "dotenv": "18.0.9",
@@ -91,5 +87,9 @@
     "oxlint": "1.90.0",
     "pg": "8.23.1",
     "typescript": "7.0.2"
-  }
+  },
+  "engines": {
+    "node": ">=24.14.1 <25"
+  },
+  "packageManager": "pnpm@11.25.0"
 }

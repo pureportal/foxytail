@@ -26,7 +26,7 @@ setup("first run creates the owner, then chooses sign-in settings", async ({ pag
   await page.getByLabel("Password", { exact: true }).fill(process.env.E2E_ADMIN_PASSWORD!);
   await page.getByRole("button", { name: "Create account", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Sign-in", exact: true })).toBeVisible();
-  await page.getByLabel("Invited people only", { exact: true }).check();
+  await page.getByLabel("Only me and my household", { exact: true }).check();
   await page.getByRole("button", { name: "Finish setup", exact: true }).click();
   await expect(page.getByRole("navigation", { name: "Main", exact: true })).toBeVisible();
   await page.reload();

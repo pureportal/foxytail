@@ -40,7 +40,7 @@ export async function startSmtpSink() {
   const server = createServer((socket) => session(socket, received));
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   return {
-    url: `smtp://127.0.0.1:${(server.address() as AddressInfo).port}`,
+    port: (server.address() as AddressInfo).port,
     to: (address: string) => received.filter((mail) => mail.recipients.includes(address)),
     close: () => new Promise<void>((resolve) => server.close(() => resolve())),
   };

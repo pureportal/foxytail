@@ -4,7 +4,7 @@ use anyhow::{Context, Result, ensure};
 use async_trait::async_trait;
 use pureportal_auth::{
     AnomalySignal, Auth, AuthHooks, AuthMethods, AuthOptions, AuthUser, DeletionVeto,
-    InstanceAdmins, LegalVersions, PurePortalFederation, SessionsRevoked, UserSource, mail::Theme,
+    InstanceAdmins, LegalDocuments, PurePortalFederation, SessionsRevoked, UserSource, mail::Theme,
 };
 use sqlx::PgPool;
 use std::sync::Arc;
@@ -12,7 +12,6 @@ use uuid::Uuid;
 
 pub const SESSION_COOKIE: &str = "__Host-foxytail_session";
 const SLUG: &str = "foxytail";
-const LEGAL_VERSION: &str = "2026-12";
 const PROFILE_NAME_LIMIT: usize = 64;
 const MAINTENANCE_INTERVAL: std::time::Duration = std::time::Duration::from_secs(3600);
 
@@ -31,10 +30,7 @@ pub(crate) fn build(
         SLUG.into(),
         public_origin.clone(),
         hex::encode(config.master_key),
-        LegalVersions {
-            terms: LEGAL_VERSION.into(),
-            privacy: LEGAL_VERSION.into(),
-        },
+        LegalDocuments::Operator,
         Theme {
             logo_url: Some(format!("{public_origin}/brand/foxytail.svg")),
             accent: "#f0b884".into(),
