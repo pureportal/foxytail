@@ -5,25 +5,37 @@ use axum::{
 use std::net::{IpAddr, SocketAddr};
 
 pub(crate) fn client_address(headers: &HeaderMap, extensions: &Extensions) -> Option<IpAddr> {
-    ["x-forwarded-for", "x-real-ip"]
-        .into_iter()
-        .find_map(|name| {
-            headers
-                .get(name)?
-                .to_str()
-                .ok()?
-                .split(',')
-                .next()?
-                .trim()
-                .parse()
-                .ok()
-        })
-        .or_else(|| {
-            extensions
-                .get::<ConnectInfo<SocketAddr>>()
-                .map(|info| info.0.ip())
-        })
-        .map(|address: IpAddr| address.to_canonical())
+    let peer = extensions
+        .get::<ConnectInfo<SocketAddr>>()
+        .map(|info| info.0.ip().to_canonical());
+    if peer.is_some_and(|address| !is_internal(address)) {
+        return peer;
+    }
+    let chain: Vec<IpAddr> = headers
+        .get_all("x-forwarded-for")
+        .iter()
+        .filter_map(|value| value.to_str().ok())
+        .flat_map(|value| value.split(','))
+        .filter_map(|value| value.trim().parse::<IpAddr>().ok())
+        .map(|address| address.to_canonical())
+        .collect();
+    chain
+        .iter()
+        .rfind(|address| !is_internal(**address))
+        .or(chain.first())
+        .copied()
+        .or(peer)
+}
+
+fn is_internal(address: IpAddr) -> bool {
+    match address {
+        IpAddr::V4(address) => {
+            address.is_loopback() || address.is_private() || address.is_link_local()
+        }
+        IpAddr::V6(address) => {
+            address.is_loopback() || address.is_unique_local() || address.is_unicast_link_local()
+        }
+    }
 }
 
 pub(super) fn same_network(first: IpAddr, second: IpAddr) -> bool {
@@ -82,19 +94,38 @@ mod tests {
         ));
     }
 
-    #[test]
-    fn prefers_forwarded_client_address() {
+    fn resolve(peer: &str, forwarded: Option<&str>) -> Option<IpAddr> {
         let mut headers = HeaderMap::new();
-        headers.insert("x-forwarded-for", "198.51.100.4, 10.0.0.1".parse().unwrap());
+        if let Some(forwarded) = forwarded {
+            headers.insert("x-forwarded-for", forwarded.parse().unwrap());
+        }
         let mut extensions = Extensions::new();
-        extensions.insert(ConnectInfo(SocketAddr::from(([127, 0, 0, 1], 9000))));
+        extensions.insert(ConnectInfo(SocketAddr::new(address(peer), 9000)));
+        client_address(&headers, &extensions)
+    }
+
+    #[test]
+    fn uses_the_address_added_by_an_internal_proxy() {
         assert_eq!(
-            client_address(&headers, &extensions),
+            resolve("127.0.0.1", Some("198.51.100.4, 10.0.0.1")),
             Some(address("198.51.100.4"))
         );
         assert_eq!(
-            client_address(&HeaderMap::new(), &extensions),
-            Some(address("127.0.0.1"))
+            resolve("::ffff:172.18.0.1", Some("192.168.1.30")),
+            Some(address("192.168.1.30"))
+        );
+        assert_eq!(resolve("127.0.0.1", None), Some(address("127.0.0.1")));
+    }
+
+    #[test]
+    fn ignores_addresses_a_visitor_makes_up() {
+        assert_eq!(
+            resolve("172.18.0.1", Some("1.1.1.1, 198.51.100.4")),
+            Some(address("198.51.100.4"))
+        );
+        assert_eq!(
+            resolve("203.0.113.7", Some("198.51.100.4")),
+            Some(address("203.0.113.7"))
         );
     }
 }

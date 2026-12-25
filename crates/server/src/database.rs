@@ -58,6 +58,17 @@ async fn install_identity_schema(db: &PgPool, schema: &str) -> anyhow::Result<()
     sqlx::raw_sql(pureportal_auth::USERNAMES_SQL)
         .execute(&mut *tx)
         .await?;
+    let has_operator: bool = sqlx::query_scalar(
+        "SELECT EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema=$1 AND table_name='auth_settings' AND column_name='operator')",
+    )
+    .bind(schema)
+    .fetch_one(&mut *tx)
+    .await?;
+    if !has_operator {
+        sqlx::raw_sql(pureportal_auth::OPERATOR_SQL)
+            .execute(&mut *tx)
+            .await?;
+    }
     tx.commit().await?;
     Ok(())
 }

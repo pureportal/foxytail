@@ -3,7 +3,7 @@ import { SetupScreen, SignInScreen } from "@pureportal/auth-react";
 import type { Api } from "@foxytail/sdk";
 import type { Identity } from "@foxytail/contracts";
 import { message } from "@foxytail/features";
-import { AuthKit, authClient } from "./AuthKit";
+import { AuthKit, authClient, privacyDetails } from "./AuthKit";
 
 export function AccountSignIn({
   api,
@@ -47,7 +47,7 @@ export function AccountSignIn({
       ) : (
         <AuthKit>
           {setupRequired ? (
-            <SetupScreen onSignedIn={signedIn} />
+            <SetupScreen privacyDetails={privacyDetails} onSignedIn={signedIn} />
           ) : (
             <SignInScreen returnTo="/" onSignedIn={signedIn} />
           )}
@@ -61,7 +61,7 @@ export function SignInSetup({ onDone }: { onDone: () => void }) {
   return (
     <main id="main-content" className="connection-page auth-page" tabIndex={-1}>
       <AuthKit>
-        <SetupScreen onSignedIn={onDone} />
+        <SetupScreen privacyDetails={privacyDetails} onSignedIn={onDone} />
       </AuthKit>
     </main>
   );

@@ -7,7 +7,7 @@ import { CHECK_WINDOWS_UPDATES } from "../WindowsUpdates";
 import { Credits } from "../Credits";
 import { RequestPolicyAdministration } from "../RequestPolicy";
 import { Appearance } from "../theme/Appearance";
-import { AuthKit } from "../auth/AuthKit";
+import { AuthKit, privacyDetails } from "../auth/AuthKit";
 import { AccountSettings } from "./Account";
 import { AccessTokenSettings, ConnectAgentSettings, WebhookSettings } from "./AgentSettings";
 import { ConnectedApps } from "./ConnectedApps";
@@ -132,7 +132,7 @@ export function SettingsPanel({
         <AuthKit>
           <section className="settings-section">
             <h2 className="settings-page-title">Sign-in</h2>
-            <SignInSettingsPanel embedded />
+            <SignInSettingsPanel embedded privacyDetails={privacyDetails} />
           </section>
         </AuthKit>
       );

@@ -5,6 +5,9 @@ import { themeMetrics } from "@foxytail/design";
 import { useTheme } from "../theme/ThemeProvider";
 import "./auth.css";
 
+export const privacyDetails =
+  "We store your profiles, watch history, favorites, playlists, requests and the devices you sign in with. The administrators of this server can see them. If you connect YouTube, we exchange data with Google.";
+
 export const authClient = createAuthClient({ locale: "en" });
 
 export function AuthKit({ children }: { children: ReactNode }) {

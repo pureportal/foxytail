@@ -89,6 +89,7 @@ test("the first owner registers a passkey and signs in with it", async ({ page }
     await page.getByLabel("Email address", { exact: true }).fill("owner@example.test");
     await page.getByLabel("Password", { exact: true }).fill(randomBytes(16).toString("hex"));
     await page.getByRole("button", { name: "Create account", exact: true }).click();
+    await page.getByLabel("Only me and my household", { exact: true }).check();
     await page.getByRole("button", { name: "Finish setup", exact: true }).click();
     await expect(page.getByRole("navigation", { name: "Main", exact: true })).toBeVisible();
 

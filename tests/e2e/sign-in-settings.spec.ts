@@ -13,6 +13,21 @@ async function requestCode(browser: Browser, email: string) {
   return page;
 }
 
+async function nameOperator(page: Page) {
+  await page.getByLabel("Other people too", { exact: true }).check();
+  const operator = page.getByRole("group", { name: "Operator", exact: true });
+  await operator.getByLabel("Name or company", { exact: true }).fill("Example Household");
+  await operator
+    .getByLabel("Postal address", { exact: true })
+    .fill("Example Street 1, 12345 Example");
+  await operator.getByLabel("Email address", { exact: true }).fill("operator@example.test");
+  for (const name of ["Terms", "Privacy Policy"]) {
+    const document = operator.getByRole("group", { name, exact: true });
+    await document.getByLabel("Link", { exact: true }).check();
+    await document.getByRole("textbox", { name, exact: true }).fill("https://example.test/legal");
+  }
+}
+
 async function chooseRegistration(page: Page, option: string) {
   await page.getByLabel(option, { exact: true }).check();
   await page.getByRole("button", { name: "Save", exact: true }).click();
@@ -28,7 +43,8 @@ test("sign-in settings deliver email and decide who can sign up", async ({ page,
     await expect(
       page.getByRole("heading", { name: "Sign-in", exact: true, level: 2 }),
     ).toBeVisible();
-    await page.getByLabel("SMTP server", { exact: true }).fill(smtp.url);
+    await page.getByLabel("Mail server", { exact: true }).fill("127.0.0.1");
+    await page.getByLabel("Port", { exact: true }).fill(String(smtp.port));
     await page.getByLabel("Sender address", { exact: true }).fill("foxytail@example.test");
     await page.getByRole("button", { name: "Send test email", exact: true }).click();
     await expect(
@@ -36,6 +52,7 @@ test("sign-in settings deliver email and decide who can sign up", async ({ page,
     ).toBeVisible();
     expect(smtp.to(adminEmail)).toHaveLength(1);
 
+    await nameOperator(page);
     await chooseRegistration(page, "Anyone can create an account");
     await expect(page.getByLabel("Email code", { exact: true })).toBeChecked();
     const newcomer = await requestCode(browser, "newcomer@example.test");
