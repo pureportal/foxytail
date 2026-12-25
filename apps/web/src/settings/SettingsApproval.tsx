@@ -18,7 +18,7 @@ export function SettingsApproval(props: ApprovalProps) {
   return isWindows() ? (
     <PinApproval {...props} />
   ) : (
-    <AuthKit>
+    <AuthKit locale="en">
       <AccountStepUp {...props} />
     </AuthKit>
   );

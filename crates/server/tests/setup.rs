@@ -114,7 +114,7 @@ async fn owner_is_created_once_with_the_logged_setup_token_and_no_default_creden
             .put(format!("{origin}/auth/settings"))
             .header("origin", &origin)
             .header("cookie", &cookie)
-            .json(&json!({"registration":"closed"}))
+            .json(&json!({"operator":"household"}))
             .send()
             .await
             .unwrap();

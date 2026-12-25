@@ -81,7 +81,7 @@ class Browser {
     const me = await fetch(`${origin}/api/v1/me`, { headers: { cookie } });
     if (!me.ok) throw new Error(`/api/v1/me returned ${me.status}`);
     const browser = new Browser(origin, cookie, ((await me.json()) as { csrf: string }).csrf);
-    await browser.send("PUT", "/auth/settings", { registration: "closed" });
+    await browser.send("PUT", "/auth/settings", { operator: "household" });
     return browser;
   }
 
