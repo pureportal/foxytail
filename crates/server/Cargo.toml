@@ -1,6 +1,6 @@
 [package]
 name = "media-server"
-version = "0.53.0"
+version = "0.53.1"
 edition.workspace = true
 rust-version.workspace = true
 license-file = "../../LICENSE.md"
@@ -29,10 +29,10 @@ mime_guess = "2"
 notify = { version = "=8.2.0", default-features = false }
 percent-encoding = "2"
 async-trait = "0.1"
-pureportal-api = { git = "https://github.com/pureportal/pureportal-kit", rev = "8b51eb96c518347ab3fef00d3f25bb4d650344cd" }
-pureportal-auth = { git = "https://github.com/pureportal/pureportal-kit", rev = "8b51eb96c518347ab3fef00d3f25bb4d650344cd" }
-pureportal-ai = { git = "https://github.com/pureportal/pureportal-kit", rev = "8b51eb96c518347ab3fef00d3f25bb4d650344cd", features = ["axum"] }
-pureportal-billing = { git = "https://github.com/pureportal/pureportal-kit", rev = "8b51eb96c518347ab3fef00d3f25bb4d650344cd" }
+pureportal-api = { git = "https://github.com/pureportal/pureportal-kit", rev = "59835b741de46e9ea747f18391b8d69e8d1e6456" }
+pureportal-auth = { git = "https://github.com/pureportal/pureportal-kit", rev = "59835b741de46e9ea747f18391b8d69e8d1e6456" }
+pureportal-ai = { git = "https://github.com/pureportal/pureportal-kit", rev = "59835b741de46e9ea747f18391b8d69e8d1e6456", features = ["axum"] }
+pureportal-billing = { git = "https://github.com/pureportal/pureportal-kit", rev = "59835b741de46e9ea747f18391b8d69e8d1e6456" }
 rand = "0.8"
 redis = { version = "0.32", features = ["tokio-comp", "connection-manager"] }
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json", "multipart"] }
