@@ -1,6 +1,6 @@
 {
   "name": "@foxytail/api-generator",
-  "version": "0.53.0",
+  "version": "0.53.1",
   "private": true,
   "license": "SEE LICENSE IN LICENSE.md",
   "type": "module",
@@ -10,7 +10,7 @@
     "breaking": "pureportal-api-style breaking ../../openapi/foxytail.openapi.json --consumer ../contracts/src/generated.ts"
   },
   "devDependencies": {
-    "@pureportal/api-style": "0.33.0",
+    "@pureportal/api-style": "0.33.2",
     "openapi-typescript": "7.13.0",
     "oxfmt": "0.75.0",
     "typescript": "5.9.3"
