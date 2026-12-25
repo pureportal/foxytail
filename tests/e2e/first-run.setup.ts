@@ -17,10 +17,10 @@ setup("first run creates the owner, then chooses sign-in settings", async ({ pag
   await expect(
     page.getByRole("heading", { name: "Create owner account", exact: true }),
   ).toBeVisible();
-  await expect(page.getByLabel("Setup token", { exact: true })).toBeVisible();
+  await expect(page.getByLabel("Setup token")).toBeVisible();
   await page.goto("about:blank");
   await page.goto(await setupLink());
-  await expect(page.getByLabel("Setup token", { exact: true })).toHaveCount(0);
+  await expect(page.getByLabel("Setup token")).toHaveCount(0);
   await page.getByLabel("Email address", { exact: true }).fill(process.env.E2E_ADMIN_EMAIL!);
   await page.getByLabel("Name", { exact: true }).fill("e2e-admin");
   await page.getByLabel("Password", { exact: true }).fill(process.env.E2E_ADMIN_PASSWORD!);
