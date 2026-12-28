@@ -11,7 +11,6 @@ const entitlements = [
   "transcoding.hardware",
   "offline.downloads",
   "storage.balancing",
-  "acquisition.upgrades",
   "music.smart_playlists",
 ];
 const encode = (value) => Buffer.from(JSON.stringify(value)).toString("base64url");

@@ -17,7 +17,6 @@ use std::sync::Arc;
 pub const HARDWARE_TRANSCODING: &str = "transcoding.hardware";
 pub const OFFLINE_DOWNLOADS: &str = "offline.downloads";
 pub const STORAGE_BALANCING: &str = "storage.balancing";
-pub const QUALITY_UPGRADES: &str = "acquisition.upgrades";
 pub const SMART_PLAYLISTS: &str = "music.smart_playlists";
 
 #[cfg(all(feature = "e2e-licence", not(debug_assertions)))]
@@ -149,7 +148,6 @@ mod tests {
             HARDWARE_TRANSCODING,
             OFFLINE_DOWNLOADS,
             STORAGE_BALANCING,
-            QUALITY_UPGRADES,
             SMART_PLAYLISTS,
         ] {
             assert!(keys.contains(&key), "{key}");

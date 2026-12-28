@@ -15,7 +15,6 @@ export const planFeatures = {
   hardwareTranscoding: "transcoding.hardware",
   offlineDownloads: "offline.downloads",
   storageBalancing: "storage.balancing",
-  qualityUpgrades: "acquisition.upgrades",
   smartPlaylists: "music.smart_playlists",
 } as const;
 

@@ -168,9 +168,6 @@ pub(crate) async fn run(state: &AppState) -> anyhow::Result<Option<Duration>> {
     if !settings.upgrades {
         return Ok(None);
     }
-    if !crate::billing::entitled(state, crate::billing::QUALITY_UPGRADES) {
-        return Ok(Some(pace::RUN_INTERVAL));
-    }
     let profile: Option<Uuid> = sqlx::query_scalar("SELECT w.upgrades_profile_id FROM wanted_settings w JOIN profiles p ON p.id=w.upgrades_profile_id JOIN accounts a ON a.id=p.account_id WHERE a.admin AND a.adult")
         .fetch_optional(&mut *connection)
         .await?;

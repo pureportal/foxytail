@@ -4,14 +4,11 @@ import { get_wanted_settings, update_wanted_settings, type Api } from "@foxytail
 import type { ReleasePreferences, Wanted, WantedSettings } from "@foxytail/contracts";
 import {
   parseWordList,
-  planFeatures,
   wantedListFields,
   wordList,
   type WantedListField,
 } from "@foxytail/features";
 import { Button, Field, listEndPadding, useStyles } from "../controls";
-import { UpgradeButton } from "../plan/UpgradeButton";
-import { useLocked } from "../plan/usePlan";
 import { Text } from "../ThemedText";
 import { QualityFeatures, YesNo } from "./QualityFeatures";
 import { QualityVersions } from "./QualityVersions";
@@ -34,7 +31,6 @@ export function QualitySettings({
   const [listsOpen, setListsOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(false);
-  const upgradesLocked = useLocked(api, planFeatures.qualityUpgrades);
   const accept = useCallback((value: Wanted) => {
     setStored(value);
     setDraft(value.settings);
@@ -86,15 +82,11 @@ export function QualitySettings({
             deleted.
           </Text>
         </View>
-        {upgradesLocked && !stored.settings.upgrades ? (
-          <UpgradeButton />
-        ) : (
-          <YesNo
-            label="Upgrade movies and series"
-            value={draft.upgrades ?? false}
-            change={(upgrades) => edit({ ...draft, upgrades })}
-          />
-        )}
+        <YesNo
+          label="Upgrade movies and series"
+          value={draft.upgrades ?? false}
+          change={(upgrades) => edit({ ...draft, upgrades })}
+        />
       </View>
       <Text accessibilityRole="header" style={styles.section}>
         Preferences
