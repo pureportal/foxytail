@@ -142,8 +142,7 @@ async fn execute_claimed(
         mut lease_until,
     } = job;
     let outcome = {
-        let operation = execution::execute(state, &kind, &payload, owner);
-        tokio::pin!(operation);
+        let mut operation = Box::pin(execution::execute(state, &kind, &payload, owner));
         let mut heartbeat = tokio::time::interval(HEARTBEAT);
         heartbeat.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
         loop {
