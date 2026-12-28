@@ -23,37 +23,6 @@ internal data class VideoChapter(
     }
 }
 
-private val recapTitle = Regex("""^\s*(recap|previously\b.*)\s*$""", RegexOption.IGNORE_CASE)
-private val introTitle =
-    Regex(
-        """^\s*(intro(duction)?|opening( credits| theme)?|op\d*|recap|previously\b.*|cold open)\s*$""",
-        RegexOption.IGNORE_CASE,
-    )
-private val creditsTitle =
-    Regex(
-        """^\s*(outro|ending( credits| theme)?|ed\d*|end credits|credits|preview|next episode)\s*$""",
-        RegexOption.IGNORE_CASE,
-    )
-
-internal val VideoChapter.recap: Boolean
-    get() = title?.let(recapTitle::matches) == true
-
-internal val VideoChapter.intro: Boolean
-    get() = title?.let(introTitle::matches) == true
-
-internal val VideoChapter.credits: Boolean
-    get() = title?.let(creditsTitle::matches) == true
-
-internal fun VideoChapter.skipLabel(duration: Double): String? {
-    val name = title ?: return null
-    return when {
-        recapTitle.matches(name) -> "Skip recap"
-        introTitle.matches(name) -> "Skip intro"
-        creditsTitle.matches(name) && end < duration - 5 -> "Skip credits"
-        else -> null
-    }
-}
-
 internal fun videoChapters(values: JSONArray): List<VideoChapter> {
     require(values.length() <= 1000)
     var previous = 0.0

@@ -3,10 +3,8 @@ import type shaka from "shaka-player";
 import type { FileTracks, PlaybackSession, Track } from "@foxytail/contracts";
 import {
   chapterTime,
-  creditsChapter,
-  currentChapter,
+  partAt,
   skipLabel,
-  skippableChapter,
   type QualityOption,
   type SleepTimer,
 } from "@foxytail/features";
@@ -203,7 +201,7 @@ export function PlayerControls({
   );
   const flashTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const lastCaption = useRef<SubtitleChoice>(null);
-  const skippedChapters = useRef(new Set<number>());
+  const skippedSegments = useRef(new Set<number>());
   const rateBeforeHold = useRef<number | null>(null);
   const [knownDuration, setKnownDuration] = useState(session?.plan.duration ?? 0);
   if (session && session.plan.duration !== knownDuration) setKnownDuration(session.plan.duration);
@@ -211,7 +209,8 @@ export function PlayerControls({
   const timeline = session?.plan.startPosition ?? 0;
   const position = seekingTo ?? state.position + timeline;
   const chapters = source?.chapters ?? [];
-  const chapter = currentChapter(chapters, position);
+  const chapter = partAt(chapters, position);
+  const segment = partAt(source?.segments ?? [], position);
   const audioTracks = source?.tracks.filter((track) => track.kind === "audio") ?? [];
   const captionChoices: SubtitleChoice[] = [
     null,
@@ -281,12 +280,12 @@ export function PlayerControls({
     flashTimer.current = setTimeout(() => setFlash(""), 1400);
   };
   useEffect(() => {
-    if (!ready || !preferences.skipIntros || !chapter || !skippableChapter(chapter)) return;
-    if (skippedChapters.current.has(chapter.index)) return;
-    skippedChapters.current.add(chapter.index);
-    announce(skipLabel(chapter, duration) === "Skip recap" ? "Recap skipped" : "Intro skipped");
-    void onSeek(chapter.end).catch(onError);
-  }, [ready, preferences.skipIntros, chapter?.index]);
+    if (!ready || !preferences.skipIntros || !segment || segment.kind === "credits") return;
+    if (skippedSegments.current.has(segment.start)) return;
+    skippedSegments.current.add(segment.start);
+    announce(segment.kind === "recap" ? "Recap skipped" : "Intro skipped");
+    void onSeek(segment.end).catch(onError);
+  }, [ready, preferences.skipIntros, segment?.start]);
   const toggle = async () => {
     const media = element.current;
     if (!media || !ready) return;
@@ -564,8 +563,8 @@ export function PlayerControls({
   };
   const creditsRoll =
     Boolean(onNext) &&
-    (creditsChapter(chapter) || (duration > 60 && duration - position < 30 && position > 0));
-  const skip = creditsRoll ? null : skipLabel(chapter, duration);
+    (segment?.kind === "credits" || (duration > 60 && duration - position < 30 && position > 0));
+  const skip = creditsRoll ? null : skipLabel(segment, duration);
   return (
     <>
       {flash && (
@@ -600,8 +599,8 @@ export function PlayerControls({
               Start over
             </button>
           )}
-          {skip && chapter && (
-            <button onClick={() => void onSeek(chapter.end).catch(onError)}>{skip}</button>
+          {skip && segment && (
+            <button onClick={() => void onSeek(segment.end).catch(onError)}>{skip}</button>
           )}
           {creditsRoll && (
             <button className="player-up-next" onClick={onNext}>

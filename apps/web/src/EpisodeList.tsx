@@ -11,6 +11,7 @@ type EpisodeActions = {
   play: (item: Item) => void;
   playFrom: (episode: TelevisionEpisode) => void;
   onWatched: (episode: TelevisionEpisode) => void;
+  onSegments?: (item: Item) => void;
 };
 
 export function EpisodeList({
@@ -54,6 +55,7 @@ function EpisodeRow({
   play,
   playFrom,
   onWatched,
+  onSegments,
 }: EpisodeActions & {
   episode: TelevisionEpisode;
   absolute: boolean;
@@ -90,6 +92,16 @@ function EpisodeRow({
       disabled: loading || !episode.versions.length,
       onSelect: () => onWatched(episode),
     },
+    ...(onSegments && item
+      ? [
+          {
+            label: "Intro and credits",
+            icon: "skipForward" as const,
+            disabled: loading,
+            onSelect: () => onSegments(item),
+          },
+        ]
+      : []),
   ]);
   return (
     <li className={`episode-row${episode.watched ? " episode-row-watched" : ""}`}>

@@ -1,0 +1,12 @@
+.segment-editor-modal {
+  --modal-width: min(28rem, calc(100vw - 2rem));
+}
+.segment-editor-times {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem;
+}
+.segment-editor-times input {
+  width: 100%;
+  font-variant-numeric: tabular-nums;
+}

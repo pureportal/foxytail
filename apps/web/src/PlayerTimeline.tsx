@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { Chapter } from "@foxytail/contracts";
-import { chapterTime, currentChapter, parseTimestamp } from "@foxytail/features";
+import { chapterTime, partAt, parseTimestamp } from "@foxytail/features";
 import { usePlayerPreview } from "./usePlayerPreview";
 
 export function PlayerTimeline({
@@ -160,9 +160,7 @@ export function PlayerTimeline({
             style={{ left: `clamp(5.75rem, ${percent(preview)}, calc(100% - 5.75rem))` }}
           >
             {frame && <img src={frame} alt="" />}
-            {currentChapter(chapters, preview)?.title && (
-              <span>{currentChapter(chapters, preview)?.title}</span>
-            )}
+            {partAt(chapters, preview)?.title && <span>{partAt(chapters, preview)?.title}</span>}
             {chapterTime(Math.max(0, Math.min(preview, duration)))}
           </output>
         )}

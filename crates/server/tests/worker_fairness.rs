@@ -213,6 +213,7 @@ async fn generated_job_workloads_cover_all_six_execution_workloads() {
                 json!({"fairness_test_id": Uuid::new_v4()}),
                 "maintenance",
             ),
+            ("segment_detection", json!({}), "analysis"),
         ];
         for (kind, payload, expected) in cases {
             let id = enqueue(&fixture, kind, payload.clone()).await;

@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Text } from "./ThemedText";
 import { FlatList, Platform, View } from "react-native";
 import type { Api } from "@foxytail/sdk";
@@ -17,6 +18,7 @@ import { EpisodeRow } from "./EpisodeRow";
 import { HeroOverview, MediaHero } from "./MediaPoster";
 import { DownloadAction } from "./offline/DownloadAction";
 import { RememberedLanguages } from "./RememberedLanguages";
+import { SegmentEditor } from "./SegmentEditor";
 import {
   KeyCrew,
   TitleAbout,
@@ -60,6 +62,7 @@ export function SeriesDetail({
   openFranchise: (id: string) => void;
 }) {
   const styles = useStyles();
+  const [segmentsOf, setSegmentsOf] = useState<Item | null>(null);
   const selected = state.selected!;
   const show = selected.series;
   const details = selected.details;
@@ -257,6 +260,7 @@ export function SeriesDetail({
             void run(() => playNext(show.id, startFromEpisode(state.order, entry)))
           }
           watched={(entry) => void run(() => model.watched(entry.id, !entry.watched))}
+          editSegments={admin ? setSegmentsOf : undefined}
         />
       )}
       ListFooterComponent={
@@ -275,7 +279,9 @@ export function SeriesDetail({
             filter={{ seriesId: show.id }}
             open={openFranchise}
           />
-          <TitleAbout details={details} browse={browse} tag={tag} />
+          {segmentsOf && (
+            <SegmentEditor api={api} item={segmentsOf} close={() => setSegmentsOf(null)} />
+          )}
         </>
       }
     />

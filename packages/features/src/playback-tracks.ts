@@ -1,4 +1,4 @@
-import type { Chapter, FileTracks, SidecarSubtitle, Track } from "@foxytail/contracts";
+import type { FileTracks, Segment, SidecarSubtitle, Track } from "@foxytail/contracts";
 
 export type TrackLabel = { name: string; detail: string };
 
@@ -218,35 +218,20 @@ export function qualityOptions(video: Track | undefined): QualityOption[] {
     }));
 }
 
-const introTitle =
-  /^\s*(intro(duction)?|opening( credits| theme)?|op\d*|recap|previously\b.*|cold open)\s*$/i;
-const creditsTitle =
-  /^\s*(outro|ending( credits| theme)?|ed\d*|end credits|credits|preview|next episode)\s*$/i;
-
-export function currentChapter(chapters: Chapter[], position: number): Chapter | undefined {
-  return chapters.find((chapter) => position >= chapter.start && position < chapter.end);
-}
-
-export function skippableChapter(chapter: Chapter | undefined): boolean {
-  return Boolean(chapter?.title && introTitle.test(chapter.title));
-}
-
-export function creditsChapter(chapter: Chapter | undefined): boolean {
-  return Boolean(chapter?.title && creditsTitle.test(chapter.title));
+export function partAt<Part extends { start: number; end: number }>(
+  parts: Part[],
+  position: number,
+): Part | undefined {
+  return parts.find((part) => position >= part.start && position < part.end);
 }
 
 export function qualityLimit(video: Track | undefined, height: number): QualityOption | null {
   return qualityOptions(video).find((option) => option.height === height) ?? null;
 }
 
-const recapTitle = /^\s*(recap|previously\b.*)\s*$/i;
-
-export function skipLabel(chapter: Chapter | undefined, duration: number): string | null {
-  if (!chapter?.title) return null;
-  if (recapTitle.test(chapter.title)) return "Skip recap";
-  if (introTitle.test(chapter.title)) return "Skip intro";
-  if (creditsTitle.test(chapter.title) && chapter.end < duration - 5) return "Skip credits";
-  return null;
+export function skipLabel(segment: Segment | undefined, duration: number): string | null {
+  if (!segment || (segment.kind === "credits" && segment.end >= duration - 5)) return null;
+  return `Skip ${segment.kind}`;
 }
 
 export function parseTimestamp(value: string): number | null {

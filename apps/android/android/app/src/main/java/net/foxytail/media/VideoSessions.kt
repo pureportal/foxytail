@@ -32,6 +32,7 @@ internal class VideoSource(
     var sequence = 0L
     var revoked = false
     val chapters = tracks.chapters
+    val segments = tracks.segments
 }
 
 internal data class VideoPosition(val position: Double, val duration: Double, val playing: Boolean)

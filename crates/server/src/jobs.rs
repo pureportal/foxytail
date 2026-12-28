@@ -209,6 +209,7 @@ pub async fn run(state: AppState) -> Result<()> {
         run_workload(&state, Workload::Library),
         run_workload(&state, Workload::Maintenance),
         run_workload(&state, Workload::Assistant),
+        run_workload(&state, Workload::Analysis),
         run_workload(&state, Workload::Recovery),
         crate::catalog::schedule::run(&state),
         crate::balance::schedule(&state),

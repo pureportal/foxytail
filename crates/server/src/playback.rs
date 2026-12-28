@@ -517,7 +517,7 @@ pub async fn progress(
     if locked.is_none() {
         return Err(ApiError(StatusCode::NOT_FOUND, "unavailable"));
     }
-    let (item_id,seq,probe):(Uuid,i64,Value)=sqlx::query_as("SELECT f.item_id,p.event_seq,f.probe FROM playback_sessions p JOIN media_files f ON f.id=p.file_id WHERE p.id=$1 AND p.session_id=$2 AND p.profile_id=$3 AND p.source_fingerprint=f.fingerprint AND NOT p.cancelled AND p.expires_at>now() FOR SHARE OF f FOR UPDATE OF p").bind(id).bind(identity.session_id).bind(identity.profile_id).fetch_optional(&mut *tx).await?.ok_or(ApiError(StatusCode::NOT_FOUND,"unavailable"))?;
+    let (item_id,seq,file_id,probe):(Uuid,i64,Uuid,Value)=sqlx::query_as("SELECT f.item_id,p.event_seq,f.id,f.probe FROM playback_sessions p JOIN media_files f ON f.id=p.file_id WHERE p.id=$1 AND p.session_id=$2 AND p.profile_id=$3 AND p.source_fingerprint=f.fingerprint AND NOT p.cancelled AND p.expires_at>now() FOR SHARE OF f FOR UPDATE OF p").bind(id).bind(identity.session_id).bind(identity.profile_id).fetch_optional(&mut *tx).await?.ok_or(ApiError(StatusCode::NOT_FOUND,"unavailable"))?;
     catalog::authorize_item(&state, &identity, item_id).await?;
     if input.sequence <= seq {
         return Err(ApiError(StatusCode::CONFLICT, "stale_sequence"));
@@ -532,7 +532,15 @@ pub async fn progress(
     if revision.unwrap_or(0) != input.revision {
         return Err(ApiError(StatusCode::CONFLICT, "stale_revision"));
     }
-    let finished = completion::finished(input.position, input.duration, &probe);
+    let detected = crate::segments::detected(&mut *tx, &[file_id])
+        .await?
+        .remove(&file_id)
+        .unwrap_or_default();
+    let segments = crate::segments::of_file(
+        &crate::media::chapters::inspect(&probe).unwrap_or_default(),
+        detected,
+    );
+    let finished = completion::finished(input.position, input.duration, &segments);
     let completed = completion::video_completed(&mut tx, item_id, finished).await?;
     let revision:i64=sqlx::query_scalar("INSERT INTO progress(profile_id,item_id,position,duration,watched) VALUES($1,$2,$3,$4,$5) ON CONFLICT(profile_id,item_id) DO UPDATE SET position=$3,duration=$4,watched=progress.watched OR $5,revision=progress.revision+1,updated_at=now() RETURNING revision").bind(identity.profile_id).bind(item_id).bind(input.position).bind(input.duration).bind(completed).fetch_one(&mut *tx).await?;
     if completed {

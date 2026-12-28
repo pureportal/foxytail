@@ -28,6 +28,7 @@ import {
 import { TelevisionEditor } from "./TelevisionEditor";
 import { MediaHero } from "./MediaHero";
 import { DropOverlay, useUploadDrop } from "./uploads/UploadsProvider";
+import { SegmentEditor } from "./SegmentEditor";
 import { TitleCast } from "./TitleCast";
 import { LibraryViewTabs } from "./franchises/LibraryViewTabs";
 import { TitleFranchises } from "./franchises/TitleFranchises";
@@ -99,6 +100,7 @@ export function Television({
   const opening = useRef<string | null>(null);
   const [review, setReview] = useState<TelevisionReviewPage["items"][number] | null>(null);
   const [filesOpen, setFilesOpen] = useState(false);
+  const [segmentsOf, setSegmentsOf] = useState<Item | null>(null);
   const [series, setSeries] = useState("");
   const [title, setTitle] = useState("");
   const [season, setSeason] = useState("");
@@ -346,11 +348,14 @@ export function Television({
               )
             }
             onWatched={(episode) => void run(() => model.watched(episode.id, !episode.watched))}
+            onSegments={admin ? setSegmentsOf : undefined}
             onSeasonWatched={(season, watched) =>
               void run(() => model.seasonWatched(season, watched))
             }
           />
-          <TitleCast api={api} details={details} onBrowse={browseRelated} />
+          {segmentsOf && (
+            <SegmentEditor api={api} item={segmentsOf} onClose={() => setSegmentsOf(null)} />
+          )}
           <TitleFranchises
             api={api}
             run={run}

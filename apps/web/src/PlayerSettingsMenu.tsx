@@ -1,7 +1,6 @@
 import type { FileTracks, PlaybackSession } from "@foxytail/contracts";
 import {
   qualityOptions,
-  skippableChapter,
   versionLabel,
   videoTrackLabel,
   type QualityOption,
@@ -239,7 +238,7 @@ export function PlayerSettingsMenu({
           />
         </label>
       )}
-      {source.chapters.some(skippableChapter) && (
+      {source.segments.some((segment) => segment.kind !== "credits") && (
         <label className="player-toggle-row">
           Skip intros
           <input

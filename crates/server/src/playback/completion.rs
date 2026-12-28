@@ -1,29 +1,23 @@
-use crate::{api::models::Chapter, media::chapters};
-use serde_json::Value;
+use crate::segments::{Segment, SegmentKind};
 use sqlx::PgConnection;
 use uuid::Uuid;
 
 const WATCHED_SHARE: f64 = 0.9;
 const CREDITS_EARLIEST_SHARE: f64 = 0.7;
-const CREDITS_TITLES: [&str; 5] = ["credits", "abspann", "générique", "generique", "outro"];
 
-fn credits(title: &str) -> bool {
-    let title = title.to_lowercase();
-    CREDITS_TITLES.iter().any(|word| title.contains(word))
-}
-
-fn watched_from(duration: f64, chapters: &[Chapter]) -> f64 {
+fn watched_from(duration: f64, segments: &[Segment]) -> f64 {
     let fallback = duration * WATCHED_SHARE;
-    chapters
+    segments
         .iter()
-        .filter(|chapter| chapter.start >= duration * CREDITS_EARLIEST_SHARE)
-        .find(|chapter| chapter.title.as_deref().is_some_and(credits))
-        .map_or(fallback, |chapter| chapter.start.min(fallback))
+        .find(|segment| {
+            segment.kind == SegmentKind::Credits
+                && segment.start >= duration * CREDITS_EARLIEST_SHARE
+        })
+        .map_or(fallback, |segment| segment.start.min(fallback))
 }
 
-pub(super) fn finished(position: f64, duration: f64, probe: &Value) -> bool {
-    duration > 0.
-        && position >= watched_from(duration, &chapters::inspect(probe).unwrap_or_default())
+pub(super) fn finished(position: f64, duration: f64, segments: &[Segment]) -> bool {
+    duration > 0. && position >= watched_from(duration, segments)
 }
 
 pub(super) async fn video_completed(
@@ -57,10 +51,9 @@ pub(super) async fn mark_party_watched(
 mod tests {
     use super::*;
 
-    fn chapter(start: f64, title: &str) -> Chapter {
-        Chapter {
-            index: 0,
-            title: Some(title.into()),
+    fn segment(kind: SegmentKind, start: f64) -> Segment {
+        Segment {
+            kind,
             start,
             end: start + 1.,
         }
@@ -72,21 +65,19 @@ mod tests {
     }
 
     #[test]
-    fn end_credits_chapters_count_as_watched_when_they_start() {
-        assert_eq!(watched_from(6000., &[chapter(5100., "End Credits")]), 5100.);
-        assert_eq!(watched_from(6000., &[chapter(5000., "Abspann")]), 5000.);
+    fn titles_count_as_watched_when_the_end_credits_start() {
+        let credits = segment(SegmentKind::Credits, 5100.);
+        assert_eq!(watched_from(6000., &[credits]), 5100.);
     }
 
     #[test]
-    fn early_or_late_credit_chapters_do_not_move_the_finish() {
-        assert_eq!(
-            watched_from(6000., &[chapter(600., "Opening credits")]),
-            5400.
-        );
-        assert_eq!(
-            watched_from(6000., &[chapter(5900., "Post-credits scene")]),
-            5400.
-        );
-        assert_eq!(watched_from(6000., &[chapter(5100., "Finale")]), 5400.);
+    fn early_or_late_credits_and_other_parts_do_not_move_the_finish() {
+        for (kind, start) in [
+            (SegmentKind::Credits, 600.),
+            (SegmentKind::Credits, 5900.),
+            (SegmentKind::Intro, 5100.),
+        ] {
+            assert_eq!(watched_from(6000., &[segment(kind, start)]), 5400.);
+        }
     }
 }

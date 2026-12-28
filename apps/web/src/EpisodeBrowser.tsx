@@ -25,6 +25,7 @@ export function EpisodeBrowser({
   play,
   playFrom,
   onWatched,
+  onSegments,
   onSeasonWatched,
 }: {
   detail: TelevisionSeriesDetail;
@@ -39,6 +40,7 @@ export function EpisodeBrowser({
   play: (item: Item) => void;
   playFrom: (episode: TelevisionEpisode) => void;
   onWatched: (episode: TelevisionEpisode) => void;
+  onSegments?: (item: Item) => void;
   onSeasonWatched: (season: number, watched: boolean) => void;
 }) {
   const id = useId();
@@ -127,6 +129,7 @@ export function EpisodeBrowser({
         play={play}
         playFrom={playFrom}
         onWatched={onWatched}
+        onSegments={onSegments}
       />
       {!loading && episodes.length === 0 && (
         <p className="episode-empty">No episodes in this selection.</p>

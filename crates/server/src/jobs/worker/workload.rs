@@ -8,11 +8,12 @@ pub enum Workload {
     Library,
     Maintenance,
     Assistant,
+    Analysis,
     Recovery,
 }
 
 impl Workload {
-    pub const ALL: [Self; 9] = [
+    pub const ALL: [Self; 10] = [
         Self::Playback,
         Self::Subtitles,
         Self::Control,
@@ -21,6 +22,7 @@ impl Workload {
         Self::Library,
         Self::Maintenance,
         Self::Assistant,
+        Self::Analysis,
         Self::Recovery,
     ];
 
@@ -38,6 +40,7 @@ impl Workload {
             Self::Library => "library",
             Self::Maintenance => "maintenance",
             Self::Assistant => "assistant",
+            Self::Analysis => "analysis",
             Self::Recovery => "recovery",
         }
     }

@@ -39,6 +39,7 @@ pub mod recommendations;
 pub mod remote;
 pub mod requests;
 pub mod security;
+pub(crate) mod segments;
 pub mod speech;
 pub mod television;
 mod text;

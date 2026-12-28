@@ -139,7 +139,9 @@ async fn enqueue_followups(state: &AppState, id: Uuid) -> Result<()> {
             .await
             .map_err(|error| anyhow::anyhow!(error.1))?;
     }
-    Ok(())
+    crate::segments::detection::schedule(state)
+        .await
+        .map_err(|error| anyhow::anyhow!(error.1))
 }
 
 pub async fn scan_library(state: &AppState, id: Uuid) -> Result<()> {

@@ -161,6 +161,7 @@ internal class VideoTracks(value: JSONObject) {
     val fingerprint =
         value.getString("fingerprint").also { require(it.matches(Regex("[a-f0-9]{64}"))) }
     val chapters = videoChapters(value.getJSONArray("chapters"))
+    val segments = videoSegments(value.getJSONArray("segments"))
     val label: String
     val qualities: List<VideoQuality>
     val audio: List<VideoTrack>

@@ -136,7 +136,7 @@ internal class VideoOptionsDialog(private val activity: Activity) {
                     { it.skipIntros },
                     { preferences, value -> preferences.copy(skipIntros = value) },
                 )
-                .takeIf { video.source.chapters.any { it.intro } },
+                .takeIf { video.source.segments.any { it.kind != SegmentKind.CREDITS } },
         )
 
     private fun boostLabel(value: Int) = if (value == 100) "Off" else "$value%"

@@ -365,6 +365,10 @@ fn playback() -> OpenApiRouter<AppState> {
         .routes(routes!(crate::playback::languages::api::remember))
         .routes(routes!(crate::playback::tracks::list))
         .routes(routes!(
+            crate::segments::correction::save,
+            crate::segments::correction::discard
+        ))
+        .routes(routes!(
             crate::playback::languages::api::movie,
             crate::playback::languages::api::forget_movie
         ))

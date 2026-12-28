@@ -28,6 +28,7 @@ export function EpisodeRow({
   play,
   playFrom,
   watched,
+  editSegments,
 }: {
   episode: TelevisionEpisode;
   absolute: boolean;
@@ -36,6 +37,7 @@ export function EpisodeRow({
   play: (item: Item) => void;
   playFrom: (episode: TelevisionEpisode) => void;
   watched: (episode: TelevisionEpisode) => void;
+  editSegments?: (item: Item) => void;
 }) {
   const { theme } = useTheme();
   const palette = usePalette();
@@ -188,6 +190,17 @@ export function EpisodeRow({
               watched(episode);
             }}
           />
+          {editSegments && item && (
+            <Button
+              title="Intro and credits"
+              icon="skipForward"
+              disabled={loading}
+              action={() => {
+                setMenu(false);
+                editSegments(item);
+              }}
+            />
+          )}
         </ThemedModal>
       )}
     </View>

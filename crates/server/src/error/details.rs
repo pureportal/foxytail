@@ -268,6 +268,9 @@ pub(super) fn detail(reason: &str) -> Option<&'static str> {
         "invalid_search_monitor" => {
             "Use an interval of 5 to 1,440 minutes and a start time within a year."
         }
+        "invalid_segment_times" => {
+            "The start has to be before the end, and both inside the episode."
+        }
         "invalid_sign_in_provider" => "Check the sign-in provider settings.",
         "invalid_source_fingerprint" => "Reload this file and try again.",
         "invalid_start_position" => "Choose a start position within the title.",

@@ -34,6 +34,7 @@ class VideoTracksTest {
             .put("fileId", file)
             .put("fingerprint", "a".repeat(64))
             .put("chapters", JSONArray())
+            .put("segments", JSONArray())
             .put(
                 "tracks",
                 JSONArray()

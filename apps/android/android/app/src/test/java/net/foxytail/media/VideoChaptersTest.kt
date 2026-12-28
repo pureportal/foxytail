@@ -13,17 +13,6 @@ import org.robolectric.annotation.Config
 @Config(sdk = [35], application = Application::class, manifest = Config.NONE)
 class VideoChaptersTest {
     @Test
-    fun introRecapAndCreditsChaptersOfferSkipping() {
-        fun chapter(title: String?, end: Double = 60.0) = VideoChapter(0, title, 0.0, end)
-        assertEquals("Skip intro", chapter("Opening Theme").skipLabel(1000.0))
-        assertEquals("Skip recap", chapter("Previously on").skipLabel(1000.0))
-        assertEquals("Skip credits", chapter("End Credits", 900.0).skipLabel(1000.0))
-        assertNull(chapter("End Credits", 998.0).skipLabel(1000.0))
-        assertNull(chapter("Chapter 4").skipLabel(1000.0))
-        assertNull(chapter(null).skipLabel(1000.0))
-    }
-
-    @Test
     fun chapterLabelsPreserveTimeAndMaskProtectedTitles() {
         val result =
             videoChapters(

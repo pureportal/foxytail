@@ -246,6 +246,7 @@ export {
   type HomeContent,
   type HomeShelf,
 } from "./home.ts";
+export * from "./segment-correction.ts";
 export * from "./franchises.ts";
 export { appearanceSaver, loadAppearance } from "./appearance.ts";
 export {

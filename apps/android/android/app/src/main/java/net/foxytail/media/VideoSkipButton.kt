@@ -21,7 +21,13 @@ internal class VideoSkipButton(context: Context, private val view: PlayerView) {
     private var dismissed: Offer? = null
     private var skippedItem: String? = null
     private var restartUntil: Long? = null
-    private val skipped = mutableSetOf<Int>()
+    private val skipped = mutableSetOf<Double>()
+    var offering = true
+        set(value) {
+            field = value
+            update()
+        }
+
     private val tick =
         object : Runnable {
             override fun run() {
@@ -73,18 +79,18 @@ internal class VideoSkipButton(context: Context, private val view: PlayerView) {
     private fun update() {
         val current = video?.takeIf { !it.closed && !it.busy }
         val position = (current?.controls?.currentPosition ?: 0) / 1000.0
-        val chapter = current?.source?.chapters?.find { position >= it.start && position < it.end }
+        val segment = current?.source?.segments?.find { position >= it.start && position < it.end }
         if (video?.source?.itemId != skippedItem) {
             skippedItem = video?.source?.itemId
             skipped.clear()
             restartUntil = if ((video?.source?.resumePosition ?: 0.0) > 0) 0L else null
         }
-        if (current != null && chapter != null && skipsAutomatically(current, chapter)) {
-            skipped.add(chapter.index)
-            current.controls.seekTo((chapter.end * 1000).toLong())
+        if (current != null && segment != null && skipsAutomatically(current, segment)) {
+            skipped.add(segment.start)
+            current.controls.seekTo((segment.end * 1000).toLong())
             Toast.makeText(
                     button.context,
-                    if (chapter.recap) "Recap skipped" else "Intro skipped",
+                    if (segment.kind == SegmentKind.RECAP) "Recap skipped" else "Intro skipped",
                     Toast.LENGTH_SHORT,
                 )
                 .show()
@@ -92,7 +98,7 @@ internal class VideoSkipButton(context: Context, private val view: PlayerView) {
             hide()
             return
         }
-        val offer = current?.let { offer(it, chapter, position) }
+        val offer = current?.takeIf { offering }?.let { offer(it, segment, position) }
         if (offer != dismissed) dismissed = null
         if (offer == null || offer == dismissed) {
             target = null
@@ -108,27 +114,27 @@ internal class VideoSkipButton(context: Context, private val view: PlayerView) {
         }
     }
 
-    private fun offer(current: VideoController, chapter: VideoChapter?, position: Double): Offer? {
+    private fun offer(current: VideoController, segment: VideoSegment?, position: Double): Offer? {
         val duration = current.source.duration
         val now = SystemClock.elapsedRealtime()
         if (restartUntil == 0L && current.controls.playbackState == Player.STATE_READY)
             restartUntil = now + RESTART_OFFER_MS
         val creditsRoll =
             current.queued &&
-                (chapter?.credits == true ||
+                (segment?.kind == SegmentKind.CREDITS ||
                     duration > 60 && duration - position < 30 && position > 0)
         return when {
             restartUntil?.let { now < it } == true -> Offer.Restart
             creditsRoll -> Offer.Next
-            chapter != null -> chapter.skipLabel(duration)?.let { Offer.Skip(chapter, it) }
+            segment != null -> segment.skipLabel(duration)?.let { Offer.Skip(segment, it) }
             else -> null
         }
     }
 
-    private fun skipsAutomatically(current: VideoController, chapter: VideoChapter) =
+    private fun skipsAutomatically(current: VideoController, segment: VideoSegment) =
         current.preferences.skipIntros &&
-            chapter.intro &&
-            chapter.index !in skipped &&
+            segment.kind != SegmentKind.CREDITS &&
+            segment.start !in skipped &&
             current.controls.playbackState == Player.STATE_READY
 
     private fun hide() {
@@ -144,7 +150,7 @@ internal class VideoSkipButton(context: Context, private val view: PlayerView) {
         when (offer) {
             Offer.Restart -> current.controls.seekTo(0)
             Offer.Next -> current.advance(1)
-            is Offer.Skip -> current.controls.seekTo((offer.chapter.end * 1000).toLong())
+            is Offer.Skip -> current.controls.seekTo((offer.segment.end * 1000).toLong())
         }
         if (offer == Offer.Restart) restartUntil = null
         dismissed = offer
@@ -157,7 +163,7 @@ internal class VideoSkipButton(context: Context, private val view: PlayerView) {
 
         object Next : Offer("Up next")
 
-        data class Skip(val chapter: VideoChapter, val text: String) : Offer(text)
+        data class Skip(val segment: VideoSegment, val text: String) : Offer(text)
     }
 
     private companion object {

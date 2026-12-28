@@ -2,6 +2,7 @@ use crate::{
     AppState, auth, catalog,
     error::{ApiError, ApiResult},
     languages,
+    segments::{self, Segment},
 };
 use axum::{
     Json,
@@ -53,6 +54,8 @@ pub struct FileTracks {
     pub sidecars: Vec<SidecarSubtitle>,
     pub chapters: Vec<crate::api::models::Chapter>,
     pub chapter_error: Option<String>,
+    pub segments: Vec<Segment>,
+    pub segments_corrected: bool,
 }
 
 #[derive(Serialize, Deserialize, utoipa::ToSchema)]
@@ -278,6 +281,7 @@ pub async fn list(
     .await?;
     let ids: Vec<_> = files.iter().map(|(id, _, _)| *id).collect();
     let mut sidecars = sidecars(&state, &ids).await?;
+    let detected = segments::detected(&state.db, &ids).await?;
     Ok(Json(ItemTracks {
         files: files
             .into_iter()
@@ -286,6 +290,7 @@ pub async fn list(
                     Ok(chapters) => (chapters, None),
                     Err(_) => (Vec::new(), Some("chapter_metadata_invalid".into())),
                 };
+                let detected = detected.get(&file_id).copied().unwrap_or_default();
                 FileTracks {
                     file_id,
                     fingerprint,
@@ -299,6 +304,8 @@ pub async fn list(
                         .unwrap_or(0),
                     tracks: inspect(&probe),
                     sidecars: sidecars.remove(&file_id).unwrap_or_default(),
+                    segments: segments::of_file(&chapters, detected),
+                    segments_corrected: detected.corrected,
                     chapters,
                     chapter_error,
                 }

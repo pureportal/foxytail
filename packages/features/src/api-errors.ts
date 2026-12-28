@@ -67,6 +67,7 @@ const errorText: Record<string, string> = {
   youtube_rejected: "YouTube rejected this request.",
   youtube_unavailable: "YouTube could not be reached. Try again.",
   youtube_cache_unavailable: "The server cache is unavailable. Try again.",
+  invalid_segment_times: "The times must be within the episode.",
   sign_in_required: "Session expired. Sign in or reconnect.",
   access_token_expired: "Device sign-in expired. Connect again.",
   refresh_credential_reused: "Device access was revoked. Connect again.",

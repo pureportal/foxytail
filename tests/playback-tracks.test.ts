@@ -1,21 +1,19 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import type { FileTracks, Track } from "@foxytail/contracts";
+import type { FileTracks, Segment, Track } from "@foxytail/contracts";
 import {
   audioTrackLabel,
-  creditsChapter,
-  currentChapter,
   episodeLabel,
   languageName,
   languageOptions,
   languageTag,
   mediaFormats,
   parseTimestamp,
+  partAt,
   qualityLimit,
   qualityOptions,
   sidecarLabel,
   skipLabel,
-  skippableChapter,
   subtitleTrackLabel,
   trackLanguages,
   versionLabel,
@@ -51,6 +49,8 @@ function file(tracks: Track[], sidecars: FileTracks["sidecars"] = []): FileTrack
     tracks,
     sidecars,
     chapters: [],
+    segments: [],
+    segmentsCorrected: false,
   };
 }
 
@@ -167,20 +167,14 @@ test("quality steps stop below the source height", () => {
   assert.deepEqual(qualityOptions(undefined), []);
 });
 
-test("chapter names identify parts worth skipping and credits", () => {
-  const chapters = [
-    { index: 0, start: 0, end: 60, title: "Opening" },
-    { index: 1, start: 60, end: 600, title: "Part A" },
-    { index: 2, start: 600, end: 660, title: "Ending" },
+test("the part being played is found by its position", () => {
+  const parts = [
+    { start: 0, end: 60 },
+    { start: 60, end: 600 },
   ];
-  assert.equal(currentChapter(chapters, 30)?.index, 0);
-  assert.equal(currentChapter(chapters, 60)?.index, 1);
-  assert.equal(currentChapter(chapters, 660), undefined);
-  assert.equal(skippableChapter(chapters[0]), true);
-  assert.equal(skippableChapter(chapters[1]), false);
-  assert.equal(creditsChapter(chapters[2]), true);
-  assert.equal(creditsChapter(chapters[1]), false);
-  assert.equal(skippableChapter({ index: 0, start: 0, end: 1, title: "The opening move" }), false);
+  assert.equal(partAt(parts, 30), parts[0]);
+  assert.equal(partAt(parts, 60), parts[1]);
+  assert.equal(partAt(parts, 600), undefined);
 });
 
 test("typed playback times accept minutes and clock formats", () => {
@@ -193,13 +187,11 @@ test("typed playback times accept minutes and clock formats", () => {
 });
 
 test("skip actions name the part being skipped and keep final credits playable", () => {
-  const chapter = (title: string, end = 100) => ({ index: 0, start: 0, end, title });
-  assert.equal(skipLabel(chapter("Recap"), 1000), "Skip recap");
-  assert.equal(skipLabel(chapter("Previously on"), 1000), "Skip recap");
-  assert.equal(skipLabel(chapter("Opening"), 1000), "Skip intro");
-  assert.equal(skipLabel(chapter("End credits"), 1000), "Skip credits");
-  assert.equal(skipLabel(chapter("End credits", 1000), 1000), null);
-  assert.equal(skipLabel(chapter("Part one"), 1000), null);
+  const segment = (kind: Segment["kind"], end = 100) => ({ kind, start: 0, end });
+  assert.equal(skipLabel(segment("recap"), 1000), "Skip recap");
+  assert.equal(skipLabel(segment("intro"), 1000), "Skip intro");
+  assert.equal(skipLabel(segment("credits"), 1000), "Skip credits");
+  assert.equal(skipLabel(segment("credits", 1000), 1000), null);
   assert.equal(skipLabel(undefined, 1000), null);
 });
 

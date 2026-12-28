@@ -72,6 +72,7 @@ pub(super) async fn execute(
         .await
         .map(|_| None),
         "storage_balance" => crate::balance::step(state).await,
+        "segment_detection" => crate::segments::detection::step(state).await,
         "artwork_maintenance" => crate::artwork::maintenance::maintain(state)
             .await
             .map(|_| None),
