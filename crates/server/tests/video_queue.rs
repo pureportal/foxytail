@@ -188,9 +188,10 @@ async fn durable_video_queue_completion_takeover_gaps_and_privacy() {
         let queue_route = "/api/v1/video-queues/current";
         assert_eq!(browser.call(Method::PUT,&format!("{route}/expected"),json!({"revision":0,"episodes":[{"season":1,"number":4,"title":"Missing fourth","airDate":"2100-01-01"}]})).await.status(),200);
         let queue = browser.value(Method::PUT,queue_route,json!({"revision":0,"seriesId":series_id,"order":"aired"})).await;
-        assert_eq!(queue["total"],4);
+        assert_eq!(queue["total"],3);
         assert_eq!(queue["status"],"ready");
         assert_eq!(queue["current"]["number"],1);
+        assert_eq!(queue["next"]["number"],3);
         assert_eq!(browser.call(Method::PUT,queue_route,json!({"revision":0,"seriesId":series_id})).await.status(),409);
         let mut playback = browser.value(Method::POST,"/api/v1/video-queues/claim",json!({"queueId":queue["id"],"revision":queue["revision"]})).await;
         let old_control = control(&playback);
@@ -213,7 +214,7 @@ async fn durable_video_queue_completion_takeover_gaps_and_privacy() {
         takeover.value(Method::POST,&progress_route,json!({"position":4,"duration":4,"sequence":3,"revision":changed["revision"]})).await;
         let third = takeover.value(Method::POST,"/api/v1/video-queues/navigate",json!({"control":control(&replacement),"direction":1,"completed":true})).await;
         assert_eq!(third["queue"]["current"]["number"],3);
-        assert_eq!(third["queue"]["position"],2);
+        assert_eq!(third["queue"]["position"],1);
         let catalog = takeover.value(Method::GET,&format!("{route}/episodes"),Value::Null).await;
         assert_eq!(catalog["items"][0]["watched"],true);
         assert_eq!(catalog["items"][1]["watched"],true);
@@ -235,7 +236,7 @@ async fn durable_video_queue_completion_takeover_gaps_and_privacy() {
         assert!(blocked["itemId"].is_null());
         assert_eq!(blocked["queue"]["current"]["title"],"Missing fourth");
         let restored = browser.value(Method::GET,queue_route,Value::Null).await;
-        assert_eq!(restored["position"],3);
+        assert_eq!(restored["position"],2);
         let order = browser.value(Method::POST,&format!("{route}/orders"),json!({"name":"Queue order","revision":0,"entries":[{"id":null,"season":1,"number":1,"special":false,"episodeIds":[catalog["items"][3]["id"]]}]})).await;
         let ordered = browser.value(Method::PUT,queue_route,json!({"revision":restored["revision"],"seriesId":series_id,"orderId":order["id"],"orderRevision":1})).await;
         assert_eq!(ordered["total"],1);

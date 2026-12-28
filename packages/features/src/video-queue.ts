@@ -1,4 +1,8 @@
-import type { VideoQueue as Queue, VideoQueuePlayback } from "@foxytail/contracts";
+import type {
+  TelevisionEpisode,
+  VideoQueue as Queue,
+  VideoQueuePlayback,
+} from "@foxytail/contracts";
 import {
   attach_video_queue,
   claim_video_queue,
@@ -17,6 +21,15 @@ export type VideoQueueStart = {
   shuffle?: boolean;
 };
 type Snapshot = { queue: Queue | null; busy: boolean };
+
+export function startFromEpisode(
+  order: string,
+  episode: Pick<TelevisionEpisode, "id">,
+): VideoQueueStart {
+  return order === "aired" || order === "absolute"
+    ? { startEpisodeId: episode.id, order }
+    : { startEpisodeId: episode.id, orderId: order };
+}
 
 export class VideoQueue {
   private state: Snapshot = { queue: null, busy: false };

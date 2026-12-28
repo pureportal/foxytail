@@ -5,6 +5,7 @@ import type { Item } from "@foxytail/contracts";
 import {
   seasonLabels,
   seriesOverview,
+  startFromEpisode,
   type RelatedTitleFilter,
   type TelevisionLibrary,
   type VideoQueue,
@@ -253,14 +254,7 @@ export function SeriesDetail({
           loading={state.loading}
           play={(item) => void run(() => play(item))}
           playFrom={(entry) =>
-            void run(() =>
-              playNext(show.id, {
-                startEpisodeId: entry.id,
-                ...(state.order === "aired" || state.order === "absolute"
-                  ? { order: state.order }
-                  : { order_id: state.order }),
-              }),
-            )
+            void run(() => playNext(show.id, startFromEpisode(state.order, entry)))
           }
           watched={(entry) => void run(() => model.watched(entry.id, !entry.watched))}
         />

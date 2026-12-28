@@ -91,7 +91,9 @@ pub async fn set(
             "SELECT id,occurrence_id,NULL::timestamptz AS resume_at FROM (SELECT DISTINCT ON(item_id) id,occurrence_id FROM (SELECT e.id,e.occurrence_id,e.ordinal,{PLAYABLE_ITEM} AS item_id FROM ordered e WHERE NOT e.special OR e.id=$9) playable WHERE item_id IS NOT NULL ORDER BY item_id,(id=$9) DESC NULLS LAST,ordinal) entries ORDER BY (id=$9) DESC NULLS LAST,random() LIMIT 10001"
         )
     } else {
-        "SELECT id,occurrence_id,resume_at FROM (SELECT DISTINCT ON(id) id,occurrence_id,resume_at,ordinal FROM ordered WHERE (NOT watched AND NOT special) OR id=$9 ORDER BY id,ordinal) entries ORDER BY ordinal LIMIT 10001".to_owned()
+        format!(
+            "SELECT id,occurrence_id,resume_at FROM (SELECT DISTINCT ON(COALESCE(item_id,id)) id,occurrence_id,resume_at,ordinal FROM (SELECT e.id,e.occurrence_id,e.resume_at,e.ordinal,{PLAYABLE_ITEM} AS item_id FROM ordered e WHERE (NOT e.watched AND NOT e.special) OR e.id=$9) wanted ORDER BY COALESCE(item_id,id),(id=$9) DESC NULLS LAST,ordinal) entries ORDER BY ordinal LIMIT 10001"
+        )
     };
     let sql = format!("{} {planned}", super::super::catalog::ordered());
     let entries: Vec<Planned> = sqlx::query_as(sqlx::AssertSqlSafe(sql))

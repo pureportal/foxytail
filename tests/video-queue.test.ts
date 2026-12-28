@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import type { Api } from "../packages/sdk/src/index.ts";
-import { VideoQueue } from "../packages/features/src/video-queue.ts";
+import { VideoQueue, startFromEpisode } from "../packages/features/src/video-queue.ts";
 
 const queue = (revision: number, status = "ready") => ({
   id: "queue",
@@ -20,6 +20,24 @@ function deferred<T>() {
   });
   return { promise, resolve };
 }
+
+test("playing from an episode follows the order it was picked in", async () => {
+  const bodies: unknown[] = [];
+  const model = new VideoQueue(
+    api(async (_path, _method, body) => {
+      if (body) bodies.push(body);
+      return queue(1, "complete");
+    }),
+  );
+  for (const order of ["aired", "absolute", "story"])
+    await model.start("series", startFromEpisode(order, { id: "episode" }));
+  const start = { revision: 1, seriesId: "series", startEpisodeId: "episode" };
+  assert.deepEqual(bodies, [
+    { ...start, order: "aired" },
+    { ...start, order: "absolute" },
+    { ...start, orderId: "story" },
+  ]);
+});
 
 test("queue attachment precedes navigation and every command uses the latest revision", async () => {
   const held = deferred<unknown>();

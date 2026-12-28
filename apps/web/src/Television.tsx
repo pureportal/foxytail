@@ -13,6 +13,7 @@ import {
   TelevisionLibrary,
   seriesCardMeta,
   seriesOverview,
+  startFromEpisode,
   activeFilterCount,
   filterValues,
   defaultSeriesFilters,
@@ -341,12 +342,7 @@ export function Television({
             play={play}
             playFrom={(episode) =>
               void run(() =>
-                playNext(state.selected!.series.id, {
-                  startEpisodeId: episode.id,
-                  ...(state.order === "aired" || state.order === "absolute"
-                    ? { order: state.order }
-                    : { order_id: state.order }),
-                }),
+                playNext(state.selected!.series.id, startFromEpisode(state.order, episode)),
               )
             }
             onWatched={(episode) => void run(() => model.watched(episode.id, !episode.watched))}
