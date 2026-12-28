@@ -139,6 +139,7 @@ async fn enqueue_followups(state: &AppState, id: Uuid) -> Result<()> {
             .await
             .map_err(|error| anyhow::anyhow!(error.1))?;
     }
+    crate::notifications::episodes_arrived(state, id).await?;
     crate::segments::detection::schedule(state)
         .await
         .map_err(|error| anyhow::anyhow!(error.1))

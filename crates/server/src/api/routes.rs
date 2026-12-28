@@ -26,6 +26,7 @@ pub(super) fn routes() -> OpenApiRouter<AppState> {
         .merge(requests())
         .merge(recommendations())
         .merge(remote())
+        .merge(notifications())
         .merge(following())
         .merge(mimorii())
         .merge(speech())
@@ -468,6 +469,26 @@ fn remote() -> OpenApiRouter<AppState> {
     OpenApiRouter::new()
         .routes(routes!(crate::remote::receivers, crate::remote::receive))
         .routes(routes!(crate::remote::send))
+}
+
+fn notifications() -> OpenApiRouter<AppState> {
+    OpenApiRouter::new()
+        .routes(routes!(crate::notifications::list))
+        .routes(routes!(crate::notifications::mark_read))
+        .routes(routes!(
+            crate::notifications::inspect_choices,
+            crate::notifications::update_choices
+        ))
+        .routes(routes!(crate::notifications::push::options))
+        .routes(routes!(
+            crate::notifications::push::subscribe,
+            crate::notifications::push::unsubscribe
+        ))
+        .routes(routes!(
+            crate::notifications::push::google::inspect,
+            crate::notifications::push::google::update,
+            crate::notifications::push::google::remove
+        ))
 }
 
 fn following() -> OpenApiRouter<AppState> {

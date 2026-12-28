@@ -5,6 +5,7 @@ export type SettingsPageName =
   | "Account"
   | "Appearance"
   | "Playback"
+  | "Notifications"
   | "Ambient light"
   | "Libraries"
   | "Storage"
@@ -48,6 +49,7 @@ const groups: { name: string; pages: SettingsPage[] }[] = [
       { name: "Account", icon: "user", audience: "everyone" },
       { name: "Appearance", icon: "palette", audience: "everyone" },
       { name: "Playback", icon: "play", audience: "everyone", device: true },
+      { name: "Notifications", icon: "bell", audience: "everyone" },
       {
         name: "Ambient light",
         icon: "lightbulb",
@@ -104,7 +106,7 @@ const groups: { name: string; pages: SettingsPage[] }[] = [
       },
       { name: "Connected apps", icon: "panel", audience: "grown-up", browserOnly: true },
       { name: "Access tokens", icon: "key", audience: "grown-up", browserOnly: true },
-      { name: "Webhooks", icon: "bell", audience: "grown-up", browserOnly: true },
+      { name: "Webhooks", icon: "external", audience: "grown-up", browserOnly: true },
     ],
   },
 ];

@@ -13,10 +13,11 @@ class MediaPackage : BaseReactPackage() {
         MediaModule.NAME -> MediaModule(reactContext)
         SpeechModule.NAME -> SpeechModule(reactContext)
         AmbientModule.NAME -> AmbientModule(reactContext)
+        NotificationsModule.NAME -> NotificationsModule(reactContext)
         else -> null
     }
     override fun createViewManagers(reactContext: ReactApplicationContext): List<ViewManager<*, *>> = listOf(ReaderPageViewManager(), ThemeBackdropViewManager())
     override fun getReactModuleInfoProvider() = ReactModuleInfoProvider {
-        listOf(MediaModule.NAME, SpeechModule.NAME, AmbientModule.NAME).associateWith { ReactModuleInfo(it, it, false, false, false, true) }
+        listOf(MediaModule.NAME, SpeechModule.NAME, AmbientModule.NAME, NotificationsModule.NAME).associateWith { ReactModuleInfo(it, it, false, false, false, true) }
     }
 }

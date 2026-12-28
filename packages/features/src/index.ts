@@ -254,6 +254,7 @@ export {
   type HomeRowContent,
 } from "./home.ts";
 export * from "./following.ts";
+export * from "./notifications.ts";
 export * from "./segment-correction.ts";
 export * from "./franchises.ts";
 export { appearanceSaver, loadAppearance } from "./appearance.ts";

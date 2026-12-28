@@ -7,6 +7,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import android.content.pm.PackageManager
 import android.content.Intent
 import android.app.Activity
+import android.os.Bundle
 import android.view.KeyEvent
 import android.view.View
 import android.widget.EditText
@@ -75,16 +76,23 @@ class MainActivity : ReactActivity() {
         }
         return super.dispatchKeyEvent(event)
     }
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        if (savedInstanceState == null) OpenedNotification.accept(intent)
+    }
     override fun onResume() {
         super.onResume()
         AmbientEngine.resumeScreenCapture(this)
     }
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        val react = (application as MainApplication).reactHost.currentReactContext
-        if (intent.hasCategory(Intent.CATEGORY_HOME) && react?.hasActiveReactInstance() == true) {
-            react.emitDeviceEvent("foxytailHome")
+        val event = when {
+            OpenedNotification.accept(intent) -> "foxytailNotification"
+            intent.hasCategory(Intent.CATEGORY_HOME) -> "foxytailHome"
+            else -> return
         }
+        val react = (application as MainApplication).reactHost.currentReactContext
+        if (react?.hasActiveReactInstance() == true) react.emitDeviceEvent(event)
     }
     override fun invokeDefaultOnBackPressed() {
         if (!LauncherApps(this).isDefaultHome()) super.invokeDefaultOnBackPressed()

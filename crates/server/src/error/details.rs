@@ -111,6 +111,14 @@ pub(super) fn detail(reason: &str) -> Option<&'static str> {
         }
         "file_playing" => "This file is playing. Stop playback and try again.",
         "file_required_for_track" => "Choose a file before choosing its tracks.",
+        "google_push_account_invalid" => {
+            "Google rejected this service account key. Create a new key and try again."
+        }
+        "google_push_app_invalid" => {
+            "This file does not describe the app net.foxytail.media. Add it to the project first."
+        }
+        "google_push_project_mismatch" => "Both files must come from the same Google project.",
+        "google_push_unavailable" => "Google could not be reached. Try again.",
         "https_required" => "Use an HTTPS address.",
         "import_destination_locked" => "This import has started. Retry using the same library.",
         "import_library_mismatch" => "Choose a library with a folder for this media type.",
@@ -247,6 +255,7 @@ pub(super) fn detail(reason: &str) -> Option<&'static str> {
         "invalid_provider_response" => {
             "The provider returned an invalid response. Try again later."
         }
+        "invalid_push_subscription" => "This device could not register for notifications.",
         "invalid_query" => "Check the search terms and filters.",
         "invalid_queue" => "Check the queue entries and the repeat mode.",
         "invalid_queue_action" => "This queue action is not available.",

@@ -36,6 +36,7 @@ pureportal-billing = { git = "https://github.com/pureportal/pureportal-kit", rev
 rand = "0.8"
 redis = { version = "0.32", features = ["tokio-comp", "connection-manager"] }
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json", "multipart"] }
+ring = "0.17"
 roxmltree = "0.21.1"
 serde = { version = "1", features = ["derive"] }
 regex = "1"

@@ -10,6 +10,7 @@
   <string name="playback_speed">Speed</string>
   <string name="playback_chapters">Chapters</string>
   <string name="playback_picture">Picture</string>
+  <string name="notifications_channel">Ready to watch and requests</string>
   <string name="ambient_light">Ambient light</string>
   <string name="playback_stream">Stream info</string>
   <string name="playback_sound">Sound</string>

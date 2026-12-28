@@ -67,6 +67,11 @@ const errorText: Record<string, string> = {
   youtube_rejected: "YouTube rejected this request.",
   youtube_unavailable: "YouTube could not be reached. Try again.",
   youtube_cache_unavailable: "The server cache is unavailable. Try again.",
+  google_push_account_invalid:
+    "Google rejected this service account key. Create a new key in the Google project and try again.",
+  google_push_app_invalid: "Choose the google-services.json of the app net.foxytail.media.",
+  google_push_project_mismatch: "Both files must belong to the same Google project.",
+  google_push_unavailable: "Google could not be reached. Try again.",
   invalid_segment_times: "The times must be within the episode.",
   sign_in_required: "Session expired. Sign in or reconnect.",
   access_token_expired: "Device sign-in expired. Connect again.",

@@ -32,6 +32,7 @@ pub mod mimorii;
 pub mod movies;
 pub mod music;
 pub mod naming;
+pub mod notifications;
 mod oauth;
 mod open;
 pub mod pairing;

@@ -24,6 +24,7 @@ import { LibrarySettings } from "./Libraries";
 import { MetadataSettings } from "./Metadata";
 import { MimoriiSettings } from "./Mimorii";
 import { NamingSettings } from "./Naming";
+import { NotificationSettings } from "./Notifications";
 import { PlaybackSettings } from "./Playback";
 import { PlanSettings } from "./Plan";
 import { PlaybackCacheSettings } from "./PlaybackCache";
@@ -94,6 +95,8 @@ export function SettingsPanel({
           }
         />
       );
+    case "Notifications":
+      return <NotificationSettings api={api} identity={identity} run={run} />;
     case "Ambient light":
       return <AmbientSettings run={run} />;
     case "Libraries":

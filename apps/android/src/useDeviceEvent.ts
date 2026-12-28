@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import { DeviceEventEmitter } from "react-native";
 
-type DeviceEvent = "foxytailHome" | "foxytailNetwork";
+type DeviceEvent = "foxytailHome" | "foxytailNetwork" | "foxytailNotification";
 
 export function useDeviceEvent(event: DeviceEvent, action: () => void) {
   const latest = useRef(action);

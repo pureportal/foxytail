@@ -13,6 +13,7 @@ import { Appearance } from "./Appearance";
 import { AssistantSettings } from "./AssistantSettings";
 import { SettingsApproval } from "./SettingsApproval";
 import { AccountSettings } from "./AccountSettings";
+import { NotificationSettings } from "./settings/Notifications";
 import { DownloaderSettings } from "./settings/DownloaderSettings";
 import { IndexerSettings } from "./settings/IndexerSettings";
 import { QualitySettings } from "./settings/QualitySettings";
@@ -38,6 +39,7 @@ const titles = {
   account: "Account",
   updates: "App updates",
   appearance: "Appearance",
+  notifications: "Notifications",
   devices: "Devices",
   pairing: "Device pairing",
   quotas: "Request policy",
@@ -68,6 +70,7 @@ const groups: { name: string; admin: boolean; pages: [Page, IconName][] }[] = [
     pages: [
       ["account", "users"],
       ["appearance", "palette"],
+      ["notifications", "bell"],
       ["playback", "play"],
       ["plan", "sparkles"],
     ],
@@ -321,6 +324,9 @@ export function Settings({
               <AccountSettings api={api} identity={identity} run={run} update={updateAccount} />
             )}
             {page === "appearance" && <Appearance />}
+            {page === "notifications" && (
+              <NotificationSettings api={api} identity={identity} run={run} />
+            )}
             {page === "playback" && <PlaybackSettings api={api} run={run} />}
             {page === "ambient" && <AmbientSettings run={run} />}
             {page === "users" && identity.admin && (

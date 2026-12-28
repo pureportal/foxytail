@@ -11,9 +11,13 @@ pub(crate) async fn record_change(
     let changed: Option<(bool, String)> = sqlx::query_as("WITH previous AS (SELECT status FROM requests WHERE id=$1) UPDATE requests SET status=$2,reason=$3,updated_at=now() WHERE id=$1 AND (status IS DISTINCT FROM $2 OR reason IS DISTINCT FROM $3) RETURNING protected,(SELECT status FROM previous)")
         .bind(id).bind(status).bind(reason).fetch_optional(&mut *connection).await?;
     if let Some((protected, previous)) = changed {
+        if previous == "awaiting_approval" && status != previous {
+            crate::notifications::approval_settled(connection, id).await?;
+        }
         if status == "available" && previous != "available" {
             crate::webhooks::queue(&mut *connection, crate::webhooks::REQUEST_COMPLETED, id)
                 .await?;
+            crate::notifications::request_ready(connection, id).await?;
         }
         sqlx::query("INSERT INTO request_history(request_id,status,reason) VALUES($1,$2,$3)")
             .bind(id)

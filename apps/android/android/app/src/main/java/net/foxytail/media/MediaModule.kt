@@ -999,6 +999,7 @@ class MediaModule(private val context: ReactApplicationContext) : NativeMediaSpe
     override fun forgetCredential(serverId: String, sessionId: String, promise: Promise) {
         try {
             credentials.forget(serverId, sessionId)
+            (context.applicationContext as MainApplication).notifications?.forget(serverId, sessionId)
             if (DeviceCredentialSessions.selects(serverId, sessionId)) clearConnection()
             promise.resolve(null)
         } catch (_: Exception) {

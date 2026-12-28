@@ -20,16 +20,33 @@ internal object DeviceCredentialSessions {
 
     @Synchronized fun select(serverId: String, origin: String, value: String?, store: CredentialStore) {
         selected?.close()
-        selected = value?.let {
-            val sessionId = DeviceCredential.parse(it, serverId).sessionId
-            DeviceCredentialSession(
-                serverId,
-                origin,
-                it,
-                { store.read(serverId, origin, sessionId) },
-                { expected, replacement -> store.replace(serverId, origin, expected, replacement) },
-            )
-        }
+        selected = value?.let { stored(serverId, origin, it, store) }
+    }
+
+    @Synchronized fun open(
+        serverId: String,
+        origin: String,
+        sessionId: String,
+        store: CredentialStore,
+    ): DeviceCredentialSession? {
+        selected?.takeIf { it.belongsTo(serverId, sessionId) }?.let { return it }
+        return store.read(serverId, origin, sessionId)?.let { stored(serverId, origin, it, store) }
+    }
+
+    private fun stored(
+        serverId: String,
+        origin: String,
+        value: String,
+        store: CredentialStore,
+    ): DeviceCredentialSession {
+        val sessionId = DeviceCredential.parse(value, serverId).sessionId
+        return DeviceCredentialSession(
+            serverId,
+            origin,
+            value,
+            { store.read(serverId, origin, sessionId) },
+            { expected, replacement -> store.replace(serverId, origin, expected, replacement) },
+        )
     }
 
     fun selects(serverId: String, sessionId: String): Boolean =

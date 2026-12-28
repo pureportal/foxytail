@@ -310,6 +310,9 @@ async fn store(
             .execute(&mut *connection)
             .await?;
         crate::webhooks::queue(&mut *connection, crate::webhooks::REQUEST_CREATED, id).await?;
+        if !approved {
+            crate::notifications::approval_needed(connection, id).await?;
+        }
         (id, status)
     };
     let interested = sqlx::query(
