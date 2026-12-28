@@ -1,5 +1,5 @@
-import { useEffect, useState, type ReactElement } from "react";
-import { FlatList, Pressable, ScrollView, ToastAndroid, View, Platform } from "react-native";
+import { useEffect, useState } from "react";
+import { ScrollView, ToastAndroid, View, Platform } from "react-native";
 import {
   add_favorite,
   mark_watched,
@@ -7,26 +7,27 @@ import {
   save_watchlist_entry,
   type Api,
 } from "@foxytail/sdk";
-import type { Book, Identity, Item, RequestSummary } from "@foxytail/contracts";
+import type { Book, HomeRow, Identity, Item } from "@foxytail/contracts";
 import {
   cachedHome,
+  homeRowKey,
+  homeRowLabel,
   itemPosterIcon,
   itemTitle,
   loadHome,
   readingPercent,
-  requestGroupLabels,
   setTitleFavorite,
   setTitleWatched,
   titleStateChoices,
   titleTargetLabels,
   volumeLabel,
   type HomeContent,
-  type HomeShelf,
+  type HomeRowContent,
   type StatefulTitle,
   type TitleStateChoice,
   type TitleTarget,
+  type VideoQueueStart,
 } from "@foxytail/features";
-import { themeMetrics } from "@foxytail/design";
 import { Button, pageScroll, IconButton, SearchField } from "./controls";
 import { CatalogSearch } from "./CatalogSearch";
 import { EmptyCatalog } from "./EmptyCatalog";
@@ -34,12 +35,12 @@ import { MediaPoster, usePosterWidth, type PosterAction } from "./MediaPoster";
 import { bookActions } from "./catalogActions";
 import { MetadataEditor } from "./metadata/MetadataEditor";
 import { ContinueWatching } from "./ContinueWatching";
-import { Icon, type IconName } from "./Icon";
-import { FocusRow, useScrollAnchors, type RowAnchor } from "./FocusRow";
-import { usePalette } from "./palette";
+import { useScrollAnchors } from "./FocusRow";
+import { HomeEditor } from "./HomeEditor";
+import { HomeShelf } from "./HomeShelf";
+import { PlayCard } from "./PlayCard";
+import { RequestStatus } from "./RequestStatus";
 import { Text } from "./ThemedText";
-import { useTheme } from "./ThemeProvider";
-import { textStyles } from "./typography";
 import type { NativeTab } from "./Navigation";
 import { usePullToRefresh } from "./usePullToRefresh";
 import { useForegroundReturn } from "./useForegroundReturn";
@@ -49,11 +50,15 @@ import { launchApp, useLauncher } from "./launcher/launcherStore";
 
 type Run = (work: () => Promise<void>) => Promise<void>;
 
-const shelfTitles: Record<HomeShelf["section"], { title: string; tab: NativeTab }> = {
-  movies: { title: "Recently added movies", tab: "movies" },
-  series: { title: "Recently added series", tab: "series" },
-  music: { title: "Recently added music", tab: "music" },
-  books: { title: "Recently added books", tab: "books" },
+type ShelfRow = Exclude<HomeRow["kind"], "continue_watching" | "reading" | "new_episodes">;
+
+const shelfTabs: Record<ShelfRow, NativeTab> = {
+  movies: "movies",
+  series: "series",
+  music: "music",
+  books: "books",
+  watchlist: "collections",
+  collection: "collections",
 };
 
 function itemMeta(item: Item) {
@@ -72,193 +77,6 @@ function bookMeta(book: Book) {
   return book.series
     ? [book.series, volumeLabel(book.volume)].filter(Boolean).join(" · ")
     : book.authors[0];
-}
-
-function SeeAll({ label, action }: { label: string; action: () => void }) {
-  const palette = usePalette();
-  const [focused, setFocused] = useState(false);
-  const { theme } = useTheme();
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      onPress={action}
-      onFocus={() => setFocused(true)}
-      onBlur={() => setFocused(false)}
-      style={{
-        flexDirection: "row",
-        alignItems: "center",
-        gap: 4,
-        minHeight: 36,
-        paddingLeft: 14,
-        paddingRight: 10,
-        borderRadius: themeMetrics(theme).radius,
-        backgroundColor: focused ? palette.hairlineStrong : "transparent",
-        outlineColor: palette.accent,
-        outlineStyle: "solid",
-        outlineWidth: focused ? 2 : 0,
-        outlineOffset: 2,
-      }}
-    >
-      <Text style={[textStyles.label, { color: focused ? palette.text : palette.muted }]}>
-        See all
-      </Text>
-      <Icon name="chevronRight" size={16} color={focused ? palette.text : palette.muted} />
-    </Pressable>
-  );
-}
-
-function StatusTile({
-  icon,
-  count,
-  label,
-  attention = false,
-  open,
-}: {
-  icon: IconName;
-  count: number;
-  label: string;
-  attention?: boolean;
-  open: () => void;
-}) {
-  const { theme } = useTheme();
-  const palette = usePalette();
-  const [focused, setFocused] = useState(false);
-  if (count === 0) return null;
-  const tone = attention ? palette.warning : palette.accent;
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={`${count} ${label}`}
-      onPress={open}
-      onFocus={() => setFocused(true)}
-      onBlur={() => setFocused(false)}
-      style={{
-        flexGrow: 1,
-        flexBasis: 220,
-        flexDirection: "row",
-        alignItems: "center",
-        gap: 14,
-        minHeight: 64,
-        paddingHorizontal: 16,
-        borderRadius: themeMetrics(theme).panelRadius,
-        borderWidth: 1,
-        borderColor: attention ? `${palette.warning}66` : palette.hairline,
-        backgroundColor: focused ? palette.surfaceHover : palette.surface,
-        outlineColor: palette.accent,
-        outlineStyle: "solid",
-        outlineWidth: focused ? 2 : 0,
-        outlineOffset: 2,
-      }}
-    >
-      <View
-        style={{
-          width: 40,
-          height: 40,
-          borderRadius: themeMetrics(theme).radius,
-          alignItems: "center",
-          justifyContent: "center",
-          backgroundColor: `${tone}2e`,
-        }}
-      >
-        <Icon name={icon} size={20} color={tone} />
-      </View>
-      <Text style={{ fontSize: 26, lineHeight: 30, fontWeight: "800", color: palette.text }}>
-        {count}
-      </Text>
-      <Text style={[textStyles.label, { flex: 1, color: palette.muted }]} numberOfLines={1}>
-        {label}
-      </Text>
-      <Icon name="chevronRight" size={16} color={palette.muted} />
-    </Pressable>
-  );
-}
-
-function RequestStatus({
-  summary,
-  open,
-  anchor,
-}: {
-  summary: RequestSummary;
-  open: () => void;
-  anchor: RowAnchor;
-}) {
-  if (summary.active + summary.attention + summary.approval === 0) return null;
-  return (
-    <View onLayout={anchor.onLayout} style={{ marginBottom: 28 }}>
-      <FocusRow anchor={anchor.anchor}>
-        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 12 }}>
-          <StatusTile
-            icon="info"
-            attention
-            count={summary.attention}
-            label={requestGroupLabels.attention}
-            open={open}
-          />
-          <StatusTile
-            icon="requests"
-            count={summary.approval}
-            label={requestGroupLabels.approval}
-            open={open}
-          />
-          <StatusTile
-            icon="download"
-            count={summary.active}
-            label={requestGroupLabels.active}
-            open={open}
-          />
-        </View>
-      </FocusRow>
-    </View>
-  );
-}
-
-function Shelf<Entry extends { id: string }>({
-  title,
-  entries,
-  more,
-  render,
-  anchor,
-}: {
-  title: string;
-  entries: Entry[];
-  more?: { label: string; action: () => void };
-  render: (entry: Entry) => ReactElement;
-  anchor: RowAnchor;
-}) {
-  return (
-    <View onLayout={anchor.onLayout} style={{ marginBottom: 24 }}>
-      <View
-        style={{
-          flexDirection: "row",
-          alignItems: "center",
-          justifyContent: "space-between",
-          gap: 12,
-          marginBottom: 4,
-        }}
-      >
-        <Text accessibilityRole="header" style={textStyles.section}>
-          {title}
-        </Text>
-        {more && <SeeAll label={more.label} action={more.action} />}
-      </View>
-      <FocusRow anchor={anchor.anchor}>
-        <FlatList
-          removeClippedSubviews={!Platform.isTV}
-          horizontal
-          data={entries}
-          keyExtractor={(entry) => entry.id}
-          showsHorizontalScrollIndicator={false}
-          initialNumToRender={8}
-          maxToRenderPerBatch={6}
-          windowSize={5}
-          style={{ marginHorizontal: -12 }}
-          contentContainerStyle={{ paddingHorizontal: 6, paddingVertical: 6 }}
-          renderItem={({ item }) => render(item)}
-        />
-      </FocusRow>
-    </View>
-  );
 }
 
 function statefulTitle(item: Item, target: TitleTarget | null): StatefulTitle | null {
@@ -299,6 +117,7 @@ export function Home({
   playSeries,
   open,
   openFranchise,
+  openPerson,
   show,
   ask,
 }: {
@@ -308,10 +127,11 @@ export function Home({
   onQuery: (query: string) => void;
   run: Run;
   play: (item: Item) => Promise<void>;
-  playSeries: (series: string) => Promise<void>;
+  playSeries: (series: string, from?: VideoQueueStart) => Promise<void>;
   open: (target: TitleTarget) => void;
   openFranchise: (id: string) => void;
-  show: (tab: NativeTab) => void;
+  openPerson: (name: string) => void;
+  show: (tab: NativeTab, collection?: string | null) => void;
   ask?: (question: string) => void;
 }) {
   const posterWidth = usePosterWidth();
@@ -325,6 +145,7 @@ export function Home({
   const [version, setVersion] = useState(0);
   useForegroundReturn(() => setVersion((value) => value + 1));
   const [editing, setEditing] = useState<Item | null>(null);
+  const [arranging, setArranging] = useState(false);
   const [resultFocus, setResultFocus] = useState(false);
   const searching = query.trim() !== "";
   useEffect(() => {
@@ -404,7 +225,119 @@ export function Home({
       />
     );
   };
-  const empty = content !== null && content.shelves.length === 0 && content.reading.length === 0;
+  const playEpisode = (item: Item) =>
+    void run(() =>
+      item.seriesId && item.episodeId
+        ? playSeries(item.seriesId, { startEpisodeId: item.episodeId })
+        : play(item),
+    );
+  const bookPoster = (book: Book) => (
+    <MediaPoster
+      api={api}
+      icon="book"
+      artwork={book.artwork}
+      title={book.title}
+      meta={bookMeta(book)}
+      progress={(readingPercent(book.progress) ?? 0) / 100}
+      width={posterWidth}
+      open={() => open({ type: "book", id: book.id })}
+      actions={() =>
+        bookActions({
+          run,
+          open: () => open({ type: "book", id: book.id }),
+          state: {
+            favorite: book.favorite,
+            watched: readingPercent(book.progress) === 100,
+            started: true,
+            setFavorite: async (favorite) => {
+              await setTitleFavorite(api, { type: "book", id: book.id }, favorite);
+              setVersion((value) => value + 1);
+            },
+            setWatched: async (finished) => {
+              await setTitleWatched(api, { type: "book", id: book.id }, finished);
+              setVersion((value) => value + 1);
+            },
+          },
+        })
+      }
+    />
+  );
+  const homeRow = ({ row, items, books }: HomeRowContent, index: number) => {
+    const key = homeRowKey(row);
+    const anchor = anchors.row(key);
+    switch (row.kind) {
+      case "continue_watching":
+        return (
+          <ContinueWatching
+            key={key}
+            api={api}
+            version={version}
+            leading={index === 0}
+            run={run}
+            anchor={anchor}
+            play={(item) =>
+              void run(() => (item.seriesId ? playSeries(item.seriesId) : play(item)))
+            }
+          />
+        );
+      case "reading":
+        return (
+          <HomeShelf
+            key={key}
+            title={homeRowLabel(row)}
+            entries={books}
+            anchor={anchor}
+            render={bookPoster}
+          />
+        );
+      case "new_episodes":
+        return (
+          <HomeShelf
+            key={key}
+            title={homeRowLabel(row)}
+            entries={items}
+            anchor={anchor}
+            render={(item) => (
+              <View style={{ padding: 6 }}>
+                <PlayCard
+                  api={api}
+                  item={item}
+                  playLabel="Play"
+                  play={playEpisode}
+                  action={
+                    item.seriesId
+                      ? {
+                          title: "Open series",
+                          icon: "series",
+                          run: () => open({ type: "series", id: item.seriesId! }),
+                        }
+                      : undefined
+                  }
+                />
+              </View>
+            )}
+          />
+        );
+      default:
+        return (
+          <HomeShelf
+            key={key}
+            title={homeRowLabel(row)}
+            entries={items}
+            anchor={anchor}
+            more={{
+              label: `See all ${homeRowLabel(row)}`,
+              action: () =>
+                show(
+                  shelfTabs[row.kind as ShelfRow],
+                  row.kind === "watchlist" ? row.kind : row.collectionId,
+                ),
+            }}
+            render={poster}
+          />
+        );
+    }
+  };
   const pullRefresh = usePullToRefresh(run, async () =>
     setContent(await loadHome(api, { requests: !identity.child })),
   );
@@ -446,13 +379,14 @@ export function Home({
           resultsFocused={() => setResultFocus(false)}
           open={open}
           openFranchise={openFranchise}
+          openPerson={openPerson}
           ask={ask}
           discover={identity.child ? undefined : { identity, openRequests: () => show("requests") }}
         />
       ) : (
         <ScrollView ref={anchors.scroll} {...pageScroll} refreshControl={pullRefresh}>
           {launcher && pinnedApps.length > 0 && (
-            <Shelf
+            <HomeShelf
               title="Apps"
               entries={pinnedApps.map((app) => ({ id: app.package, app }))}
               more={{ label: "All apps", action: () => setBrowsingApps(true) }}
@@ -475,74 +409,27 @@ export function Home({
               anchor={anchors.row("requests")}
             />
           )}
-          <ContinueWatching
-            api={api}
-            version={version}
-            run={run}
-            anchor={anchors.row("continue")}
-            play={(item) =>
-              void run(() => (item.seriesId ? playSeries(item.seriesId) : play(item)))
-            }
-          />
-          {content && content.reading.length > 0 && (
-            <Shelf
-              title="Continue reading"
-              entries={content.reading}
-              anchor={anchors.row("reading")}
-              render={(book) => (
-                <MediaPoster
-                  api={api}
-                  icon="book"
-                  artwork={book.artwork}
-                  title={book.title}
-                  meta={bookMeta(book)}
-                  progress={(readingPercent(book.progress) ?? 0) / 100}
-                  width={posterWidth}
-                  open={() => open({ type: "book", id: book.id })}
-                  actions={() =>
-                    bookActions({
-                      run,
-                      open: () => open({ type: "book", id: book.id }),
-                      state: {
-                        favorite: book.favorite,
-                        watched: readingPercent(book.progress) === 100,
-                        started: true,
-                        setFavorite: async (favorite) => {
-                          await setTitleFavorite(api, { type: "book", id: book.id }, favorite);
-                          setVersion((value) => value + 1);
-                        },
-                        setWatched: async (finished) => {
-                          await setTitleWatched(api, { type: "book", id: book.id }, finished);
-                          setVersion((value) => value + 1);
-                        },
-                      },
-                    })
-                  }
-                />
-              )}
-            />
-          )}
-          {content?.shelves.map((shelf) => (
-            <Shelf
-              key={shelf.section}
-              anchor={anchors.row(shelf.section)}
-              title={shelfTitles[shelf.section].title}
-              entries={shelf.items}
-              more={{
-                label: `See all ${shelfTitles[shelf.section].tab}`,
-                action: () => show(shelfTitles[shelf.section].tab),
-              }}
-              render={poster}
-            />
-          ))}
-          {empty && (
+          {content?.rows.map(homeRow)}
+          {content?.empty && (
             <EmptyCatalog title="Your library is empty">
               {identity.admin && (
                 <Button icon="plus" title="Add a library" action={() => show("settings")} />
               )}
             </EmptyCatalog>
           )}
+          {content && !content.empty && (
+            <View style={{ flexDirection: "row" }}>
+              <Button icon="settings" title="Edit Home" action={() => setArranging(true)} />
+            </View>
+          )}
         </ScrollView>
+      )}
+      {arranging && (
+        <HomeEditor
+          api={api}
+          close={() => setArranging(false)}
+          saved={() => setVersion((value) => value + 1)}
+        />
       )}
       {browsingApps && <AppsDialog close={() => setBrowsingApps(false)} />}
       {editing && (

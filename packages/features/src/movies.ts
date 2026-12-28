@@ -189,7 +189,7 @@ export class Movies {
   }
   private listPath(cursor?: string) {
     const { query, filters } = this.state;
-    return `/api/v1/movies?query=${encodeURIComponent(query)}${movieFilterQuery(filters)}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`;
+    return `/api/v1/movies?query=${encodeURIComponent(query)}${movieFilterQuery(filters, query)}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`;
   }
   movieChoices(library: string) {
     return allPages((query) => list_movies(this.api, { ...query, libraryId: library }));

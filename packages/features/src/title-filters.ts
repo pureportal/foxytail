@@ -138,9 +138,23 @@ export const titleSorts: Record<MovieSort & SeriesSort, SortChoice> = {
   rating_audience: { label: "Audience rating", order: "desc", directions: highestFirst },
 };
 
-export const titleSortLabels = Object.fromEntries(
-  Object.entries(titleSorts).map(([sort, choice]) => [sort, choice.label]),
-) as Record<MovieSort & SeriesSort, string>;
+type TitleOrdering = Pick<MovieFilters, "sort" | "order">;
+
+export function sortedByMatch({ sort, order }: TitleOrdering, query: string) {
+  return (
+    query.trim() !== "" && sort === defaultMovieFilters.sort && order === defaultMovieFilters.order
+  );
+}
+
+export function titleSortChoices(ordering: TitleOrdering, query: string) {
+  return sortedByMatch(ordering, query)
+    ? { ...titleSorts, [ordering.sort]: { ...titleSorts[ordering.sort], label: "Best match" } }
+    : titleSorts;
+}
+
+function orderingQuery(ordering: TitleOrdering, query: string) {
+  return sortedByMatch(ordering, query) ? {} : { sort: ordering.sort, order: ordering.order };
+}
 
 export function isSortOrder(value: unknown): value is SortOrder {
   return value === "asc" || value === "desc";
@@ -231,7 +245,7 @@ function filterQuery(values: Record<string, string | number | boolean | null | u
     .join("");
 }
 
-export function movieFilterQuery(filters: MovieFilters) {
+export function movieFilterQuery(filters: MovieFilters, query = "") {
   return filterQuery({
     related: filters.related ? JSON.stringify(filters.related) : null,
     category: filters.category,
@@ -244,12 +258,11 @@ export function movieFilterQuery(filters: MovieFilters) {
     available: filters.available,
     resolution: filters.resolution,
     refine: refinementQuery(filters, "movie"),
-    sort: filters.sort,
-    order: filters.order,
+    ...orderingQuery(filters, query),
   });
 }
 
-export function seriesFilterQuery(filters: SeriesFilters) {
+export function seriesFilterQuery(filters: SeriesFilters, query = "") {
   return filterQuery({
     related: filters.related ? JSON.stringify(filters.related) : null,
     category: filters.category,
@@ -260,8 +273,7 @@ export function seriesFilterQuery(filters: SeriesFilters) {
     available: filters.available,
     resolution: filters.resolution,
     refine: refinementQuery(filters, "episode"),
-    sort: filters.sort,
-    order: filters.order,
+    ...orderingQuery(filters, query),
   });
 }
 

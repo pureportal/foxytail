@@ -94,6 +94,8 @@ pub struct Item {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub series_id: Option<Uuid>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub episode_id: Option<Uuid>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub movie_id: Option<Uuid>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub release_id: Option<Uuid>,

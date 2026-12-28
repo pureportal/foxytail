@@ -188,6 +188,9 @@ impl SeriesSort {
         Ordering::by_value(&value, order, "s.sort_title")
     }
 }
+fn names() -> String {
+    crate::metadata::details::names_sql("tv", "s.title", "s.external_ids")
+}
 pub(crate) fn series_value() -> String {
     let artwork = crate::artwork::reference::sql(crate::artwork::models::ArtworkKind::Series);
     let genres = catalog::filters::genre_values(&series_metadata());
@@ -317,7 +320,7 @@ pub(super) async fn selection(
     operation_id = "list_series",
     tag = "series",
     summary = "List series",
-    description = "Lists the library's TV series and anime with filters for genre, year, watch state and more. For a free-text search across all media use `search_library`.",
+    description = "Lists the library's TV series and anime with filters for genre, year, watch state and more. `query` matches every known title, tolerates typos and puts the best match first unless `sort` is set. For a free-text search across all media use `search_library`.",
     params(SeriesQuery),
     responses((status = 200, description = "OK", body = TelevisionSeriesPage)),
     extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "library", "synonyms": ["shows", "tv", "anime"]})))
@@ -337,7 +340,7 @@ pub async fn series(
         "{} AND {} AND ($5::uuid IS NULL OR s.library_id=$5) AND {} AND {} AND {} AND (NOT $9 OR EXISTS(SELECT 1 FROM tv_episodes e WHERE e.series_id=s.id AND {PRESENT} AND {AVAILABLE})) AND {RESOLUTION} AND {} AND {}",
         series_filter(),
         catalog::filters::title_condition(
-            "s.title",
+            &names(),
             &crate::metadata::details::keywords_sql("tv", "s.external_ids"),
             "$4",
             "$11"
@@ -362,7 +365,10 @@ pub async fn series(
             },
         ),
     );
-    let ordering = input.sort.unwrap_or_default().ordering(input.order);
+    let ordering = match input.sort {
+        None if !input.query.is_empty() => Ordering::by_match(&names(), "$4", "s.sort_title"),
+        sort => sort.unwrap_or_default().ordering(input.order),
+    };
     let (number, text) = (&ordering.number, ordering.text);
     let status = input.status.map(|status| status.value());
     let category = input.category.map(|category| category.value());

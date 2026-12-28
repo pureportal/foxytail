@@ -29,10 +29,12 @@ import { usePullToRefresh } from "./usePullToRefresh";
 
 export function Collections({
   api,
+  opened,
   run,
   open,
 }: {
   api: Api;
+  opened: string | null;
   run: (work: () => Promise<void>) => Promise<void>;
   open: (choice: CollectionChoice) => Promise<void>;
 }) {
@@ -40,7 +42,9 @@ export function Collections({
   const model = useMemo(() => new Model(api), [api]);
   const state = useSyncExternalStore(model.subscribe, model.getSnapshot);
   const grid = usePosterColumns();
-  const [mode, setMode] = useState<"collections" | "watchlist">("collections");
+  const [mode, setMode] = useState<"collections" | "watchlist">(
+    opened === "watchlist" ? opened : "collections",
+  );
   const [name, setName] = useState("");
   const [rename, setRename] = useState("");
   const [picking, setPicking] = useState(false);
@@ -50,8 +54,12 @@ export function Collections({
   useEffect(() => {
     const returning = loadedModel.current === model;
     loadedModel.current = model;
-    void run(() => (returning ? model.reloadWatchlist() : model.refresh()));
-  }, [model, run]);
+    void run(async () => {
+      if (returning) return model.reloadWatchlist();
+      await model.refresh();
+      if (opened && opened !== "watchlist") await model.select(opened);
+    });
+  }, [model, opened, run]);
   useEffect(() => {
     setRename(state.selected?.name ?? "");
   }, [state.selected]);

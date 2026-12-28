@@ -17,7 +17,7 @@ import {
   decades,
   defaultMovieFilters,
   relatedTitleLabels,
-  languageName,
+  relatedTitleText,
   type RelatedTitleFilter,
   watchStatusLabels,
   type MovieFilters,
@@ -69,6 +69,7 @@ export function Movies({
   manage,
   openFranchise,
   openFranchises,
+  openPerson,
 }: {
   api: Api;
   admin: boolean;
@@ -85,6 +86,7 @@ export function Movies({
   manage: (page: string) => void;
   openFranchise: (id: string) => void;
   openFranchises: () => void;
+  openPerson: (name: string) => void;
 }) {
   const model = useMemo(() => new Model(api), [api]);
   const confirm = useConfirm();
@@ -318,7 +320,7 @@ export function Movies({
             </TitleFacts>
             <TitleTagline details={details} />
             {overview && <p className="media-overview">{overview}</p>}
-            <KeyCrew details={details} onBrowse={browseRelated} />
+            <KeyCrew details={details} onPerson={openPerson} />
             <RememberedLanguages
               api={api}
               title={{ kind: "movie", id: state.selected.movie.id }}
@@ -392,7 +394,7 @@ export function Movies({
               </div>
             )}
           </MediaHero>
-          <TitleCast api={api} details={details} onBrowse={browseRelated} />
+          <TitleCast api={api} details={details} onPerson={openPerson} />
           <TitleFranchises
             api={api}
             run={run}
@@ -432,6 +434,7 @@ export function Movies({
           <TitleAbout
             details={details}
             onBrowse={browseRelated}
+            onPerson={openPerson}
             selectedTags={filters.tags}
             onTag={(tag) => {
               setQuery("");
@@ -497,21 +500,16 @@ export function Movies({
             query={query}
             onQuery={setQuery}
             onSearch={() => onRoute({ detail: null, search: movieSearch(query, filters) }, true)}
-            sort={titleSortMenu(filters, applyFilters)}
+            sort={titleSortMenu(filters, routeQuery, applyFilters)}
             active={activeFilterCount(filters)}
             selections={
               filters.related
                 ? [
                     {
-                      kind: (
-                        filters.related.role ?? relatedTitleLabels[filters.related.field]
-                      ).toLowerCase(),
+                      kind: relatedTitleLabels[filters.related.field].toLowerCase(),
                       value: filters.related.value,
-                      icon:
-                        filters.related.field === "cast" || filters.related.field === "crew"
-                          ? ("user" as const)
-                          : ("movies" as const),
-                      label: `${filters.related.role ?? relatedTitleLabels[filters.related.field]}: ${filters.related.field === "original_language" ? languageName(filters.related.value) : filters.related.value}`,
+                      icon: "movies" as const,
+                      label: `${relatedTitleLabels[filters.related.field]}: ${relatedTitleText(filters.related)}`,
                       onRemove: () => applyFilters({ related: null }),
                     },
                   ]

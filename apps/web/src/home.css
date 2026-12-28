@@ -165,3 +165,7 @@
 .home-shelf-more {
   flex: none;
 }
+.home-edit {
+  justify-self: start;
+  margin-block: 0.5rem 1rem;
+}

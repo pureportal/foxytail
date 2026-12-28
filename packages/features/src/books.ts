@@ -112,7 +112,19 @@ export function activeBookFilterCount(filters: BookFilters) {
   ].filter(Boolean).length;
 }
 
-export function bookFilterQuery(filters: BookFilters) {
+type BookOrdering = Pick<BookFilters, "series" | "sort">;
+
+function booksByMatch({ series, sort }: BookOrdering, query: string) {
+  return query.trim() !== "" && !series && sort === defaultBookFilters.sort;
+}
+
+export function bookSortChoices(ordering: BookOrdering, query: string): Record<BookSort, string> {
+  return booksByMatch(ordering, query)
+    ? { ...bookSortLabels, [ordering.sort]: "Best match" }
+    : bookSortLabels;
+}
+
+export function bookFilterQuery(filters: BookFilters, query = "") {
   const params = new URLSearchParams();
   if (filters.category) params.set("category", filters.category);
   if (filters.library) params.set("libraryId", filters.library);
@@ -123,10 +135,11 @@ export function bookFilterQuery(filters: BookFilters) {
   if (filters.year !== null) params.set("year", String(filters.year));
   if (filters.publisher) params.set("publisher", filters.publisher);
   if (filters.status) params.set("status", filters.status);
-  params.set(
-    "sort",
-    filters.series && filters.sort === defaultBookFilters.sort ? "series" : filters.sort,
-  );
+  if (!booksByMatch(filters, query))
+    params.set(
+      "sort",
+      filters.series && filters.sort === defaultBookFilters.sort ? "series" : filters.sort,
+    );
   return params;
 }
 
@@ -303,7 +316,7 @@ export class Books {
     }
   }
   private listPath(cursor?: string | null) {
-    const params = bookFilterQuery(this.state.filters);
+    const params = bookFilterQuery(this.state.filters, this.state.query);
     params.set("query", this.state.query);
     if (cursor) params.set("cursor", cursor);
     return `/api/v1/books?${params}`;

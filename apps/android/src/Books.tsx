@@ -494,6 +494,7 @@ export function Books({
           )}
           <BookBrowsing
             filters={filters}
+            query={state.query}
             facets={state.facets}
             active={active}
             disabled={disabled}

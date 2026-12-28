@@ -1,22 +1,27 @@
 import { useEffect, useState, type ReactElement } from "react";
 import { FlatList, Platform, ScrollView, View } from "react-native";
 import type { Api } from "@foxytail/sdk";
-import type { ArtworkRef, DiscoverItem, Identity } from "@foxytail/contracts";
+import type { ArtworkRef, Identity, PersonSummary } from "@foxytail/contracts";
 import {
   catalogSearchScopes,
+  emptyUnownedTitles,
+  personTitleCount,
   searchCatalog,
-  searchUnownedMovies,
+  searchUnownedTitles,
   titlePosterIcons,
+  unownedKinds,
   type CatalogSearchResults,
   type CatalogSearchScope,
   type TitleTarget,
-  type UnownedMovies,
+  type UnownedTitle,
+  type UnownedTitles,
 } from "@foxytail/features";
 import { Button, Chip, ChipRow, pageScroll, useStyles } from "./controls";
 import { DiscoverCard, useRailCardWidth } from "./DiscoverCard";
 import { DiscoverTitle } from "./DiscoverTitle";
 import { FranchiseCard, franchiseCardWidth } from "./Franchises";
 import { MediaPoster, usePosterWidth } from "./MediaPoster";
+import { PersonCard } from "./PersonPhoto";
 import { Text } from "./ThemedText";
 import { textStyles } from "./typography";
 
@@ -36,16 +41,16 @@ type Entry = {
 
 type Found = CatalogSearchResults & { query: string; scope: CatalogSearchScope };
 
-type Unowned = UnownedMovies & { query: string };
+type Unowned = UnownedTitles & { query: string; scope: CatalogSearchScope };
 
 function UnownedRail({
   api,
-  movies,
+  titles,
   open,
 }: {
   api: Api;
-  movies: DiscoverItem[];
-  open: (movie: DiscoverItem) => void;
+  titles: UnownedTitle[];
+  open: (title: UnownedTitle) => void;
 }) {
   const width = useRailCardWidth();
   return (
@@ -56,13 +61,55 @@ function UnownedRail({
       <FlatList
         removeClippedSubviews={!Platform.isTV}
         horizontal
-        data={movies}
-        keyExtractor={(movie) => movie.id}
+        data={titles}
+        keyExtractor={({ kind, item }) => `${kind}:${item.id}`}
         showsHorizontalScrollIndicator={false}
         style={{ marginHorizontal: -12 }}
         contentContainerStyle={{ paddingHorizontal: 6, paddingVertical: 6 }}
-        renderItem={({ item }) => (
-          <DiscoverCard api={api} kind="movie" item={item} width={width} open={() => open(item)} />
+        renderItem={({ item: title }) => (
+          <DiscoverCard
+            api={api}
+            kind={title.kind}
+            item={title.item}
+            width={width}
+            open={() => open(title)}
+          />
+        )}
+      />
+    </View>
+  );
+}
+
+function PeopleRail({
+  api,
+  people,
+  open,
+}: {
+  api: Api;
+  people: PersonSummary[];
+  open: (name: string) => void;
+}) {
+  return (
+    <View style={{ marginBottom: 20 }}>
+      <Text accessibilityRole="header" style={textStyles.section}>
+        People
+      </Text>
+      <FlatList
+        removeClippedSubviews={!Platform.isTV}
+        horizontal
+        data={people}
+        keyExtractor={(person) => person.name}
+        showsHorizontalScrollIndicator={false}
+        style={{ marginHorizontal: -4 }}
+        contentContainerStyle={{ paddingVertical: 6 }}
+        renderItem={({ item: person }) => (
+          <PersonCard
+            api={api}
+            name={person.name}
+            detail={personTitleCount(person)}
+            profile={person.profile}
+            open={() => open(person.name)}
+          />
         )}
       />
     </View>
@@ -177,6 +224,7 @@ export function CatalogSearch({
   resultsFocused,
   open,
   openFranchise,
+  openPerson,
   ask,
   discover,
 }: {
@@ -187,6 +235,7 @@ export function CatalogSearch({
   resultsFocused: () => void;
   open: (target: TitleTarget) => void;
   openFranchise: (id: string) => void;
+  openPerson: (name: string) => void;
   ask?: (question: string) => void;
   discover?: { identity: Identity; openRequests: () => void };
 }) {
@@ -195,30 +244,31 @@ export function CatalogSearch({
   const [found, setFound] = useState<Found | null>(null);
   const text = query.trim();
   const [unowned, setUnowned] = useState<Unowned | null>(null);
-  const [requesting, setRequesting] = useState<{ item: DiscoverItem; integration: string } | null>(
-    null,
-  );
-  const discovering = Boolean(discover) && (scope === "all" || scope === "movies");
+  const [requesting, setRequesting] = useState<{
+    title: UnownedTitle;
+    integration: string;
+  } | null>(null);
+  const discovering = Boolean(discover) && unownedKinds(scope).length > 0;
   useEffect(() => {
     if (!discovering || text.length < minimumQuery) return;
     let current = true;
     const timer = setTimeout(() => {
-      void searchUnownedMovies(api, text, deviceLocales)
-        .catch(() => ({ integration: "", movies: [] }))
+      void searchUnownedTitles(api, text, deviceLocales, unownedKinds(scope))
+        .catch(() => emptyUnownedTitles)
         .then((next) => {
-          if (current) setUnowned({ ...next, query: text });
+          if (current) setUnowned({ ...next, query: text, scope });
         });
     }, 250);
     return () => {
       current = false;
       clearTimeout(timer);
     };
-  }, [api, text, discovering]);
-  const unownedMovies =
-    discovering && unowned?.query === text
+  }, [api, text, scope, discovering]);
+  const unownedTitles =
+    discovering && unowned?.query === text && unowned.scope === scope
       ? scope === "all"
-        ? unowned.movies.slice(0, mixedUnownedLimit)
-        : unowned.movies
+        ? unowned.titles.slice(0, mixedUnownedLimit)
+        : unowned.titles
       : [];
   useEffect(() => {
     if (text.length < minimumQuery) return;
@@ -241,8 +291,9 @@ export function CatalogSearch({
   const empty =
     results !== null &&
     rails.length === 0 &&
+    results.people.length === 0 &&
     results.franchises.length === 0 &&
-    unownedMovies.length === 0;
+    unownedTitles.length === 0;
   const firstRail = rails[0]?.[0];
   return (
     <ScrollView {...pageScroll} keyboardShouldPersistTaps="handled">
@@ -303,11 +354,14 @@ export function CatalogSearch({
               open={open}
             />
           ))}
-          {unowned && unownedMovies.length > 0 && (
+          {results.people.length > 0 && (
+            <PeopleRail api={api} people={results.people} open={openPerson} />
+          )}
+          {unowned && unownedTitles.length > 0 && (
             <UnownedRail
               api={api}
-              movies={unownedMovies}
-              open={(item) => setRequesting({ item, integration: unowned.integration })}
+              titles={unownedTitles}
+              open={(title) => setRequesting({ title, integration: unowned.integration })}
             />
           )}
         </View>
@@ -316,9 +370,9 @@ export function CatalogSearch({
         <DiscoverTitle
           api={api}
           identity={discover.identity}
-          item={requesting.item}
+          item={requesting.title.item}
           integration={requesting.integration}
-          kind="movie"
+          kind={requesting.title.kind}
           run={run}
           close={() => setRequesting(null)}
           openRequests={() => {

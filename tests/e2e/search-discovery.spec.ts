@@ -38,9 +38,12 @@ async function mockDiscover(page: Page) {
   await page.route("**/api/v1/featured-titles?**", async (route) => {
     const url = new URL(route.request().url());
     if (url.searchParams.get("query")) searches.push(url.searchParams);
-    const items = url.searchParams.get("query")
-      ? [movie(1, "Perfekte Lügner"), movie(2, "Perfect Owned", { inLibrary: true })]
-      : [];
+    const series = url.searchParams.get("kind") === "series";
+    const items = !url.searchParams.get("query")
+      ? []
+      : series
+        ? [movie(3, "Perfekte Serie", { entity: "tv", kind: "series" })]
+        : [movie(1, "Perfekte Lügner"), movie(2, "Perfect Owned", { inLibrary: true })];
     await route.fulfill({
       json: { integrationId: integrationId, items, page: 1, total_pages: 1 },
     });
@@ -53,7 +56,7 @@ async function mockDiscover(page: Page) {
   return searches;
 }
 
-test("command palette offers unowned movies and returns focus after the request dialog", async ({
+test("command palette offers unowned titles and returns focus after the request dialog", async ({
   page,
 }) => {
   const searches = await mockDiscover(page);
@@ -64,7 +67,8 @@ test("command palette offers unowned movies and returns focus after the request 
   const palette = page.getByRole("dialog", { name: "Search" });
   await palette.getByRole("combobox").fill("perfekte lü");
   const unowned = palette.getByRole("group", { name: "Not in library" });
-  await expect(unowned.getByRole("option", { name: /Perfekte Lügner/ })).toBeVisible();
+  await expect(unowned.getByRole("option", { name: /Perfekte Lügner Movie/ })).toBeVisible();
+  await expect(unowned.getByRole("option", { name: /Perfekte Serie Series/ })).toBeVisible();
   await expect(unowned.getByRole("option", { name: /Perfect Owned/ })).toHaveCount(0);
   expect(searches.at(-1)?.get("locales")).toBeTruthy();
 

@@ -241,11 +241,17 @@ export {
 export {
   cachedContinueWatching,
   cachedHome,
+  homeRowKey,
+  homeRowLabel,
+  homeRowLabels,
   loadContinueWatching,
-  homeShelfSections,
   loadHome,
+  loadHomeRows,
+  movedHomeRow,
+  saveHomeRows,
+  seriesEpisode,
   type HomeContent,
-  type HomeShelf,
+  type HomeRowContent,
 } from "./home.ts";
 export * from "./segment-correction.ts";
 export * from "./franchises.ts";

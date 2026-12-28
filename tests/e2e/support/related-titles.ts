@@ -21,6 +21,7 @@ export async function installRelatedTitleFixtures(page: Page, screen: "Movies" |
     watched: false,
     protected: false,
     artwork: null,
+    externalIds: {},
     kind: "series",
   }));
   await page.route(`**${base}**`, async (route) => {
@@ -41,11 +42,7 @@ export async function installRelatedTitleFixtures(page: Page, screen: "Movies" |
       const related = JSON.parse(url.searchParams.get("related") ?? "null");
       const query = url.searchParams.get("query");
       const matches = related
-        ? related.field === "cast" && related.value === actor
-          ? rows.slice(0, 2)
-          : related.field === "cast"
-            ? []
-            : rows.slice(0, 1)
+        ? rows.slice(0, 1)
         : rows.filter((row) => !query || row.title.includes(query));
       return route.fulfill({ json: { items: matches, nextCursor: null } });
     }
@@ -106,6 +103,23 @@ export async function installRelatedTitleFixtures(page: Page, screen: "Movies" |
       return route.fulfill({ json: { items: [], nextCursor: null } });
     await route.continue();
   });
+  await page.route("**/api/v1/people/**", (route) =>
+    route.fulfill({
+      json: {
+        name: decodeURIComponent(new URL(route.request().url()).pathname.split("/").at(-1)!),
+        profile: null,
+        titles: rows.slice(0, 2).map(({ id, title, year }) => ({
+          type: screen === "Movies" ? "movie" : "series",
+          id,
+          title,
+          year,
+          role: "Nakia",
+          artwork: null,
+          watched: false,
+        })),
+      },
+    }),
+  );
 }
 
 export async function checkRelatedTitles(page: Page, screen: "Movies" | "Series") {
@@ -147,9 +161,25 @@ export async function checkRelatedTitles(page: Page, screen: "Movies" | "Series"
   await expect(actorButton).toHaveCSS("outline-style", "solid");
   await expect(actorButton).toHaveCSS("outline-width", "2px");
   await actorButton.press("Enter");
+  await expect(page.getByRole("heading", { name: actor, exact: true })).toBeVisible();
+  await expect(
+    page.getByRole("list", { name: "Titles", exact: true }).getByRole("listitem"),
+  ).toHaveCount(2);
+  await page.reload();
+  await expect(page.getByRole("heading", { name: actor, exact: true })).toBeVisible();
+  await page.goBack();
+  await expect(actorButton).toBeVisible();
+  for (const name of ["Ava DuVernay", "Rachel Morrison"]) {
+    await page.goto(detail);
+    await page.getByRole("button", { name, exact: true }).click();
+    await expect(page.getByRole("heading", { name, exact: true })).toBeVisible();
+  }
+  await page.goto(detail);
+  const studioButton = page.getByRole("button", { name: studio, exact: true });
+  await studioButton.click();
   const posters = page.getByRole("list", { name: screen, exact: true }).getByRole("listitem");
-  await expect(posters).toHaveCount(2);
-  const chip = page.getByRole("button", { name: `Remove actor ${actor}`, exact: true });
+  await expect(posters).toHaveCount(1);
+  const chip = page.getByRole("button", { name: `Remove studio ${studio}`, exact: true });
   await expect(chip).toBeVisible();
   if (page.viewportSize()!.width <= 600) {
     await expect(page.getByRole("button", { name: /^Filters/ })).toHaveAttribute(
@@ -162,9 +192,9 @@ export async function checkRelatedTitles(page: Page, screen: "Movies" | "Series"
   expect(new URL(page.url()).searchParams.has("available")).toBe(false);
   expect(new URL(page.url()).searchParams.has("genre")).toBe(false);
   await page.reload();
-  await expect(posters).toHaveCount(2);
+  await expect(posters).toHaveCount(1);
   await page.goBack();
-  await expect(actorButton).toBeVisible();
+  await expect(studioButton).toBeVisible();
   await page.goForward();
   await expect(chip).toBeVisible();
   await chip.click();
@@ -172,16 +202,7 @@ export async function checkRelatedTitles(page: Page, screen: "Movies" | "Series"
   await expect(
     page.getByRole("searchbox", { name: `Search ${screen.toLowerCase()}`, exact: true }),
   ).toBeFocused();
-  for (const [name, kind, field, value, role] of [
-    ["Ava DuVernay", "director", "crew", "Ava DuVernay", "Director"],
-    [
-      "Rachel Morrison",
-      "director of photography",
-      "crew",
-      "Rachel Morrison",
-      "Director of Photography",
-    ],
-    [studio, "studio", "studios", studio],
+  for (const [name, kind, field, value] of [
     ["Network One", "network", "networks", "Network One"],
     ["United States", "country", "countries", "United States"],
     ["The Collection", "collection", "collection", "The Collection"],
@@ -196,7 +217,6 @@ export async function checkRelatedTitles(page: Page, screen: "Movies" | "Series"
     expect(JSON.parse(new URL(page.url()).searchParams.get("related")!)).toEqual({
       field,
       value,
-      ...(role ? { role } : {}),
     });
   }
   await page.goto(detail);

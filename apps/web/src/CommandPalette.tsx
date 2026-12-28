@@ -1,16 +1,20 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Command } from "cmdk";
 import type { Api } from "@foxytail/sdk";
-import type { ArtworkRef, DiscoverItem } from "@foxytail/contracts";
+import type { ArtworkRef } from "@foxytail/contracts";
 import {
   catalogSearchScopes,
   emptyCatalogSearch,
+  emptyUnownedTitles,
+  personTitleCount,
   searchCatalog,
-  searchUnownedMovies,
+  searchUnownedTitles,
+  unownedKinds,
   type CatalogSearchResults,
   type CatalogSearchScope,
   type TitleTarget,
-  type UnownedMovies,
+  type UnownedTitle,
+  type UnownedTitles,
 } from "@foxytail/features";
 import { ArtworkImage } from "./ArtworkImage";
 import { DiscoverImageView } from "./DiscoverPoster";
@@ -29,7 +33,7 @@ export type PaletteAction = { label: string; icon: IconName; run: () => void };
 
 type Results = CatalogSearchResults & { query: string; scope: CatalogSearchScope };
 
-type Unowned = UnownedMovies & { query: string };
+type Unowned = UnownedTitles & { query: string; scope: CatalogSearchScope };
 
 const MIXED_UNOWNED_LIMIT = 5;
 const SCOPED_UNOWNED_LIMIT = 20;
@@ -68,7 +72,7 @@ export function CommandPalette({
   onOpenChange: (open: boolean) => void;
   onNavigate: (screen: Screen, detail?: string) => void;
   onOpenTitle: (target: TitleTarget) => void;
-  onOpenDiscover?: (item: DiscoverItem, integration: string) => void;
+  onOpenDiscover?: (title: UnownedTitle, integration: string) => void;
   onAsk?: (question: string) => void;
 }) {
   const [search, setSearch] = useState("");
@@ -80,7 +84,7 @@ export function CommandPalette({
   });
   const [unowned, setUnowned] = useState<Unowned | null>(null);
   const query = search.trim();
-  const discovering = Boolean(onOpenDiscover) && (scope === "all" || scope === "movies");
+  const discovering = Boolean(onOpenDiscover) && unownedKinds(scope).length > 0;
   const returnFocus = useRef<Element | null>(null);
   useEffect(() => {
     if (open) return;
@@ -118,17 +122,17 @@ export function CommandPalette({
     if (!discovering || query.length < 2) return;
     let current = true;
     const timer = window.setTimeout(() => {
-      void searchUnownedMovies(api, query, navigator.languages)
-        .catch(() => ({ integration: "", movies: [] }))
+      void searchUnownedTitles(api, query, navigator.languages, unownedKinds(scope))
+        .catch(() => emptyUnownedTitles)
         .then((found) => {
-          if (current) setUnowned({ ...found, query });
+          if (current) setUnowned({ ...found, query, scope });
         });
     }, 160);
     return () => {
       current = false;
       window.clearTimeout(timer);
     };
-  }, [api, query, discovering]);
+  }, [api, query, scope, discovering]);
   const close = () => onOpenChange(false);
   const go = (screen: Screen, detail?: string) => {
     close();
@@ -137,9 +141,9 @@ export function CommandPalette({
   const advanced = localStorage.getItem("foxytail.settings.advanced") === "true";
   const titles =
     results.query === query && results.scope === scope && query.length >= 2 ? results : null;
-  const unownedMovies =
-    discovering && unowned?.query === query && query.length >= 2
-      ? unowned.movies.slice(0, scope === "all" ? MIXED_UNOWNED_LIMIT : SCOPED_UNOWNED_LIMIT)
+  const unownedTitles =
+    discovering && unowned?.query === query && unowned.scope === scope && query.length >= 2
+      ? unowned.titles.slice(0, scope === "all" ? MIXED_UNOWNED_LIMIT : SCOPED_UNOWNED_LIMIT)
       : [];
   const scopeLabel = catalogSearchScopes.find(([value]) => value === scope)?.[1] ?? "";
   const groups: [string, Entry[]][] = titles
@@ -178,6 +182,17 @@ export function CommandPalette({
           })),
         ],
         [
+          "People",
+          titles.people.map((person) => ({
+            key: `person:${person.name}`,
+            title: person.name,
+            detail: personTitleCount(person),
+            icon: "user",
+            poster: person.profile,
+            open: () => go("People", person.name),
+          })),
+        ],
+        [
           "Books",
           titles.books.map((book) => ({
             key: `book:${book.id}`,
@@ -207,15 +222,17 @@ export function CommandPalette({
   if (onOpenDiscover && unowned)
     groups.push([
       "Not in library",
-      unownedMovies.map((movie) => ({
-        key: `discover:${movie.id}`,
-        title: movie.title,
-        detail: ["Movie", movie.year].filter(Boolean).join(" · "),
-        icon: "movies",
-        poster: movie.poster,
+      unownedTitles.map((title) => ({
+        key: `discover:${title.kind}:${title.item.id}`,
+        title: title.item.title,
+        detail: [title.kind === "movie" ? "Movie" : "Series", title.item.year]
+          .filter(Boolean)
+          .join(" · "),
+        icon: title.kind === "movie" ? "movies" : "series",
+        poster: title.item.poster,
         open: () => {
           close();
-          onOpenDiscover(movie, unowned.integration);
+          onOpenDiscover(title, unowned.integration);
         },
       })),
     ]);
@@ -307,6 +324,7 @@ export function CommandPalette({
                 .filter(
                   ([screen]) =>
                     (screen !== "Downloads" || admin) &&
+                    (screen !== "Coming up" || !child) &&
                     (screen !== "Ask AI" || onAsk) &&
                     (screen !== "Settings" || settings),
                 )

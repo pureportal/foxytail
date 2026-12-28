@@ -119,11 +119,7 @@ test("movie paging pins the library, query, and selected edition and rejects a s
   );
   await model.refresh("A & B", { ...defaultMovieFilters, library: "library" });
   await assert.rejects(model.more("movies"), /did not advance/);
-  assert.ok(
-    paths.includes(
-      "/api/v1/movies?query=A%20%26%20B&libraryId=library&sort=added&order=desc&cursor=movie",
-    ),
-  );
+  assert.ok(paths.includes("/api/v1/movies?query=A%20%26%20B&libraryId=library&cursor=movie"));
   await model.select("selected");
   await assert.rejects(model.more("versions"), /did not advance/);
   assert.ok(

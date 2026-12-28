@@ -4,10 +4,10 @@ import {
   combinedRating,
   crewByRole,
   endsAtLabel,
-  languageName,
   ratingGroupLabels,
   ratingSourceLabel,
   ratingText,
+  relatedTitleText,
   releaseDateLabel,
   runtimeLabel,
   type RatingGroup,
@@ -21,7 +21,6 @@ import { useMinuteClock } from "./useMinuteClock";
 import "./title-details.css";
 
 const keyRoles = ["Creator", "Director", "Screenplay", "Writer", "Novel"];
-type BrowseTitles = (filter: RelatedTitleFilter) => void;
 type Ending = { duration?: number; resume?: { position: number; duration: number } | null };
 
 function EndsAt({ duration, ending }: { duration: number; ending: Ending }) {
@@ -32,14 +31,12 @@ function EndsAt({ duration, ending }: { duration: number; ending: Ending }) {
 
 function DetailValues({
   values,
-  field,
-  role,
-  onBrowse,
+  text = (value) => value,
+  onOpen,
 }: {
   values: string[];
-  field: RelatedTitleFilter["field"];
-  role?: string;
-  onBrowse: BrowseTitles;
+  text?: (value: string) => string;
+  onOpen: (value: string) => void;
 }) {
   return (
     <span className="title-detail-values">
@@ -48,9 +45,9 @@ function DetailValues({
           type="button"
           className="title-detail-link"
           key={`${value}:${index}`}
-          onClick={() => onBrowse({ field, value, ...(role ? { role } : {}) })}
+          onClick={() => onOpen(value)}
         >
-          <span>{field === "original_language" ? languageName(value) : value}</span>
+          <span>{text(value)}</span>
           <Icon name="chevronRight" />
         </button>
       ))}
@@ -125,10 +122,10 @@ export function TitleTagline({ details }: { details?: TitleDetails | null }) {
 
 export function KeyCrew({
   details,
-  onBrowse,
+  onPerson,
 }: {
   details?: TitleDetails | null;
-  onBrowse: BrowseTitles;
+  onPerson: (name: string) => void;
 }) {
   const roles = crewByRole(details?.crew ?? []).filter(([role]) => keyRoles.includes(role));
   if (!roles.length) return null;
@@ -138,7 +135,7 @@ export function KeyCrew({
         <div key={role}>
           <dt>{role}</dt>
           <dd>
-            <DetailValues values={names} field="crew" role={role} onBrowse={onBrowse} />
+            <DetailValues values={names} onOpen={onPerson} />
           </dd>
         </div>
       ))}
@@ -174,17 +171,23 @@ export function TitleAbout({
   onTag,
   selectedTags,
   onBrowse,
+  onPerson,
 }: {
   details?: TitleDetails | null;
   onTag: (tag: string) => void;
   selectedTags: readonly string[];
-  onBrowse: BrowseTitles;
+  onBrowse: (filter: RelatedTitleFilter) => void;
+  onPerson: (name: string) => void;
 }) {
   if (!details) return null;
   const crew = crewByRole(details.crew).filter(([role]) => !keyRoles.includes(role));
-  const values = (field: RelatedTitleFilter["field"], entries: string[], role?: string) =>
+  const values = (field: RelatedTitleFilter["field"], entries: string[]) =>
     entries.length ? (
-      <DetailValues values={entries} field={field} role={role} onBrowse={onBrowse} />
+      <DetailValues
+        values={entries}
+        text={(value) => relatedTitleText({ field, value })}
+        onOpen={(value) => onBrowse({ field, value })}
+      />
     ) : null;
   const facts: [string, ReactNode][] = [
     ["Released", releaseDateLabel(details.releaseDate)],
@@ -200,7 +203,10 @@ export function TitleAbout({
     ["Studios", values("studios", details.studios)],
     ["Countries", values("countries", details.countries)],
     ["Collection", values("collection", details.collection ? [details.collection] : [])],
-    ...crew.map(([role, names]): [string, ReactNode] => [role, values("crew", names, role)]),
+    ...crew.map(([role, names]): [string, ReactNode] => [
+      role,
+      <DetailValues key={role} values={names} onOpen={onPerson} />,
+    ]),
   ];
   const shown = facts.filter(([, value]) => value);
   if (!shown.length && !details.keywords.length) return null;

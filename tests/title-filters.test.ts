@@ -9,6 +9,7 @@ import {
   movieFilterQuery,
   resolutionLabel,
   seriesFilterQuery,
+  titleSortChoices,
 } from "../packages/features/src/title-filters.ts";
 import { Movies } from "../packages/features/src/movies.ts";
 import { TelevisionLibrary } from "../packages/features/src/television-library.ts";
@@ -31,7 +32,7 @@ test("default filters only request recently added titles", () => {
 });
 
 test("related filters are included in movie and series pagination", async () => {
-  const related = { field: "crew", value: "A & B, 日本語", role: "Director" } as const;
+  const related = { field: "studios", value: "A & B, 日本語" } as const;
   for (const kind of ["movie", "series"]) {
     const paths: string[] = [];
     const client = api(async (path) => {
@@ -164,6 +165,14 @@ test("series filters scope by library", () => {
   assert.equal(activeFilterCount({ ...filters, category: "anime" }), 3);
 });
 
+test("searching sorts by the best match until another order is chosen", () => {
+  assert.equal(movieFilterQuery(defaultMovieFilters, "night"), "");
+  assert.equal(titleSortChoices(defaultMovieFilters, "night").added?.label, "Best match");
+  assert.notEqual(titleSortChoices(defaultMovieFilters, " ").added?.label, "Best match");
+  const byTitle = { ...defaultMovieFilters, sort: "title", order: "asc" } as const;
+  assert.equal(movieFilterQuery(byTitle, "night"), "&sort=title&order=asc");
+});
+
 test("movie paging keeps the active filters", async () => {
   const paths: string[] = [];
   const model = new Movies(
@@ -182,8 +191,8 @@ test("movie paging keeps the active filters", async () => {
   });
   await model.more("movies");
   assert.deepEqual(paths, [
-    "/api/v1/movies?query=night&genres=%5B%22Drama%22%2C%22Romance%22%5D&tags=%5B%22space%20%26%20time%22%2C%22dance%22%5D&sort=added&order=desc",
-    "/api/v1/movies?query=night&genres=%5B%22Drama%22%2C%22Romance%22%5D&tags=%5B%22space%20%26%20time%22%2C%22dance%22%5D&sort=added&order=desc&cursor=next",
+    "/api/v1/movies?query=night&genres=%5B%22Drama%22%2C%22Romance%22%5D&tags=%5B%22space%20%26%20time%22%2C%22dance%22%5D",
+    "/api/v1/movies?query=night&genres=%5B%22Drama%22%2C%22Romance%22%5D&tags=%5B%22space%20%26%20time%22%2C%22dance%22%5D&cursor=next",
   ]);
   assert.deepEqual(model.getSnapshot().filters, {
     ...defaultMovieFilters,

@@ -5,7 +5,8 @@ import {
   ratingSourceChoices,
   ratingThresholds,
   runtimeLabels,
-  titleSortLabels,
+  sortedByMatch,
+  titleSortChoices,
   titleSorts,
   type TitleRefinement,
 } from "@foxytail/features";
@@ -22,19 +23,25 @@ export const quickRating = 7.5;
 export const quickAddedDays = 30;
 
 export function titleSortMenu(
-  { sort, order }: { sort: MovieSort; order: SortOrder },
+  ordering: { sort: MovieSort; order: SortOrder },
+  query: string,
   apply: (change: { sort?: MovieSort; order?: SortOrder }) => void,
 ) {
+  const { sort, order } = ordering;
   return {
     value: sort,
-    options: titleSortLabels,
+    options: Object.fromEntries(
+      Object.entries(titleSortChoices(ordering, query)).map(([id, { label }]) => [id, label]),
+    ),
     onChange: (next: string) =>
       apply({ sort: next as MovieSort, order: titleSorts[next as MovieSort].order }),
-    direction: {
-      value: order,
-      labels: titleSorts[sort].directions,
-      onChange: (next: SortOrder) => apply({ order: next }),
-    },
+    direction: sortedByMatch(ordering, query)
+      ? undefined
+      : {
+          value: order,
+          labels: titleSorts[sort].directions,
+          onChange: (next: SortOrder) => apply({ order: next }),
+        },
   };
 }
 

@@ -189,32 +189,54 @@ export function discoverPagePath(
   return `/api/v1/featured-titles?${values}`;
 }
 
-export type UnownedMovies = { integration: string; movies: DiscoverItem[] };
+export type UnownedKind = "movie" | "series";
+export type UnownedTitle = { kind: UnownedKind; item: DiscoverItem };
+export type UnownedTitles = { integration: string; titles: UnownedTitle[] };
 
-export async function searchUnownedMovies(
+export const emptyUnownedTitles: UnownedTitles = { integration: "", titles: [] };
+
+export function unownedKinds(scope: string): readonly UnownedKind[] {
+  if (scope === "all") return ["movie", "series"];
+  if (scope === "movies") return ["movie"];
+  return scope === "series" ? ["series"] : [];
+}
+
+export async function searchUnownedTitles(
   api: Api,
   query: string,
   locales: readonly string[],
-): Promise<UnownedMovies> {
-  const page = await api.request<DiscoverPage>(
-    discoverPagePath(
-      {
-        kind: "movie",
-        category: "book",
-        query,
-        genre: "",
-        year: "",
-        sort: "",
-        language: "",
-        locales,
-      },
-      null,
-      null,
+  kinds: readonly UnownedKind[],
+): Promise<UnownedTitles> {
+  const pages = await Promise.all(
+    kinds.map((kind) =>
+      api.request<DiscoverPage>(
+        discoverPagePath(
+          {
+            kind,
+            category: "book",
+            query,
+            genre: "",
+            year: "",
+            sort: "",
+            language: "",
+            locales,
+          },
+          null,
+          null,
+        ),
+      ),
     ),
   );
+  const unowned = pages.map((page) => page.items.filter((item) => !item.inLibrary));
+  const longest = Math.max(0, ...unowned.map((items) => items.length));
   return {
-    integration: page.integrationId,
-    movies: page.items.filter((item) => !item.inLibrary),
+    integration: pages[0]?.integrationId ?? "",
+    titles: Array.from({ length: longest }, (_, rank) =>
+      unowned.flatMap((items, index) => {
+        const item = items[rank];
+        return item ? [{ kind: kinds[index]!, item }] : [];
+      }),
+    ).flat(),
   };
 }
 

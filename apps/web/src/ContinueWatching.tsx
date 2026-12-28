@@ -2,93 +2,62 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { Api } from "@foxytail/sdk";
 import { dismiss_continue_watching } from "@foxytail/sdk";
 import type { Item } from "@foxytail/contracts";
-import { cachedContinueWatching, loadContinueWatching } from "@foxytail/features";
+import {
+  cachedContinueWatching,
+  homeRowLabels,
+  loadContinueWatching,
+  seriesEpisode,
+} from "@foxytail/features";
 import { ArtworkImage } from "./ArtworkImage";
 import { Icon } from "./Icon";
-import { useContextMenu } from "./ContextMenu";
-import "./continue-watching.css";
+import { PlayCard } from "./PlayCard";
 
 const refreshDelay = 150;
 
-function ContinueWatchingCard({
-  api,
-  item,
-  onPlay,
-  onDismiss,
-}: {
-  api: Api;
-  item: Item;
-  onPlay: () => void;
-  onDismiss: () => void;
-}) {
-  const series = typeof item.metadata.series_title === "string" ? item.metadata.series_title : null;
-  const started = (item.position ?? 0) > 0;
-  const episode =
-    series && item.title.startsWith(`${series} — `)
-      ? item.title.slice(series.length + 3)
-      : item.title;
-  const context = useContextMenu(`${series ?? item.title} actions`, () => [
-    { label: started ? "Resume" : "Play next", icon: "play", onSelect: onPlay },
-    { label: "Remove from Continue watching", icon: "close", onSelect: onDismiss },
-  ]);
+function started(item: Item) {
+  return (item.position ?? 0) > 0;
+}
+
+function FeaturedTitle({ api, item, onPlay }: { api: Api; item: Item; onPlay: () => void }) {
+  const { series, episode } = seriesEpisode(item);
+  const overview = typeof item.metadata.overview === "string" ? item.metadata.overview : "";
   return (
-    <li>
-      <button
-        aria-label={`${started ? "Resume" : "Play next"} ${series ? `${series}, ` : ""}${item.title}`}
-        onClick={onPlay}
-        {...context.triggerProps}
-      >
-        <span className="continue-watching-art">
-          <span className="continue-watching-missing" aria-hidden="true">
-            <Icon name={series ? "series" : "movies"} />
-          </span>
-          {item.artwork && (
-            <ArtworkImage
-              api={api}
-              artwork={item.artwork}
-              variant={item.artwork.backdropFingerprint ? "backdrop" : "poster"}
-            />
-          )}
-          <span className="continue-watching-play" aria-hidden="true">
+    <section className="library-feature" aria-label={series ?? item.title}>
+      <div className="library-feature-backdrop" aria-hidden="true">
+        <ArtworkImage api={api} artwork={item.artwork!} variant="backdrop" />
+      </div>
+      <div className="library-feature-copy">
+        <h2>{series ?? item.title}</h2>
+        {series && episode !== item.title && <p className="library-feature-subtitle">{episode}</p>}
+        {overview && <p className="library-feature-overview">{overview}</p>}
+        <div className="library-feature-actions">
+          <button className="primary button-with-icon" onClick={onPlay}>
             <Icon name="play" filled />
-          </span>
-          {started && (
-            <span
-              className="continue-watching-progress"
-              style={{
-                width: `${Math.min(100, ((item.position ?? 0) / (item.duration || 1)) * 100)}%`,
-              }}
+            {started(item) ? "Resume" : "Play next"}
+          </button>
+          {started(item) && (
+            <progress
+              aria-label={`${item.title} playback progress`}
+              value={item.position ?? 0}
+              max={item.duration || 1}
             />
           )}
-        </span>
-        <span className="continue-watching-title">{series ?? item.title}</span>
-        {series && (
-          <span className="continue-watching-subtitle">
-            {started ? episode : `Next: ${episode}`}
-          </span>
-        )}
-      </button>
-      <button
-        className="continue-watching-dismiss"
-        aria-label={`Remove ${series ?? item.title} from Continue watching`}
-        title="Remove"
-        onClick={onDismiss}
-      >
-        <Icon name="close" />
-      </button>
-      {context.menu}
-    </li>
+        </div>
+      </div>
+    </section>
   );
 }
 
 export function ContinueWatching({
   api,
   version,
+  leading,
   onPlay,
   onError,
 }: {
   api: Api;
   version: unknown;
+  leading: boolean;
   onPlay: (item: Item) => void;
   onError: (error: unknown) => void;
 }) {
@@ -126,55 +95,32 @@ export function ContinueWatching({
     await reload();
   }
   if (items.length === 0) return null;
-  const featured = items.find((item) => item.artwork?.backdropFingerprint);
-  const featuredSeries =
-    featured && typeof featured.metadata.series_title === "string"
-      ? featured.metadata.series_title
-      : null;
-  const featuredOverview =
-    featured && typeof featured.metadata.overview === "string" ? featured.metadata.overview : "";
-  const featuredStarted = (featured?.position ?? 0) > 0;
+  const featured = leading ? items.find((item) => item.artwork?.backdropFingerprint) : undefined;
   return (
     <>
-      {featured && (
-        <section className="library-feature" aria-label={featuredSeries ?? featured.title}>
-          <div className="library-feature-backdrop" aria-hidden="true">
-            <ArtworkImage api={api} artwork={featured.artwork!} variant="backdrop" />
-          </div>
-          <div className="library-feature-copy">
-            <h2>{featuredSeries ?? featured.title}</h2>
-            {featuredSeries && featured.title.startsWith(`${featuredSeries} — `) && (
-              <p className="library-feature-subtitle">
-                {featured.title.slice(featuredSeries.length + 3)}
-              </p>
-            )}
-            {featuredOverview && <p className="library-feature-overview">{featuredOverview}</p>}
-            <div className="library-feature-actions">
-              <button className="primary button-with-icon" onClick={() => onPlay(featured)}>
-                <Icon name="play" filled />
-                {featuredStarted ? "Resume" : "Play next"}
-              </button>
-              {featuredStarted && (
-                <progress
-                  aria-label={`${featured.title} playback progress`}
-                  value={featured.position ?? 0}
-                  max={featured.duration || 1}
-                />
-              )}
-            </div>
-          </div>
-        </section>
-      )}
+      {featured && <FeaturedTitle api={api} item={featured} onPlay={() => onPlay(featured)} />}
       <section className="continue-watching" aria-labelledby="continue-watching-title">
-        <h2 id="continue-watching-title">Continue watching</h2>
+        <h2 id="continue-watching-title">{homeRowLabels.continue_watching}</h2>
         <ul>
           {items.map((item) => (
-            <ContinueWatchingCard
+            <PlayCard
               key={item.id}
               api={api}
               item={item}
+              playLabel={started(item) ? "Resume" : "Play next"}
+              episodePrefix={started(item) ? "" : "Next: "}
               onPlay={() => onPlay(item)}
-              onDismiss={() => void dismiss(item)}
+              actions={[
+                {
+                  label: "Remove from Continue watching",
+                  icon: "close",
+                  onSelect: () => void dismiss(item),
+                },
+              ]}
+              onDismiss={{
+                label: `Remove ${seriesEpisode(item).series ?? item.title} from Continue watching`,
+                dismiss: () => void dismiss(item),
+              }}
             />
           ))}
         </ul>

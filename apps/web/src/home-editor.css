@@ -1,0 +1,31 @@
+.home-editor-modal {
+  --modal-width: min(32rem, calc(100vw - 2rem));
+}
+.home-editor-rows {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.home-editor-rows > li {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  min-height: 3rem;
+}
+.home-editor-rows > li + li {
+  border-top: 1px solid var(--hairline);
+}
+.home-editor-rows label {
+  display: flex;
+  flex: 1;
+  flex-direction: row;
+  align-items: center;
+  gap: 0.75rem;
+  min-width: 0;
+  min-height: 2.75rem;
+}
+.home-editor-rows label > span {
+  overflow-wrap: anywhere;
+}

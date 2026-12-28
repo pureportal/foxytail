@@ -77,20 +77,30 @@ export function Collections({
   api,
   run,
   open,
+  opened,
+  onList,
 }: {
   api: Api;
   run: (work: () => Promise<void>) => Promise<void>;
   open: (choice: CollectionChoice) => Promise<void>;
+  opened: string | null;
+  onList: () => void;
 }) {
   const confirm = useConfirm();
   const model = useMemo(() => new Model(api), [api]);
   const state = useSyncExternalStore(model.subscribe, model.getSnapshot);
-  const [mode, setMode] = useBrowsingChoice(
+  const [chosenMode, setMode] = useBrowsingChoice(
     api,
     "collections-view",
     ["collections", "watchlist"] as const,
     "collections",
   );
+  const linked = opened === "watchlist" ? null : opened;
+  const mode = opened ? (linked ? "collections" : "watchlist") : chosenMode;
+  const showList = (next: typeof mode) => {
+    setMode(next);
+    if (opened) onList();
+  };
   const [editing, setEditing] = useState(false);
   const [renaming, setRenaming] = useState<Collection | null>(null);
   const disabled = state.busy || state.loading;
@@ -98,8 +108,11 @@ export function Collections({
   useEffect(() => {
     const returning = loadedModel.current === model;
     loadedModel.current = model;
-    void run(() => (returning ? model.reloadWatchlist() : model.refresh()));
-  }, [model, run]);
+    void run(async () => {
+      await (returning ? model.reloadWatchlist() : model.refresh());
+      if (linked) await model.select(linked);
+    });
+  }, [model, run, linked]);
   const selected = mode === "collections" ? state.selected : null;
   const entries = state.entries;
   const kinds: ChoiceKind[] = selected
@@ -113,6 +126,7 @@ export function Collections({
           disabled={disabled}
           onClick={() => {
             setEditing(false);
+            showList("collections");
             void run(() => model.select(""));
           }}
         >
@@ -127,13 +141,13 @@ export function Collections({
             <TabIndicator />
             <button
               aria-current={mode === "collections" ? "page" : undefined}
-              onClick={() => setMode("collections")}
+              onClick={() => showList("collections")}
             >
               Collections
             </button>
             <button
               aria-current={mode === "watchlist" ? "page" : undefined}
-              onClick={() => setMode("watchlist")}
+              onClick={() => showList("watchlist")}
             >
               Watchlist
             </button>
@@ -228,6 +242,7 @@ export function Collections({
                 ) {
                   await model.delete();
                   setEditing(false);
+                  showList("collections");
                 }
               })
             }

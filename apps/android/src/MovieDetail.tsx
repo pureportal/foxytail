@@ -159,6 +159,7 @@ export function MovieDetail({
   run,
   play,
   browse,
+  openPerson,
   tag,
   openFranchise,
 }: {
@@ -170,6 +171,7 @@ export function MovieDetail({
   run: (work: () => Promise<void>) => Promise<void>;
   play: (movie: string, input: Omit<MoviePlaybackInput, "capabilities">) => Promise<void>;
   browse: (filter: RelatedTitleFilter) => void;
+  openPerson: (name: string) => void;
   tag: (tag: string) => void;
   openFranchise: (id: string) => void;
 }) {
@@ -275,7 +277,7 @@ export function MovieDetail({
         />
         <TitleTagline details={details} />
         {overview !== "" && <HeroOverview text={overview} />}
-        <KeyCrew details={details} browse={browse} />
+        <KeyCrew details={details} openPerson={openPerson} />
         <RememberedLanguages api={api} title={{ kind: "movie", id: movie.id }} run={run} />
         {movie.availableCount === 0 && <Text style={styles.muted}>Not on disk</Text>}
         {selected.editions.length > 1 && (
@@ -339,7 +341,7 @@ export function MovieDetail({
           <TrailerButton details={details} run={run} />
         </View>
       </MediaHero>
-      <TitleCast api={api} details={details} browse={browse} />
+      <TitleCast api={api} details={details} openPerson={openPerson} />
       <TitleFranchises api={api} run={run} filter={{ movieId: movie.id }} open={openFranchise} />
       {state.versions.length > 0 && (
         <TitleSection title={state.versions.length > 1 ? "Versions" : "File"}>
@@ -373,7 +375,7 @@ export function MovieDetail({
           )}
         </TitleSection>
       )}
-      <TitleAbout details={details} browse={browse} tag={tag} />
+      <TitleAbout details={details} browse={browse} openPerson={openPerson} tag={tag} />
       {chapterVersion && (
         <ThemedModal title="Chapters" close={() => setChapterVersion(null)}>
           <FlatList

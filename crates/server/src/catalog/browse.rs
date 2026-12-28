@@ -43,6 +43,8 @@ pub enum CatalogSort {
     Added,
     Title,
     Year,
+    /// The order of the watchlist or collection that the titles are filtered by.
+    Listed,
 }
 
 #[derive(Deserialize, Default, utoipa::ToSchema, utoipa::IntoParams)]
@@ -68,6 +70,9 @@ pub struct ItemQuery {
     continue_watching: bool,
     #[serde(default)]
     unwatched: bool,
+    #[serde(default)]
+    watchlist: bool,
+    collection_id: Option<Uuid>,
     /// One entry per series, movie or album instead of one entry per item: titled with its own name, represented by its newest episode, file or track, with `groupSize` counting the matching items it stands for.
     #[serde(default)]
     group_titles: bool,
@@ -99,6 +104,8 @@ fn query_scope(state: &AppState, identity: &Identity, input: &ItemQuery) -> Stri
             "favorites":input.favorites,
             "continue":input.continue_watching,
             "unwatched":input.unwatched,
+            "watchlist":input.watchlist,
+            "collection":input.collection_id,
             "group_titles":input.group_titles,
         })
         .to_string(),
@@ -139,7 +146,7 @@ fn literal_pattern(query: &str) -> String {
     operation_id = "search_library",
     tag = "items",
     summary = "Search the library",
-    description = "Searches and browses the household library: movies, series, episodes, music, books and comics. `query` matches titles; filter by library or section, show only favorites or titles in progress, and sort by title, date added or release. Use `get_item` for one title and `find_titles` for titles the library does not have.",
+    description = "Searches and browses the household library: movies, series, episodes, music, books and comics. `query` matches every known title and tolerates typos; filter by library or section, show only favorites or titles in progress, and sort by title, date added or release. Use `get_item` for one title and `find_titles` for titles the library does not have.",
     params(ItemQuery),
     responses((status = 200, description = "OK", body = crate::api::models::CatalogPage)),
     extensions(("x-pureportal" = json!({"mcp": "tool", "area": "library", "synonyms": ["find", "browse", "catalogue", "what do we have", "movies", "shows"]})))
@@ -175,6 +182,8 @@ pub async fn items(
             .bind(continuation.as_ref().map(|value| value.text.as_str()))
             .bind(continuation.as_ref().map(|value| value.id))
             .bind(i64::from(limit) + 1)
+            .bind(input.watchlist)
+            .bind(input.collection_id)
             .fetch_all(&state.db)
             .await?;
     let has_more = rows.len() > limit as usize;

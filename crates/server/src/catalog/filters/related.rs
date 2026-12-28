@@ -3,8 +3,6 @@ use serde::{Deserialize, Serialize};
 #[derive(Debug, Deserialize, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum RelatedField {
-    Cast,
-    Crew,
     Studios,
     Networks,
     Countries,
@@ -17,8 +15,6 @@ pub enum RelatedField {
 pub struct RelatedFilter {
     pub field: RelatedField,
     pub value: String,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub role: Option<String>,
 }
 
 pub fn selection<'de, D: serde::Deserializer<'de>>(
@@ -27,21 +23,13 @@ pub fn selection<'de, D: serde::Deserializer<'de>>(
     let encoded = String::deserialize(deserializer)?;
     let mut filter: RelatedFilter =
         serde_json::from_str(&encoded).map_err(serde::de::Error::custom)?;
-    let valid = |value: &str| {
-        !value.trim().is_empty()
-            && value.chars().count() <= 300
-            && !value.chars().any(char::is_control)
-    };
-    if !valid(&filter.value)
-        || match filter.field {
-            RelatedField::Crew => !filter.role.as_deref().is_some_and(valid),
-            _ => filter.role.is_some(),
-        }
+    if filter.value.trim().is_empty()
+        || filter.value.chars().count() > 300
+        || filter.value.chars().any(char::is_control)
     {
         return Err(serde::de::Error::custom("Invalid related title filter"));
     }
     filter.value = filter.value.trim().to_owned();
-    filter.role = filter.role.map(|role| role.trim().to_owned());
     Ok(Some(filter))
 }
 
@@ -54,10 +42,6 @@ pub fn condition(entity: &str, external_ids: &str, parameter: &str) -> String {
             WHERE d.provider='tmdb' AND d.entity='{entity}'
             AND d.provider_id={external_ids}->'tmdb:{entity}'->>'id'
             AND CASE
-                WHEN {field} IN ('cast','crew') THEN EXISTS(
-                    SELECT 1 FROM jsonb_array_elements(coalesce(d.details->{field},'[]')) person
-                    WHERE lower(person->>'name')={value}
-                    AND ({field}='cast' OR lower(person->>'role')=lower({parameter}::jsonb->>'role')))
                 WHEN {field} IN ('studios','networks','countries') THEN EXISTS(
                     SELECT 1 FROM jsonb_array_elements_text(coalesce(d.details->{field},'[]')) entry
                     WHERE lower(entry)={value})

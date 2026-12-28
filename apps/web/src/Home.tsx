@@ -6,9 +6,11 @@ import {
   save_watchlist_entry,
   type Api,
 } from "@foxytail/sdk";
-import type { Identity, Item, WatchlistTarget } from "@foxytail/contracts";
+import type { HomeRow, Identity, Item, WatchlistTarget } from "@foxytail/contracts";
 import {
   cachedHome,
+  homeRowKey,
+  homeRowLabel,
   itemPosterIcon,
   itemTitle,
   loadHome,
@@ -17,7 +19,7 @@ import {
   setTitleFavorite,
   setTitleWatched,
   type HomeContent,
-  type HomeShelf,
+  type HomeRowContent,
   type StatefulTitle,
   type TitleTarget,
   type VideoQueueStart,
@@ -28,6 +30,9 @@ import type { MenuAction } from "./ContextMenu";
 import { MediaPoster } from "./MediaPoster";
 import { notify } from "./Toasts";
 import { ContinueWatching } from "./ContinueWatching";
+import { HomeEditor } from "./HomeEditor";
+import { HomeShelf } from "./HomeShelf";
+import { PlayCard } from "./PlayCard";
 import { Icon, type IconName } from "./Icon";
 import { MediaGridSkeleton } from "./MediaGridSkeleton";
 import { ReadingShelf } from "./books/ReadingShelf";
@@ -35,11 +40,15 @@ import "./books/books.css";
 import type { Screen } from "./routes";
 import "./home.css";
 
-const shelves: Record<HomeShelf["section"], { title: string; screen: Screen }> = {
-  movies: { title: "Recently added movies", screen: "Movies" },
-  series: { title: "Recently added series", screen: "Series" },
-  music: { title: "Recently added music", screen: "Music" },
-  books: { title: "Recently added books", screen: "Books" },
+type ShelfRow = Exclude<HomeRow["kind"], "continue_watching" | "reading" | "new_episodes">;
+
+const shelfScreens: Record<ShelfRow, Screen> = {
+  movies: "Movies",
+  series: "Series",
+  music: "Music",
+  books: "Books",
+  watchlist: "Collections",
+  collection: "Collections",
 };
 
 function shelfMeta(item: Item) {
@@ -111,6 +120,7 @@ export function Home({
     cachedHome(api, { requests: !identity.child }),
   );
   const [reload, setReload] = useState(0);
+  const [arranging, setArranging] = useState(false);
   useEffect(() => {
     let current = true;
     void run(async () => {
@@ -198,10 +208,129 @@ export function Home({
         ];
     }
   };
-  const empty = content !== null && content.shelves.length === 0 && content.reading.length === 0;
   const pendingRequests = requests
     ? requests.active + requests.attention + requests.approval > 0
     : false;
+  const poster = (item: Item) => {
+    const target = itemTitle(item);
+    const meta = shelfMeta(item);
+    const unavailable = target?.type !== "release" && item.available === false;
+    return (
+      <MediaPoster
+        key={item.id}
+        api={api}
+        id={item.id}
+        title={item.parentTitle ?? item.title}
+        artwork={item.artwork}
+        icon={itemPosterIcon(item)}
+        square={item.kind === "music"}
+        watched={target?.type === "movie" && item.watched === true}
+        progress={
+          target?.type === "movie" && item.duration
+            ? (item.position ?? 0) / item.duration
+            : undefined
+        }
+        unavailable={unavailable}
+        disabled={false}
+        onOpen={() => (target ? openTitle(target) : playItem(item))}
+        actions={target?.type === "release" ? undefined : () => itemActions(item, target)}
+      >
+        {meta && <span>{meta}</span>}
+        {unavailable && <span>Not on disk</span>}
+      </MediaPoster>
+    );
+  };
+  const playEpisode = (item: Item) =>
+    item.seriesId && item.episodeId
+      ? playSeries(item.seriesId, { startEpisodeId: item.episodeId })
+      : playItem(item);
+  const homeRow = ({ row, items, books }: HomeRowContent, index: number) => {
+    const key = homeRowKey(row);
+    switch (row.kind) {
+      case "continue_watching":
+        return (
+          <ContinueWatching
+            key={key}
+            api={api}
+            version={version}
+            leading={index === 0}
+            onPlay={(item) => (item.seriesId ? playSeries(item.seriesId) : playItem(item))}
+            onError={onError}
+          />
+        );
+      case "reading":
+        return (
+          <ReadingShelf
+            key={key}
+            api={api}
+            books={books}
+            onOpen={(id) => openTitle({ type: "book", id })}
+            actions={(book) =>
+              bookActions({
+                admin: false,
+                run,
+                open: () => openTitle({ type: "book", id: book.id }),
+                state: {
+                  favorite: book.favorite,
+                  watched: readingPercent(book.progress) === 100,
+                  started: true,
+                  setFavorite: async (favorite) => {
+                    await setTitleFavorite(api, { type: "book", id: book.id }, favorite);
+                    await changed();
+                  },
+                  setWatched: async (finished) => {
+                    await setTitleWatched(api, { type: "book", id: book.id }, finished);
+                    await changed();
+                  },
+                },
+              })
+            }
+          />
+        );
+      case "new_episodes":
+        return (
+          <section key={key} className="continue-watching" aria-labelledby="new-episodes-title">
+            <h2 id="new-episodes-title">{homeRowLabel(row)}</h2>
+            <ul>
+              {items.map((item) => (
+                <PlayCard
+                  key={item.id}
+                  api={api}
+                  item={item}
+                  playLabel="Play"
+                  onPlay={() => playEpisode(item)}
+                  actions={
+                    item.seriesId
+                      ? [
+                          {
+                            label: "Open series",
+                            icon: "series",
+                            onSelect: () => openTitle({ type: "series", id: item.seriesId! }),
+                          },
+                        ]
+                      : []
+                  }
+                />
+              ))}
+            </ul>
+          </section>
+        );
+      default: {
+        const screen = shelfScreens[row.kind];
+        const detail = row.kind === "watchlist" ? row.kind : row.collectionId;
+        return (
+          <HomeShelf
+            key={key}
+            id={key}
+            title={homeRowLabel(row)}
+            onAll={() => show(screen, detail)}
+          >
+            {items.map(poster)}
+          </HomeShelf>
+        );
+      }
+    }
+  };
   return (
     <div className="home">
       <h1 className="sr-only">Home</h1>
@@ -244,93 +373,8 @@ export function Home({
           )}
         </div>
       )}
-      <ContinueWatching
-        api={api}
-        version={version}
-        onPlay={(item) => (item.seriesId ? playSeries(item.seriesId) : playItem(item))}
-        onError={onError}
-      />
-      {content && content.reading.length > 0 && (
-        <ReadingShelf
-          api={api}
-          books={content.reading}
-          onOpen={(id) => openTitle({ type: "book", id })}
-          actions={(book) =>
-            bookActions({
-              admin: false,
-              run,
-              open: () => openTitle({ type: "book", id: book.id }),
-              state: {
-                favorite: book.favorite,
-                watched: readingPercent(book.progress) === 100,
-                started: true,
-                setFavorite: async (favorite) => {
-                  await setTitleFavorite(api, { type: "book", id: book.id }, favorite);
-                  await changed();
-                },
-                setWatched: async (finished) => {
-                  await setTitleWatched(api, { type: "book", id: book.id }, finished);
-                  await changed();
-                },
-              },
-            })
-          }
-        />
-      )}
-      {content === null && <MediaGridSkeleton count={8} />}
-      {content?.shelves.map((shelf) => (
-        <section
-          key={shelf.section}
-          className="home-shelf"
-          aria-labelledby={`shelf-${shelf.section}`}
-        >
-          <div className="section-heading">
-            <h2 id={`shelf-${shelf.section}`}>{shelves[shelf.section].title}</h2>
-            <button
-              type="button"
-              className="home-shelf-more button-with-icon"
-              aria-label={`See all ${shelves[shelf.section].screen.toLowerCase()}`}
-              onClick={() => show(shelves[shelf.section].screen)}
-            >
-              See all
-              <Icon name="chevronRight" />
-            </button>
-          </div>
-          <ul className="media-grid home-shelf-items" aria-labelledby={`shelf-${shelf.section}`}>
-            {shelf.items.map((item) => {
-              const target = itemTitle(item);
-              const title = item.parentTitle ?? item.title;
-              const meta = shelfMeta(item);
-              const unavailable = target?.type !== "release" && item.available === false;
-              return (
-                <MediaPoster
-                  key={item.id}
-                  api={api}
-                  id={item.id}
-                  title={title}
-                  artwork={item.artwork}
-                  icon={itemPosterIcon(item)}
-                  square={item.kind === "music"}
-                  watched={target?.type === "movie" && item.watched === true}
-                  progress={
-                    target?.type === "movie" && item.duration
-                      ? (item.position ?? 0) / item.duration
-                      : undefined
-                  }
-                  unavailable={unavailable}
-                  disabled={false}
-                  onOpen={() => (target ? openTitle(target) : playItem(item))}
-                  actions={target?.type === "release" ? undefined : () => itemActions(item, target)}
-                >
-                  {meta && <span>{meta}</span>}
-                  {unavailable && <span>Not on disk</span>}
-                </MediaPoster>
-              );
-            })}
-          </ul>
-        </section>
-      ))}
-      {empty && (
+      {content === null ? <MediaGridSkeleton count={8} /> : content.rows.map(homeRow)}
+      {content?.empty && (
         <div className="empty-state">
           <h2>Your library is empty</h2>
           {identity.admin ? (
@@ -345,6 +389,23 @@ export function Home({
             <p>Ask an administrator for library access.</p>
           )}
         </div>
+      )}
+      {content && !content.empty && (
+        <button
+          type="button"
+          className="home-edit button-with-icon"
+          onClick={() => setArranging(true)}
+        >
+          <Icon name="settings" />
+          Edit Home
+        </button>
+      )}
+      {arranging && (
+        <HomeEditor
+          api={api}
+          onClose={() => setArranging(false)}
+          onSaved={() => setReload((value) => value + 1)}
+        />
       )}
     </div>
   );

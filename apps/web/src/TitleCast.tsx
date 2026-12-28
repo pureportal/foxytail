@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import type { Api } from "@foxytail/sdk";
 import type { TitleDetails } from "@foxytail/contracts";
-import type { RelatedTitleFilter } from "@foxytail/features";
+import { initials } from "@foxytail/features";
 import { DiscoverImageView } from "./DiscoverPoster";
 import { Icon } from "./Icon";
 import "./title-cast.css";
@@ -9,11 +9,11 @@ import "./title-cast.css";
 export function TitleCast({
   api,
   details,
-  onBrowse,
+  onPerson,
 }: {
   api: Api;
   details?: TitleDetails | null;
-  onBrowse: (filter: RelatedTitleFilter) => void;
+  onPerson: (name: string) => void;
 }) {
   const id = useId();
   const rail = useRef<HTMLUListElement>(null);
@@ -86,17 +86,10 @@ export function TitleCast({
             <button
               type="button"
               className="title-person-link"
-              onClick={() => onBrowse({ field: "cast", value: person.name })}
+              onClick={() => onPerson(person.name)}
             >
               <span className="title-person-photo">
-                <span aria-hidden="true">
-                  {person.name
-                    .split(/\s+/)
-                    .filter(Boolean)
-                    .slice(0, 2)
-                    .map((part) => part[0]!.toUpperCase())
-                    .join("")}
-                </span>
+                <span aria-hidden="true">{initials(person.name)}</span>
                 {person.profile && (
                   <DiscoverImageView
                     api={api}

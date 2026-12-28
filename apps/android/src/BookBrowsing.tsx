@@ -2,7 +2,7 @@ import { useState, type ReactNode } from "react";
 import { View } from "react-native";
 import type { BookSort, WatchStatus } from "@foxytail/contracts";
 import {
-  bookSortLabels,
+  bookSortChoices,
   languageName,
   readingStatusLabels,
   type BookFilters,
@@ -17,11 +17,6 @@ type BookFacets = {
   genres: readonly string[];
   languages: readonly string[];
 };
-
-const sortOptions = (Object.entries(bookSortLabels) as [BookSort, string][]).map(([id, label]) => ({
-  id,
-  label,
-}));
 
 function selections(
   filters: BookFilters,
@@ -63,6 +58,7 @@ function selections(
 
 export function BookBrowsing({
   filters,
+  query,
   facets,
   active,
   disabled,
@@ -71,6 +67,7 @@ export function BookBrowsing({
   search,
 }: {
   filters: BookFilters;
+  query: string;
   facets: BookFacets;
   active: number;
   disabled: boolean;
@@ -88,7 +85,9 @@ export function BookBrowsing({
           <Choice
             icon="sort"
             label="Sort"
-            options={sortOptions}
+            options={(Object.entries(bookSortChoices(filters, query)) as [BookSort, string][]).map(
+              ([id, label]) => ({ id, label }),
+            )}
             value={filters.sort}
             disabled={disabled}
             change={(sort) => apply({ sort })}

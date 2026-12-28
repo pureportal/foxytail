@@ -6,7 +6,7 @@ import {
   activeBookFilterCount,
   bookCategoryLabels,
   bookEditions,
-  bookSortLabels,
+  bookSortChoices,
   defaultBookFilters,
   languageName,
   readingPercent,
@@ -327,7 +327,7 @@ export function Books({
                 ? undefined
                 : {
                     value: filters.sort,
-                    options: bookSortLabels,
+                    options: bookSortChoices(filters, routeQuery),
                     onChange: (sort) => applyFilters({ sort: sort as BookFilters["sort"] }),
                   }
             }

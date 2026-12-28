@@ -64,7 +64,7 @@ export const catalogSectionLabels: Record<CatalogSection, string> = {
   adult: "Adult",
 };
 
-export const catalogSortLabels: Record<CatalogSort, string> = {
+export const catalogSortLabels: Record<Exclude<CatalogSort, "listed">, string> = {
   added: "Recently added",
   title: "A–Z",
   year: "Year: newest",

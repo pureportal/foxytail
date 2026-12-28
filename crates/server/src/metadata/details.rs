@@ -1,5 +1,6 @@
 mod age;
 mod decode;
+mod names;
 
 use crate::{
     AppState,
@@ -62,6 +63,12 @@ pub(crate) fn genres_sql(entity: &str, external_ids: &str) -> String {
     )
 }
 
+pub(crate) fn names_sql(entity: &str, title: &str, external_ids: &str) -> String {
+    format!(
+        "(search_text({title}) || coalesce((SELECT E'\\n' || d.search_names FROM title_details d WHERE d.provider='tmdb' AND d.entity='{entity}' AND d.provider_id={external_ids}->'tmdb:{entity}'->>'id'),''))"
+    )
+}
+
 pub(crate) fn keywords_sql(entity: &str, external_ids: &str) -> String {
     format!(
         "(SELECT d.details->'keywords' FROM title_details d WHERE d.provider='tmdb' AND d.entity='{entity}' AND d.provider_id={external_ids}->'tmdb:{entity}'->>'id')"
@@ -108,16 +115,23 @@ async fn integration(state: &AppState) -> Result<Option<Integration>> {
         .await?)
 }
 
+#[derive(Default)]
+struct Fetched {
+    details: Option<TitleDetails>,
+    collection: Option<String>,
+    names: Vec<String>,
+}
+
 async fn fetch(
     state: &AppState,
     integration: &Integration,
     entity: &str,
     id: &str,
-) -> ApiResult<(Option<TitleDetails>, Option<String>)> {
+) -> ApiResult<Fetched> {
     let append = if entity == "movie" {
-        "credits,keywords,release_dates,videos"
+        "credits,keywords,release_dates,videos,alternative_titles,translations"
     } else {
-        "aggregate_credits,keywords,content_ratings,videos"
+        "aggregate_credits,keywords,content_ratings,videos,alternative_titles,translations"
     };
     let value = super::discover::tmdb_get(
         state,
@@ -135,22 +149,39 @@ async fn fetch(
         .and(value["belongs_to_collection"]["id"].as_u64())
         .filter(|id| (1..=9_999_999_999).contains(id))
         .map(|id| id.to_string());
-    Ok((details, collection))
+    let names = if details.is_some() {
+        names::known(entity, &value)
+    } else {
+        Vec::new()
+    };
+    Ok(Fetched {
+        details,
+        collection,
+        names,
+    })
 }
 
-async fn store(
-    state: &AppState,
-    entity: &str,
-    id: &str,
-    (details, collection): (Option<TitleDetails>, Option<String>),
-) -> Result<()> {
-    sqlx::query("INSERT INTO title_details(provider,entity,provider_id,details,collection_id,fetched_at) VALUES('tmdb',$1,$2,$3,$4,now()) ON CONFLICT(provider,entity,provider_id) DO UPDATE SET details=excluded.details,collection_id=excluded.collection_id,fetched_at=excluded.fetched_at")
+async fn store(state: &AppState, entity: &str, id: &str, fetched: Fetched) -> Result<()> {
+    let mut tx = state.db.begin().await?;
+    sqlx::query("INSERT INTO title_details(provider,entity,provider_id,details,collection_id,search_names,fetched_at) VALUES('tmdb',$1,$2,$3,$4,coalesce((SELECT string_agg(DISTINCT search_text(name),E'\\n') FROM unnest($5::text[]) AS name),''),now()) ON CONFLICT(provider,entity,provider_id) DO UPDATE SET details=excluded.details,collection_id=excluded.collection_id,search_names=excluded.search_names,fetched_at=excluded.fetched_at")
         .bind(entity)
         .bind(id)
-        .bind(details.map(sqlx::types::Json))
-        .bind(collection)
-        .execute(&state.db)
+        .bind(fetched.details.map(sqlx::types::Json))
+        .bind(fetched.collection)
+        .bind(fetched.names)
+        .execute(&mut *tx)
         .await?;
+    sqlx::query("DELETE FROM title_people WHERE entity=$1 AND provider_id=$2")
+        .bind(entity)
+        .bind(id)
+        .execute(&mut *tx)
+        .await?;
+    sqlx::query("INSERT INTO title_people(entity,provider_id,position,name,search_name,role,profile) SELECT d.entity,d.provider_id,person.position,person.value->>'name',search_text(person.value->>'name'),person.value->>'role',person.value->>'profile' FROM title_details d CROSS JOIN LATERAL jsonb_array_elements((d.details->'cast') || (d.details->'crew')) WITH ORDINALITY AS person(value,position) WHERE d.provider='tmdb' AND d.entity=$1 AND d.provider_id=$2")
+        .bind(entity)
+        .bind(id)
+        .execute(&mut *tx)
+        .await?;
+    tx.commit().await?;
     Ok(())
 }
 
@@ -166,9 +197,9 @@ pub(crate) async fn refresh_request(state: &AppState, request: Uuid) -> Result<(
         return Ok(());
     };
     match fetch(state, &integration, &entity, &id).await {
-        Ok(details) => store(state, &entity, &id, details).await,
+        Ok(fetched) => store(state, &entity, &id, fetched).await,
         Err(ApiError(_, "provider_entity_unavailable" | "invalid_provider_response")) => {
-            store(state, &entity, &id, (None, None)).await
+            store(state, &entity, &id, Fetched::default()).await
         }
         Err(error) => anyhow::bail!(error.1),
     }
@@ -203,9 +234,9 @@ pub(crate) async fn refresh_library(state: &AppState, library: Uuid) -> Result<O
     .await?;
     for (entity, id) in &pending {
         match fetch(state, &integration, entity, id).await {
-            Ok(details) => store(state, entity, id, details).await?,
+            Ok(fetched) => store(state, entity, id, fetched).await?,
             Err(ApiError(_, "provider_entity_unavailable" | "invalid_provider_response")) => {
-                store(state, entity, id, (None, None)).await?
+                store(state, entity, id, Fetched::default()).await?
             }
             Err(ApiError(_, "provider_rate_limited" | "provider_cooling_down")) => {
                 return Ok(Some(Duration::from_secs(30)));

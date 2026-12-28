@@ -192,6 +192,7 @@ pub(super) fn detail(reason: &str) -> Option<&'static str> {
         "invalid_franchise_query" => "Check the franchise filters.",
         "invalid_grant" => "This account can't use that library.",
         "invalid_host" => "Open Foxytail through its public address.",
+        "invalid_home_layout" => "Reload the rows and try again.",
         "invalid_import_path" => "Choose a folder inside a library folder.",
         "invalid_indexer_nzb" => "The indexer returned an invalid NZB. Select another release.",
         "invalid_indexer_priority" => "The indexer list changed. Reload and try again.",

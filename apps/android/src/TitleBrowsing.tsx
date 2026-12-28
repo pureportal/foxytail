@@ -3,8 +3,8 @@ import { Platform, View } from "react-native";
 import type { SortOrder, TitleCategory } from "@foxytail/contracts";
 import {
   addedWithinDays,
-  languageName,
   relatedTitleLabels,
+  relatedTitleText,
   resolutionLabel,
   runtimeLabels,
   titleCategories,
@@ -68,11 +68,7 @@ export function CategoryTabs({
 }
 
 function relatedLabel(related: RelatedTitleFilter) {
-  const value =
-    related.field === "original_language"
-      ? languageName(related.value) || related.value
-      : related.value;
-  return `${related.role ?? relatedTitleLabels[related.field]}: ${value}`;
+  return `${relatedTitleLabels[related.field]}: ${relatedTitleText(related)}`;
 }
 
 function selections<Sort extends string>(
@@ -161,6 +157,7 @@ export function TitleBrowsing<Sort extends string>({
   facets,
   unit,
   sorts,
+  matched,
   active,
   disabled,
   apply,
@@ -173,6 +170,7 @@ export function TitleBrowsing<Sort extends string>({
   facets: TitleFacets;
   unit: TitleUnit;
   sorts: Record<Sort, SortChoice>;
+  matched: boolean;
   active: number;
   disabled?: boolean;
   apply: (change: Partial<Browsable<Sort>>) => void;
@@ -237,12 +235,14 @@ export function TitleBrowsing<Sort extends string>({
           disabled={disabled}
           change={(sort) => apply({ sort, order: sorts[sort].order })}
         />
-        <IconButton
-          icon={filters.order === "asc" ? "arrowUp" : "arrowDown"}
-          label={sorts[filters.sort].directions[filters.order]}
-          disabled={disabled}
-          action={() => apply({ order: filters.order === "asc" ? "desc" : "asc" })}
-        />
+        {!matched && (
+          <IconButton
+            icon={filters.order === "asc" ? "arrowUp" : "arrowDown"}
+            label={sorts[filters.sort].directions[filters.order]}
+            disabled={disabled}
+            action={() => apply({ order: filters.order === "asc" ? "desc" : "asc" })}
+          />
+        )}
         {actions}
       </View>
       <FilterRow>

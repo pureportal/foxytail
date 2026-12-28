@@ -1,5 +1,9 @@
 use super::models::*;
-use crate::catalog::ITEM_VALUE;
+use crate::catalog::{
+    ITEM_VALUE,
+    filters::title_match,
+    ordering::{Ordering, SortOrder},
+};
 use crate::{
     AppState, auth, catalog,
     error::{ApiError, ApiResult},
@@ -108,8 +112,9 @@ pub async fn artists(
     let identity = auth::authenticate(&state, &headers).await?;
     let limit = page_limit(&input.query, input.limit)?;
     let filter = format!(
-        "{} AND ($4='' OR a.name ILIKE '%' || $4 || '%') AND ($5::uuid IS NULL OR a.library_id=$5)",
-        artist_filter()
+        "{} AND ($4='' OR {}>0) AND ($5::uuid IS NULL OR a.library_id=$5)",
+        artist_filter(),
+        title_match("search_text(a.name)", "$4")
     );
     let anchor = if let Some(cursor) = input.cursor {
         let sql = format!(
@@ -209,15 +214,22 @@ pub async fn releases(
         return Err(ApiError(StatusCode::BAD_REQUEST, "invalid_music_query"));
     }
     let filter = format!(
-        "{} AND ($4='' OR r.title ILIKE '%' || $4 || '%') AND ($5::uuid IS NULL OR r.library_id=$5) AND ($6::uuid IS NULL OR EXISTS(SELECT 1 FROM music_credits c JOIN music_tracks t ON t.item_id=c.item_id WHERE c.artist_id=$6 AND t.release_id=r.id AND EXISTS(SELECT 1 FROM media_files f WHERE f.item_id=t.item_id AND f.available))) AND ($7::uuid IS NULL OR r.group_id=$7) AND ($8::text IS NULL OR EXISTS(SELECT 1 FROM unnest(r.genres) AS genre(name) WHERE lower(genre.name)=lower($8))) AND ($9::text IS NULL OR lower(r.label)=lower($9)) AND ($10::integer IS NULL OR r.year=$10)",
-        release_filter()
+        "{} AND ($4='' OR {}>0) AND ($5::uuid IS NULL OR r.library_id=$5) AND ($6::uuid IS NULL OR EXISTS(SELECT 1 FROM music_credits c JOIN music_tracks t ON t.item_id=c.item_id WHERE c.artist_id=$6 AND t.release_id=r.id AND EXISTS(SELECT 1 FROM media_files f WHERE f.item_id=t.item_id AND f.available))) AND ($7::uuid IS NULL OR r.group_id=$7) AND ($8::text IS NULL OR EXISTS(SELECT 1 FROM unnest(r.genres) AS genre(name) WHERE lower(genre.name)=lower($8))) AND ($9::text IS NULL OR lower(r.label)=lower($9)) AND ($10::integer IS NULL OR r.year=$10)",
+        release_filter(),
+        title_match("search_text(r.title)", "$4")
     );
+    let ordering = if input.query.is_empty() {
+        Ordering::by_text(SortOrder::Asc, "r.sort_title")
+    } else {
+        Ordering::by_match("search_text(r.title)", "$4", "r.sort_title")
+    };
+    let (number, text) = (&ordering.number, ordering.text);
     let anchor = if let Some(cursor) = input.cursor {
         let sql = format!(
-            "SELECT r.sort_title,r.id FROM music_releases r JOIN libraries l ON l.id=r.library_id WHERE {filter} AND r.id=$11"
+            "SELECT {number},{text},r.id FROM music_releases r JOIN libraries l ON l.id=r.library_id WHERE {filter} AND r.id=$11"
         );
         Some(
-            sqlx::query_as::<_, (String, Uuid)>(sqlx::AssertSqlSafe(sql))
+            sqlx::query_as::<_, (f64, String, Uuid)>(sqlx::AssertSqlSafe(sql))
                 .bind(identity.age_limit)
                 .bind(identity.profile_id)
                 .bind(identity.unlocked)
@@ -237,8 +249,10 @@ pub async fn releases(
         None
     };
     let sql = format!(
-        "SELECT {} FROM music_releases r JOIN libraries l ON l.id=r.library_id WHERE {filter} AND ($12::uuid IS NULL OR (r.sort_title,r.id)>($11::text,$12::uuid)) ORDER BY r.sort_title,r.id LIMIT $13",
-        release_value()
+        "SELECT {} FROM music_releases r JOIN libraries l ON l.id=r.library_id WHERE {filter} AND ($13::uuid IS NULL OR {}) ORDER BY {} LIMIT $14",
+        release_value(),
+        ordering.after("r.id", "$11", "$12", "$13"),
+        ordering.order_by("r.id")
     );
     let mut rows: Vec<Value> = sqlx::query_scalar(sqlx::AssertSqlSafe(sql))
         .bind(identity.age_limit)
@@ -251,8 +265,9 @@ pub async fn releases(
         .bind(&input.genre)
         .bind(&input.label)
         .bind(input.year)
-        .bind(anchor.as_ref().map(|(name, _)| name))
-        .bind(anchor.as_ref().map(|(_, id)| id))
+        .bind(anchor.as_ref().map(|row| row.0))
+        .bind(anchor.as_ref().map(|row| &row.1))
+        .bind(anchor.as_ref().map(|row| row.2))
         .bind(limit + 1)
         .fetch_all(&state.db)
         .await?;

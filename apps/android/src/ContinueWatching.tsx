@@ -1,169 +1,34 @@
-import { memo, useCallback, useEffect, useRef, useState } from "react";
-import { FlatList, Platform, Pressable, View } from "react-native";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { FlatList, Platform, View } from "react-native";
 import { dismiss_continue_watching, type Api } from "@foxytail/sdk";
 import type { Item } from "@foxytail/contracts";
-import { cachedContinueWatching, loadContinueWatching } from "@foxytail/features";
+import {
+  cachedContinueWatching,
+  homeRowLabels,
+  loadContinueWatching,
+  seriesEpisode,
+} from "@foxytail/features";
 import { themeMetrics } from "@foxytail/design";
 import { ArtworkImage, artworkFill } from "./ArtworkImage";
 import { Button } from "./controls";
-import { Icon } from "./Icon";
 import { Text } from "./ThemedText";
-import { ThemedModal } from "./ThemedModal";
+import { PlayCard, playedShare } from "./PlayCard";
 import { useTheme } from "./ThemeProvider";
 import { usePalette } from "./palette";
-import { ArtworkProgress, ProgressBar } from "./ProgressBar";
+import { ProgressBar } from "./ProgressBar";
 import { textStyles } from "./typography";
 import { FocusRow, type RowAnchor } from "./FocusRow";
 
-function seriesTitle(item: Item) {
-  return typeof item.metadata.series_title === "string" ? item.metadata.series_title : null;
+function started(item: Item) {
+  return (item.position ?? 0) > 0;
 }
-
-function episodeTitle(item: Item, series: string | null) {
-  return series && item.title.startsWith(`${series} — `)
-    ? item.title.slice(series.length + 3)
-    : item.title;
-}
-
-function progress(item: Item) {
-  return Math.min(1, (item.position ?? 0) / (item.duration || 1));
-}
-
-const Card = memo(function Card({
-  api,
-  item,
-  play,
-  dismiss,
-}: {
-  api: Api;
-  item: Item;
-  play: (item: Item) => void;
-  dismiss: (item: Item) => void;
-}) {
-  const { theme } = useTheme();
-  const palette = usePalette();
-  const [focused, setFocused] = useState(false);
-  const [menu, setMenu] = useState(false);
-  const metrics = themeMetrics(theme);
-  const series = seriesTitle(item);
-  const started = (item.position ?? 0) > 0;
-  const episode = episodeTitle(item, series);
-  const width = Platform.isTV ? 188 : 240;
-  return (
-    <View style={{ width, marginRight: metrics.gap }}>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={`${started ? "Resume" : "Play next"} ${series ? `${series}, ` : ""}${item.title}`}
-        accessibilityActions={[{ name: "longpress", label: "More actions" }]}
-        onAccessibilityAction={(event) => {
-          if (event.nativeEvent.actionName === "longpress") setMenu(true);
-        }}
-        onPress={() => play(item)}
-        onLongPress={() => setMenu(true)}
-        onFocus={() => setFocused(true)}
-        onBlur={() => setFocused(false)}
-        style={({ pressed }) => ({
-          transform: [{ scale: focused ? 1.04 : pressed ? 0.98 : 1 }],
-        })}
-      >
-        <View
-          style={{
-            aspectRatio: 16 / 9,
-            borderRadius: metrics.radius,
-            overflow: "hidden",
-            backgroundColor: palette.surface,
-            borderWidth: 1,
-            borderColor: palette.hairline,
-            justifyContent: "flex-end",
-            outlineColor: palette.accent,
-            outlineStyle: "solid",
-            outlineWidth: focused ? 2 : 0,
-            outlineOffset: 3,
-          }}
-        >
-          {!focused && (
-            <View style={[artworkFill, { alignItems: "center", justifyContent: "center" }]}>
-              <Icon name={series ? "series" : "movies"} size={24} color={palette.muted} />
-            </View>
-          )}
-          {item.artwork && (
-            <ArtworkImage
-              api={api}
-              artwork={item.artwork}
-              variant={item.artwork.backdropFingerprint ? "backdrop" : "poster"}
-              style={artworkFill}
-            />
-          )}
-          {focused && (
-            <View
-              style={{
-                position: "absolute",
-                top: "50%",
-                left: "50%",
-                width: 52,
-                height: 52,
-                marginTop: -26,
-                marginLeft: -26,
-                borderRadius: 26,
-                borderWidth: 1,
-                borderColor: "rgba(255,255,255,0.25)",
-                backgroundColor: "rgba(255,255,255,0.16)",
-                alignItems: "center",
-                justifyContent: "center",
-              }}
-            >
-              <Icon name="play" size={20} color="#ffffff" />
-            </View>
-          )}
-          {started && <ArtworkProgress value={progress(item)} />}
-        </View>
-        <Text
-          numberOfLines={1}
-          style={[
-            textStyles.label,
-            { marginTop: 10, color: focused ? palette.accent : palette.text },
-          ]}
-        >
-          {series ?? item.title}
-        </Text>
-        {series && (
-          <Text numberOfLines={1} style={[textStyles.small, { color: palette.muted }]}>
-            {started ? episode : `Next: ${episode}`}
-          </Text>
-        )}
-      </Pressable>
-      {menu && (
-        <ThemedModal title={series ?? item.title} close={() => setMenu(false)}>
-          <Button
-            title={started ? "Resume" : "Play next"}
-            icon="play"
-            action={() => {
-              setMenu(false);
-              play(item);
-            }}
-          />
-          <Button
-            destructive
-            title="Remove from Continue watching"
-            icon="close"
-            action={() => {
-              setMenu(false);
-              dismiss(item);
-            }}
-          />
-        </ThemedModal>
-      )}
-    </View>
-  );
-});
 
 function Feature({ api, item, play }: { api: Api; item: Item; play: () => void }) {
   const { theme } = useTheme();
   const palette = usePalette();
   const metrics = themeMetrics(theme);
-  const series = seriesTitle(item);
+  const { series, episode } = seriesEpisode(item);
   const overview = typeof item.metadata.overview === "string" ? item.metadata.overview : "";
-  const started = (item.position ?? 0) > 0;
   return (
     <View
       accessibilityLabel={series ?? item.title}
@@ -204,10 +69,8 @@ function Feature({ api, item, play }: { api: Api; item: Item; play: () => void }
         <Text accessibilityRole="header" numberOfLines={2} style={textStyles.display}>
           {series ?? item.title}
         </Text>
-        {series && item.title.startsWith(`${series} — `) && (
-          <Text style={[textStyles.label, { color: palette.text }]}>
-            {episodeTitle(item, series)}
-          </Text>
+        {series && episode !== item.title && (
+          <Text style={[textStyles.label, { color: palette.text }]}>{episode}</Text>
         )}
         {overview !== "" && (
           <Text numberOfLines={2} style={{ color: palette.text, opacity: 0.86 }}>
@@ -215,8 +78,13 @@ function Feature({ api, item, play }: { api: Api; item: Item; play: () => void }
           </Text>
         )}
         <View style={{ flexDirection: "row", alignItems: "center", gap: 16, marginTop: 6 }}>
-          <Button primary icon="play" title={started ? "Resume" : "Play next"} action={play} />
-          {started && <ProgressBar value={progress(item)} width={140} overlay />}
+          <Button
+            primary
+            icon="play"
+            title={started(item) ? "Resume" : "Play next"}
+            action={play}
+          />
+          {started(item) && <ProgressBar value={playedShare(item)} width={140} overlay />}
         </View>
       </View>
     </View>
@@ -226,12 +94,14 @@ function Feature({ api, item, play }: { api: Api; item: Item; play: () => void }
 export function ContinueWatching({
   api,
   version,
+  leading,
   run,
   play,
   anchor,
 }: {
   api: Api;
   version: unknown;
+  leading: boolean;
   run: (work: () => Promise<void>) => Promise<void>;
   play: (item: Item) => void;
   anchor?: RowAnchor;
@@ -267,8 +137,17 @@ export function ContinueWatching({
       }),
     [api, run, items, reload],
   );
+  const remove = useMemo(
+    () => ({
+      title: "Remove from Continue watching",
+      icon: "close" as const,
+      destructive: true,
+      run: dismiss,
+    }),
+    [dismiss],
+  );
   if (items.length === 0) return null;
-  const featured = items.find((item) => item.artwork?.backdropFingerprint);
+  const featured = leading ? items.find((item) => item.artwork?.backdropFingerprint) : undefined;
   return (
     <>
       {theme.layout.backdrops && featured && (
@@ -276,7 +155,7 @@ export function ContinueWatching({
       )}
       <View onLayout={anchor?.onLayout} style={{ marginBottom: metrics.gap }}>
         <Text accessibilityRole="header" style={[textStyles.section, { marginBottom: 12 }]}>
-          Continue watching
+          {homeRowLabels.continue_watching}
         </Text>
         <FocusRow anchor={anchor?.anchor}>
           <FlatList
@@ -289,7 +168,16 @@ export function ContinueWatching({
             contentContainerStyle={{ paddingVertical: 10, paddingHorizontal: 12 }}
             initialNumToRender={6}
             windowSize={5}
-            renderItem={({ item }) => <Card api={api} item={item} play={play} dismiss={dismiss} />}
+            renderItem={({ item }) => (
+              <PlayCard
+                api={api}
+                item={item}
+                playLabel={started(item) ? "Resume" : "Play next"}
+                episodePrefix={started(item) ? "" : "Next: "}
+                play={play}
+                action={remove}
+              />
+            )}
           />
         </FocusRow>
       </View>

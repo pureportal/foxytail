@@ -18,7 +18,7 @@ import {
   filterValues,
   defaultSeriesFilters,
   relatedTitleLabels,
-  languageName,
+  relatedTitleText,
   type RelatedTitleFilter,
   watchStatusLabels,
   type SeriesFilters,
@@ -72,6 +72,7 @@ export function Television({
   manage,
   openFranchise,
   openFranchises,
+  openPerson,
 }: {
   api: Api;
   admin: boolean;
@@ -80,6 +81,7 @@ export function Television({
   manage: (page: string) => void;
   openFranchise: (id: string) => void;
   openFranchises: () => void;
+  openPerson: (name: string) => void;
   queue: VideoQueue;
   playNext: (series?: string, from?: VideoQueueStart) => Promise<void>;
   route: SeriesRoute;
@@ -248,7 +250,7 @@ export function Television({
             </TitleFacts>
             <TitleTagline details={details} />
             {overview && <p className="media-overview">{overview}</p>}
-            <KeyCrew details={details} onBrowse={browseRelated} />
+            <KeyCrew details={details} onPerson={openPerson} />
             <RememberedLanguages
               api={api}
               title={{ kind: "series", id: state.selected.series.id }}
@@ -356,6 +358,7 @@ export function Television({
           {segmentsOf && (
             <SegmentEditor api={api} item={segmentsOf} onClose={() => setSegmentsOf(null)} />
           )}
+          <TitleCast api={api} details={details} onPerson={openPerson} />
           <TitleFranchises
             api={api}
             run={run}
@@ -365,6 +368,7 @@ export function Television({
           <TitleAbout
             details={details}
             onBrowse={browseRelated}
+            onPerson={openPerson}
             selectedTags={filters.tags}
             onTag={(tag) => {
               setQuery("");
@@ -432,21 +436,16 @@ export function Television({
             query={query}
             onQuery={setQuery}
             onSearch={() => onRoute({ detail: null, search: seriesSearch(query, filters) }, true)}
-            sort={titleSortMenu(filters, applyFilters)}
+            sort={titleSortMenu(filters, routeQuery, applyFilters)}
             active={activeFilterCount(filters)}
             selections={
               filters.related
                 ? [
                     {
-                      kind: (
-                        filters.related.role ?? relatedTitleLabels[filters.related.field]
-                      ).toLowerCase(),
+                      kind: relatedTitleLabels[filters.related.field].toLowerCase(),
                       value: filters.related.value,
-                      icon:
-                        filters.related.field === "cast" || filters.related.field === "crew"
-                          ? ("user" as const)
-                          : ("movies" as const),
-                      label: `${filters.related.role ?? relatedTitleLabels[filters.related.field]}: ${filters.related.field === "original_language" ? languageName(filters.related.value) : filters.related.value}`,
+                      icon: "movies" as const,
+                      label: `${relatedTitleLabels[filters.related.field]}: ${relatedTitleText(filters.related)}`,
                       onRemove: () => applyFilters({ related: null }),
                     },
                   ]

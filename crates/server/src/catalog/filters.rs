@@ -35,11 +35,15 @@ pub fn contains(column: &str, parameter: &str) -> String {
     )
 }
 
-pub fn title_condition(title: &str, keywords: &str, query: &str, tag: &str) -> String {
+pub fn title_match(names: &str, query: &str) -> String {
+    format!("title_match({names},search_text({query}))")
+}
+
+pub fn title_condition(names: &str, keywords: &str, query: &str, tag: &str) -> String {
     let tags = format!("jsonb_array_elements_text(coalesce({keywords},'[]')) AS tags(tag)");
     format!(
-        "({} OR EXISTS(SELECT 1 FROM {tags} WHERE {})) AND NOT EXISTS(SELECT 1 FROM unnest({tag}::text[]) AS wanted(value) WHERE NOT EXISTS(SELECT 1 FROM {tags} WHERE lower(tags.tag)=lower(wanted.value)))",
-        contains(title, query),
+        "({query}='' OR {}>0 OR EXISTS(SELECT 1 FROM {tags} WHERE {})) AND NOT EXISTS(SELECT 1 FROM unnest({tag}::text[]) AS wanted(value) WHERE NOT EXISTS(SELECT 1 FROM {tags} WHERE lower(tags.tag)=lower(wanted.value)))",
+        title_match(names, query),
         contains("tags.tag", query),
     )
 }

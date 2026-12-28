@@ -116,12 +116,12 @@ pub(crate) fn book_value() -> String {
     )
 }
 
+const NAMES: &str = "(search_text(b.title) || E'\\n' || search_text(coalesce(b.series,'')) || E'\\n' || search_text(array_to_string(b.authors,' ')))";
+
 fn search(parameter: &str) -> String {
     format!(
-        "({} OR {} OR {} OR coalesce(i.metadata->>'isbn','')={parameter})",
-        filters::contains("b.title", parameter),
-        filters::contains("coalesce(b.series,'')", parameter),
-        filters::contains("array_to_string(b.authors,' ')", parameter),
+        "({parameter}='' OR {}>0 OR coalesce(i.metadata->>'isbn','')={parameter})",
+        filters::title_match(NAMES, parameter)
     )
 }
 
@@ -165,7 +165,11 @@ pub async fn list(
         search("$5"),
         filters::status_condition("$10", STARTED, FINISHED),
     );
-    let (primary, number) = input.sort.unwrap_or_default().keys();
+    let matched = format!("(-{})::float8", filters::title_match(NAMES, "$5"));
+    let (primary, number) = match input.sort {
+        None if !input.query.is_empty() => ("''::text", matched.as_str()),
+        sort => sort.unwrap_or_default().keys(),
+    };
     let category = input.category.map(BookCategory::value);
     let status = input.status.map(|status| status.value());
     let anchor: Option<(String, f64, String, Uuid)> = match input.cursor {

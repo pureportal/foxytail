@@ -7,6 +7,15 @@ export function runtimeLabel(minutes: number | null | undefined): string {
   return hours ? (rest ? `${hours}h ${rest}m` : `${hours}h`) : `${rest}m`;
 }
 
+export function initials(name: string) {
+  return name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]!.toUpperCase())
+    .join("");
+}
+
 export function clockLabel(date: Date): string {
   return date.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
 }

@@ -43,6 +43,7 @@ export function SeriesDetail({
   playback,
   playNext,
   browse,
+  openPerson,
   tag,
   editCatalog,
   openFranchise,
@@ -57,6 +58,7 @@ export function SeriesDetail({
   playback: ReturnType<VideoQueue["getSnapshot"]>;
   playNext: (series?: string, from?: VideoQueueStart) => Promise<void>;
   browse: (related: RelatedTitleFilter) => void;
+  openPerson: (name: string) => void;
   tag: (value: string) => void;
   editCatalog: () => void;
   openFranchise: (id: string) => void;
@@ -119,7 +121,7 @@ export function SeriesDetail({
             />
             <TitleTagline details={details} />
             {overview !== "" && <HeroOverview text={overview} />}
-            <KeyCrew details={details} browse={browse} />
+            <KeyCrew details={details} openPerson={openPerson} />
             <RememberedLanguages api={api} title={{ kind: "series", id: show.id }} run={run} />
             {show.availableCount === 0 && <Text style={styles.muted}>Not on disk</Text>}
             <View style={styles.row}>
@@ -272,13 +274,14 @@ export function SeriesDetail({
               action={() => void run(() => model.moreEpisodes())}
             />
           )}
-          <TitleCast api={api} details={details} browse={browse} />
+          <TitleCast api={api} details={details} openPerson={openPerson} />
           <TitleFranchises
             api={api}
             run={run}
             filter={{ seriesId: show.id }}
             open={openFranchise}
           />
+          <TitleAbout details={details} browse={browse} openPerson={openPerson} tag={tag} />
           {segmentsOf && (
             <SegmentEditor api={api} item={segmentsOf} close={() => setSegmentsOf(null)} />
           )}

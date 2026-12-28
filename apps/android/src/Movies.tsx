@@ -9,6 +9,8 @@ import {
   defaultMovieFilters,
   extraTypes,
   filterValues,
+  sortedByMatch,
+  titleSortChoices,
   titleSorts,
   Movies as Model,
   type MovieFilters,
@@ -47,6 +49,7 @@ export function Movies({
   play,
   initialMovie,
   returnTo,
+  openPerson,
   openFranchise,
   openFranchises,
   focusViewTabs,
@@ -60,6 +63,7 @@ export function Movies({
   play: (movie: string, input: Omit<MoviePlaybackInput, "capabilities">) => Promise<void>;
   initialMovie?: string | null;
   returnTo?: ReturnTo;
+  openPerson: (name: string) => void;
   openFranchise: (id: string, from: TitleTarget) => void;
   openFranchises: () => void;
   focusViewTabs: boolean;
@@ -173,6 +177,7 @@ export function Movies({
       run={run}
       play={play}
       browse={browse}
+      openPerson={openPerson}
       tag={tag}
       openFranchise={(id) => openFranchise(id, { type: "movie", id: state.selected!.movie.id })}
     />
@@ -237,7 +242,8 @@ export function Movies({
                 filters={state.filters}
                 facets={state.facets}
                 unit="movie"
-                sorts={titleSorts}
+                sorts={titleSortChoices(state.filters, state.query)}
+                matched={sortedByMatch(state.filters, state.query)}
                 active={active}
                 disabled={state.busy}
                 apply={apply}

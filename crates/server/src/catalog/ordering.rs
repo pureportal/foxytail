@@ -23,6 +23,11 @@ impl Ordering {
         }
     }
 
+    pub fn by_match(names: &str, query: &str, text: &'static str) -> Self {
+        let matched = super::filters::title_match(names, query);
+        Self::by_value(&format!("{matched}::float8"), SortOrder::Desc, text)
+    }
+
     pub fn by_text(order: SortOrder, text: &'static str) -> Self {
         Self {
             number: "0::float8".into(),

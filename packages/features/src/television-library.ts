@@ -172,7 +172,8 @@ export class TelevisionLibrary {
     this.listeners.forEach((listener) => listener());
   }
   private seriesPath(cursor?: string) {
-    return `/api/v1/series?query=${encodeURIComponent(this.state.query)}${seriesFilterQuery(this.state.filters)}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`;
+    const { query, filters } = this.state;
+    return `/api/v1/series?query=${encodeURIComponent(query)}${seriesFilterQuery(filters, query)}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`;
   }
   async loadFacets() {
     const facets = await get_series_facets(this.api);

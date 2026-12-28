@@ -12,15 +12,14 @@ import { themeMetrics } from "@foxytail/design";
 import {
   crewByRole,
   endsAtLabel,
-  languageName,
+  relatedTitleText,
   releaseDateLabel,
   runtimeLabel,
   type RelatedTitleFilter,
 } from "@foxytail/features";
 import { Button } from "./controls";
-import { DiscoverImage } from "./DiscoverImage";
-import { artworkFill } from "./ArtworkImage";
 import { Icon } from "./Icon";
+import { PersonCard } from "./PersonPhoto";
 import { Text } from "./ThemedText";
 import { useTheme } from "./ThemeProvider";
 import { usePalette } from "./palette";
@@ -28,6 +27,7 @@ import { textStyles } from "./typography";
 import { useMinuteClock } from "./useMinuteClock";
 
 type Browse = (filter: RelatedTitleFilter) => void;
+type OpenPerson = (name: string) => void;
 type Ending = { duration?: number; resume?: { position: number; duration: number } | null };
 
 function EndsAt({ duration, ending }: { duration: number; ending: Ending }) {
@@ -72,28 +72,18 @@ function LinkChip({ label, action }: { label: string; action: () => void }) {
   );
 }
 
-function LinkChips({
-  values,
-  field,
-  role,
-  browse,
-}: {
-  values: string[];
-  field: RelatedTitleFilter["field"];
-  role?: string;
-  browse: Browse;
-}) {
+function LinkChips({ links }: { links: { label: string; action: () => void }[] }) {
   return (
     <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
-      {values.map((value, index) => (
-        <LinkChip
-          key={`${value}:${index}`}
-          label={field === "original_language" ? languageName(value) || value : value}
-          action={() => browse({ field, value, ...(role ? { role } : {}) })}
-        />
+      {links.map(({ label, action }, index) => (
+        <LinkChip key={`${label}:${index}`} label={label} action={action} />
       ))}
     </View>
   );
+}
+
+function personLinks(names: string[], openPerson: OpenPerson) {
+  return names.map((name) => ({ label: name, action: () => openPerson(name) }));
 }
 
 export function TitleSection({ title, children }: { title: string; children: ReactNode }) {
@@ -236,7 +226,13 @@ export function TitleTagline({ details }: { details?: TitleDetails | null }) {
   ) : null;
 }
 
-export function KeyCrew({ details, browse }: { details?: TitleDetails | null; browse: Browse }) {
+export function KeyCrew({
+  details,
+  openPerson,
+}: {
+  details?: TitleDetails | null;
+  openPerson: OpenPerson;
+}) {
   const palette = usePalette();
   const roles = crewByRole(details?.crew ?? []).filter(([role]) => keyRoles.includes(role));
   if (!roles.length) return null;
@@ -245,7 +241,7 @@ export function KeyCrew({ details, browse }: { details?: TitleDetails | null; br
       {roles.map(([role, names]) => (
         <View key={role} style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
           <Text style={[textStyles.small, { color: palette.muted, minWidth: 84 }]}>{role}</Text>
-          <LinkChips values={names} field="crew" role={role} browse={browse} />
+          <LinkChips links={personLinks(names, openPerson)} />
         </View>
       ))}
     </View>
@@ -274,95 +270,14 @@ export function TrailerButton({
   );
 }
 
-function initials(name: string) {
-  return name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0]!.toUpperCase())
-    .join("");
-}
-
-function Person({
-  api,
-  name,
-  role,
-  profile,
-  browse,
-}: {
-  api: Api;
-  name: string;
-  role?: string | null;
-  profile?: string | null;
-  browse: Browse;
-}) {
-  const palette = usePalette();
-  const [focused, setFocused] = useState(false);
-  const photo = Platform.isTV ? 84 : 76;
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={role ? `${name}, ${role}` : name}
-      onPress={() => browse({ field: "cast", value: name })}
-      onFocus={() => setFocused(true)}
-      onBlur={() => setFocused(false)}
-      style={({ pressed }) => ({
-        width: photo + 36,
-        alignItems: "center",
-        gap: 8,
-        padding: 4,
-        transform: [{ scale: focused ? 1.05 : pressed ? 0.97 : 1 }],
-      })}
-    >
-      <View
-        style={{
-          width: photo,
-          height: photo,
-          borderRadius: photo / 2,
-          overflow: "hidden",
-          alignItems: "center",
-          justifyContent: "center",
-          backgroundColor: palette.raised,
-          borderWidth: 2,
-          borderColor: focused ? palette.accent : palette.hairline,
-        }}
-      >
-        <Text style={[textStyles.label, { color: palette.muted }]}>{initials(name)}</Text>
-        {profile && <DiscoverImage api={api} file={profile} size="w185" style={artworkFill} />}
-      </View>
-      <Text
-        numberOfLines={2}
-        style={[
-          textStyles.small,
-          {
-            fontWeight: "600",
-            textAlign: "center",
-            color: focused ? palette.accent : palette.text,
-          },
-        ]}
-      >
-        {name}
-      </Text>
-      {role && (
-        <Text
-          numberOfLines={1}
-          style={[textStyles.small, { fontSize: 12, textAlign: "center", color: palette.muted }]}
-        >
-          {role}
-        </Text>
-      )}
-    </Pressable>
-  );
-}
-
 export function TitleCast({
   api,
   details,
-  browse,
+  openPerson,
 }: {
   api: Api;
   details?: TitleDetails | null;
-  browse: Browse;
+  openPerson: OpenPerson;
 }) {
   const cast = details?.cast;
   if (!cast?.length) return null;
@@ -376,12 +291,12 @@ export function TitleCast({
         showsHorizontalScrollIndicator={false}
         style={{ marginHorizontal: -4 }}
         renderItem={({ item }) => (
-          <Person
+          <PersonCard
             api={api}
             name={item.name}
-            role={item.role}
+            detail={item.role}
             profile={item.profile}
-            browse={browse}
+            open={() => openPerson(item.name)}
           />
         )}
       />
@@ -392,17 +307,26 @@ export function TitleCast({
 export function TitleAbout({
   details,
   browse,
+  openPerson,
   tag,
 }: {
   details?: TitleDetails | null;
   browse: Browse;
+  openPerson: OpenPerson;
   tag: (tag: string) => void;
 }) {
   const palette = usePalette();
   if (!details) return null;
   const crew = crewByRole(details.crew).filter(([role]) => !keyRoles.includes(role));
-  const links = (field: RelatedTitleFilter["field"], values: string[], role?: string) =>
-    values.length ? <LinkChips values={values} field={field} role={role} browse={browse} /> : null;
+  const links = (field: RelatedTitleFilter["field"], values: string[]) =>
+    values.length ? (
+      <LinkChips
+        links={values.map((value) => ({
+          label: relatedTitleText({ field, value }),
+          action: () => browse({ field, value }),
+        }))}
+      />
+    ) : null;
   const facts: [string, ReactNode][] = [
     ["Released", releaseDateLabel(details.releaseDate)],
     ["Original title", details.originalTitle ?? ""],
@@ -417,7 +341,10 @@ export function TitleAbout({
     ["Studios", links("studios", details.studios)],
     ["Countries", links("countries", details.countries)],
     ["Collection", links("collection", details.collection ? [details.collection] : [])],
-    ...crew.map(([role, names]): [string, ReactNode] => [role, links("crew", names, role)]),
+    ...crew.map(([role, names]): [string, ReactNode] => [
+      role,
+      <LinkChips links={personLinks(names, openPerson)} />,
+    ]),
   ];
   const shown = facts.filter(([, value]) => value);
   if (!shown.length && !details.keywords.length) return null;

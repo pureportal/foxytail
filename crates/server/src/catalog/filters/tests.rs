@@ -13,10 +13,9 @@ struct Filters {
 }
 
 #[test]
-fn related_filters_validate_fields_names_and_roles() {
+fn related_filters_validate_fields_and_names() {
     for value in [
-        json!({"field":"cast","value":"  A & B, 日本語  "}),
-        json!({"field":"crew","value":"Name","role":"Director"}),
+        json!({"field":"studios","value":"  A & B, 日本語  "}),
         json!({"field":"collection","value":"Collection ".repeat(27)}),
     ] {
         let filters: Filters =
@@ -27,10 +26,10 @@ fn related_filters_validate_fields_names_and_roles() {
         json!(null),
         json!([]),
         json!({"field":"unknown","value":"Name"}),
-        json!({"field":"cast","value":""}),
-        json!({"field":"cast","value":"bad\nname"}),
-        json!({"field":"cast","value":"x".repeat(301)}),
-        json!({"field":"crew","value":"Name"}),
+        json!({"field":"cast","value":"Name"}),
+        json!({"field":"studios","value":""}),
+        json!({"field":"studios","value":"bad\nname"}),
+        json!({"field":"studios","value":"x".repeat(301)}),
         json!({"field":"studios","value":"Name","role":"Director"}),
     ] {
         assert!(serde_json::from_value::<Filters>(json!({"related":value.to_string()})).is_err());
@@ -39,7 +38,7 @@ fn related_filters_validate_fields_names_and_roles() {
 
 #[tokio::test]
 #[ignore = "Uses configured PostgreSQL with transaction-local fixtures; starts no servers"]
-async fn related_titles_include_ensemble_members_and_match_exact_credits() {
+async fn related_titles_match_exact_facts() {
     dotenvy::dotenv().ok();
     let config = crate::config::Config::load().unwrap();
     let mut connection = sqlx::PgConnection::connect_with(&config.database)
@@ -49,12 +48,10 @@ async fn related_titles_include_ensemble_members_and_match_exact_credits() {
     sqlx::query("CREATE TEMP TABLE title_details(provider text,entity text,provider_id text,details jsonb) ON COMMIT DROP")
         .execute(&mut *transaction).await.unwrap();
     let first = json!({
-        "cast":[{"name":"Other actor"},{"name":"A & B, 日本語"}],
-        "crew":[{"name":"Pat","role":"Director"}],
-        "studios":["Other studio","100% Studio"], "networks":["Network"],
+        "studios":["Other studio","100% Studio","A & B, 日本語"], "networks":["Network"],
         "countries":["Germany"], "collection":"A collection", "original_language":"de"
     });
-    let second = json!({"cast":[{"name":"A & B, 日本語"}],"crew":[{"name":"Pat","role":"Writer"}]});
+    let second = json!({"studios":["A & B, 日本語"]});
     for entity in ["movie", "tv"] {
         for (id, details) in [("1", &first), ("2", &second)] {
             sqlx::query("INSERT INTO title_details VALUES('tmdb',$1,$2,$3)")
@@ -74,18 +71,10 @@ async fn related_titles_include_ensemble_members_and_match_exact_credits() {
         for (filter, expected) in [
             (None, vec![1, 2, 3, 4]),
             (
-                Some(json!({"field":"cast","value":"a & b, 日本語"})),
+                Some(json!({"field":"studios","value":"a & b, 日本語"})),
                 vec![1, 2, 3],
             ),
-            (Some(json!({"field":"cast","value":"A & B"})), vec![]),
-            (
-                Some(json!({"field":"crew","value":"Pat","role":"director"})),
-                vec![1, 3],
-            ),
-            (
-                Some(json!({"field":"crew","value":"Pat","role":"Writer"})),
-                vec![2],
-            ),
+            (Some(json!({"field":"studios","value":"A & B"})), vec![]),
             (
                 Some(json!({"field":"studios","value":"100% Studio"})),
                 vec![1, 3],
@@ -107,7 +96,10 @@ async fn related_titles_include_ensemble_members_and_match_exact_credits() {
                 Some(json!({"field":"original_language","value":"de"})),
                 vec![1, 3],
             ),
-            (Some(json!({"field":"cast","value":"' OR true --"})), vec![]),
+            (
+                Some(json!({"field":"studios","value":"' OR true --"})),
+                vec![],
+            ),
         ] {
             let ids: Vec<i32> = sqlx::query_scalar(sqlx::AssertSqlSafe(sql.clone()))
                 .bind(filter)
@@ -198,6 +190,16 @@ async fn multiple_tags_and_genres_intersect() {
     let mut transaction = connection.begin().await.unwrap();
     sqlx::query("CREATE TEMP TABLE title_details(provider text,entity text,provider_id text,details jsonb) ON COMMIT DROP")
         .execute(&mut *transaction).await.unwrap();
+    let functions = include_str!("../../../migrations/0143_title_search.sql")
+        .split("ALTER TABLE")
+        .next()
+        .unwrap();
+    sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
+        "CREATE SCHEMA title_filters; SET LOCAL search_path TO title_filters,public; {functions}"
+    )))
+    .execute(&mut *transaction)
+    .await
+    .unwrap();
     for entity in ["movie", "tv"] {
         for (id, keywords) in [
             (
@@ -215,7 +217,7 @@ async fn multiple_tags_and_genres_intersect() {
                 .unwrap();
         }
         let condition = title_condition(
-            "l.title",
+            "search_text(l.title)",
             &crate::metadata::details::keywords_sql(entity, "l.external_ids"),
             "$1",
             "$2",

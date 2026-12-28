@@ -149,6 +149,9 @@ fn metadata() -> String {
         crate::metadata::details::genres_sql("movie", "w.external_ids")
     )
 }
+fn names() -> String {
+    crate::metadata::details::names_sql("movie", "w.title", "w.external_ids")
+}
 pub(crate) const WATCHED: &str = "EXISTS(SELECT 1 FROM movie_items m JOIN progress p ON p.item_id=m.item_id AND p.profile_id=$2 WHERE m.movie_id=w.id AND m.edition_id IS NOT NULL AND p.watched)";
 pub(crate) const STARTED: &str = "EXISTS(SELECT 1 FROM movie_items m JOIN progress p ON p.item_id=m.item_id AND p.profile_id=$2 WHERE m.movie_id=w.id AND m.edition_id IS NOT NULL AND (p.watched OR p.position>0))";
 const AVAILABLE: &str = "(l.available AND EXISTS(SELECT 1 FROM movie_items m JOIN media_files f ON f.item_id=m.item_id WHERE m.movie_id=w.id AND m.edition_id IS NOT NULL AND f.available))";
@@ -187,7 +190,7 @@ pub(crate) async fn authorize(state: &AppState, identity: &Identity, id: Uuid) -
     operation_id = "list_movies",
     tag = "movies",
     summary = "List movies",
-    description = "Lists the library's movies with filters for genre, year, rating, watch state and more, sorted as asked. For a free-text search across all media use `search_library`.",
+    description = "Lists the library's movies with filters for genre, year, rating, watch state and more, sorted as asked. `query` matches every known title, tolerates typos and puts the best match first unless `sort` is set. For a free-text search across all media use `search_library`.",
     params(MovieQuery),
     responses((status = 200, description = "OK", body = MoviePage)),
     extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "library", "synonyms": ["films", "cinema"]})))
@@ -215,7 +218,7 @@ pub async fn list(
         catalog::ACCESS,
         catalog::MOVIE_AGE_ALLOWED,
         catalog::filters::title_condition(
-            "w.title",
+            &names(),
             &crate::metadata::details::keywords_sql("movie", "w.external_ids"),
             "$5",
             "$12"
@@ -240,7 +243,10 @@ pub async fn list(
         ),
         catalog::filters::category::condition(&anime(), "$15"),
     );
-    let ordering = input.sort.unwrap_or_default().ordering(input.order);
+    let ordering = match input.sort {
+        None if !input.query.is_empty() => Ordering::by_match(&names(), "$5", "w.sort_title"),
+        sort => sort.unwrap_or_default().ordering(input.order),
+    };
     let (number, text) = (&ordering.number, ordering.text);
     let status = input.status.map(|status| status.value());
     let category = input.category.map(|category| category.value());

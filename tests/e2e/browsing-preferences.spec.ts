@@ -3,22 +3,12 @@ import { layoutFixture } from "./support/layout-fixture";
 import { installMultiFilterFixtures } from "./support/multi-filters";
 
 async function chooseOrder(page: Page, name: string) {
-  await expect(
-    page.getByRole("button", { name: /^Order by:/, includeHidden: true }),
-  ).toBeAttached();
-  if (!(await page.getByRole("button", { name: /^Order by:/ }).isVisible()))
-    await page.getByRole("button", { name: /^Filters/ }).click();
   await page.getByRole("button", { name: /^Order by:/ }).click();
   await page.getByRole("menuitemradio", { name, exact: true }).click();
   await expect(page.getByRole("button", { name: `Order by: ${name}`, exact: true })).toBeVisible();
 }
 
 async function expectOrder(page: Page, name: string) {
-  await expect(
-    page.getByRole("button", { name: /^Order by:/, includeHidden: true }),
-  ).toBeAttached();
-  if (!(await page.getByRole("button", { name: /^Order by:/ }).isVisible()))
-    await page.getByRole("button", { name: /^Filters/ }).click();
   await expect(page.getByRole("button", { name: `Order by: ${name}`, exact: true })).toBeVisible();
 }
 

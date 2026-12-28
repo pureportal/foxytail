@@ -1,6 +1,10 @@
 use super::{CatalogSection, CatalogSort};
 use crate::artwork::{models::ArtworkKind, reference};
-use crate::catalog::{ACCESS, AGE_ALLOWED, ITEM_VALUE, filters::category};
+use crate::catalog::{
+    ACCESS, AGE_ALLOWED, ITEM_VALUE,
+    filters::{category, title_match},
+};
+use crate::metadata::details::names_sql;
 
 const BOOK_KINDS: &str = "('book','children','comic','manga')";
 
@@ -59,6 +63,15 @@ fn sort_number(sort: CatalogSort) -> &'static str {
                 CASE WHEN i.metadata->>'year' ~ '^[0-9]{1,4}$' THEN (i.metadata->>'year')::integer END)::float8,
                 'Infinity'::float8)"
         }
+        CatalogSort::Listed => {
+            "coalesce(
+                (SELECT e.position::float8 FROM collection_entries e WHERE e.collection_id=$15
+                    AND (e.item_id=k.id OR e.movie_id=k.movie_id OR e.series_id=k.series_id OR e.release_id=k.release_id)
+                    ORDER BY e.position LIMIT 1),
+                (SELECT (-extract(epoch FROM x.created_at))::float8 FROM watchlist x WHERE x.profile_id=$2
+                    AND (x.movie_id=k.movie_id OR x.series_id=k.series_id) LIMIT 1),
+                'Infinity'::float8)"
+        }
     }
 }
 
@@ -84,6 +97,8 @@ pub(super) fn page(
         )
     };
     let section = section_condition(section);
+    let movie_match = title_match(&names_sql("movie", "w.title", "w.external_ids"), "$4");
+    let series_match = title_match(&names_sql("tv", "s.title", "s.external_ids"), "$4");
     let number = sort_number(sort);
     let release_artwork = reference::sql(ArtworkKind::Release);
     format!(
@@ -103,6 +118,8 @@ pub(super) fn page(
             WHERE {ACCESS} AND {AGE_ALLOWED}
                 AND ($4='' OR i.search_document @@ websearch_to_tsquery('simple',$4)
                     OR i.title ILIKE $5 OR i.metadata->>'series_title' ILIKE $5
+                    OR m.movie_id IN (SELECT w.id FROM movie_works w WHERE {movie_match}>0)
+                    OR series.series_id IN (SELECT s.id FROM tv_series s WHERE {series_match}>0)
                     OR i.metadata->>'album' ILIKE $5
                     OR i.search_aliases ILIKE $5 OR i.id IN (
                         SELECT item_id FROM tv_episode_metadata
@@ -114,6 +131,11 @@ pub(super) fn page(
                 AND (NOT $8 OR (p.position>0 AND NOT p.watched))
                 AND (NOT $9 OR (coalesce(p.position,0)=0 AND NOT coalesce(p.watched,false)
                     AND NOT EXISTS(SELECT 1 FROM book_progress b WHERE b.item_id=i.id AND b.profile_id=$2)))
+                AND (NOT $14 OR EXISTS(SELECT 1 FROM watchlist x WHERE x.profile_id=$2
+                    AND (x.movie_id=m.movie_id OR x.series_id=series.series_id)))
+                AND ($15::uuid IS NULL OR EXISTS(SELECT 1 FROM collection_entries e JOIN collections c ON c.id=e.collection_id
+                    WHERE c.id=$15 AND c.profile_id=$2
+                    AND (e.item_id=i.id OR e.movie_id=m.movie_id OR e.series_id=series.series_id OR e.release_id=t.release_id)))
         ), titles AS ({selection}), keyed AS (
             SELECT k.id,k.series_id,k.movie_id,k.release_id,k.group_size,{number} AS sort_number,{sort_text} AS sort_text
             FROM titles k JOIN items i ON i.id=k.id JOIN libraries l ON l.id=i.library_id
