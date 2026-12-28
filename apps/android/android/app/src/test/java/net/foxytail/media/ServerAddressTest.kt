@@ -113,6 +113,22 @@ class ServerAddressTest {
     }
 
     @Test
+    fun seekPreviewsStayWithinTheSessionAndTicket() {
+        val address = PlaybackAddress(origin, "${root}hls/index.m3u8?ticket=secret")
+        assertEquals("${root}preview.jpg?ticket=secret&at=90", address.preview(90).toString())
+        assertTrue(address.accepts(address.preview(90)))
+        for (value in
+            listOf(
+                "${root}preview.jpg?ticket=secret",
+                "${root}preview.jpg?ticket=other&at=90",
+                "${root}preview.jpg?ticket=secret&at=90&extra=1",
+                "${root}original?ticket=secret&at=90",
+            )) {
+            assertFalse(address.accepts(value.toHttpUrl()))
+        }
+    }
+
+    @Test
     fun selectedCaptionsShareTheExactVideoOriginSessionAndTicket() {
         for (source in listOf("original", "hls/index.m3u8")) {
             val address =

@@ -19,12 +19,13 @@ import {
   type PreparedSession,
   type Selection,
 } from "./playbackSession";
-import { message, type LyricsView, type SleepTimer } from "@foxytail/features";
+import { message, type LyricsView, type SleepTimer, type WatchingCheck } from "@foxytail/features";
 import { usePlaybackProgress } from "./usePlaybackProgress";
 import { MusicDock } from "./MusicDock";
 import { Spinner } from "./Spinner";
 import { PlayerSurface } from "./PlayerSurface";
 import { PlayerControls } from "./PlayerControls";
+import { StillWatching } from "./StillWatching";
 import { SubtitleOverlay } from "./SubtitleOverlay";
 import { PointerFollower } from "./PointerFollower";
 import { readPointerFollow, savePointerFollow, type PointerFollow } from "./pointerFollow";
@@ -62,6 +63,7 @@ export function Player({
   lyrics,
   sleepTimer,
   upNext,
+  watching,
 }: {
   api: Api;
   item: Item;
@@ -76,6 +78,7 @@ export function Player({
   lyrics?: LyricsView;
   sleepTimer?: SleepTimer;
   upNext?: string;
+  watching: WatchingCheck;
 }) {
   const element = useRef<HTMLMediaElement | null>(null);
   const [failure, setFailure] = useState<{ text: string; background: boolean } | null>(null);
@@ -127,6 +130,7 @@ export function Player({
   );
   const [engineReason, setEngineReason] = useState("");
   const [subtitleStatus, setSubtitleStatus] = useState<"preparing" | "unavailable" | null>(null);
+  const [asking, setAsking] = useState(false);
   const transitioning = useRef(false);
   const reconnects = useRef<number[]>([]);
   const completed = useRef(false);
@@ -762,6 +766,23 @@ export function Player({
       clearInterval(timer);
     };
   }, [engine, ready, session, fail]);
+  useEffect(() => {
+    const attended = (event: Event) => {
+      if (event instanceof PointerEvent && event.type === "pointermove")
+        if (!event.movementX && !event.movementY) return;
+      watching.attended();
+    };
+    const inputs = ["pointerdown", "pointermove", "wheel", "keydown"];
+    for (const input of inputs) window.addEventListener(input, attended, true);
+    return () => {
+      for (const input of inputs) window.removeEventListener(input, attended, true);
+    };
+  }, [watching]);
+  const askToContinue = async () => {
+    saveNow();
+    setAsking(true);
+    if (document.pictureInPictureElement) await document.exitPictureInPicture();
+  };
   const source = files.find((candidate) => candidate.fileId === session?.fileId);
   const close = () => void save().catch(onError).finally(onClose);
   const mediaFailed = (media: HTMLMediaElement) => {
@@ -827,8 +848,10 @@ export function Player({
               changePreferences({ ...saved, volume, muted });
           }}
           onEnded={() => {
-            if (preferences.autoplayNext || !onNext) void finish(onEnded);
-            else saveNow();
+            if (!preferences.autoplayNext && onNext) saveNow();
+            else if (upNext !== undefined && watching.episodeEnded())
+              void askToContinue().catch(fail);
+            else void finish(onEnded);
           }}
           onError={(event) => mediaFailed(event.currentTarget)}
         />
@@ -871,7 +894,7 @@ export function Player({
           session={session}
           files={files}
           source={source}
-          ready={ready}
+          ready={ready && !asking}
           switching={switching}
           preferences={preferences}
           quality={requestedQuality(selection, source, preferences)}
@@ -897,6 +920,15 @@ export function Player({
           onSubtitleDelay={changeSubtitleDelay}
           onNext={onNext && (() => void finish(onNext))}
           onPrevious={onPrevious && (() => void finish(onPrevious))}
+        />
+      )}
+      {asking && (
+        <StillWatching
+          onContinue={() => {
+            setAsking(false);
+            void finish(onEnded);
+          }}
+          onStop={close}
         />
       )}
     </PlayerSurface>

@@ -78,6 +78,13 @@ internal class PlaybackAddress(origin: String, mediaUrl: String, subtitleUrl: St
         }
     }
 
+    fun preview(seconds: Long): HttpUrl =
+        source
+            .newBuilder()
+            .encodedPath("${sessionPath}preview.jpg")
+            .addQueryParameter("at", seconds.toString())
+            .build()
+
     fun accepts(url: HttpUrl): Boolean {
         if (
             addressOrigin(url) != base ||
@@ -86,11 +93,10 @@ internal class PlaybackAddress(origin: String, mediaUrl: String, subtitleUrl: St
                 url.fragment != null
         )
             return false
-        if (
-            url.queryParameterNames != setOf("ticket") ||
-                url.queryParameterValues("ticket") != listOf(ticket)
-        )
-            return false
+        if (url.queryParameterValues("ticket") != listOf(ticket)) return false
+        if (url.encodedPath == "${sessionPath}preview.jpg")
+            return url.queryParameterNames == setOf("ticket", "at")
+        if (url.queryParameterNames != setOf("ticket")) return false
         if (subtitle != null && url == subtitle) return true
         if (!adaptive) return url.encodedPath == "${sessionPath}original"
         if (!url.encodedPath.startsWith("${sessionPath}hls/")) return false

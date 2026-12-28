@@ -105,6 +105,20 @@ internal class VideoController(
     val http
         get() = sessions.http
 
+    private val watching = WatchingCheck()
+    var asksToContinue = false
+        private set
+
+    fun attended() = watching.attended()
+
+    fun keepWatching() {
+        asksToContinue = false
+        watching.attended()
+        advance(1, true)
+    }
+
+    fun previewFrame(seconds: Long) = if (closed || busy) null else sessions.preview(source, seconds)
+
     init {
         player.addListener(this)
         install(first, lastPosition)
@@ -519,9 +533,17 @@ internal class VideoController(
     }
 
     override fun onPlaybackStateChanged(state: Int) {
-        if (state == Player.STATE_ENDED) {
-            if (queued && preferences.autoplayNext) advance(1, true) else reportProgress()
+        if (state != Player.STATE_ENDED) {
+            asksToContinue = false
+            return
         }
+        val upcoming = sessions.queue?.state?.let { it.position + 1 < it.total } == true
+        if (!queued || !preferences.autoplayNext) reportProgress()
+        else if (upcoming && watching.episodeEnded()) {
+            asksToContinue = true
+            reportProgress()
+            changed?.invoke()
+        } else advance(1, true)
     }
 
     override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {

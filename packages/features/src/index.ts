@@ -25,6 +25,7 @@ export {
 } from "./collections.ts";
 export { MusicQueue } from "./music-queue.ts";
 export { SleepTimer, sleepMinutes, sleepTime } from "./sleep-timer.ts";
+export { WatchingCheck } from "./watching-check.ts";
 export {
   VideoQueue,
   startFromEpisode,

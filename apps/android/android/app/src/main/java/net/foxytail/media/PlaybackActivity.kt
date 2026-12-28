@@ -3,6 +3,7 @@ package net.foxytail.media
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.Intent
+import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
 import android.os.Bundle
@@ -55,6 +56,10 @@ class PlaybackActivity : Activity() {
     private lateinit var frameCapture: VideoFrameCapture
     private lateinit var skip: VideoSkipButton
     private lateinit var preparing: ProgressBar
+    private lateinit var seekPreview: VideoSeekPreview
+    private lateinit var floating: FloatingVideo
+    private var started = false
+    private var watchingDialog: AlertDialog? = null
     private var engine: Player? = null
     private var video: VideoController? = null
     private var trackDialog: VideoTrackDialog? = null
@@ -69,6 +74,7 @@ class PlaybackActivity : Activity() {
             override fun onEvents(player: Player, events: Player.Events) {
                 keepScreenOn(player)
                 showTitle(player.mediaMetadata.title, view.isControllerFullyVisible)
+                floating.update(player)
             }
         }
 
@@ -109,7 +115,10 @@ class PlaybackActivity : Activity() {
                 showTitle(title.text, visibility == View.VISIBLE)
                 controlsVisible = visibility == View.VISIBLE
                 styleSubtitles()
-                if (visibility != View.VISIBLE) skip.controlsHidden()
+                if (visibility != View.VISIBLE) {
+                    skip.controlsHidden()
+                    seekPreview.hide()
+                }
             }
         )
         view.subtitleView?.addOnLayoutChangeListener {
@@ -134,6 +143,8 @@ class PlaybackActivity : Activity() {
                 styleSubtitles()
             }
         frameCapture = VideoFrameCapture(this, view)
+        seekPreview = VideoSeekPreview(this, timeBar) { skip.offering = !it }
+        floating = FloatingVideo(this)
         remote =
             PlaybackRemote(
                 view,
@@ -267,6 +278,13 @@ class PlaybackActivity : Activity() {
                         },
                 )
                 addView(
+                    seekPreview.view,
+                    FrameLayout.LayoutParams(
+                        FrameLayout.LayoutParams.WRAP_CONTENT,
+                        FrameLayout.LayoutParams.WRAP_CONTENT,
+                    ),
+                )
+                addView(
                     preparing,
                     FrameLayout.LayoutParams(
                         FrameLayout.LayoutParams.WRAP_CONTENT,
@@ -304,14 +322,9 @@ class PlaybackActivity : Activity() {
 
     private fun bind() {
         if (video?.changed === changed) video?.changed = null
+        closeDialogs()
         trackDialog?.release()
-        chapterDialog?.close()
         transcriptDialog?.release()
-        pictureDialog.close()
-        streamDialog.close()
-        ambientDialog.close()
-        optionsDialog.close()
-        styleDialog.close()
         show(ambient, ambientDialog.available)
         engine?.removeListener(screen)
         engine = PlayerStore.player
@@ -327,12 +340,24 @@ class PlaybackActivity : Activity() {
         chapterDialog = video?.let { VideoChapterDialog(this, it) }
         transcriptDialog = video?.let { VideoTranscriptDialog(this, it) }
         skip.attach(video)
+        floating.update(engine)
         view.player = PlayerStore.music?.controls ?: video?.controls ?: engine
         view.setShowSubtitleButton(PlayerStore.offline != null)
         if (PlayerStore.sensitive || ProtectedScope.enabled)
             window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
         refresh()
+    }
+
+    private fun closeDialogs() {
+        trackDialog?.close()
+        chapterDialog?.close()
+        transcriptDialog?.close()
+        pictureDialog.close()
+        streamDialog.close()
+        ambientDialog.close()
+        optionsDialog.close()
+        styleDialog.close()
     }
 
     private fun refresh() {
@@ -359,6 +384,8 @@ class PlaybackActivity : Activity() {
             finish()
             return
         }
+        seekPreview.attach(current)
+        askToContinue(current)
         if (current?.bufferLimited == true && bufferNotice !== current) {
             bufferNotice = current
             Toast.makeText(
@@ -437,6 +464,24 @@ class PlaybackActivity : Activity() {
         lastError = current?.errorCode
     }
 
+    private fun askToContinue(current: VideoController?) {
+        if (current?.asksToContinue != true) {
+            watchingDialog?.dismiss()
+            watchingDialog = null
+            return
+        }
+        if (watchingDialog != null) return
+        val stop = { PlayerStore.stopVideo(current) }
+        watchingDialog =
+            AlertDialog.Builder(this)
+                .setMessage("Still watching?")
+                .setPositiveButton("Keep watching") { _, _ -> current.keepWatching() }
+                .setNegativeButton("Stop") { _, _ -> stop() }
+                .setOnCancelListener { stop() }
+                .show()
+                .also { it.getButton(AlertDialog.BUTTON_POSITIVE).requestFocus() }
+    }
+
     private fun styleSubtitles() {
         view.subtitleView?.let { SubtitleStyle.apply(it, captions, controlsVisible) }
     }
@@ -460,7 +505,13 @@ class PlaybackActivity : Activity() {
             trackDialog?.subtitleFileChosen(uri)
     }
 
+    override fun onUserInteraction() {
+        super.onUserInteraction()
+        video?.attended()
+    }
+
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        video?.attended()
         if (::remote.isInitialized && remote.handle(event)) return true
         return super.dispatchKeyEvent(event)
     }
@@ -473,12 +524,45 @@ class PlaybackActivity : Activity() {
         button.visibility = if (visible) View.VISIBLE else View.GONE
     }
 
+    override fun startActivityForResult(intent: Intent, requestCode: Int, options: Bundle?) {
+        floating.suspended = true
+        floating.update(engine)
+        super.startActivityForResult(intent, requestCode, options)
+    }
+
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        if (::floating.isInitialized) floating.leaving(engine)
+    }
+
+    override fun onPictureInPictureModeChanged(active: Boolean, configuration: Configuration) {
+        super.onPictureInPictureModeChanged(active, configuration)
+        if (!active && !started) {
+            endPlayback()
+            finish()
+            return
+        }
+        if (active) closeDialogs()
+        view.useController = !active
+        skip.offering = !active
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (!::floating.isInitialized) return
+        floating.suspended = false
+        floating.update(engine)
+    }
+
     override fun onPause() {
         super.onPause()
-        if (isFinishing && engine === PlayerStore.player && PlayerStore.music == null) {
-            stopService(Intent(this, PlaybackService::class.java))
-            PlayerStore.stop()
-        }
+        if (isFinishing) endPlayback()
+    }
+
+    private fun endPlayback() {
+        if (engine !== PlayerStore.player || PlayerStore.music != null) return
+        stopService(Intent(this, PlaybackService::class.java))
+        PlayerStore.stop()
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -488,6 +572,7 @@ class PlaybackActivity : Activity() {
 
     override fun onStop() {
         super.onStop()
+        started = false
         if (::skip.isInitialized) skip.stop()
         if (engine === PlayerStore.player) PlayerStore.foreground = false
         if (engine === PlayerStore.player && PlayerStore.sensitive) {
@@ -498,6 +583,7 @@ class PlaybackActivity : Activity() {
 
     override fun onStart() {
         super.onStart()
+        started = true
         if (::view.isInitialized && engine !== PlayerStore.player) bind()
         if (engine === PlayerStore.player) PlayerStore.foreground = true
         if (::skip.isInitialized) skip.start()
@@ -509,6 +595,8 @@ class PlaybackActivity : Activity() {
         if (video?.changed === changed) video?.changed = null
         trackDialog?.release()
         errorDialog?.dismiss()
+        watchingDialog?.dismiss()
+        if (::seekPreview.isInitialized) seekPreview.attach(null)
         chapterDialog?.close()
         transcriptDialog?.release()
         if (::pictureDialog.isInitialized) pictureDialog.close()

@@ -9,7 +9,9 @@ import androidx.media3.common.MimeTypes
 import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
+import okhttp3.Call
 import okhttp3.OkHttpClient
+import okhttp3.Request
 import org.json.JSONObject
 
 internal class VideoSource(
@@ -321,6 +323,11 @@ internal class VideoSessions(
             JSONObject(choice.toString()).put("fileId", source.tracks.fileId),
         )
     }
+
+    fun preview(source: VideoSource, seconds: Long): Call? =
+        addresses[source.sessionId]
+            ?.takeIf { source.selection.video != null }
+            ?.let { http.newCall(Request.Builder().url(it.preview(seconds)).build()) }
 
     fun renew(source: VideoSource) {
         api.verify()
