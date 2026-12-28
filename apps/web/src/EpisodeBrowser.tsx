@@ -5,6 +5,7 @@ import type {
   TelevisionEpisode,
   TelevisionOrder,
 } from "@foxytail/contracts";
+import { seasonLabels } from "@foxytail/features";
 import { EpisodeList } from "./EpisodeList";
 import { DownloadButton } from "./offline/DownloadButton";
 import { InfiniteScroll } from "./InfiniteScroll";
@@ -24,6 +25,7 @@ export function EpisodeBrowser({
   play,
   playFrom,
   onWatched,
+  onSeasonWatched,
 }: {
   detail: TelevisionSeriesDetail;
   episodes: TelevisionEpisode[];
@@ -37,9 +39,13 @@ export function EpisodeBrowser({
   play: (item: Item) => void;
   playFrom: (episode: TelevisionEpisode) => void;
   onWatched: (episode: TelevisionEpisode) => void;
+  onSeasonWatched: (season: number, watched: boolean) => void;
 }) {
   const id = useId();
   const seasons = [...detail.seasons].sort((a, b) => a.number - b.number);
+  const selected =
+    order === "absolute" ? undefined : seasons.find((entry) => entry.number === season);
+  const selectedLabels = selected && seasonLabels(selected);
   const seasonItems =
     season === null
       ? []
@@ -54,12 +60,20 @@ export function EpisodeBrowser({
       <div className="episode-browser-heading">
         <h2 id={`${id}-heading`}>Episodes</h2>
         <div className="episode-browser-tools">
-          {seasonItems.length > 1 && (
+          {selectedLabels && seasonItems.length > 1 && (
             <DownloadButton
               items={seasonItems}
-              title={season === 0 ? "Specials" : `Season ${season}`}
-              label={season === 0 ? "Download specials" : `Download season ${season}`}
+              title={selectedLabels.name}
+              label={selectedLabels.download}
             />
+          )}
+          {selected && selectedLabels && episodes.some((episode) => episode.versions.length) && (
+            <button
+              disabled={loading}
+              onClick={() => onSeasonWatched(selected.number, !selected.watched)}
+            >
+              {selectedLabels.watched}
+            </button>
           )}
           <label className="episode-order">
             Order

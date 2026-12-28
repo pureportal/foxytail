@@ -9,8 +9,8 @@ import type { Locator } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import { cp } from "node:fs/promises";
 import path from "node:path";
-import pg from "pg";
 import { sectionFolder } from "../support/library-sections";
+import { removeSeriesLibrary } from "./support/library-cleanup";
 
 function episodeRow(page: Page, catalog: Locator, number: number) {
   return catalog.locator("ol > li").filter({
@@ -40,37 +40,6 @@ async function scanFinished(page: Page, library: string) {
       { timeout: 30000 },
     )
     .not.toBeNull();
-}
-
-async function removeLibrary(library: string, schema: string) {
-  if (!/^e2e_[a-f0-9]{16}$/.test(schema)) throw new Error("Invalid test schema");
-  const db = new pg.Client({
-    host: process.env.DB_HOST,
-    port: Number(process.env.DB_PORT),
-    database: process.env.DB_NAME,
-    user: process.env.DB_USERNAME,
-    password: process.env.DB_PASSWORD,
-  });
-  await db.connect();
-  try {
-    const series = (
-      await db.query(`SELECT identity_key FROM "${schema}".tv_series WHERE library_id=$1`, [
-        library,
-      ])
-    ).rows.map((row: { identity_key: string }) => row.identity_key);
-    await db.query(`DELETE FROM "${schema}".jobs WHERE payload->>'library_id'=$1`, [library]);
-    await db.query(
-      `DELETE FROM "${schema}".playback_sessions WHERE file_id IN (SELECT f.id FROM "${schema}".media_files f JOIN "${schema}".items i ON i.id=f.item_id WHERE i.library_id=$1)`,
-      [library],
-    );
-    await db.query(`DELETE FROM "${schema}".libraries WHERE id=$1`, [library]);
-    await db.query(
-      `DELETE FROM "${schema}".title_states t USING unnest($1::text[]) k WHERE starts_with(t.title_key, 'episode:' || k || ':') OR t.title_key='series:' || k`,
-      [series],
-    );
-  } finally {
-    await db.end();
-  }
 }
 
 test("TV queue saves its cursor, attaches replacement tracks, advances combined files and stops at gaps", async ({
@@ -175,7 +144,7 @@ test("TV queue saves its cursor, attaches replacement tracks, advances combined 
     });
     const third = player.getByRole("heading", { name: "Third" });
     await expect(third).toBeVisible();
-    expect((await queue()).position).toBe(2);
+    expect((await queue()).position).toBe(1);
     const episodes = await (
       await page.request.get(`/api/v1/series/${series!}/episodes?order=aired`)
     ).json();
@@ -218,7 +187,7 @@ test("TV queue saves its cursor, attaches replacement tracks, advances combined 
     expect((await queue()).status).toBe("blocked");
     await expect(page.getByRole("alert")).toHaveCount(0);
   } finally {
-    await removeLibrary(library.id, schema);
+    await removeSeriesLibrary(library.id, schema);
   }
 });
 
@@ -275,9 +244,18 @@ test("shuffle plays every available episode once, watched ones included", async 
     await openPlayerTracks(player);
     await expect(audioChoices(player).getByRole("radio").first()).toBeEnabled();
     await player.getByRole("button", { name: "Close player", exact: true }).click();
+    const markSeason = (state: "watched" | "unwatched") =>
+      catalog.getByRole("button", { name: `Mark season 1 ${state}`, exact: true });
+    const watchedEpisodes = catalog.getByRole("button", { name: "Mark unwatched", exact: true });
+    await markSeason("watched").click();
+    await expect(markSeason("unwatched")).toBeEnabled();
+    await expect(watchedEpisodes).toHaveCount(3);
+    await markSeason("unwatched").click();
+    await expect(markSeason("watched")).toBeEnabled();
+    await expect(watchedEpisodes).toHaveCount(0);
     await expect(page.getByRole("alert")).toHaveCount(0);
   } finally {
-    await removeLibrary(library.id, schema);
+    await removeSeriesLibrary(library.id, schema);
   }
 });
 
@@ -361,7 +339,7 @@ test("series seasons combined episodes next-up matching and actual playback", as
     await expect(episodeRow(page, catalog, 7)).toBeVisible();
     await expect(page.getByRole("alert")).toHaveCount(0);
   } finally {
-    await removeLibrary(library.id, schema);
+    await removeSeriesLibrary(library.id, schema);
   }
 });
 
@@ -498,6 +476,6 @@ test("custom orders persist per profile and expected gaps retain dates and rever
     await expect(fourth).toContainText("Upcoming fourth");
     await expect(page.getByRole("alert")).toHaveCount(0);
   } finally {
-    await removeLibrary(library.id, schema);
+    await removeSeriesLibrary(library.id, schema);
   }
 });

@@ -350,6 +350,9 @@ export function Television({
               )
             }
             onWatched={(episode) => void run(() => model.watched(episode.id, !episode.watched))}
+            onSeasonWatched={(season, watched) =>
+              void run(() => model.seasonWatched(season, watched))
+            }
           />
           <TitleCast api={api} details={details} onBrowse={browseRelated} />
           <TitleFranchises

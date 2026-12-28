@@ -3,6 +3,7 @@ import { FlatList, Platform, View } from "react-native";
 import type { Api } from "@foxytail/sdk";
 import type { Item } from "@foxytail/contracts";
 import {
+  seasonLabels,
   seriesOverview,
   type RelatedTitleFilter,
   type TelevisionLibrary,
@@ -73,7 +74,10 @@ export function SeriesDetail({
             : undefined;
           return item && !item.protected ? [item.id] : [];
         });
-  const seasonName = state.season === 0 ? "Specials" : `Season ${state.season}`;
+  const season = absoluteOrder
+    ? undefined
+    : selected.seasons.find((season) => season.number === state.season);
+  const seasonText = season && seasonLabels(season);
   return (
     <FlatList
       removeClippedSubviews={!Platform.isTV}
@@ -214,14 +218,20 @@ export function SeriesDetail({
                 />
               </View>
             )}
-            {seasonItems.length > 1 && (
+            {season && seasonText && state.episodes.some((episode) => episode.versions.length) && (
               <View style={styles.row}>
-                <DownloadAction
-                  items={seasonItems}
-                  title={seasonName}
-                  label={
-                    state.season === 0 ? "Download specials" : `Download season ${state.season}`
-                  }
+                {seasonItems.length > 1 && (
+                  <DownloadAction
+                    items={seasonItems}
+                    title={seasonText.name}
+                    label={seasonText.download}
+                  />
+                )}
+                <Button
+                  icon={season.watched ? "refresh" : "check"}
+                  title={seasonText.watched}
+                  disabled={state.loading}
+                  action={() => void run(() => model.seasonWatched(season.number, !season.watched))}
                 />
               </View>
             )}

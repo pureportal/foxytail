@@ -4,7 +4,10 @@ use crate::catalog::ordering::{Ordering, SortOrder};
 use crate::{
     AppState,
     auth::{self, Identity},
-    catalog,
+    catalog::{
+        self,
+        title_state::{self, TitleStateInput},
+    },
     error::{ApiError, ApiResult},
 };
 use axum::{
@@ -118,6 +121,7 @@ pub struct NextQuery {
 
 pub(crate) const PRESENT: &str = "(EXISTS(SELECT 1 FROM tv_episode_items m WHERE m.episode_id=e.id) OR EXISTS(SELECT 1 FROM tv_episode_expectations x WHERE x.episode_id=e.id) OR EXISTS(SELECT 1 FROM tv_order_members m WHERE m.episode_id=e.id))";
 pub(crate) const WATCHED: &str = "EXISTS(SELECT 1 FROM tv_episode_items m JOIN progress p ON p.item_id=m.item_id AND p.profile_id=$2 WHERE m.episode_id=e.id AND p.watched)";
+const HAS_ITEMS: &str = "EXISTS(SELECT 1 FROM tv_episode_items m WHERE m.episode_id=e.id)";
 const AVAILABLE: &str = "l.available AND EXISTS(SELECT 1 FROM tv_episode_items m JOIN media_files f ON f.item_id=m.item_id WHERE m.episode_id=e.id AND f.available)";
 
 const RESOLUTION: &str = "($10::smallint IS NULL OR (l.available AND EXISTS(SELECT 1 FROM tv_episodes e JOIN tv_episode_items m ON m.episode_id=e.id JOIN media_files f ON f.item_id=m.item_id WHERE e.series_id=s.id AND f.available AND f.video_resolution=$10)))";
@@ -515,15 +519,19 @@ pub async fn detail(
     let identity = auth::authenticate(&state, &headers).await?;
     let series = authorize(&state, &identity, id).await?;
     let selected = selection(&state, &identity, &series, None, None, None).await?;
+    let watched = format!("coalesce(bool_and({WATCHED}) FILTER (WHERE {HAS_ITEMS}),false)");
     let sql = if selected.order_id.is_some() {
-        "SELECT jsonb_build_object('id',(SELECT e.id FROM tv_order_entries e WHERE e.order_id=$1 AND e.season=n.season ORDER BY e.position LIMIT 1),'number',n.season,'episode_count',count(*)) FROM tv_order_entries n WHERE n.order_id=$1 AND n.season IS NOT NULL GROUP BY n.season ORDER BY n.season".to_owned()
+        format!(
+            "SELECT jsonb_build_object('id',(SELECT x.id FROM tv_order_entries x WHERE x.order_id=$1 AND x.season=n.season ORDER BY x.position LIMIT 1),'number',n.season,'episode_count',count(DISTINCT n.id),'watched',{watched}) FROM tv_order_entries n LEFT JOIN tv_order_members o ON o.entry_id=n.id LEFT JOIN tv_episodes e ON e.id=o.episode_id WHERE n.order_id=$1 AND n.season IS NOT NULL GROUP BY n.season ORDER BY n.season"
+        )
     } else {
         format!(
-            "SELECT jsonb_build_object('id',n.id,'number',n.number,'episode_count',count(e.id)) FROM tv_seasons n JOIN tv_episodes e ON e.season_id=n.id WHERE n.series_id=$1 AND {PRESENT} GROUP BY n.id ORDER BY n.number"
+            "SELECT jsonb_build_object('id',n.id,'number',n.number,'episode_count',count(e.id),'watched',{watched}) FROM tv_seasons n JOIN tv_episodes e ON e.season_id=n.id WHERE n.series_id=$1 AND {PRESENT} GROUP BY n.id ORDER BY n.number"
         )
     };
     let seasons: Vec<Value> = sqlx::query_scalar(sqlx::AssertSqlSafe(sql))
         .bind(selected.order_id.unwrap_or(id))
+        .bind(identity.profile_id)
         .fetch_all(&state.db)
         .await?;
     let metadata: Option<Value> = sqlx::query_scalar("SELECT i.metadata FROM items i WHERE i.id IN (SELECT item_id FROM catalog_imports WHERE series_id=$1 UNION SELECT m.item_id FROM tv_episode_items m JOIN tv_episodes e ON e.id=m.episode_id WHERE e.series_id=$1) ORDER BY i.updated_at DESC,i.id LIMIT 1")
@@ -758,5 +766,67 @@ pub async fn watched(
     if changed == 0 {
         return Err(ApiError(StatusCode::CONFLICT, "episode_unavailable"));
     }
+    Ok(Json(input))
+}
+
+#[utoipa::path(
+    put,
+    path = "/series/{id}/season-state",
+    operation_id = "mark_season_watched",
+    tag = "series",
+    summary = "Mark a season watched or unwatched",
+    description = "Sets whether the caller has watched every episode of a season in the chosen episode order. Season 0 holds the specials.",
+    params(("id"=Uuid,Path),NextQuery),
+    request_body=SeasonWatched,
+    responses((status = 200, description = "OK", body = SeasonWatched)),
+    extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "library", "synonyms": ["seen", "unseen"]})))
+)]
+pub async fn season_watched(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<Uuid>,
+    Query(order): Query<NextQuery>,
+    Json(input): Json<SeasonWatched>,
+) -> ApiResult<Json<SeasonWatched>> {
+    let identity = auth::authenticate(&state, &headers).await?;
+    let season = i32::try_from(input.season)
+        .map_err(|_| ApiError(StatusCode::BAD_REQUEST, "invalid_catalog_query"))?;
+    let series = authorize(&state, &identity, id).await?;
+    let selected = selection(
+        &state,
+        &identity,
+        &series,
+        order.order,
+        order.order_id,
+        order.order_revision,
+    )
+    .await?;
+    let sql = format!("{} SELECT DISTINCT id FROM ordered", ordered());
+    let episodes: Vec<Uuid> = sqlx::query_scalar(sqlx::AssertSqlSafe(sql))
+        .bind(identity.age_limit)
+        .bind(identity.profile_id)
+        .bind(identity.unlocked)
+        .bind(id)
+        .bind(season)
+        .bind(selected.basis.value())
+        .bind(selected.order_id)
+        .bind(selected.revision)
+        .fetch_all(&state.db)
+        .await?;
+    if episodes.is_empty() {
+        confirm_revision(&state, &selected).await?;
+        return Err(ApiError(StatusCode::NOT_FOUND, "unavailable"));
+    }
+    title_state::apply(
+        &state,
+        identity.profile_id,
+        &episodes,
+        (title_state::EPISODE_ITEMS, title_state::EPISODE_ITEMS),
+        TitleStateInput {
+            favorite: None,
+            watched: Some(input.watched),
+        },
+    )
+    .await?;
     Ok(Json(input))
 }

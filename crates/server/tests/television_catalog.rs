@@ -283,6 +283,21 @@ async fn television_scanning_mapping_navigation_review_and_privacy() {
         let reset: Value = call(Method::GET,route.clone(),Value::Null).await.unwrap().json().await.unwrap();
         assert_eq!(reset["series"]["favorite"],false);
         assert_eq!(reset["series"]["watchedCount"],0);
+        assert_eq!(call(Method::PUT,format!("{route}/order"),json!({"basis":"aired","orderId":null})).await.unwrap().status(),200);
+        for (watched,query,number) in [(true,"order=aired".to_owned(),1),(false,"order=aired".to_owned(),1),(true,format!("orderId={order_id}"),2),(false,format!("orderId={order_id}"),2)] {
+            assert_eq!(call(Method::PUT,format!("{route}/season-state?{query}"),json!({"season":number,"watched":watched})).await.unwrap().status(),200);
+            let season: Value = call(Method::GET,format!("{route}/episodes?{query}&season={number}"),Value::Null).await.unwrap().json().await.unwrap();
+            let playable = season["items"].as_array().unwrap().iter().filter(|episode|!episode["versions"].as_array().unwrap().is_empty()).collect::<Vec<_>>();
+            assert!(!playable.is_empty());
+            assert!(playable.iter().all(|episode|episode["watched"]==watched));
+            let specials: Value = call(Method::GET,format!("{route}/episodes?order=aired&season=0"),Value::Null).await.unwrap().json().await.unwrap();
+            assert!(specials["items"].as_array().unwrap().iter().all(|episode|episode["watched"]==false));
+            let detail: Value = call(Method::GET,route.clone(),Value::Null).await.unwrap().json().await.unwrap();
+            let seasons = detail["seasons"].as_array().unwrap();
+            assert_eq!(seasons.iter().find(|season|season["number"]==0).unwrap()["watched"],false);
+            assert_eq!(seasons.iter().find(|season|season["number"]==1).unwrap()["watched"],watched);
+        }
+        assert_eq!(call(Method::PUT,format!("{route}/season-state?order=aired"),json!({"season":99,"watched":true})).await.unwrap().status(),404);
         sqlx::query("UPDATE libraries SET protected=true WHERE id=$1").bind(library_id).execute(&state.db).await.unwrap();
         for suffix in ["","/episodes","/next"] { assert_eq!(call(Method::GET,format!("{route}{suffix}"),Value::Null).await.unwrap().status(),404); }
         for suffix in ["/orders","/expected","/order-members","/expected-history"] {assert_eq!(call(Method::GET,format!("{route}{suffix}"),Value::Null).await.unwrap().status(),404);}

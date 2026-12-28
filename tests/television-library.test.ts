@@ -148,6 +148,51 @@ test("viewing scope omits match reviews and discards an obsolete watched mutatio
   assert.equal(model.getSnapshot().selected, null);
 });
 
+test("marking a season follows the chosen order and keeps the loaded episodes", async () => {
+  let watched = false;
+  const writes: unknown[] = [];
+  const lists: (string | undefined)[] = [];
+  const model = new TelevisionLibrary(
+    {
+      request: async (path: string, method?: string, body?: { watched: boolean }) => {
+        if (path.includes("/orders?")) return { items: [], nextCursor: null };
+        if (method === "PUT") {
+          watched = body!.watched;
+          writes.push({ path, body });
+          return body;
+        }
+        if (path.includes("/episodes?"))
+          return {
+            items: [{ id: "episode", occurrenceId: "episode", watched }],
+            nextCursor: null,
+          };
+        const value = detail("series");
+        return {
+          ...value,
+          series: { ...value.series, watchedCount: watched ? 1 : 0 },
+          seasons: [{ id: "first", number: 1, episodeCount: 1, watched }],
+        };
+      },
+    } as unknown as Api,
+    false,
+  );
+  await model.select("series");
+  model.subscribe(() => lists.push(model.getSnapshot().episodes[0]?.id));
+  await model.seasonWatched(1, true);
+  assert.deepEqual(writes, [
+    {
+      path: "/api/v1/series/series/season-state?order=aired",
+      body: { season: 1, watched: true },
+    },
+  ]);
+  assert(lists.every((episode) => episode === "episode"));
+  const state = model.getSnapshot();
+  assert.equal(state.episodes[0].watched, true);
+  assert.equal(state.selected?.seasons[0].watched, true);
+  assert.equal(state.selected?.series.watchedCount, 1);
+  assert.equal(state.loading, false);
+});
+
 test("administrators load series without waiting for unmatched files", async () => {
   const pending = deferred<unknown>();
   const paths: string[] = [];

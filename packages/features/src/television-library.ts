@@ -12,6 +12,7 @@ import {
   list_expected_episode_history,
   list_series_reviews,
   mark_episode_watched,
+  mark_season_watched,
   match_series,
   restore_episode_order,
   restore_expected_episodes,
@@ -127,7 +128,21 @@ export class TelevisionLibrary {
         : this.state.series.find((entry) => entry.id === id);
     this.patchSeries(id, { watchedCount: watched ? (series?.episodeCount ?? 0) : 0 });
     if (this.state.selected?.series.id === id)
-      await this.filter(this.state.order, this.state.season);
+      await this.load((generation) => this.reloadSelected(generation));
+  }
+  private async reloadSelected(generation: number) {
+    const id = this.state.selected!.series.id;
+    const [detail, page] = await Promise.all([
+      get_series(this.api, { id }),
+      this.episodePage(undefined, Math.min(Math.max(this.state.episodes.length, 50), 200)),
+    ]);
+    if (generation !== this.generation) return;
+    this.patchSeries(id, { watchedCount: detail.series.watchedCount });
+    this.publish({
+      selected: detail,
+      episodes: page.items,
+      episodeCursor: page.nextCursor ?? null,
+    });
   }
   subscribe = (listener: () => void) => {
     this.listeners.add(listener);
@@ -262,12 +277,12 @@ export class TelevisionLibrary {
     this.generation++;
     this.publish({ selected: null, episodes: [], episodeCursor: null, loading: false });
   }
-  private episodePage(cursor?: string) {
+  private episodePage(cursor?: string, limit?: number) {
     const id = this.state.selected!.series.id;
     return list_episodes(
       this.api,
       { id },
-      { ...this.orderQuery(), season: this.state.season ?? undefined, cursor },
+      { ...this.orderQuery(), season: this.state.season ?? undefined, cursor, limit },
     );
   }
   private orderQuery() {
@@ -340,7 +355,14 @@ export class TelevisionLibrary {
   async watched(id: string, watched: boolean) {
     return this.load(async (generation) => {
       await mark_episode_watched(this.api, { id }, { watched });
-      if (generation === this.generation) await this.filter(this.state.order, this.state.season);
+      if (generation === this.generation) await this.reloadSelected(generation);
+    });
+  }
+  seasonWatched(season: number, watched: boolean) {
+    const id = this.state.selected!.series.id;
+    return this.load(async (generation) => {
+      await mark_season_watched(this.api, { id }, { season, watched }, this.orderQuery());
+      if (generation === this.generation) await this.reloadSelected(generation);
     });
   }
   async definition(id: string) {
@@ -432,6 +454,18 @@ export function seriesOverview(metadata: Record<string, unknown> | null | undefi
   return typeof metadata?.overview === "string" && !metadata.episode_details
     ? metadata.overview
     : "";
+}
+
+export function seasonLabels({
+  number,
+  watched,
+}: Pick<TelevisionSeriesDetail["seasons"][number], "number" | "watched">) {
+  const name = number === 0 ? "Specials" : `Season ${number}`;
+  return {
+    name,
+    download: `Download ${name.toLowerCase()}`,
+    watched: `Mark ${name.toLowerCase()} ${watched ? "unwatched" : "watched"}`,
+  };
 }
 
 export function seriesCardMeta(series: {

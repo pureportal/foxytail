@@ -45,6 +45,7 @@ pub struct TelevisionSeason {
     pub id: Uuid,
     pub number: i32,
     pub episode_count: i64,
+    pub watched: bool,
 }
 #[derive(Serialize, Deserialize, ToSchema)]
 #[schema(rename_all = "camelCase")]
@@ -94,5 +95,12 @@ pub struct TelevisionNext {
 #[derive(Deserialize, ToSchema, serde::Serialize)]
 #[schema(rename_all = "camelCase")]
 pub struct TelevisionWatched {
+    pub watched: bool,
+}
+#[derive(Deserialize, ToSchema, serde::Serialize)]
+#[schema(rename_all = "camelCase")]
+#[serde(deny_unknown_fields)]
+pub struct SeasonWatched {
+    pub season: u32,
     pub watched: bool,
 }

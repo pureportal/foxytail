@@ -38,7 +38,12 @@ export {
   type MusicBrowse,
 } from "./music-library.ts";
 export { Movies, movieEditionLabel, movieVersionLabel, chapterTime, extraTypes } from "./movies.ts";
-export { TelevisionLibrary, seriesCardMeta, seriesOverview } from "./television-library.ts";
+export {
+  TelevisionLibrary,
+  seasonLabels,
+  seriesCardMeta,
+  seriesOverview,
+} from "./television-library.ts";
 export * from "./assistant.ts";
 export * from "./books.ts";
 export * from "./book-progress.ts";

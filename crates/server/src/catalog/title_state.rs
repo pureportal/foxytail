@@ -15,21 +15,23 @@ use uuid::Uuid;
 #[serde(deny_unknown_fields)]
 pub struct TitleStateInput {
     #[serde(default)]
-    favorite: Option<bool>,
+    pub favorite: Option<bool>,
     #[serde(default)]
-    watched: Option<bool>,
+    pub watched: Option<bool>,
 }
 
-const MOVIE_ITEMS: &str = "SELECT item_id FROM movie_items WHERE movie_id=$2";
+const MOVIE_ITEMS: &str = "SELECT item_id FROM movie_items WHERE movie_id=ANY($2)";
 const MOVIE_MAIN_ITEMS: &str =
-    "SELECT DISTINCT item_id FROM movie_items WHERE movie_id=$2 AND edition_id IS NOT NULL";
-const SERIES_ITEMS: &str = "SELECT item_id FROM catalog_imports WHERE series_id=$2 UNION SELECT m.item_id FROM tv_episode_items m JOIN tv_episodes e ON e.id=m.episode_id WHERE e.series_id=$2";
-const SERIES_MAIN_ITEMS: &str = "SELECT DISTINCT m.item_id FROM tv_episode_items m JOIN tv_episodes e ON e.id=m.episode_id WHERE e.series_id=$2";
+    "SELECT DISTINCT item_id FROM movie_items WHERE movie_id=ANY($2) AND edition_id IS NOT NULL";
+const SERIES_ITEMS: &str = "SELECT item_id FROM catalog_imports WHERE series_id=ANY($2) UNION SELECT m.item_id FROM tv_episode_items m JOIN tv_episodes e ON e.id=m.episode_id WHERE e.series_id=ANY($2)";
+const SERIES_MAIN_ITEMS: &str = "SELECT DISTINCT m.item_id FROM tv_episode_items m JOIN tv_episodes e ON e.id=m.episode_id WHERE e.series_id=ANY($2)";
+pub(crate) const EPISODE_ITEMS: &str =
+    "SELECT DISTINCT item_id FROM tv_episode_items WHERE episode_id=ANY($2)";
 
-async fn apply(
+pub(crate) async fn apply(
     state: &AppState,
     profile: Uuid,
-    title: Uuid,
+    titles: &[Uuid],
     (all, main): (&str, &str),
     input: TitleStateInput,
 ) -> ApiResult<StatusCode> {
@@ -43,7 +45,7 @@ async fn apply(
                 "INSERT INTO favorites(profile_id,item_id) SELECT $1,item_id FROM ({main}) items ON CONFLICT DO NOTHING"
             )))
             .bind(profile)
-            .bind(title)
+            .bind(titles)
             .execute(&mut *tx)
             .await?;
         }
@@ -52,7 +54,7 @@ async fn apply(
                 "DELETE FROM favorites WHERE profile_id=$1 AND item_id IN ({all})"
             )))
             .bind(profile)
-            .bind(title)
+            .bind(titles)
             .execute(&mut *tx)
             .await?;
         }
@@ -64,7 +66,7 @@ async fn apply(
                 "INSERT INTO progress(profile_id,item_id,watched) SELECT $1,item_id,true FROM ({main}) items ON CONFLICT(profile_id,item_id) DO UPDATE SET watched=true,position=0,revision=progress.revision+1,updated_at=now()"
             )))
             .bind(profile)
-            .bind(title)
+            .bind(titles)
             .execute(&mut *tx)
             .await?;
         }
@@ -73,7 +75,7 @@ async fn apply(
                 "UPDATE progress SET watched=false,position=0,revision=revision+1,updated_at=now() WHERE profile_id=$1 AND item_id IN ({all}) AND (watched OR position>0)"
             )))
             .bind(profile)
-            .bind(title)
+            .bind(titles)
             .execute(&mut *tx)
             .await?;
         }
@@ -106,7 +108,7 @@ pub async fn movie(
     apply(
         &state,
         identity.profile_id,
-        id,
+        &[id],
         (MOVIE_ITEMS, MOVIE_MAIN_ITEMS),
         input.clone(),
     )
@@ -137,7 +139,7 @@ pub async fn series(
     apply(
         &state,
         identity.profile_id,
-        id,
+        &[id],
         (SERIES_ITEMS, SERIES_MAIN_ITEMS),
         input.clone(),
     )

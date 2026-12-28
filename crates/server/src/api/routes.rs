@@ -292,6 +292,7 @@ fn television() -> OpenApiRouter<AppState> {
         .routes(routes!(crate::television::history::orders))
         .routes(routes!(crate::television::history::restore_order))
         .routes(routes!(crate::television::catalog::watched))
+        .routes(routes!(crate::television::catalog::season_watched))
         .routes(routes!(crate::television::matching::assign))
         .routes(routes!(crate::television::catalog::series))
         .routes(routes!(crate::television::catalog::facets))
