@@ -4,6 +4,7 @@ import { FlatList, Platform, View } from "react-native";
 import type { Api } from "@foxytail/sdk";
 import type { Item } from "@foxytail/contracts";
 import {
+  canFollowSeries,
   seasonLabels,
   seriesOverview,
   startFromEpisode,
@@ -35,6 +36,7 @@ import type { ReturnTo } from "./useBack";
 export function SeriesDetail({
   api,
   admin,
+  child,
   back,
   model,
   state,
@@ -50,6 +52,7 @@ export function SeriesDetail({
 }: {
   api: Api;
   admin: boolean;
+  child: boolean;
   back: ReturnTo;
   model: TelevisionLibrary;
   state: ReturnType<TelevisionLibrary["getSnapshot"]>;
@@ -152,6 +155,15 @@ export function SeriesDetail({
                   void run(() => model.setWatchlisted(show.id, watchlisted))
                 }
               />
+              {canFollowSeries(show, child) && (
+                <Button
+                  icon="bell"
+                  title={show.followed ? "Following" : "Follow"}
+                  selected={show.followed}
+                  disabled={state.loading}
+                  action={() => void run(() => model.setFollowed(show, !show.followed))}
+                />
+              )}
               <TrailerButton details={details} run={run} />
             </View>
           </MediaHero>

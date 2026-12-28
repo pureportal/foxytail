@@ -81,6 +81,7 @@ pub(super) async fn execute(
         }
         "artwork_refresh" => crate::artwork::refresh::run(state).await,
         "auto_requests" => crate::auto_requests::run(state).await,
+        "followed_series" => crate::following::tracking::run(state).await,
         "quality_upgrades" => crate::integrations::indexer::upgrade::run(state).await,
         "quality_replace" => {
             crate::integrations::indexer::upgrade::replace(

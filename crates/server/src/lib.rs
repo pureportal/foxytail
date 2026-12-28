@@ -16,6 +16,7 @@ mod delivery;
 pub mod discovery;
 pub mod downloader;
 pub mod error;
+pub mod following;
 pub mod franchises;
 pub mod hardware;
 pub mod home;

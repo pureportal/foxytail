@@ -3,6 +3,7 @@ import {
   mediaLanguages,
   bookCategoryLabels,
   bookRequestLanguages,
+  canFollowDiscovered,
   discoverAcquisition,
   discoverAcquisitionHint,
   discoverDetailsPath,
@@ -34,6 +35,7 @@ import type {
   Integration,
 } from "@foxytail/contracts";
 import { DiscoverPlaceholder } from "./DiscoverBrowse";
+import { DiscoverFollow } from "./DiscoverFollow";
 import "./chips.css";
 import { DiscoverImageView } from "./DiscoverPoster";
 import { Disclosure } from "./Disclosure";
@@ -268,6 +270,9 @@ export function DiscoverDetails({
             ) : null}
             {details?.tagline && <p className="discover-details-tagline">{details.tagline}</p>}
             {overview && <p className="discover-details-overview">{overview}</p>}
+            {canFollowDiscovered(kind, item, identity.child) && (
+              <DiscoverFollow api={api} tmdbId={item.id} run={run} />
+            )}
           </div>
         </div>
         {owned && !sent ? (

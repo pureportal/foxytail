@@ -114,6 +114,51 @@ pub(crate) async fn create_automatic(
     store(connection, &policy, profile, true, None, input).await
 }
 
+pub(crate) async fn create_or_extend(
+    connection: &mut sqlx::PgConnection,
+    profile: Uuid,
+    admin: bool,
+    input: &ResolvedRequest,
+) -> ApiResult<RequestState> {
+    let policy = super::policy::storage::lock_policy(connection, profile, input.protected).await?;
+    let mut request = store(
+        connection,
+        &policy,
+        profile,
+        admin || policy.auto_approve,
+        None,
+        input,
+    )
+    .await?;
+    let added = insert_episodes(connection, request.id, &input.episodes).await?;
+    if added > 0 && request.status == "available" {
+        super::record_change(connection, request.id, "monitoring", None).await?;
+        request.status = "monitoring".into();
+    }
+    Ok(request)
+}
+
+async fn insert_episodes(
+    connection: &mut sqlx::PgConnection,
+    request: Uuid,
+    episodes: &[ExpectedEpisode],
+) -> ApiResult<u64> {
+    let mut inserted = 0;
+    for episode in episodes {
+        inserted += sqlx::query("INSERT INTO request_episodes(request_id,season,episode,provider_id,title,air_date) VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT DO NOTHING")
+            .bind(request)
+            .bind(episode.season as i32)
+            .bind(episode.episode as i32)
+            .bind(&episode.provider_id)
+            .bind(&episode.title)
+            .bind(episode.air_date)
+            .execute(&mut *connection)
+            .await?
+            .rows_affected();
+    }
+    Ok(inserted)
+}
+
 async fn store(
     connection: &mut sqlx::PgConnection,
     policy: &super::policy::RequestPolicy,
@@ -258,10 +303,7 @@ async fn store(
         .bind(&input.upgrade_files)
         .execute(&mut *connection)
         .await?;
-        for episode in &input.episodes {
-            sqlx::query("INSERT INTO request_episodes(request_id,season,episode,provider_id,title,air_date) VALUES($1,$2,$3,$4,$5,$6)")
-                .bind(id).bind(episode.season as i32).bind(episode.episode as i32).bind(&episode.provider_id).bind(&episode.title).bind(episode.air_date).execute(&mut *connection).await?;
-        }
+        insert_episodes(connection, id, &input.episodes).await?;
         sqlx::query("INSERT INTO request_history(request_id,status) VALUES($1,$2)")
             .bind(id)
             .bind(&status)

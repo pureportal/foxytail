@@ -24,6 +24,7 @@ import {
   type Api,
 } from "@foxytail/sdk";
 import { withArtwork } from "./artwork.ts";
+import { seriesTmdbId, setSeriesFollowed } from "./following.ts";
 import { setTitleFavorite, setTitleWatched } from "./title-state.ts";
 import type {
   TelevisionSeries,
@@ -119,6 +120,12 @@ export class TelevisionLibrary {
   async setWatchlisted(id: string, watchlisted: boolean) {
     await save_watchlist_entry(this.api, { target: { type: "series", id }, saved: watchlisted });
     this.patchSeries(id, { watchlisted });
+  }
+  async setFollowed({ id, externalIds }: TelevisionSeries, followed: boolean) {
+    const tmdbId = seriesTmdbId({ externalIds });
+    if (!tmdbId) return;
+    await setSeriesFollowed(this.api, tmdbId, followed);
+    this.patchSeries(id, { followed });
   }
   async setWatched(id: string, watched: boolean) {
     await setTitleWatched(this.api, { type: "series", id }, watched);

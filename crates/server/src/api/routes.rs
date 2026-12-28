@@ -26,6 +26,7 @@ pub(super) fn routes() -> OpenApiRouter<AppState> {
         .merge(requests())
         .merge(recommendations())
         .merge(remote())
+        .merge(following())
         .merge(mimorii())
         .merge(speech())
         .merge(balance())
@@ -467,6 +468,13 @@ fn remote() -> OpenApiRouter<AppState> {
     OpenApiRouter::new()
         .routes(routes!(crate::remote::receivers, crate::remote::receive))
         .routes(routes!(crate::remote::send))
+}
+
+fn following() -> OpenApiRouter<AppState> {
+    OpenApiRouter::new()
+        .routes(routes!(crate::following::list, crate::following::follow))
+        .routes(routes!(crate::following::unfollow))
+        .routes(routes!(crate::following::upcoming::list))
 }
 
 fn mimorii() -> OpenApiRouter<AppState> {

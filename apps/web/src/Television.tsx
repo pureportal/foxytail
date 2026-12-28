@@ -15,6 +15,7 @@ import {
   seriesOverview,
   startFromEpisode,
   activeFilterCount,
+  canFollowSeries,
   filterValues,
   defaultSeriesFilters,
   relatedTitleLabels,
@@ -62,6 +63,7 @@ const seriesKinds = ["series", "anime"] as const;
 export function Television({
   api,
   admin,
+  child,
   run,
   play,
   queue,
@@ -76,6 +78,7 @@ export function Television({
 }: {
   api: Api;
   admin: boolean;
+  child: boolean;
   run: (work: () => Promise<void>) => Promise<void>;
   play: (item: Item) => void;
   manage: (page: string) => void;
@@ -302,6 +305,21 @@ export function Television({
                   void run(() => model.setWatchlisted(state.selected!.series.id, watchlisted))
                 }
               />
+              {canFollowSeries(state.selected.series, child) && (
+                <button
+                  type="button"
+                  className="button-with-icon"
+                  aria-pressed={state.selected.series.followed}
+                  disabled={state.loading}
+                  onClick={() => {
+                    const { series } = state.selected!;
+                    void run(() => model.setFollowed(series, !series.followed));
+                  }}
+                >
+                  <Icon name={state.selected.series.followed ? "bellRing" : "bell"} />
+                  {state.selected.series.followed ? "Following" : "Follow"}
+                </button>
+              )}
               <TrailerLink details={details} />
             </div>
           </MediaHero>

@@ -112,6 +112,7 @@ test("part states describe library, request and release status", () => {
     watchedCount: 2,
     favorite: false,
     watchlisted: false,
+    followed: false,
     genres: [],
   };
   assert.equal(partState(part("tv:7", { series })), "started");

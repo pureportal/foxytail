@@ -18,6 +18,7 @@ import type {
 import {
   bookCategoryLabels,
   bookRequestLanguages,
+  canFollowDiscovered,
   discoverAcquisition,
   discoverAcquisitionHint,
   discoverDetailsPath,
@@ -35,6 +36,7 @@ import {
 import { artworkFill } from "./ArtworkImage";
 import { Button, Chip, Field, useStyles } from "./controls";
 import { Disclosure } from "./Disclosure";
+import { DiscoverFollow } from "./DiscoverFollow";
 import { DiscoverImage } from "./DiscoverImage";
 import { Hero, HeroOverview } from "./MediaPoster";
 import { RequestVersions } from "./RequestVersions";
@@ -246,6 +248,11 @@ export function DiscoverTitle({
               {details.genres.join(", ")}
             </Text>
           ) : null}
+          {canFollowDiscovered(kind, item, identity.child) && (
+            <View style={styles.row}>
+              <DiscoverFollow api={api} tmdbId={item.id} run={run} />
+            </View>
+          )}
         </Hero>
         {item.inLibrary && !sent && (
           <View style={[styles.row, { gap: 8 }]}>
