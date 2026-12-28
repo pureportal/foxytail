@@ -9,6 +9,7 @@ export type UpdatePhase =
 export type WindowsUpdateState = {
   phase: UpdatePhase;
   version: string | null;
+  required: boolean;
   error: string | null;
 };
 type UpdateActions = {
@@ -17,13 +18,25 @@ type UpdateActions = {
   install(): Promise<void>;
 };
 
+const checkInterval = 5 * 60_000;
+const retryInterval = 15 * 60_000;
+const nothingFound = { version: null, required: false, error: null };
+
+function exceedsMinor(available: string, installed: string) {
+  const [major = 0, minor = 0] = available.split(".").map(Number);
+  const [installedMajor = 0, installedMinor = 0] = installed.split(".").map(Number);
+  return major > installedMajor || (major === installedMajor && minor > installedMinor);
+}
+
 export class WindowsUpdateController {
-  private state: WindowsUpdateState = { phase: "idle", version: null, error: null };
+  private state: WindowsUpdateState = { phase: "idle", ...nothingFound };
   private listeners = new Set<() => void>();
   private disposed = false;
   private nextCheck = 0;
+  private installed: string;
   private actions: UpdateActions;
-  constructor(actions: UpdateActions) {
+  constructor(installed: string, actions: UpdateActions) {
+    this.installed = installed;
     this.actions = actions;
   }
   getSnapshot = () => this.state;
@@ -38,6 +51,13 @@ export class WindowsUpdateController {
     this.state = state;
     this.listeners.forEach((listener) => listener());
   }
+  private fail(error: unknown) {
+    this.publish({
+      ...this.state,
+      phase: "error",
+      error: error instanceof Error ? error.message : String(error),
+    });
+  }
   dispose() {
     this.disposed = true;
     this.listeners.clear();
@@ -49,25 +69,22 @@ export class WindowsUpdateController {
       (!manual && now < this.nextCheck)
     )
       return;
-    this.publish({ phase: "checking", version: null, error: null });
+    this.publish({ ...this.state, phase: "checking", error: null });
     try {
       const version = await this.actions.check();
       if (this.disposed) return;
-      this.nextCheck = now + 6 * 60 * 60_000;
+      this.nextCheck = now + checkInterval;
       if (!version) {
-        this.publish({ phase: "current", version: null, error: null });
+        this.publish({ phase: "current", ...nothingFound });
         return;
       }
-      this.publish({ phase: "downloading", version, error: null });
+      const required = exceedsMinor(version, this.installed);
+      this.publish({ phase: "downloading", version, required, error: null });
       await this.actions.download();
-      this.publish({ phase: "ready", version, error: null });
+      this.publish({ phase: "ready", version, required, error: null });
     } catch (error) {
-      this.nextCheck = now + 15 * 60_000;
-      this.publish({
-        phase: "error",
-        version: null,
-        error: error instanceof Error ? error.message : String(error),
-      });
+      this.nextCheck = now + retryInterval;
+      this.fail(error);
     }
   }
   async install() {
@@ -76,11 +93,7 @@ export class WindowsUpdateController {
     try {
       await this.actions.install();
     } catch (error) {
-      this.publish({
-        phase: "error",
-        version: null,
-        error: error instanceof Error ? error.message : String(error),
-      });
+      this.fail(error);
     }
   }
 }

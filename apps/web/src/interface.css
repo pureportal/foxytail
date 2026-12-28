@@ -201,6 +201,20 @@
 .app-update p {
   margin: 0;
 }
+.required-update {
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  padding: 0;
+  border: 0;
+  overflow: auto;
+  color: var(--text);
+  background: var(--background);
+}
+.required-update .loading-page {
+  min-height: calc(100% - var(--window-titlebar-height, 0px));
+}
 .link-button {
   min-height: 0;
   padding: 0;

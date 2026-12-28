@@ -32,6 +32,16 @@ class AppUpdateTest {
         assertEquals(100L, update.size)
     }
 
+    @Test fun requiresUpdatesBeyondTheInstalledMinorVersion() {
+        val (major, minor) = BuildConfig.VERSION_NAME.split('.').map(String::toInt)
+        fun required(version: String, code: Int) = AppUpdate.parse(
+            metadata().put("version", version).put("version_code", code)
+                .put("download_path", "/api/v1/app-updates/android/${BuildConfig.FLAVOR}/$version/apk")
+        ).required
+        assertEquals(false, required("$major.$minor.999", major * 1_000_000 + minor * 1000 + 999))
+        assertEquals(true, required("$major.${minor + 1}.0", major * 1_000_000 + (minor + 1) * 1000))
+    }
+
     @Test fun rejectsOtherVariantsExternalHostsAndTraversal() {
         val other = if (BuildConfig.FLAVOR == "tv") "phone" else "tv"
         for (path in listOf("/api/v1/app-updates/android/$other/0.10.1/apk", "https://evil.example/update.apk", "/api/v1/app-updates/android/${BuildConfig.FLAVOR}/0.10.1/../apk")) {

@@ -72,7 +72,6 @@ pub fn windows_updates_available() -> bool {
 pub async fn check_windows_update(
     app: AppHandle,
     origin: String,
-    authorization: String,
     state: State<'_, AppUpdates>,
 ) -> Result<Option<String>, String> {
     if !windows_updates_available() {
@@ -109,8 +108,6 @@ pub async fn check_windows_update(
         .updater_builder()
         .endpoints(vec![endpoint])
         .map_err(|_| "Invalid update server.")?
-        .header("Authorization", authorization)
-        .map_err(|_| "Sign in again to check for updates.")?
         .timeout(Duration::from_secs(30))
         .configure_client(|client| client.https_only(true))
         .build()
@@ -147,7 +144,6 @@ pub async fn check_windows_update(
 #[tauri::command]
 pub async fn download_windows_update(
     origin: String,
-    authorization: String,
     state: State<'_, AppUpdates>,
 ) -> Result<(), String> {
     let origin = server_origin(&origin)?;
@@ -162,12 +158,6 @@ pub async fn download_windows_update(
     if pending.bytes.is_some() {
         return Ok(());
     }
-    pending.update.headers.insert(
-        "Authorization",
-        authorization
-            .parse()
-            .map_err(|_| "Sign in again to download updates.")?,
-    );
     let bytes = pending.update.download(|_, _| {}, || {}).await
         .map_err(|_| "The update could not be downloaded or its signature is invalid. Check for updates again.")?;
     if pending

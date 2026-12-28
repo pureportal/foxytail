@@ -32,9 +32,6 @@ services:
   server:
     <<: *foxytail
     command: [serve]
-    environment:
-      <<: *foxytail-environment
-      MEDIA_APP_UPDATES_GITHUB_TOKEN: ${MEDIA_APP_UPDATES_GITHUB_TOKEN:-}
     ports:
       - "43990:43990"
     depends_on:

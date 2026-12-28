@@ -47,6 +47,7 @@ pub mod wanted;
 pub mod webhooks;
 pub mod youtube;
 
+use app_updates::android::AndroidPackages;
 use axum::{
     Json, Router,
     extract::State,
@@ -71,7 +72,7 @@ pub struct AppState {
     pub db: PgPool,
     pub redis: ConnectionManager,
     pub server_id: Uuid,
-    pub(crate) app_updates: Arc<app_updates::ReleaseSource>,
+    pub(crate) android_packages: Arc<AndroidPackages>,
     pub(crate) encoder_identity: Arc<tokio::sync::OnceCell<playback::cache::EncoderIdentity>>,
     pub(crate) downloader: Arc<downloader::Host>,
     pub(crate) speech: Arc<speech::Speech>,
@@ -85,6 +86,7 @@ impl AppState {
     pub fn with_config(mut self, config: Config) -> anyhow::Result<Self> {
         self.oauth = oauth::server(&config, self.db.clone(), None)?;
         self.auth = auth::identity_provider::build(&config, self.db.clone(), self.oauth.clone())?;
+        self.android_packages = Arc::new(AndroidPackages::new(config.apps_root.clone()));
         self.config = Arc::new(config);
         Ok(self)
     }
@@ -119,9 +121,7 @@ pub async fn connect(config: Config, migrate: bool) -> anyhow::Result<AppState> 
     let auth = auth::identity_provider::build(&config, db.clone(), oauth.clone())?;
     let ai = ai::service(&config, db.clone())?;
     Ok(AppState {
-        app_updates: Arc::new(app_updates::ReleaseSource::new(
-            config.app_updates_github_token.clone(),
-        )?),
+        android_packages: Arc::new(AndroidPackages::new(config.apps_root.clone())),
         config: Arc::new(config),
         db,
         redis,
@@ -145,6 +145,7 @@ async fn discovery(
         server_id: state.server_id,
         display_name: "Foxytail".into(),
         api_version: "1".into(),
+        version: app_updates::VERSION.into(),
         pairing_supported: enabled,
     }))
 }
@@ -221,10 +222,10 @@ pub fn router(state: AppState) -> anyhow::Result<Router> {
         .route("/.well-known/media-platform",get(discovery))
         .route("/api/v1/server/connection-options",get(connections))
         .route("/api/v1/server/capabilities",get(capabilities))
-        .route("/api/v1/app-updates/android/{variant}",get(app_updates::latest))
+        .route("/api/v1/app-updates/android/{variant}",get(app_updates::android::latest))
         .route("/api/v1/app-updates/windows/{installer}",get(app_updates::windows::latest))
         .route("/api/v1/app-updates/windows/{installer}/{version}/installer",get(app_updates::windows::download))
-        .route("/api/v1/app-updates/android/{variant}/{version}/apk",get(app_updates::download))
+        .route("/api/v1/app-updates/android/{variant}/{version}/apk",get(app_updates::android::download))
         .route("/api/v1/ai",get(ai::api::overview))
         .route("/api/v1/ai/autopilot",put(ai::api::autopilot))
         .route("/api/v1/ai/history",get(ai::api::history))

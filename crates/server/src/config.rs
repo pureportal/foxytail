@@ -16,6 +16,7 @@ pub struct Config {
     pub library_roots: Vec<PathBuf>,
     pub artwork_root: PathBuf,
     pub web_root: PathBuf,
+    pub apps_root: PathBuf,
     pub database: PgConnectOptions,
     pub schema: String,
     pub redis_url: String,
@@ -30,7 +31,6 @@ pub struct Config {
     pub password_breach_check: bool,
     pub cache: CacheConfig,
     pub release_history_days: u32,
-    pub app_updates_github_token: Option<String>,
     pub account_url: String,
     pub billing: BillingConfig,
 }
@@ -232,6 +232,7 @@ impl Config {
             library_roots,
             artwork_root,
             web_root: PathBuf::from(value("MEDIA_WEB_ROOT", "apps/web/dist")),
+            apps_root: PathBuf::from(value("MEDIA_APPS_ROOT", "apps/dist")),
             database,
             schema,
             redis_url: redis_url.to_string(),
@@ -246,13 +247,6 @@ impl Config {
             password_breach_check,
             cache,
             release_history_days,
-            app_updates_github_token: if env::var_os("MEDIA_APP_UPDATES_GITHUB_TOKEN").is_some()
-                || env::var_os("MEDIA_APP_UPDATES_GITHUB_TOKEN_FILE").is_some()
-            {
-                Some(secret("MEDIA_APP_UPDATES_GITHUB_TOKEN")?).filter(|value| !value.is_empty())
-            } else {
-                None
-            },
             account_url: value(
                 "PUREPORTAL_ACCOUNT_URL",
                 pureportal_billing::DEFAULT_HUB_URL,

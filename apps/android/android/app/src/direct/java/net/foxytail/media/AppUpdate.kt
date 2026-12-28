@@ -8,6 +8,8 @@ import java.security.MessageDigest
 import org.json.JSONObject
 
 internal data class AppUpdate(val version: String, val versionCode: Long, val size: Long, val sha256: String, val path: String) {
+    val required get() = versionCode / 1000 > BuildConfig.VERSION_CODE / 1000
+
     companion object {
         private const val INVALID_RELEASE = "The server returned an invalid update. Check for updates again."
         fun parse(value: JSONObject): AppUpdate {

@@ -61,6 +61,7 @@ class AppUpdateReceiver : BroadcastReceiver() {
                 preferences.edit().remove("session").apply()
                 File(context.cacheDir, "app-update.apk").delete()
             }
+            PackageInstaller.STATUS_FAILURE_ABORTED -> updater.declined()
             else -> updater.failed("Android did not install the update. Check for updates to try again.")
         }
     }

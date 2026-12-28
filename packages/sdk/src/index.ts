@@ -446,18 +446,6 @@ export class Api {
     };
     return client;
   }
-  async authorization(): Promise<string> {
-    const generation = this.generation;
-    try {
-      const token = this.deviceSession ? await this.deviceSession.authorization() : this.token;
-      if (generation !== this.generation) throw new ApiError("session_changed", 409);
-      if (!this.identity || !token) throw new ApiError("sign_in_required", 401);
-      return `Bearer ${token}`;
-    } catch (error) {
-      if (generation === this.generation) this.credentialFailure(error);
-      throw error;
-    }
-  }
   async signOut() {
     const generation = this.generation;
     const credential = this.deviceSession
@@ -598,19 +586,24 @@ export function savedServers(value: unknown, allowLoopback = false): SavedServer
     return { origin, server_id: entry.server_id, name: entry.name };
   });
 }
-export async function checkServer(
-  origin: string,
-  transport: Transport = browserTransport,
-): Promise<SavedServer> {
-  origin = validateOrigin(origin, transport === browserTransport);
+async function describeServer(origin: string, transport: Transport) {
   const response = await transport(`${origin}/.well-known/media-platform`, {
     redirect: "error",
     credentials: "omit",
     cache: "no-store",
   });
   if (!response.ok) throw new Error("Server is unavailable");
-  const data: unknown = await response.json();
-  const descriptor = serverDescriptor(data);
+  return serverDescriptor(await response.json());
+}
+export async function serverVersion(origin: string): Promise<string | null> {
+  return (await describeServer(origin, browserTransport)).version;
+}
+export async function checkServer(
+  origin: string,
+  transport: Transport = browserTransport,
+): Promise<SavedServer> {
+  origin = validateOrigin(origin, transport === browserTransport);
+  const descriptor = await describeServer(origin, transport);
   try {
     return savedServers(
       [

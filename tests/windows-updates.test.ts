@@ -1,12 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { WindowsUpdateController } from "../apps/web/src/windows-update-controller.ts";
-import { Api } from "../packages/sdk/src/index.ts";
-import type { Identity } from "../packages/contracts/src/index.ts";
 
 test("updates download automatically but install only when requested", async () => {
   const calls: string[] = [];
-  const updates = new WindowsUpdateController({
+  const updates = new WindowsUpdateController("0.8.3", {
     check: async () => {
       calls.push("check");
       return "0.9.0";
@@ -30,7 +28,7 @@ test("updates download automatically but install only when requested", async () 
 
 test("checks are throttled and manual checks bypass the interval", async () => {
   let calls = 0;
-  const updates = new WindowsUpdateController({
+  const updates = new WindowsUpdateController("0.8.3", {
     check: async () => {
       calls++;
       return null;
@@ -52,7 +50,7 @@ test("checks are throttled and manual checks bypass the interval", async () => {
 
 test("failed downloads cannot install and can be retried", async () => {
   let fail = true;
-  const updates = new WindowsUpdateController({
+  const updates = new WindowsUpdateController("0.8.3", {
     check: async () => "0.9.0",
     download: async () => {
       if (fail) throw new Error("Invalid signature");
@@ -71,7 +69,7 @@ test("failed downloads cannot install and can be retried", async () => {
 
 test("leaving the server during a check prevents download and installation", async () => {
   let resolve!: (version: string) => void;
-  const updates = new WindowsUpdateController({
+  const updates = new WindowsUpdateController("0.8.3", {
     check: () =>
       new Promise<string>((done) => {
         resolve = done;
@@ -90,14 +88,27 @@ test("leaving the server during a check prevents download and installation", asy
   await updates.install();
 });
 
-test("native authorization requires a live authenticated session", async () => {
-  const api = new Api("https://media.example", "access-token");
-  await assert.rejects(api.authorization(), /sign_in_required/);
-  api.identity = {} as Identity;
-  assert.equal(await api.authorization(), "Bearer access-token");
-  const session = api.sessionClient();
-  session.forgetSession();
-  await assert.rejects(session.authorization(), /sign_in_required/);
-  api.forgetSession();
-  await assert.rejects(api.authorization(), /sign_in_required/);
+test("an app behind the server's minor version must update, even after a failed download", async () => {
+  let offered: string | null = "0.8.9";
+  let fail = false;
+  const updates = new WindowsUpdateController("0.8.3", {
+    check: async () => offered,
+    download: async () => {
+      if (fail) throw new Error("Invalid signature");
+    },
+    install: async () => {
+      throw new Error("Installer failed");
+    },
+  });
+  await updates.check();
+  assert.equal(updates.getSnapshot().required, false);
+  await updates.install();
+  offered = "0.9.0";
+  fail = true;
+  await updates.check(true);
+  assert.equal(updates.getSnapshot().phase, "error");
+  assert.equal(updates.getSnapshot().required, true);
+  offered = null;
+  await updates.check(true);
+  assert.equal(updates.getSnapshot().required, false);
 });

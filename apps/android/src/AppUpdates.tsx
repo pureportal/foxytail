@@ -1,8 +1,10 @@
-import { useEffect, useSyncExternalStore } from "react";
-import { AppState, View } from "react-native";
+import { useSyncExternalStore } from "react";
+import { ActivityIndicator, AppState, View } from "react-native";
 import Media from "./specs/NativeMedia";
 import { Button, Check, useStyles } from "./controls";
 import { Text } from "./ThemedText";
+import { usePalette } from "./palette";
+import { textStyles } from "./typography";
 import { useDeviceSettings } from "./deviceSettingsContext";
 
 type UpdateState = {
@@ -18,28 +20,38 @@ type UpdateState = {
     | "current"
     | "error";
   availableVersion: string | null;
+  required: boolean;
   error: string | null;
   permission: boolean;
   playback: boolean;
 };
 
+const progress: Partial<Record<UpdateState["status"], string>> = {
+  checking: "Checking for updates…",
+  downloading: "Downloading update…",
+  installing: "Installing update…",
+};
+
+let server: string | undefined;
 let state: UpdateState = {
   version: "",
   automatic: true,
   status: "idle",
   availableVersion: null,
+  required: false,
   error: null,
   permission: false,
   playback: false,
 };
 const listeners = new Set<() => void>();
-const subscribe = (listener: () => void) => {
+export const subscribe = (listener: () => void) => {
   listeners.add(listener);
   return () => {
     listeners.delete(listener);
   };
 };
 const snapshot = () => state;
+export const updateRequired = () => state.required;
 
 export async function automaticUpdates() {
   const updates = JSON.parse(await Media.appUpdateState()) as { automatic: boolean };
@@ -77,32 +89,81 @@ async function run(action: () => Promise<void>) {
   }
 }
 
-export function AppUpdates({ connected }: { connected: boolean }) {
+async function checkForUpdate(automatic: boolean) {
+  if (server) await Media.checkAppUpdate(server, automatic);
+}
+
+export function watchAppUpdates(origin: string | undefined) {
+  server = origin;
+  const check = () => {
+    if (AppState.currentState === "active") void run(() => checkForUpdate(true));
+  };
+  check();
+  const foreground = AppState.addEventListener("change", (next) => {
+    if (next === "active") check();
+  });
+  const checks = setInterval(check, 60_000);
+  const refreshes = setInterval(() => {
+    if (
+      AppState.currentState === "active" &&
+      ["checking", "downloading", "installing", "ready", "confirmation"].includes(state.status)
+    )
+      void refreshAppUpdates();
+  }, 2_000);
+  return () => {
+    foreground.remove();
+    clearInterval(checks);
+    clearInterval(refreshes);
+  };
+}
+
+export function RequiredAppUpdate() {
+  const palette = usePalette();
   const update = useSyncExternalStore(subscribe, snapshot);
-  useEffect(() => {
-    const check = () => {
-      if (connected && AppState.currentState === "active")
-        void run(() => Media.checkAppUpdate(true));
-    };
-    void refreshAppUpdates();
-    check();
-    const foreground = AppState.addEventListener("change", (next) => {
-      if (next === "active") check();
-    });
-    const checks = setInterval(check, 60_000);
-    const progress = setInterval(() => {
-      if (
-        AppState.currentState === "active" &&
-        ["checking", "downloading", "installing", "ready", "confirmation"].includes(state.status)
-      )
-        void refreshAppUpdates();
-    }, 2_000);
-    return () => {
-      foreground.remove();
-      clearInterval(checks);
-      clearInterval(progress);
-    };
-  }, [connected]);
+  const label = progress[update.status];
+  return (
+    <View style={{ flex: 1, alignItems: "center", justifyContent: "center", gap: 20 }}>
+      <Text accessibilityRole="header" style={textStyles.title}>
+        Update Foxytail
+      </Text>
+      {label ? (
+        <>
+          <ActivityIndicator size="large" color={palette.accent} />
+          <Text accessibilityLiveRegion="polite" style={textStyles.body}>
+            {label}
+          </Text>
+        </>
+      ) : update.error ? (
+        <>
+          <Text accessibilityRole="alert" style={[textStyles.body, { color: palette.danger }]}>
+            {update.error}
+          </Text>
+          <Button
+            preferredFocus
+            primary
+            title="Try again"
+            action={() => void run(() => checkForUpdate(false))}
+          />
+        </>
+      ) : (
+        <Button
+          preferredFocus
+          primary
+          title={update.permission ? "Install update" : "Allow app updates"}
+          action={() =>
+            void run(async () => {
+              await Media.stop();
+              await Media.installAppUpdate();
+            })
+          }
+        />
+      )}
+    </View>
+  );
+}
+
+export function AppUpdateButton() {
+  const update = useSyncExternalStore(subscribe, snapshot);
   if (update.status !== "ready" && update.status !== "confirmation") return null;
   return (
     <Button
@@ -123,7 +184,7 @@ export function AppUpdateSettings() {
   const styles = useStyles();
   const sync = useDeviceSettings();
   const update = useSyncExternalStore(subscribe, snapshot);
-  const busy = ["checking", "downloading", "installing"].includes(update.status);
+  const label = progress[update.status];
   return (
     <View style={styles.form}>
       <Text style={styles.text}>Version {update.version}</Text>
@@ -139,12 +200,10 @@ export function AppUpdateSettings() {
       />
       <Button
         title="Check for updates"
-        busy={busy}
-        action={() => void run(() => Media.checkAppUpdate(false))}
+        busy={label !== undefined}
+        action={() => void run(() => checkForUpdate(false))}
       />
-      {update.status === "checking" && <Text style={styles.text}>Checking for updates…</Text>}
-      {update.status === "downloading" && <Text style={styles.text}>Downloading update…</Text>}
-      {update.status === "installing" && <Text style={styles.text}>Installing update…</Text>}
+      {label && <Text style={styles.text}>{label}</Text>}
       {update.status === "current" && <Text style={styles.text}>Up to date</Text>}
       {update.error && (
         <Text accessibilityRole="alert" style={styles.text}>

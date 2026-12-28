@@ -386,12 +386,10 @@ class MediaModule(private val context: ReactApplicationContext) : NativeMediaSpe
         try { promise.resolve(selfUpdater().snapshot()) }
         catch (error: Exception) { promise.reject("app_update_failed", error.message, error) }
     }
-    override fun checkAppUpdate(automatic: Boolean, promise: Promise) {
+    override fun checkAppUpdate(origin: String, automatic: Boolean, promise: Promise) {
         try {
-            val origin = selectedOrigin ?: error("Connect to a server to check for updates.")
-            val authorization = sessionAuthorization ?: error("Sign in to check for updates.")
-            require(origin == sessionOrigin)
-            selfUpdater().check(origin, authorization, automatic, context.currentActivity)
+            require(serverAddress(origin).toString().removeSuffix("/") == origin)
+            selfUpdater().check(origin, automatic, context.currentActivity)
             promise.resolve(null)
         } catch (error: Exception) { promise.reject("app_update_failed", error.message, error) }
     }

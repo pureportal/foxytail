@@ -40,6 +40,7 @@ pub struct Discovery {
     pub server_id: Uuid,
     pub display_name: String,
     pub api_version: String,
+    pub version: String,
     pub pairing_supported: bool,
 }
 #[derive(Serialize, Deserialize, ToSchema)]

@@ -114,6 +114,8 @@ jobs:
     permissions:
       contents: read
       packages: write
+    outputs:
+      digest: ${{ steps.push.outputs.digest }}
     env:
       IMAGE: ghcr.io/${{ github.repository }}
       SMOKE_TAG: ci-${{ github.run_id }}
@@ -180,32 +182,17 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Image tags
-        id: meta
-        uses: docker/metadata-action@v6
-        with:
-          images: ${{ env.IMAGE }}
-          tags: |
-            type=raw,value=${{ needs.prepare.outputs.version }}
-            type=raw,value=latest
-            type=sha,format=short
-          labels: |
-            org.opencontainers.image.title=Foxytail
-            org.opencontainers.image.description=Self-hosted media suite
-            org.opencontainers.image.version=${{ needs.prepare.outputs.version }}
-
-      - name: Publish image
+      - name: Push image without a tag
+        id: push
         uses: docker/build-push-action@v7
         with:
           context: .
           file: deploy/Dockerfile.server
           platforms: linux/amd64
-          push: true
+          outputs: type=image,name=${{ env.IMAGE }},push-by-digest=true,name-canonical=true,push=true
           secrets: |
             PUREPORTAL_KIT_TOKEN=${{ secrets.PUREPORTAL_KIT_TOKEN }}
             NODE_AUTH_TOKEN=${{ secrets.PUREPORTAL_KIT_TOKEN }}
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha,scope=foxytail
 
   android:
@@ -379,6 +366,9 @@ jobs:
     runs-on: ubuntu-24.04
     permissions:
       contents: write
+      packages: write
+    env:
+      IMAGE: ghcr.io/${{ github.repository }}
     steps:
       - uses: actions/checkout@v6
 
@@ -393,11 +383,45 @@ jobs:
           (cd assets && sha256sum * > SHA256SUMS.txt)
           gh release upload "$TAG" assets/docker-compose.yml assets/SHA256SUMS.txt --clobber
 
+      - uses: docker/setup-buildx-action@v4
+        with:
+          driver-opts: image=public.ecr.aws/vend/moby/buildkit:buildx-stable-1
+
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Image tags
+        id: meta
+        uses: docker/metadata-action@v6
+        with:
+          images: ${{ env.IMAGE }}
+          tags: |
+            type=raw,value=${{ needs.prepare.outputs.version }}
+            type=raw,value=latest
+            type=sha,format=short
+          labels: |
+            org.opencontainers.image.title=Foxytail
+            org.opencontainers.image.description=Self-hosted media suite
+            org.opencontainers.image.version=${{ needs.prepare.outputs.version }}
+
+      - name: Publish image with the apps
+        uses: docker/build-push-action@v7
+        with:
+          context: assets
+          file: deploy/Dockerfile.release
+          platforms: linux/amd64
+          push: true
+          build-args: SERVER_IMAGE=${{ env.IMAGE }}@${{ needs.image.outputs.digest }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+
       - name: Publish
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ needs.prepare.outputs.tag }}
-          IMAGE: ghcr.io/${{ github.repository }}
           VERSION: ${{ needs.prepare.outputs.version }}
         run: |
           gh release view "$TAG" --json body --jq .body > notes.md

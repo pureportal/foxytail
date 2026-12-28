@@ -1,33 +1,64 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import type { Api } from "@foxytail/sdk";
+import { useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { version } from "../package.json";
 import { invoke } from "./native";
-import { WindowsUpdateController } from "./windows-update-controller";
+import { Spinner } from "./Spinner";
+import { WindowTitlebar } from "./WindowTitlebar";
+import { WindowsUpdateController, type UpdatePhase } from "./windows-update-controller";
 
 export const CHECK_WINDOWS_UPDATES = "foxytail:check-app-updates";
 
+const progress: Partial<Record<UpdatePhase, string>> = {
+  checking: "Checking for updates…",
+  downloading: "Downloading update…",
+  installing: "Installing update…",
+};
+
+function RequiredUpdate({ children }: { children: ReactNode }) {
+  const title = useId();
+  const dialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const required = dialog.current!;
+    required.showModal();
+    return () => required.close();
+  }, []);
+  return (
+    <dialog
+      ref={dialog}
+      className="required-update"
+      aria-labelledby={title}
+      onCancel={(event) => event.preventDefault()}
+      onKeyDown={(event) => {
+        if (event.key === "Escape") event.preventDefault();
+      }}
+    >
+      <WindowTitlebar title="Foxytail" />
+      <div className="loading-page">
+        <h1 id={title}>Update Foxytail</h1>
+        {children}
+      </div>
+    </dialog>
+  );
+}
+
 export function WindowsUpdates({
-  api,
+  origin,
   playback,
+  watching,
+  stopPlayback,
   mayLeave,
 }: {
-  api: Api;
+  origin: string;
   playback: boolean;
+  watching: boolean;
+  stopPlayback: () => void;
   mayLeave: () => Promise<boolean>;
 }) {
   const [controller] = useState(
     () =>
-      new WindowsUpdateController({
-        check: async () =>
-          invoke<string | null>("check_windows_update", {
-            origin: api.origin,
-            authorization: await api.authorization(),
-          }),
-        download: async () =>
-          invoke<void>("download_windows_update", {
-            origin: api.origin,
-            authorization: await api.authorization(),
-          }),
-        install: () => invoke<void>("install_windows_update", { origin: api.origin }),
+      new WindowsUpdateController(version, {
+        check: () => invoke<string | null>("check_windows_update", { origin }),
+        download: () => invoke<void>("download_windows_update", { origin }),
+        install: () => invoke<void>("install_windows_update", { origin }),
       }),
   );
   const state = useSyncExternalStore(controller.subscribe, controller.getSnapshot);
@@ -70,35 +101,56 @@ export function WindowsUpdates({
       document.removeEventListener("visibilitychange", resumed);
     };
   }, [controller]);
+  const label = progress[state.phase];
+  async function install() {
+    if ((await mayLeave()) && !playing.current) await controller.install();
+  }
+  if (state.required && !watching)
+    return (
+      <RequiredUpdate>
+        {label ? (
+          <Spinner label={label} large />
+        ) : state.phase === "error" ? (
+          <>
+            <p role="alert">{state.error}</p>
+            <button className="primary" onClick={() => void controller.check(true)}>
+              Try again
+            </button>
+          </>
+        ) : playback ? (
+          <button className="primary" onClick={stopPlayback}>
+            Stop playback
+          </button>
+        ) : (
+          <button className="primary" onClick={() => void install()}>
+            Restart to update
+          </button>
+        )}
+      </RequiredUpdate>
+    );
   if (!manual && state.phase !== "ready") return null;
   return (
     <section className="app-update" aria-label="App update">
       {manual && available === false && (
         <p>Install the latest Foxytail release to enable app updates.</p>
       )}
-      {manual && state.phase === "checking" && <p role="status">Checking for updates…</p>}
-      {manual && state.phase === "downloading" && <p role="status">Downloading update…</p>}
+      {manual && label && <p role="status">{label}</p>}
       {manual && state.phase === "current" && <p role="status">Up to date</p>}
       {state.phase === "ready" && (
         <button
           disabled={playback}
           onClick={() => {
             setManual(true);
-            void (async () => {
-              if ((await mayLeave()) && !playing.current) await controller.install();
-            })();
+            void install();
           }}
         >
           {playback ? "Stop playback to update" : `Restart to update to ${state.version}`}
         </button>
       )}
-      {state.phase === "installing" && <p role="status">Installing update…</p>}
       {manual && (state.error || initializationError) && (
         <p role="alert">{state.error || initializationError}</p>
       )}
-      {manual && !["checking", "downloading", "installing"].includes(state.phase) && (
-        <button onClick={() => setManual(false)}>Dismiss</button>
-      )}
+      {manual && !label && <button onClick={() => setManual(false)}>Dismiss</button>}
     </section>
   );
 }

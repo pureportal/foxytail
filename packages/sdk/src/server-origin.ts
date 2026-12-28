@@ -14,7 +14,11 @@ export function validateOrigin(value: string, allowLoopback = false): string {
   return url.origin;
 }
 
-export function serverDescriptor(value: unknown): { serverId: string; name: unknown } {
+export function serverDescriptor(value: unknown): {
+  serverId: string;
+  name: unknown;
+  version: string | null;
+} {
   if (
     !value ||
     typeof value !== "object" ||
@@ -28,5 +32,6 @@ export function serverDescriptor(value: unknown): { serverId: string; name: unkn
   return {
     serverId: value.server_id,
     name: "display_name" in value ? value.display_name : undefined,
+    version: "version" in value && typeof value.version === "string" ? value.version : null,
   };
 }
