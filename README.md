@@ -6,7 +6,7 @@
 
 <p align="center">
   <strong>Your movies, shows, anime and music — on your own server, on every screen.</strong><br />
-  Watch, request, download and organize everything in one place. No cloud account, no subscription, no tracking.
+  Watch, request and organize everything in one place. No cloud account, no subscription, no tracking.
 </p>
 
 <p align="center">
@@ -23,7 +23,6 @@
 - 🎬 **One library for everything** — movies with editions and extras, series and anime with proper episode numbering, and music with albums, playlists and lyrics.
 - ▶️ **Plays on every device** — in the browser, on Windows, on Android phones and tablets, and on Android TV. Files play directly whenever possible and are only converted when a device needs it.
 - 🔎 **Discover and request** — browse what's new and popular, request a movie or a season, and follow it until it's ready to watch.
-- ⬇️ **Automatic downloads** — the built-in Usenet downloader (with optional NordVPN or WireGuard VPN) finds, downloads, renames and files new releases into the right library for you.
 - 💾 **As many disks as you like** — a library can span several folders and drives. Foxytail can keep your drives evenly filled and moves titles between them at night.
 - 👨‍👩‍👧 **Profiles for the whole family** — every person gets their own watch progress, favorites and access rights. Private libraries stay hidden behind a PIN.
 - 🔒 **Private by design** — everything runs at home. Nothing is sent to a third party except the metadata lookups and AI connections you enable.
@@ -102,13 +101,6 @@ Foxytail automatically uses the address you open it with. If your proxy rewrites
     environment:
       MEDIA_PUBLIC_BASE_URL: https://media.example.com
 ```
-
-## ⬇️ Downloads
-
-1. Open **Settings → Downloader** and enter your Usenet news server login.
-2. Optionally pick a VPN for downloads: **NordVPN** (paste an access token) or **WireGuard** (paste the provider's `.conf` file). Nothing else to install or configure.
-3. Add your indexers under **Settings → Indexers**.
-4. Request something — Foxytail takes it from there.
 
 ## 🎞️ Faster conversion with your graphics chip (optional)
 
