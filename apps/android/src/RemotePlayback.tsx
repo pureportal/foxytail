@@ -1,17 +1,18 @@
-import { useEffect, useState } from "react";
-import { View } from "react-native";
-import type { RemoteReceiver } from "@foxytail/contracts";
+import { useMemo, useState, useSyncExternalStore } from "react";
+import { ScrollView } from "react-native";
+import type { RemoteCommand, RemoteReceiver } from "@foxytail/contracts";
 import type { Api } from "@foxytail/sdk";
-import { message, watchRemoteReceivers } from "@foxytail/features";
+import { RemoteControl, message } from "@foxytail/features";
 import { Text } from "./ThemedText";
 import { Button, IconButton, Loading, useStyles } from "./controls";
+import { RemoteControls } from "./RemoteControls";
 import { ThemedModal } from "./ThemedModal";
 
 type Props = {
   api: Api;
   target: RemoteReceiver | null;
   choose: (target: RemoteReceiver | null) => void;
-  stop: () => void;
+  continueHere: (receiver: RemoteReceiver) => void;
 };
 
 export function RemotePlaybackButton(props: Props) {
@@ -25,51 +26,56 @@ export function RemotePlaybackButton(props: Props) {
         active={Boolean(target)}
         action={() => setOpen(true)}
       />
-      {open && <RemotePicker {...props} close={() => setOpen(false)} />}
+      {open && <RemotePanel {...props} close={() => setOpen(false)} />}
     </>
   );
 }
 
-function RemotePicker({ api, target, choose, stop, close }: Props & { close: () => void }) {
+function receiverLabel({ name, local, playback }: RemoteReceiver) {
+  if (playback) return `${name} · ${playback.title}`;
+  return local ? name : `${name} · Remote`;
+}
+
+function RemotePanel({ api, target, choose, continueHere, close }: Props & { close: () => void }) {
   const styles = useStyles();
-  const [receivers, setReceivers] = useState<RemoteReceiver[] | null>(null);
-  const [error, setError] = useState("");
-  useEffect(
-    () =>
-      watchRemoteReceivers(
-        api,
-        (next) => {
-          setReceivers(next);
-          setError("");
-        },
-        (failure) => setError(message(failure)),
-      ),
-    [api],
-  );
+  const control = useMemo(() => new RemoteControl(api), [api]);
+  const { receivers, readAt, error } = useSyncExternalStore(control.subscribe, control.getSnapshot);
+  const [sendError, setSendError] = useState<unknown>(null);
+  const problem = sendError ?? error;
+  const active = receivers?.find((receiver) => receiver.id === target?.id);
   const pick = (receiver: RemoteReceiver | null) => {
     choose(receiver);
-    close();
+    if (!receiver?.playback) close();
+  };
+  const send = (receiver: RemoteReceiver, command: RemoteCommand) => {
+    setSendError(null);
+    void control.send(receiver.id, command).catch(setSendError);
   };
   return (
-    <ThemedModal title="Play on" close={close}>
-      <View style={{ gap: 8 }}>
-        {error !== "" && (
+    <ThemedModal title={active?.playback ? active.name : "Play on"} close={close}>
+      <ScrollView style={{ flexGrow: 0 }} contentContainerStyle={{ gap: 8 }}>
+        {problem !== null && (
           <Text accessibilityRole="alert" style={styles.error}>
-            {error}
+            {message(problem)}
           </Text>
         )}
-        <Button
-          icon="devices"
-          title="This device"
-          selected={!target}
-          preferredFocus
-          action={() => pick(null)}
-        />
+        {active?.playback && (
+          <RemoteControls
+            receiver={active}
+            readAt={readAt}
+            send={(command) => send(active, command)}
+            continueHere={() => {
+              close();
+              continueHere(active);
+            }}
+          />
+        )}
+        <Button icon="devices" title="This device" selected={!target} action={() => pick(null)} />
         {receivers?.map((receiver) => (
           <Button
             key={receiver.id}
             icon="series"
-            title={receiver.local ? receiver.name : `${receiver.name} · Remote`}
+            title={receiverLabel(receiver)}
             selected={target?.id === receiver.id}
             action={() => pick(receiver)}
           />
@@ -79,17 +85,7 @@ function RemotePicker({ api, target, choose, stop, close }: Props & { close: () 
         ) : (
           receivers.length === 0 && <Text style={styles.muted}>No TVs available</Text>
         )}
-        {target && (
-          <Button
-            icon="close"
-            title={`Stop on ${target.name}`}
-            action={() => {
-              stop();
-              close();
-            }}
-          />
-        )}
-      </View>
+      </ScrollView>
     </ThemedModal>
   );
 }

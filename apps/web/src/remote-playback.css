@@ -38,3 +38,73 @@
 .remote-target {
   color: var(--color-accent);
 }
+.remote-controls {
+  display: grid;
+  gap: 1rem;
+  margin: 0;
+  padding-bottom: 1rem;
+  border-bottom: 1px solid var(--hairline);
+}
+.remote-title {
+  display: grid;
+  gap: 0.2rem;
+}
+.remote-title strong {
+  font-size: 1.125rem;
+  overflow-wrap: anywhere;
+}
+.remote-title span {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+.remote-timeline {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.25rem 1rem;
+  color: var(--muted);
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+}
+.remote-timeline input {
+  grid-column: 1 / -1;
+}
+.remote-controls input[type="range"] {
+  width: 100%;
+  accent-color: var(--color-accent);
+}
+.remote-buttons {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+}
+.remote-play {
+  display: grid;
+  place-items: center;
+  width: 3.75rem;
+  height: 3.75rem;
+  padding: 0;
+  border-radius: 50%;
+}
+.remote-volume {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  color: var(--muted);
+}
+.remote-tracks,
+.remote-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+.remote-tracks:empty {
+  display: none;
+}
+.remote-tracks label {
+  flex: 1 1 10rem;
+  min-width: 0;
+}
+.remote-tracks select {
+  width: 100%;
+}

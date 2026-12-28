@@ -13,6 +13,8 @@ import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import org.json.JSONObject
 
+internal class MusicNowPlaying(val itemId: String, val queue: MusicQueueState)
+
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 internal class MusicController(
     val player: ExoPlayer,
@@ -84,6 +86,11 @@ internal class MusicController(
                     put("source_fingerprint", current.sourceFingerprint)
                 }
             }
+    }
+
+    fun nowPlaying(): MusicNowPlaying? {
+        val current = player.currentMediaItem?.mediaId?.let(tracks::get) ?: return null
+        return if (closed || failed) null else MusicNowPlaying(current.itemId, queue)
     }
 
     fun control(command: String): Boolean {

@@ -468,6 +468,7 @@ fn recommendations() -> OpenApiRouter<AppState> {
 fn remote() -> OpenApiRouter<AppState> {
     OpenApiRouter::new()
         .routes(routes!(crate::remote::receivers, crate::remote::receive))
+        .routes(routes!(crate::remote::report))
         .routes(routes!(crate::remote::send))
 }
 

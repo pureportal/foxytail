@@ -58,6 +58,7 @@ export interface Spec extends TurboModule {
     sessionId: string,
     permissionsVersion: string,
     itemId: string,
+    startAt: number | null,
   ): Promise<void>;
   startMovie(
     origin: string,
@@ -81,6 +82,7 @@ export interface Spec extends TurboModule {
     order: string | null,
     orderId: string | null,
     shuffle: boolean,
+    startAt: number | null,
   ): Promise<void>;
   videoSnapshot(): Promise<string>;
   showVideo(playbackId: string): Promise<void>;
@@ -99,6 +101,9 @@ export interface Spec extends TurboModule {
   syncMusicQueue(): Promise<void>;
   stop(): Promise<void>;
   playbackForeground(): Promise<boolean>;
+  playerState(): Promise<string>;
+  controlPlayer(command: string): Promise<void>;
+  delay(millis: number): Promise<void>;
   setProtectedScope(enabled: boolean, remainingMillis: number, lease: string): Promise<void>;
   capabilities(): Promise<string>;
   authorizationSecrets(): Promise<string>;

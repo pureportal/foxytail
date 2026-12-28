@@ -298,6 +298,7 @@ export * from "./mimorii.ts";
 export * from "./playback-cache.ts";
 export { youtubeConsoleLinks } from "./youtube-setup.ts";
 export * from "./catalog-search.ts";
+export * from "./remote-control.ts";
 export * from "./remote-playback.ts";
 export * from "./ambient-light.ts";
 export * from "./ambient-layout.ts";

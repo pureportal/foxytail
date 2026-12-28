@@ -62,11 +62,12 @@ internal class VideoSessions(
         series: String?,
         from: VideoQueueStart?,
         shuffle: Boolean = false,
+        startAt: Double? = null,
     ): VideoSource {
         require(queue == null)
         val selected = VideoQueueSession.start(api, series, from, shuffle)
         queue = selected
-        return prepare(requireNotNull(selected.state.itemId))
+        return prepare(requireNotNull(selected.state.itemId), position = startAt)
     }
 
     fun advance(

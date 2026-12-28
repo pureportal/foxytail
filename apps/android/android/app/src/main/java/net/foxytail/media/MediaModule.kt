@@ -4,6 +4,8 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.net.Uri
 import com.facebook.react.bridge.Promise
 import com.facebook.react.bridge.ReactApplicationContext
@@ -559,9 +561,12 @@ class MediaModule(private val context: ReactApplicationContext) : NativeMediaSpe
         sessionId: String,
         permissionsVersion: String,
         itemId: String,
+        startAt: Double?,
         promise: Promise,
     ) {
-        startVideoPlayback(origin, profileId, sessionId, permissionsVersion, promise) { it.prepare(itemId) }
+        startVideoPlayback(origin, profileId, sessionId, permissionsVersion, promise) {
+            it.prepare(itemId, position = startAt)
+        }
     }
 
     override fun startVideoQueue(
@@ -574,11 +579,12 @@ class MediaModule(private val context: ReactApplicationContext) : NativeMediaSpe
         order: String?,
         orderId: String?,
         shuffle: Boolean,
+        startAt: Double?,
         promise: Promise,
     ) {
         val from = startEpisodeId?.let { VideoQueueStart(it, order, orderId) }
         startVideoPlayback(origin, profileId, sessionId, permissionsVersion, promise) {
-            it.startQueue(seriesId, from, shuffle)
+            it.startQueue(seriesId, from, shuffle, startAt)
         }
     }
 
@@ -878,6 +884,27 @@ class MediaModule(private val context: ReactApplicationContext) : NativeMediaSpe
                 settleStop(promise, error)
             }
         }
+    }
+
+    private val remotePlayer by lazy { RemotePlayer(context) }
+
+    override fun playerState(promise: Promise) {
+        context.runOnUiQueueThread { promise.resolve(remotePlayer.state()?.toString() ?: "null") }
+    }
+
+    override fun controlPlayer(command: String, promise: Promise) {
+        context.runOnUiQueueThread {
+            try {
+                remotePlayer.control(JSONObject(command))
+                promise.resolve(null)
+            } catch (error: Exception) {
+                promise.reject("remote_command_failed", "The remote command could not be carried out.", error)
+            }
+        }
+    }
+
+    override fun delay(millis: Double, promise: Promise) {
+        Handler(Looper.getMainLooper()).postDelayed({ promise.resolve(null) }, millis.toLong())
     }
 
     override fun playbackForeground(promise: Promise) {

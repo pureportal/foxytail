@@ -1,9 +1,10 @@
-import { useEffect, useState } from "react";
-import type { RemoteReceiver } from "@foxytail/contracts";
+import { useMemo, useState, useSyncExternalStore } from "react";
+import type { RemoteCommand, RemoteReceiver } from "@foxytail/contracts";
 import type { Api } from "@foxytail/sdk";
-import { message, watchRemoteReceivers } from "@foxytail/features";
+import { RemoteControl, message } from "@foxytail/features";
 import { Icon } from "./Icon";
 import { Modal } from "./Modal";
+import { RemoteControls } from "./RemoteControls";
 import { SectionSpinner } from "./Spinner";
 import "./remote-playback.css";
 
@@ -11,7 +12,7 @@ type Props = {
   api: Api;
   target: RemoteReceiver | null;
   choose: (target: RemoteReceiver | null) => void;
-  stop: () => void;
+  onContinue: (receiver: RemoteReceiver) => void;
 };
 
 export function RemotePlaybackButton(props: Props) {
@@ -28,37 +29,43 @@ export function RemotePlaybackButton(props: Props) {
         <Icon name="cast" />
         {target && <span className="app-action-label">{target.name}</span>}
       </button>
-      {open && <RemotePicker {...props} close={() => setOpen(false)} />}
+      {open && <RemotePanel {...props} close={() => setOpen(false)} />}
     </>
   );
 }
 
-function RemotePicker({ api, target, choose, stop, close }: Props & { close: () => void }) {
-  const [receivers, setReceivers] = useState<RemoteReceiver[] | null>(null);
-  const [error, setError] = useState("");
-  useEffect(
-    () =>
-      watchRemoteReceivers(
-        api,
-        (next) => {
-          setReceivers(next);
-          setError("");
-        },
-        (failure) => setError(message(failure)),
-      ),
-    [api],
-  );
+function RemotePanel({ api, target, choose, onContinue, close }: Props & { close: () => void }) {
+  const control = useMemo(() => new RemoteControl(api), [api]);
+  const { receivers, readAt, error } = useSyncExternalStore(control.subscribe, control.getSnapshot);
+  const [sendError, setSendError] = useState<unknown>(null);
+  const problem = sendError ?? error;
+  const active = receivers?.find((receiver) => receiver.id === target?.id);
   const pick = (receiver: RemoteReceiver | null) => {
     choose(receiver);
-    close();
+    if (!receiver?.playback) close();
+  };
+  const send = (receiver: RemoteReceiver, command: RemoteCommand) => {
+    setSendError(null);
+    void control.send(receiver.id, command).catch(setSendError);
   };
   return (
-    <Modal title="Play on" onClose={close}>
+    <Modal title={active?.playback ? active.name : "Play on"} onClose={close}>
       <div className="remote-picker">
-        {error && (
+        {problem !== null && (
           <div className="form-error" role="alert">
-            {error}
+            {message(problem)}
           </div>
+        )}
+        {active?.playback && (
+          <RemoteControls
+            receiver={active}
+            readAt={readAt}
+            send={(command) => send(active, command)}
+            onContinue={() => {
+              close();
+              onContinue(active);
+            }}
+          />
         )}
         <ul className="remote-receivers">
           <li>
@@ -72,7 +79,11 @@ function RemotePicker({ api, target, choose, stop, close }: Props & { close: () 
               <button aria-pressed={target?.id === receiver.id} onClick={() => pick(receiver)}>
                 <Icon name="series" />
                 <span>{receiver.name}</span>
-                {!receiver.local && <small>Remote</small>}
+                {receiver.playback ? (
+                  <small>{receiver.playback.title}</small>
+                ) : (
+                  !receiver.local && <small>Remote</small>
+                )}
               </button>
             </li>
           ))}
@@ -81,18 +92,6 @@ function RemotePicker({ api, target, choose, stop, close }: Props & { close: () 
           <SectionSpinner label="Finding TVs" />
         ) : (
           receivers.length === 0 && <p className="remote-empty">No TVs available</p>
-        )}
-        {target && (
-          <button
-            className="button-with-icon"
-            onClick={() => {
-              stop();
-              close();
-            }}
-          >
-            <Icon name="close" />
-            Stop on {target.name}
-          </button>
         )}
       </div>
     </Modal>

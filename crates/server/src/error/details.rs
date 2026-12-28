@@ -262,6 +262,7 @@ pub(super) fn detail(reason: &str) -> Option<&'static str> {
         "invalid_queue_position" => "Choose an entry in the queue.",
         "invalid_reason" => "Check the reason.",
         "invalid_receiver_name" => "This TV needs a name of up to 80 characters.",
+        "invalid_receiver_playback" => "The playback report is incomplete.",
         "invalid_release_policy" => "Check the release size range and preferences.",
         "invalid_release_query" => "Check the release filters.",
         "invalid_remote_command" => "This command is not available for the receiver.",

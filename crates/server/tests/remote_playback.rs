@@ -242,6 +242,39 @@ async fn televisions_receive_commands_only_from_permitted_senders() {
             json!({ "commands": [{"type":"stop"}] })
         );
         assert_eq!(bea_commands.await.unwrap(), json!({ "commands": [] }));
+
+        let playing = |item: Uuid, position: f64| {
+            json!({"playback":{
+                "itemId":item,"title":"Night Shift","subtitle":"Dawn","position":position,"duration":1000.,"paused":true,"volume":40,
+                "audio":[{"id":"1","label":"German","selected":true}],"subtitles":[],"hasNext":true,"hasPrevious":false,
+                "source":{"type":"item","itemId":item},
+            }})
+        };
+        let report = async |body: Value, status: u16| {
+            caller
+                .expect(&living_room, "192.168.1.30", Method::PUT, "/api/v1/remote-receivers/playback", body, status)
+                .await
+        };
+        let seen = async || -> Value {
+            caller
+                .expect(&owner_browser, "192.168.1.10", Method::GET, "/api/v1/remote-receivers", Value::Null, 200)
+                .await["items"][0]["playback"]
+                .clone()
+        };
+        let library = |protected: bool| {
+            sqlx::query_scalar::<_, Uuid>("WITH l AS (INSERT INTO libraries(id,name,protected) VALUES(gen_random_uuid(),gen_random_uuid()::text,$1) RETURNING id) INSERT INTO items(id,library_id,kind,title,sort_title) SELECT gen_random_uuid(),id,'movie','Film','film' FROM l RETURNING id")
+                .bind(protected)
+                .fetch_one(&state.db)
+        };
+        let (open, hidden) = (library(false).await.unwrap(), library(true).await.unwrap());
+        report(playing(open, 120.), 200).await;
+        let playback = seen().await;
+        assert_eq!((&playback["title"], &playback["position"], &playback["volume"]), (&json!("Night Shift"), &json!(120.), &json!(40)));
+        report(playing(open, -1.), 422).await;
+        report(playing(hidden, 5.), 200).await;
+        assert_eq!(seen().await, Value::Null, "Protected playback stays private");
+        report(json!({"playback":null}), 200).await;
+        assert_eq!(seen().await, Value::Null);
         sqlx::query("UPDATE sessions SET revoked=true WHERE account_id=$1 AND device")
             .bind(bea.0)
             .execute(&state.db)
