@@ -215,7 +215,6 @@ internal class VideoSessions(
             if (stopped) throw PlaybackApiError("playback_stopped")
             addresses[id] = address
             waitForPlaybackAsset(http, address.source) { stopped }
-            if (address.subtitle != null) waitForPlaybackAsset(http, address.subtitle) { stopped }
             val sensitive = detail.getBoolean("protected")
             val builder = MediaItem.Builder().setUri(address.source.toString()).setMediaId(id)
             if (!sensitive)

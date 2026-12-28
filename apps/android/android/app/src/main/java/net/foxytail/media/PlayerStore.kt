@@ -48,18 +48,8 @@ object PlayerStore {
     private var sensitiveExit: (() -> Unit)? = null
     private var stopping = CompletableFuture.completedFuture<Void>(null)
 
-    private fun create(
-        context: Context,
-        http: OkHttpClient,
-        audio: AudioAttributes,
-        budget: BufferBudget = BufferBudget.create(context, null),
-    ): ExoPlayer =
-        create(
-            context,
-            DefaultMediaSourceFactory(DefaultDataSource.Factory(context, OkHttpDataSource.Factory(http))),
-            audio,
-            budget,
-        )
+    private fun streaming(context: Context, http: OkHttpClient) =
+        DefaultDataSource.Factory(context, OkHttpDataSource.Factory(http))
 
     private fun create(
         context: Context,
@@ -105,9 +95,13 @@ object PlayerStore {
         foreground = true
         val budget = BufferBudget.create(context, sessions.preferences)
         val next =
-            create(context, sessions.http, movieAudio, budget).apply {
-                setPlaybackSpeed(videoSpeed)
-            }
+            create(
+                    context,
+                    VideoMediaSourceFactory(streaming(context, sessions.http)),
+                    movieAudio,
+                    budget,
+                )
+                .apply { setPlaybackSpeed(videoSpeed) }
         player = next
         sound = PlayerSound(context, next)
         picture = PlayerPicture(context, next)
@@ -123,7 +117,13 @@ object PlayerStore {
         resume: Boolean,
     ) {
         stop()
-        val next = create(context, sessions.http, musicAudio).apply { setWakeMode(C.WAKE_MODE_LOCAL) }
+        val next =
+            create(
+                    context,
+                    DefaultMediaSourceFactory(streaming(context, sessions.http)),
+                    musicAudio,
+                )
+                .apply { setWakeMode(C.WAKE_MODE_LOCAL) }
         player = next
         foreground = false
         music = MusicController(next, api, sessions, queue, first, resume) { sessionId = it }

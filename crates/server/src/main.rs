@@ -99,6 +99,8 @@ async fn main() -> anyhow::Result<()> {
             let identity = tokio::spawn(media_server::auth::identity_provider::maintain(
                 state.clone(),
             ));
+            let encoder =
+                tokio::spawn(media_server::playback::cache::verify_encoder(state.clone()));
             axum::serve(
                 listener,
                 media_server::router(state)?
@@ -111,6 +113,7 @@ async fn main() -> anyhow::Result<()> {
             monitoring.abort();
             licence.abort();
             identity.abort();
+            encoder.abort();
         }
         Command::Worker => {
             if state.config.encoder.is_some() {

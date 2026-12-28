@@ -134,13 +134,17 @@ async fn consumer(state: &AppState, artifact: Uuid) -> anyhow::Result<Option<(Uu
     }
 }
 
-pub(crate) async fn run(state: &AppState) -> anyhow::Result<()> {
-    if engine::signature(state).await.is_err() {
+pub async fn verify_encoder(state: AppState) {
+    if engine::signature(&state).await.is_err() {
         tracing::warn!(
             error_code = "encoder_unavailable",
             "Encoder verification deferred"
         );
     }
+}
+
+pub(crate) async fn run(state: &AppState) -> anyhow::Result<()> {
+    verify_encoder(state.clone()).await;
     let mut interval = tokio::time::interval(std::time::Duration::from_secs(5));
     interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
     loop {

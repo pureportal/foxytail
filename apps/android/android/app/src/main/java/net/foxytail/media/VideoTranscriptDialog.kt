@@ -72,19 +72,21 @@ internal class VideoTranscriptDialog(
         val scope = ++request
         val offsetMs = (source.startPosition * 1000).toLong()
         work.execute {
+            var problem = "Subtitles could not be loaded."
             val lines =
                 try {
                     if (local != null) transcriptLines(local.read(), local.mimeType, offsetMs)
                     else transcriptLines(download(requireNotNull(url)), MimeTypes.TEXT_VTT, offsetMs)
-                } catch (_: Exception) {
+                } catch (error: Exception) {
+                    if (error is PlaybackApiError && error.code == "media_preparing")
+                        problem = "Subtitles are still loading. Try again in a moment."
                     null
                 }
             main.post {
                 if (scope != request || controller.closed || controller.source !== source)
                     return@post
                 if (lines == null)
-                    Toast.makeText(activity, "Subtitles could not be loaded.", Toast.LENGTH_LONG)
-                        .show()
+                    Toast.makeText(activity, problem, Toast.LENGTH_LONG).show()
                 else show(lines)
             }
         }
@@ -110,6 +112,7 @@ internal class VideoTranscriptDialog(
 
     private fun download(url: String) =
         controller.http.newCall(Request.Builder().url(url).build()).execute().use { response ->
+            if (response.code == 503) throw PlaybackApiError("media_preparing")
             if (!response.isSuccessful) throw PlaybackApiError("playback_unavailable")
             response.body?.bytes() ?: throw PlaybackApiError("playback_unavailable")
         }
