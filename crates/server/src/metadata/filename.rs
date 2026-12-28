@@ -281,11 +281,11 @@ mod tests {
         }
         let anime = inspect(
             root,
-            Path::new("media/[Group] Frieren [1080p]/Frieren - 012 [1080p].mkv"),
+            Path::new("media/[Group] Mirelle [1080p]/Mirelle - 012 [1080p].mkv"),
             "anime",
         );
-        assert_eq!(anime["fields"]["series_title"], "Frieren");
-        assert_eq!(anime["fields"]["title"], "Frieren — E12");
+        assert_eq!(anime["fields"]["series_title"], "Mirelle");
+        assert_eq!(anime["fields"]["title"], "Mirelle — E12");
     }
 
     #[test]
@@ -293,17 +293,17 @@ mod tests {
         let root = Path::new("media");
         let first = inspect(
             root,
-            Path::new("media/Breaking.Bad.S01E02.1080p.mkv"),
+            Path::new("media/Copper.Line.S01E02.1080p.mkv"),
             "series",
         );
-        let second = inspect(root, Path::new("media/breaking bad - S02E01.mkv"), "series");
+        let second = inspect(root, Path::new("media/copper line - S02E01.mkv"), "series");
         let other = inspect(
             root,
             Path::new("media/Season 1/Other Show S01E01.mkv"),
             "series",
         );
-        assert_eq!(first["fields"]["series_title"], "Breaking Bad");
-        assert_eq!(second["fields"]["series_title"], "breaking bad");
+        assert_eq!(first["fields"]["series_title"], "Copper Line");
+        assert_eq!(second["fields"]["series_title"], "copper line");
         assert_eq!(first["catalog"], second["catalog"]);
         assert_eq!(other["fields"]["series_title"], "Other Show");
         assert_ne!(first["catalog"], other["catalog"]);
@@ -359,10 +359,10 @@ mod tests {
     #[test]
     fn release_tags_are_distinguished_from_titles() {
         assert!(release_title(
-            "Arcane.2021.S01E01.German.2160p.BluRay.x265-iND"
+            "Brightwater.2021.S01E01.German.2160p.BluRay.x265-GRP"
         ));
         assert!(release_title(
-            "Fleabag.S02E06.German.AC3.DL.1080p.BluRay.x265-FuN.mkv"
+            "Fernway.S02E06.German.AC3.DL.1080p.BluRay.x265-GRP.mkv"
         ));
         assert!(!release_title("The Base Violence Necessary for Change"));
         assert!(!release_title("1917"));

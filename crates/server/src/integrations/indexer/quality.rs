@@ -691,7 +691,7 @@ mod tests {
         let policy = wanted(1080, 720);
         let encode = rate(
             &release(
-                "Evil.Dead.Burn.2026.1080p.BluRay.DDP5.1.Atmos.x265-GRP",
+                "Quiet.Harbor.Lights.2026.1080p.BluRay.DDP5.1.Atmos.x265-GRP",
                 7.0,
                 "English",
             ),
@@ -700,7 +700,10 @@ mod tests {
         );
         let remux = rate(
             &release(
-                "Evil.Dead.Burn.2026.BluRay.1080p.TrueHD.Atmos.7.1.AVC.REMUX-FraMeSToR",
+                &format!(
+                    "Quiet.Harbor.Lights.2026.BluRay.1080p.TrueHD.Atmos.7.1.AVC.REMUX-{}",
+                    TRUSTED_GROUPS[0].to_uppercase()
+                ),
                 36.3,
                 "English",
             ),
@@ -726,7 +729,7 @@ mod tests {
         ]);
         let remux = rate(
             &release(
-                "Evil.Dead.Burn.2026.2160p.UHD.BluRay.DV.HDR.TrueHD.Atmos.7.1.HEVC.Remux-NIMA4K",
+                "Quiet.Harbor.Lights.2026.2160p.UHD.BluRay.DV.HDR.TrueHD.Atmos.7.1.HEVC.Remux-GRP4K",
                 80.0,
                 "English",
             ),
@@ -735,7 +738,7 @@ mod tests {
         );
         let web = rate(
             &release(
-                "Evil.Dead.Burn.2026.2160p.WEB-DL.DDP5.1.Atmos.DV.H.265-JustKidding",
+                "Quiet.Harbor.Lights.2026.2160p.WEB-DL.DDP5.1.Atmos.DV.H.265-GroupName",
                 23.8,
                 "English",
             ),
@@ -892,7 +895,7 @@ mod tests {
         let policy = wanted(1080, 720);
         let dub = rate(
             &release(
-                "Evil.Dead.Burn.2026.UNCUT.German.DTSHD.1080p.BluRay.x265-FD",
+                "Quiet.Harbor.Lights.2026.UNCUT.German.DTSHD.1080p.BluRay.x265-GRP",
                 4.6,
                 "German",
             ),
@@ -901,7 +904,7 @@ mod tests {
         );
         let original = rate(
             &release(
-                "Evil.Dead.Burn.2026.1080p.BluRay.HEVC.x265.5.1-BONE",
+                "Quiet.Harbor.Lights.2026.1080p.BluRay.HEVC.x265.5.1-GRP",
                 2.5,
                 "English",
             ),
@@ -980,11 +983,11 @@ mod tests {
             assessment
         };
         let dual = judge(
-            "Die.Nacht.der.lebenden.Toten.1968.German.DL.1080p.WEB.H264-GRP",
+            "Die.Nacht.der.silbernen.Flut.1968.German.DL.1080p.WEB.H264-GRP",
             8.0,
         );
         let german = judge(
-            "Die.Nacht.der.lebenden.Toten.1968.German.1080p.BluRay.x265-GRP",
+            "Die.Nacht.der.silbernen.Flut.1968.German.1080p.BluRay.x265-GRP",
             4.0,
         );
         assert_eq!(dual.traits.languages, vec!["de", "en"]);
@@ -1069,12 +1072,9 @@ mod tests {
             );
             assessment
         };
-        let english = judge(
-            "Everything.Everywhere.All.at.Once.2022.1080p.BluRay.x264-PiGNUS",
-            "en",
-        );
+        let english = judge("Every.Lantern.All.at.Once.2022.1080p.BluRay.x264-GRP", "en");
         let dubbed = judge(
-            "Everything.Everywhere.All.at.Once.2022.POLISH.1080p.BluRay.x264-FLAME",
+            "Every.Lantern.All.at.Once.2022.POLISH.1080p.BluRay.x264-GRP",
             "en",
         );
         assert_eq!(english.traits.languages, vec!["en"]);
@@ -1084,49 +1084,49 @@ mod tests {
             english.score,
             dubbed.score
         );
-        let anime = judge("Spirited.Away.2001.1080p.BluRay.x264-AMIABLE", "ja");
+        let anime = judge("Paper.Lanterns.2001.1080p.BluRay.x264-GRP", "ja");
         assert!(anime.traits.languages.is_empty());
     }
 
     #[test]
-    fn german_request_ranks_real_indexer_results_like_the_library() {
+    fn german_request_prefers_a_dual_language_release() {
         let policy = ReleasePolicy {
             language: Some("de".into()),
             ..wanted(1080, 1080)
         };
         let results = [
             (
-                "Night.of.the.Living.Dead.1968.1080p.MAX.WEB-DL.DDP2.0.H.264-GPRS",
+                "Night.of.the.Silver.Tide.1968.1080p.MAX.WEB-DL.DDP2.0.H.264-GRP",
                 7.7,
                 "English",
             ),
             (
-                "Night.of.the.Living.Dead.1968.1080p.35mm.Scan.Blu-ray.Remux.AVC.DD.2.0-SeeNoEvil",
+                "Night.of.the.Silver.Tide.1968.1080p.35mm.Scan.Blu-ray.Remux.AVC.DD.2.0-GRP",
                 20.4,
                 "English",
             ),
             (
-                "Night.Of.The.Living.Dead.1968.German.AC3.BDRIP.x264-AG",
+                "Night.Of.The.Silver.Tide.1968.German.AC3.BDRIP.x264-GRP",
                 2.0,
                 "German",
             ),
             (
-                "Die Nacht der lebenden Toten 1968 REMASTERED German DL FS 1080p BluRay x264-CONTRiBUTiON",
+                "Die Nacht der silbernen Flut 1968 REMASTERED German DL FS 1080p BluRay x264-GRP",
                 8.8,
                 "English,German",
             ),
             (
-                "Die.Nacht.der.lebenden.Toten.1968.German.Dubbed.PCM.ML.1080p.BluRay.AVC-Gans",
+                "Die.Nacht.der.silbernen.Flut.1968.German.Dubbed.PCM.ML.1080p.BluRay.AVC-GRP",
                 39.3,
                 "",
             ),
             (
-                "Night.of.the.Living.Dead.1968.German.DL.1080p.BDRip.h265-WOTT",
+                "Night.of.the.Silver.Tide.1968.German.DL.1080p.BDRip.h265-GRP",
                 4.9,
                 "",
             ),
             (
-                "Die.Nacht.der.lebenden.Toten.1968.German.DL.2160p.UHD.BluRay.SDR.HEVC.Remux-NIMA4K",
+                "Die.Nacht.der.silbernen.Flut.1968.German.DL.2160p.UHD.BluRay.SDR.HEVC.Remux-GRP4K",
                 49.8,
                 "",
             ),
@@ -1154,7 +1154,7 @@ mod tests {
             .max_by_key(|(_, score)| *score);
         assert_eq!(
             ranked.map(|(title, _)| title),
-            Some("Night.of.the.Living.Dead.1968.German.DL.1080p.BDRip.h265-WOTT")
+            Some("Night.of.the.Silver.Tide.1968.German.DL.1080p.BDRip.h265-GRP")
         );
     }
 
@@ -1182,7 +1182,7 @@ mod tests {
         let policy = ReleasePolicy::default();
         assert!(
             rate(
-                &release("Clayface.2026.German.CAM.1080p.x264-LiNEUP", 4.6, "German"),
+                &release("Stonemask.2026.German.CAM.1080p.x264-GRP", 4.6, "German"),
                 &policy,
                 100
             )
@@ -1192,7 +1192,7 @@ mod tests {
         assert!(
             rate(
                 &release(
-                    "Evil.Dead.Burn.2026.MULTi.COMPLETE.BLURAY-AKENATON",
+                    "Quiet.Harbor.Lights.2026.MULTi.COMPLETE.BLURAY-GRP",
                     41.3,
                     "English"
                 ),

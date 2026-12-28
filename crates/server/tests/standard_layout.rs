@@ -241,7 +241,7 @@ async fn standard_libraries_create_disk_layout_and_place_uploads_automatically()
         let patch = decode(
             "tmdb",
             &reference,
-            json!({"id":603,"adult":false,"title":"The Matrix","original_title":"The Matrix","release_date":"1999-03-31","original_language":"en","genres":[{"name":"Action"}],"external_ids":{"imdb_id":"tt0133093"}}),
+            json!({"id":603,"adult":false,"title":"The Lattice","original_title":"The Lattice","release_date":"1999-03-31","original_language":"en","genres":[{"name":"Action"}],"external_ids":{"imdb_id":"tt10000007"}}),
             ContentScope::General,
         )
         .unwrap();
@@ -296,7 +296,7 @@ async fn standard_libraries_create_disk_layout_and_place_uploads_automatically()
         let incoming = directory.path().join("from-desktop");
         video(state, &incoming.join("matrix.mkv"), 1920, 804).await;
         let finished = upload(
-            "The.Matrix.1999.1080p.BluRay.x264-GRP.mkv",
+            "The.Lattice.1999.1080p.BluRay.x264-GRP.mkv",
             incoming.join("matrix.mkv"),
             json!({"type":"title","kind":"movie","tmdbId":"603","protected":false}),
         )
@@ -305,7 +305,7 @@ async fn standard_libraries_create_disk_layout_and_place_uploads_automatically()
         assert!(finished["itemId"].is_string());
         assert_eq!(
             files(&root.join("Movies").join("TV")).await,
-            ["The Matrix (1999) [tmdbid=603] [imdbid=tt0133093]/The Matrix (1999) [tmdbid=603] [imdbid=tt0133093] - Bluray-1080p - x264-GRP.mkv"]
+            ["The Lattice (1999) [tmdbid=603] [imdbid=tt10000007]/The Lattice (1999) [tmdbid=603] [imdbid=tt10000007] - Bluray-1080p - x264-GRP.mkv"]
         );
         let movie: Uuid = sqlx::query_scalar("SELECT m.movie_id FROM movie_items m WHERE m.item_id=$1::uuid")
             .bind(finished["itemId"].as_str().unwrap())
@@ -323,7 +323,7 @@ async fn standard_libraries_create_disk_layout_and_place_uploads_automatically()
         let placed = files(&root.join("Movies").join("TV")).await;
         assert_eq!(placed.len(), 2);
         assert!(
-            placed[0].starts_with("The Matrix (1999) [tmdbid=603] [imdbid=tt0133093]/The Matrix (1999) [tmdbid=603] [imdbid=tt0133093] - 640x352"),
+            placed[0].starts_with("The Lattice (1999) [tmdbid=603] [imdbid=tt10000007]/The Lattice (1999) [tmdbid=603] [imdbid=tt10000007] - 640x352"),
             "{placed:?}"
         );
         let versions: i64 = sqlx::query_scalar("SELECT count(*) FROM movie_items WHERE movie_id=$1")

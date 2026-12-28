@@ -351,7 +351,7 @@ mod tests {
         let policy = ReleasePolicy::default();
         let scope = RequestScope::Season { season: 2 };
         let episodes: Vec<_> = (1..=12).map(|episode| state(2, episode, false)).collect();
-        let title = "Show.Name.S02.1080p.BluRay.x265-KAF";
+        let title = "Show.Name.S02.1080p.BluRay.x265-GRP";
         let mut item = release(title, 12.0);
         item.season = Some(2);
         item.episode = Some(0);
@@ -374,7 +374,7 @@ mod tests {
     }
 
     #[test]
-    fn real_german_pack_results_rank_like_the_library() {
+    fn german_packs_rank_by_language_and_format() {
         let policy = ReleasePolicy {
             resolution: Some(1080),
             fallback_resolution: Some(720),
@@ -385,27 +385,27 @@ mod tests {
         let episodes: Vec<_> = (1..=5).map(|episode| state(1, episode, false)).collect();
         let results = [
             (
-                "Chernobyl.S01.2160p.UHD.BluRay.DTS-HD.MA.5.1.DoVi.HDR10.x265-W4NK3R",
+                "Saltmarsh.S01.2160p.UHD.BluRay.DTS-HD.MA.5.1.DoVi.HDR10.x265-GR0UP",
                 108.5,
             ),
-            ("Chernobyl.S01.2019.HMAX.MULTI.DDP5.1.H.264-SPWEB", 16.8),
-            ("Chernobyl.S01.GERMAN.EAC3.DL.1080p.BluRay.x265-ZEGGE", 19.8),
-            ("Chernobyl.S01.German.DL.2160p.HDR.UHD.BDRip.AV1-WOTT", 30.8),
-            ("Chernobyl.S01.German.DL.1080p.HDR.UHD.BDRip.AV1-WOTT", 17.8),
+            ("Saltmarsh.S01.2019.HMAX.MULTI.DDP5.1.H.264-GRPWEB", 16.8),
+            ("Saltmarsh.S01.GERMAN.EAC3.DL.1080p.BluRay.x265-GRP", 19.8),
+            ("Saltmarsh.S01.German.DL.2160p.HDR.UHD.BDRip.AV1-GRP", 30.8),
+            ("Saltmarsh.S01.German.DL.1080p.HDR.UHD.BDRip.AV1-GRP", 17.8),
             (
-                "Chernobyl.S01.1080p.MAX.WEB-DL.DD+.5.1.x.264-YUTeamHD",
+                "Saltmarsh.S01.1080p.MAX.WEB-DL.DD+.5.1.x.264-SampleTeamHD",
                 15.7,
             ),
             (
-                "Chernobyl.S01.Hybrid.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-EPSiLON",
+                "Saltmarsh.S01.Hybrid.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-GRP",
                 80.6,
             ),
-            ("Chernobyl HBO S01 E05", 7.2),
+            ("Saltmarsh HBO S01 E05", 7.2),
         ];
         let source = serde_json::from_value::<Patch>(json!({
             "provider":"tmdb",
-            "reference":{"entity":"tv","id":"87108","locale":"en-US"},
-            "fields":{"title":"Chernobyl","year":2019,"runtime":65,"original_language":"en"},
+            "reference":{"entity":"tv","id":"1000003","locale":"en-US"},
+            "fields":{"title":"Saltmarsh","year":2019,"runtime":65,"original_language":"en"},
             "external_ids":{},
             "fetched_at":"2026-01-01T00:00:00Z",
             "attribution":"TMDB"
@@ -437,11 +437,15 @@ mod tests {
         let ranked = rank(&policy);
         assert_eq!(
             ranked.first().map(|(title, _)| title.as_str()),
-            Some("Chernobyl.S01.German.DL.1080p.HDR.UHD.BDRip.AV1-WOTT"),
+            Some("Saltmarsh.S01.German.DL.1080p.HDR.UHD.BDRip.AV1-GRP"),
             "{ranked:?}"
         );
         assert!(!ranked.iter().any(|(title, _)| title.contains("2160p")));
-        assert!(!ranked.iter().any(|(title, _)| title.contains("YUTeamHD")));
+        assert!(
+            !ranked
+                .iter()
+                .any(|(title, _)| title.contains("SampleTeamHD"))
+        );
         let without_hdr = ReleasePolicy {
             preferences: ReleasePreferences::only(&[
                 ReleaseFeature::OriginalAudio,
@@ -453,7 +457,7 @@ mod tests {
         };
         assert_eq!(
             rank(&without_hdr).first().map(|(title, _)| title.as_str()),
-            Some("Chernobyl.S01.GERMAN.EAC3.DL.1080p.BluRay.x265-ZEGGE")
+            Some("Saltmarsh.S01.GERMAN.EAC3.DL.1080p.BluRay.x265-GRP")
         );
     }
 
@@ -518,8 +522,8 @@ mod tests {
     fn an_adult_parody_dvdrip_is_rejected_only_for_its_quality() {
         let source: Patch = serde_json::from_value(json!({
             "provider":"tmdb",
-            "reference":{"entity":"movie","id":"92060","locale":"en-US"},
-            "fields":{"title":"Paranormal Activity: A Hardcore Parody","year":2011,"runtime":129},
+            "reference":{"entity":"movie","id":"1000005","locale":"en-US"},
+            "fields":{"title":"Midnight Garden: A Hardcore Parody","year":2011,"runtime":129},
             "external_ids":{},
             "aliases":[],
             "fetched_at":"2026-01-01T00:00:00Z",
@@ -531,10 +535,7 @@ mod tests {
             fallback_resolution: Some(720),
             ..Default::default()
         };
-        let mut item = release(
-            "Paranormal.Activity.A.Hardcore.Parody.XXX.DVDRip.XviD-STARLETS",
-            1.7,
-        );
+        let mut item = release("Midnight.Garden.A.Hardcore.Parody.XXX.DVDRip.XviD-GRP", 1.7);
         item.categories = vec![6040];
         let judged = evaluate(
             &mut item,
@@ -571,10 +572,10 @@ mod tests {
     fn anime_absolute_numbers_map_to_requested_episodes() {
         let source: Patch = serde_json::from_value(json!({
             "provider":"tmdb",
-            "reference":{"entity":"tv","id":"88568","locale":"en-US"},
-            "fields":{"title":"Oni Chichi","original_title":"鬼父","year":2009},
+            "reference":{"entity":"tv","id":"1000006","locale":"en-US"},
+            "fields":{"title":"Hana Kage","original_title":"花影","year":2009},
             "external_ids":{},
-            "aliases":["Oni Chichi","鬼父","Demon Father"],
+            "aliases":["Hana Kage","花影","Flower Shadow"],
             "fetched_at":"2026-01-01T00:00:00Z",
             "attribution":"TMDB"
         }))
@@ -604,19 +605,19 @@ mod tests {
             )
         };
         assert_eq!(
-            assess("[Hentai] Oni Chichi - 01 [1080p]"),
+            assess("[Hentai] Hana Kage - 01 [1080p]"),
             (Some(1), Some(1), true, false)
         );
         assert_eq!(
-            assess("Oni Chichi - 03 [1080p]"),
+            assess("Hana Kage - 03 [1080p]"),
             (Some(2), Some(1), true, false)
         );
         assert_eq!(
-            assess("Oni.Chichi.Ep.02.1080p"),
+            assess("Hana.Kage.Ep.02.1080p"),
             (Some(1), Some(2), true, false)
         );
-        let (season, episode, _, review) = assess("Oni Chichi - 09 [1080p]");
+        let (season, episode, _, review) = assess("Hana Kage - 09 [1080p]");
         assert_eq!((season, episode, review), (None, None, true));
-        assert!(!assess("Oni Chichi 2 Revenge - 01 [1080p]").2);
+        assert!(!assess("Hana Kage 2 Revenge - 01 [1080p]").2);
     }
 }

@@ -876,14 +876,14 @@ mod tests {
     use super::*;
 
     #[test]
-    fn follows_scene_conventions_for_untagged_resolution_hdr_and_disc_structures() {
+    fn infers_untagged_resolution_hdr_and_disc_structures() {
         assert_eq!(
-            parse("Dune.Part.Two.2024.German.BDRip.x264-DETAiLS").resolution,
+            parse("Desert.Part.Two.2024.German.BDRip.x264-GRoUP").resolution,
             Some(480)
         );
         assert_eq!(parse("Movie.2020.x264-GRP").resolution, None);
         assert_eq!(
-            parse("Suzume.2022.2160p.UHD.BluRay.x265-LWRTD").hdr,
+            parse("Kazemi.2022.2160p.UHD.BluRay.x265-GRP").hdr,
             ReleaseHdr::Hdr10
         );
         assert_eq!(
@@ -891,61 +891,62 @@ mod tests {
             ReleaseHdr::Sdr
         );
         assert_eq!(parse("Movie.2020.2160p.WEB.H265-GRP").hdr, ReleaseHdr::Sdr);
-        assert!(parse("Das.Boot.1981.MULTi.PAL.DVDR-Ltu").disc_image);
-        assert!(parse("Night.of.the.Living.Dead.1968.German.1080p.BD5.x264-RedRay").disc_image);
+        assert!(parse("Das.Haus.1981.MULTi.PAL.DVDR-GRP").disc_image);
+        assert!(parse("Night.of.the.Silver.Tide.1968.German.1080p.BD5.x264-GRP").disc_image);
         assert!(!parse("Movie.2020.1080p.BluRay.x264-GRP").disc_image);
     }
 
     #[test]
     fn reads_movie_remux_with_dual_language_audio() {
-        let parsed =
-            parse("Evil.Dead.Burn.2026.German.DTSHD.DL.2160p.UHD.BluRay.DV.HDR.HEVC.Remux-NIMA4K");
-        assert_eq!(parsed.title, "evil dead burn");
+        let parsed = parse(
+            "Quiet.Harbor.Lights.2026.German.DTSHD.DL.2160p.UHD.BluRay.DV.HDR.HEVC.Remux-GRP4K",
+        );
+        assert_eq!(parsed.title, "quiet harbor lights");
         assert_eq!(parsed.year, Some(2026));
         assert_eq!(parsed.resolution, Some(2160));
         assert_eq!(parsed.source, ReleaseSource::Remux);
         assert_eq!(parsed.codec, ReleaseCodec::Hevc);
         assert_eq!(parsed.hdr, ReleaseHdr::DolbyVisionHdr);
         assert_eq!(parsed.audio, ReleaseAudio::DtsHd);
-        assert_eq!(parsed.group.as_deref(), Some("NIMA4K"));
+        assert_eq!(parsed.group.as_deref(), Some("GRP4K"));
         assert_eq!(parsed.languages, vec!["de"]);
     }
 
     #[test]
     fn reads_web_release_with_service_and_atmos() {
-        let parsed = parse("Evil.Dead.Burn.2026.2160p.WEB-DL.DDP5.1.Atmos.DV.H.265-JustKidding");
+        let parsed = parse("Quiet.Harbor.Lights.2026.2160p.WEB-DL.DDP5.1.Atmos.DV.H.265-GroupName");
         assert_eq!(parsed.source, ReleaseSource::WebDl);
         assert_eq!(parsed.audio, ReleaseAudio::EAc3Atmos);
         assert_eq!(parsed.channels.as_deref(), Some("5.1"));
         assert_eq!(parsed.hdr, ReleaseHdr::DolbyVision);
         assert_eq!(parsed.codec, ReleaseCodec::Hevc);
-        assert_eq!(parsed.group.as_deref(), Some("JustKidding"));
+        assert_eq!(parsed.group.as_deref(), Some("GroupName"));
     }
 
     #[test]
     fn reads_spaced_title_with_parenthesised_details() {
         let parsed =
-            parse("Fall 2 - Deadpoint (2026) (1080p MA WEB-DL H264 SDR DDP 5.1 English - HONE)");
-        assert_eq!(parsed.title, "fall 2 deadpoint");
+            parse("Drift 2 - Breakpoint (2026) (1080p MA WEB-DL H264 SDR DDP 5.1 English - GROUP)");
+        assert_eq!(parsed.title, "drift 2 breakpoint");
         assert_eq!(parsed.year, Some(2026));
         assert_eq!(parsed.resolution, Some(1080));
         assert_eq!(parsed.codec, ReleaseCodec::Avc);
         assert_eq!(parsed.service.as_deref(), Some("MA"));
-        assert_eq!(parsed.group.as_deref(), Some("HONE"));
+        assert_eq!(parsed.group.as_deref(), Some("GROUP"));
     }
 
     #[test]
     fn reads_episode_and_season_pack_markers() {
         let episode = parse(
-            "Andor.2022.S01E10.MULTi.2160p.DSNP.WEB-DL.DV.HDR10+.DDP.5.1.Atmos.H265-HeavyWeight",
+            "Northlight.2022.S01E10.MULTi.2160p.DSNP.WEB-DL.DV.HDR10+.DDP.5.1.Atmos.H265-GRP",
         );
-        assert_eq!(episode.title, "andor");
+        assert_eq!(episode.title, "northlight");
         assert_eq!(episode.year, Some(2022));
         assert_eq!(episode.season, Some(1));
         assert_eq!(episode.episodes, vec![10]);
         assert_eq!(episode.hdr, ReleaseHdr::DolbyVisionHdr10Plus);
         assert_eq!(episode.service.as_deref(), Some("DSNP"));
-        let pack = parse("Andor.2022.S01.German.DL.EAC3.1080p.WEB.HEVC-TSiNT");
+        let pack = parse("Northlight.2022.S01.German.DL.EAC3.1080p.WEB.HEVC-GRP");
         assert_eq!(pack.season, Some(1));
         assert!(pack.episodes.is_empty());
         let double = parse("Show.Name.S02E03E04.1080p.WEB-DL.x264-GRP");
@@ -991,78 +992,78 @@ mod tests {
             assert!(!pack.covers_season(first + 10), "{name}");
         }
         assert_eq!(
-            parse("Season.of.the.Witch.2011.1080p.BluRay.x264-GRP").season,
+            parse("Season.of.the.Heron.2011.1080p.BluRay.x264-GRP").season,
             None
         );
         let series = parse("Show.Name.The.Complete.Series.1080p.BluRay.x265-GRP");
         assert_eq!(series.title, "show name");
         assert!(series.complete_series && series.is_pack() && !series.disc_image);
         assert!(series.covers_season(9));
-        assert!(!parse("A.Complete.Unknown.2024.1080p.WEB-DL.H.264-GRP").complete_series);
+        assert!(!parse("A.Complete.Mystery.2024.1080p.WEB-DL.H.264-GRP").complete_series);
     }
 
     #[test]
-    fn reads_real_indexer_pack_names() {
+    fn reads_common_pack_names() {
         for (name, title, season, resolution, codec) in [
             (
-                "Chernobyl.S01.GERMAN.EAC3.DL.1080p.BluRay.x265-ZEGGE",
-                "chernobyl",
+                "Saltmarsh.S01.GERMAN.EAC3.DL.1080p.BluRay.x265-GRP",
+                "saltmarsh",
                 1,
                 1080,
                 ReleaseCodec::Hevc,
             ),
             (
-                "Chernobyl.S01.1080p.MAX.WEB-DL.DD+.5.1.x.264-YUTeamHD",
-                "chernobyl",
+                "Saltmarsh.S01.1080p.MAX.WEB-DL.DD+.5.1.x.264-SampleTeamHD",
+                "saltmarsh",
                 1,
                 1080,
                 ReleaseCodec::Avc,
             ),
             (
-                "Chernobyl.(2019).S01.(1080p.UHD.BDRip.DV.HDR.DDP5.1.x265).-.Vialle",
-                "chernobyl",
+                "Saltmarsh.(2019).S01.(1080p.UHD.BDRip.DV.HDR.DDP5.1.x265).-.Group",
+                "saltmarsh",
                 1,
                 1080,
                 ReleaseCodec::Hevc,
             ),
             (
-                "Andor.2022.S02.German.DL.EAC3.1080p.WEB.HEVC-TSiNT",
-                "andor",
+                "Northlight.2022.S02.German.DL.EAC3.1080p.WEB.HEVC-GRP",
+                "northlight",
                 2,
                 1080,
                 ReleaseCodec::Hevc,
             ),
             (
-                "Breaking.Bad.2008.S02.GERMAN.DL.2160p.WEB.H265-TSCC",
-                "breaking bad",
+                "Copper.Line.2008.S02.GERMAN.DL.2160p.WEB.H265-GRP",
+                "copper line",
                 2,
                 2160,
                 ReleaseCodec::Hevc,
             ),
             (
-                "[BlackRabbit].Frieren.-.Beyond.Journeys.End.(2023).-.S01.[Bluray-1080p][Opus.2.0][Dual.Audio][AV1]",
-                "frieren beyond journeys end",
+                "[SampleGroup].Mirelle.-.Beyond.Winters.End.(2023).-.S01.[Bluray-1080p][Opus.2.0][Dual.Audio][AV1]",
+                "mirelle beyond winters end",
                 1,
                 1080,
                 ReleaseCodec::Av1,
             ),
             (
-                "Sousou.no.Frieren.S2.1080p.x265.10bit",
-                "sousou no frieren",
+                "Kaze.no.Mirelle.S2.1080p.x265.10bit",
+                "kaze no mirelle",
                 2,
                 1080,
                 ReleaseCodec::Hevc,
             ),
             (
-                "[Erai-raws].Sousou.no.Frieren.2nd.Season.[1080p.CR.WEBRip.HEVC.AAC][MultiSub]",
-                "sousou no frieren",
+                "[Sample-raws].Kaze.no.Mirelle.2nd.Season.[1080p.CR.WEBRip.HEVC.AAC][MultiSub]",
+                "kaze no mirelle",
                 2,
                 1080,
                 ReleaseCodec::Hevc,
             ),
             (
-                "[DB] Sousou no Frieren 2nd Season Frieren Season 2 [Dual Audio 10bit BD1080p][HEVC-x265]",
-                "sousou no frieren",
+                "[SG] Kaze no Mirelle 2nd Season Mirelle Season 2 [Dual Audio 10bit BD1080p][HEVC-x265]",
+                "kaze no mirelle",
                 2,
                 0,
                 ReleaseCodec::Hevc,
@@ -1079,14 +1080,14 @@ mod tests {
             assert!(!parsed.disc_image, "{name}");
         }
         assert_eq!(
-            parse("Chernobyl.S01.2160p.BluRayRIP.DTS-HD-MA 5 1-UnKn0wn").source,
+            parse("Saltmarsh.S01.2160p.BluRayRIP.DTS-HD-MA 5 1-Gr0up").source,
             ReleaseSource::Bluray
         );
-        let spaced = parse("Chernobyl HBO S01 E05");
+        let spaced = parse("Saltmarsh HBO S01 E05");
         assert_eq!((spaced.season, spaced.episodes.clone()), (Some(1), vec![5]));
         assert!(!spaced.is_pack());
         assert_eq!(
-            parse("The Beverly Hillbillies-1x18-Jed Saves Drysdales Marriage").episodes,
+            parse("The Harbor Family-1x18-Ned Saves The Regatta").episodes,
             vec![18]
         );
     }
@@ -1102,12 +1103,12 @@ mod tests {
     #[test]
     fn flags_pre_release_disc_and_wrong_year_titles() {
         assert_eq!(
-            parse("Clayface.2026.German.CAM.1080p.x264-LiNEUP").source,
+            parse("Stonemask.2026.German.CAM.1080p.x264-GRP").source,
             ReleaseSource::PreRelease
         );
-        assert!(parse("Evil.Dead.Burn.2026.MULTi.COMPLETE.BLURAY-AKENATON").disc_image);
-        let older = parse("Evil.Dead.1981.REMASTERED.1080p.BluRay.HEVC.x265.5.1-BONE");
-        assert_eq!(older.title, "evil dead");
+        assert!(parse("Quiet.Harbor.Lights.2026.MULTi.COMPLETE.BLURAY-GRP").disc_image);
+        let older = parse("Quiet.Harbor.1981.REMASTERED.1080p.BluRay.HEVC.x265.5.1-GRP");
+        assert_eq!(older.title, "quiet harbor");
         assert_eq!(older.year, Some(1981));
     }
 
@@ -1116,20 +1117,20 @@ mod tests {
         let parsed = parse("2012.2009.1080p.BluRay.x264-GRP");
         assert_eq!(parsed.title, "2012");
         assert_eq!(parsed.year, Some(2009));
-        let parsed = parse("Blade.Runner.2049.2017.2160p.UHD.BluRay.x265-GRP");
-        assert_eq!(parsed.title, "blade runner 2049");
+        let parsed = parse("Outer.Harbor.2049.2017.2160p.UHD.BluRay.x265-GRP");
+        assert_eq!(parsed.title, "outer harbor 2049");
         assert_eq!(parsed.year, Some(2017));
     }
 
     #[test]
     fn keeps_descriptor_words_that_belong_to_the_title() {
-        let parsed = parse("A.Complete.Unknown.2024.1080p.WEB-DL.DDP5.1.H.264-GRP");
-        assert_eq!(parsed.title, "a complete unknown");
+        let parsed = parse("A.Complete.Mystery.2024.1080p.WEB-DL.DDP5.1.H.264-GRP");
+        assert_eq!(parsed.title, "a complete mystery");
         assert_eq!(parsed.year, Some(2024));
         let parsed = parse("The.Web.2020.1080p.BluRay.x265-GRP");
         assert_eq!(parsed.title, "the web");
-        let parsed = parse("The.English.Patient.1996.1080p.BluRay.x264-GRP");
-        assert_eq!(parsed.title, "the english patient");
+        let parsed = parse("The.English.Gardener.1996.1080p.BluRay.x264-GRP");
+        assert_eq!(parsed.title, "the english gardener");
         assert!(parsed.languages.is_empty());
         let parsed = parse("Movie.German.2020.1080p.BluRay.x264-GRP");
         assert_eq!(parsed.title, "movie");
@@ -1138,8 +1139,8 @@ mod tests {
 
     #[test]
     fn adult_tags_end_the_title() {
-        let parsed = parse("Paranormal.Activity.A.Hardcore.Parody.XXX.DVDRip.XviD-STARLETS");
-        assert_eq!(parsed.title, "paranormal activity a hardcore parody");
+        let parsed = parse("Midnight.Garden.A.Hardcore.Parody.XXX.DVDRip.XviD-GRP");
+        assert_eq!(parsed.title, "midnight garden a hardcore parody");
         let parsed = parse("xXx.2002.1080p.BluRay.x264-GRP");
         assert_eq!(parsed.title, "xxx");
         assert_eq!(parsed.year, Some(2002));
@@ -1165,22 +1166,22 @@ mod tests {
     }
 
     #[test]
-    fn reads_real_indexer_title_conventions() {
-        let downscaled = parse("Chernobyl.S01E03.German.DL.1080p.HDR.UHD.BDRip.AV1-WOTT");
+    fn reads_common_title_conventions() {
+        let downscaled = parse("Saltmarsh.S01E03.German.DL.1080p.HDR.UHD.BDRip.AV1-GRP");
         assert_eq!(downscaled.resolution, Some(1080));
         assert_eq!(downscaled.languages, vec!["de"]);
-        let scene = parse("Chernobyl.S01E03.GERMAN.AC3D.5.1.DL.1080p.WEB-DL.h264-PRETAiL");
+        let scene = parse("Saltmarsh.S01E03.GERMAN.AC3D.5.1.DL.1080p.WEB-DL.h264-GRP");
         assert_eq!(scene.audio, ReleaseAudio::Ac3);
         assert_eq!(scene.channels.as_deref(), Some("5.1"));
         let packed = parse("Movie.2020.German.DD51.Dubbed.DL.1080p.BluRay.x264-GRP");
         assert_eq!(packed.audio, ReleaseAudio::Ac3);
         assert_eq!(packed.channels.as_deref(), Some("5.1"));
-        let remux = parse("Chernobyl.S01E03.Open.Wide.O.Earth.2160p.DTS-HD.MA.5.1.DV.HEVC.REMUX-X");
+        let remux = parse("Saltmarsh.S01E03.Open.Wide.O.River.2160p.DTS-HD.MA.5.1.DV.HEVC.REMUX-X");
         assert_eq!(remux.service, None);
         assert_eq!(remux.audio, ReleaseAudio::DtsHdMa);
-        let italian = parse("Night.of.the.Living.Dead.1968.4K.SDR.2160p.BDRemux.Ita.Eng.x265-X");
+        let italian = parse("Night.of.the.Silver.Tide.1968.4K.SDR.2160p.BDRemux.Ita.Eng.x265-X");
         assert_eq!(italian.languages, vec!["it", "en"]);
-        let edition = parse("Night.of.the.Living.Dead.1990.Theatrical.1080p.BluRay.x265-X");
+        let edition = parse("Night.of.the.Silver.Tide.1990.Theatrical.1080p.BluRay.x265-X");
         assert_eq!(edition.edition.as_deref(), Some("Theatrical"));
         assert_eq!(
             parse("Show.S01E01.1080p.HMAX.WEB-DL.x264-X")
@@ -1198,7 +1199,7 @@ mod tests {
                 .is_empty()
         );
         assert!(
-            parse("Sherlock.Holmes.1954.E39.OmU.German.DVD.Rip.x264-X")
+            parse("Inspector.Hale.1954.E39.OmU.German.DVD.Rip.x264-X")
                 .languages
                 .is_empty()
         );

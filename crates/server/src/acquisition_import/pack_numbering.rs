@@ -148,12 +148,12 @@ mod tests {
             ("07. A Title.mkv", Some(2), 2, 7),
             ("[Group] Show - 11 [1080p].mkv", Some(1), 1, 11),
             (
-                "[LinRip] Tate no Yuusha no Nariagari S4 [BDRip 1080p HEVC-10bit FLAC][07].mkv",
+                "[FanRip] Tsuki no Machi no Monogatari S4 [BDRip 1080p HEVC-10bit FLAC][07].mkv",
                 Some(4),
                 4,
                 7,
             ),
-            ("one.step.beyond.103.dvdrip.xvid-ositv.avi", Some(1), 1, 3),
+            ("two.miles.north.103.dvdrip.xvid-grp.avi", Some(1), 1, 3),
             ("show.1204.hdtv.x264-grp.mkv", Some(12), 12, 4),
         ] {
             assert_eq!(
@@ -168,7 +168,7 @@ mod tests {
     fn numbers_that_are_not_episodes_are_not_guessed() {
         assert_eq!(read("05 - The Title.mkv", None), None);
         assert_eq!(read("Featurette.mkv", Some(1)), None);
-        assert_eq!(read("one.step.beyond.203.dvdrip.avi", Some(1)), None);
+        assert_eq!(read("two.miles.north.203.dvdrip.avi", Some(1)), None);
         assert_eq!(read("Movie.1959.dvdrip.avi", Some(1)), None);
         assert_eq!(read("2019 Recap.mkv", Some(1)), None);
         assert_eq!(read("1080p.mkv", Some(1)), None);

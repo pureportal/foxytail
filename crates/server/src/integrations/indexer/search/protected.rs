@@ -272,22 +272,22 @@ mod tests {
     fn queries_skip_non_latin_titles() {
         let request = snapshot(
             "anime",
-            "Oni Chichi",
-            "鬼父",
+            "Hana Kage",
+            "花影",
             &[
-                "Oni Chichi",
-                "鬼父",
-                "Похотливый папаша",
-                "Demon Father",
-                "Oni-Chichi",
+                "Hana Kage",
+                "花影",
+                "Цветочная тень",
+                "Flower Shadow",
+                "Hana-Kage",
             ],
         );
-        assert_eq!(queries(&request), ["Oni Chichi", "Demon Father"]);
+        assert_eq!(queries(&request), ["Hana Kage", "Flower Shadow"]);
     }
 
     #[test]
     fn only_protected_anime_and_movies_use_private_search() {
-        let mut request = snapshot("anime", "Oni Chichi", "鬼父", &[]);
+        let mut request = snapshot("anime", "Hana Kage", "花影", &[]);
         assert!(applies(&request));
         request.kind = "music".into();
         assert!(!applies(&request));

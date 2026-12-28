@@ -434,52 +434,52 @@ mod tests {
         TitleIdentity {
             title: title.into(),
             year: Some(year),
-            tmdb: Some("1212763".into()),
-            imdb: Some("tt31170389".into()),
+            tmdb: Some("1000001".into()),
+            imdb: Some("tt10000001".into()),
         }
     }
 
     #[test]
     fn matches_the_existing_movie_library_layout() {
-        let identity = identity("Evil Dead Burn", 2026);
+        let identity = identity("Quiet Harbor Lights", 2026);
         assert_eq!(
             folder(&identity),
-            "Evil Dead Burn (2026) [tmdbid=1212763] [imdbid=tt31170389]"
+            "Quiet Harbor Lights (2026) [tmdbid=1000001] [imdbid=tt10000001]"
         );
-        let traits = parse("Evil.Dead.Burn.2026.1080p.BluRay.DDP5.1.x265-BONE");
+        let traits = parse("Quiet.Harbor.Lights.2026.1080p.BluRay.DDP5.1.x265-GRP");
         let probe = json!({"streams":[
             {"codec_type":"video","codec_name":"hevc","width":1920,"height":804},
             {"codec_type":"audio","codec_name":"eac3","channels":6}
         ]});
         assert_eq!(
             movie_file(&identity, &FileQuality::describe(&traits, &probe), "mkv"),
-            "Evil Dead Burn (2026) [tmdbid=1212763] [imdbid=tt31170389] - Bluray-1080p - x265 EAC3-BONE.mkv"
+            "Quiet Harbor Lights (2026) [tmdbid=1000001] [imdbid=tt10000001] - Bluray-1080p - x265 EAC3-GRP.mkv"
         );
     }
 
     #[test]
     fn marks_hdr_from_the_file_and_never_invents_quality() {
-        let identity = identity("Alita: Battle Angel", 2019);
+        let identity = identity("Mira: Silver Angel", 2019);
         let probe = json!({"streams":[
             {"codec_type":"video","codec_name":"hevc","width":3840,"height":1608,"color_transfer":"smpte2084"},
             {"codec_type":"audio","codec_name":"truehd","profile":"Dolby TrueHD + Dolby Atmos","channels":8}
         ]});
-        let quality = FileQuality::describe(&parse("Alita.2019.2160p.UHD.BluRay.x265"), &probe);
+        let quality = FileQuality::describe(&parse("Mira.2019.2160p.UHD.BluRay.x265"), &probe);
         assert_eq!(
             movie_file(&identity, &quality, "mkv"),
-            "Alita - Battle Angel (2019) [tmdbid=1212763] [imdbid=tt31170389] - Bluray-4K - HDR - x265 TrueHD Atmos.mkv"
+            "Mira - Silver Angel (2019) [tmdbid=1000001] [imdbid=tt10000001] - Bluray-4K - HDR - x265 TrueHD Atmos.mkv"
         );
         assert_eq!(
             movie_file(&identity, &FileQuality::default(), "mkv"),
-            "Alita - Battle Angel (2019) [tmdbid=1212763] [imdbid=tt31170389].mkv"
+            "Mira - Silver Angel (2019) [tmdbid=1000001] [imdbid=tt10000001].mkv"
         );
     }
 
     #[test]
     fn places_editions_like_the_existing_movie_library() {
-        let identity = identity("Alien", 1979);
+        let identity = identity("Lodestar", 1979);
         let quality = FileQuality::describe(
-            &parse("Alien.1979.Extended.2160p.BluRay.HDR.x265-GRP"),
+            &parse("Lodestar.1979.Extended.2160p.BluRay.HDR.x265-GRP"),
             &json!({"streams":[
                 {"codec_type":"video","codec_name":"av1","width":3840,"height":2160,"color_transfer":"smpte2084"},
                 {"codec_type":"audio","codec_name":"eac3","channels":6}
@@ -487,19 +487,19 @@ mod tests {
         );
         assert_eq!(
             movie_file(&identity, &quality, "mkv"),
-            "Alien (1979) [tmdbid=1212763] [imdbid=tt31170389] - Bluray-4K - Extended HDR - AV1 EAC3-GRP.mkv"
+            "Lodestar (1979) [tmdbid=1000001] [imdbid=tt10000001] - Bluray-4K - Extended HDR - AV1 EAC3-GRP.mkv"
         );
     }
 
     #[test]
     fn matches_the_existing_series_library_layout() {
-        let identity = identity("American Dad!", 2005);
+        let identity = identity("Hello Norbert!", 2005);
         let probe = json!({"streams":[
             {"codec_type":"video","codec_name":"h264","width":1920,"height":1080},
             {"codec_type":"audio","codec_name":"aac","channels":2}
         ]});
         let quality = FileQuality::describe(
-            &parse("American.Dad.S01E01.1080p.DSNP.WEB-DL.AAC2.0.H.264-OldT"),
+            &parse("Hello.Norbert.S01E01.1080p.DSNP.WEB-DL.AAC2.0.H.264-GRP"),
             &probe,
         );
         assert_eq!(
@@ -510,21 +510,21 @@ mod tests {
                 "mkv",
                 false
             ),
-            "American Dad! (2005) - S01E01 - Pilot [DSNP][WEBDL-1080p][AAC 2.0][h264]-OldT.mkv"
+            "Hello Norbert! (2005) - S01E01 - Pilot [DSNP][WEBDL-1080p][AAC 2.0][h264]-GRP.mkv"
         );
         let hdr = FileQuality::describe(
-            &parse("Game.of.Thrones.S01E01.2160p.WEB-DL.DV.HDR10+.DDP5.1.H.265-ViDEOTHEK"),
+            &parse("House.of.Lanterns.S01E01.2160p.WEB-DL.DV.HDR10+.DDP5.1.H.265-GRP"),
             &json!({"streams":[]}),
         );
         assert_eq!(
             episode_file(
                 &identity,
-                &[(1, 1, Some("Winter Is Coming".into()))],
+                &[(1, 1, Some("The First Frost".into()))],
                 &hdr,
                 "mkv",
                 false
             ),
-            "American Dad! (2005) - S01E01 - Winter Is Coming [WEBDL-4K][EAC3 5.1][DV HDR10Plus][h265]-ViDEOTHEK.mkv"
+            "Hello Norbert! (2005) - S01E01 - The First Frost [WEBDL-4K][EAC3 5.1][DV HDR10Plus][h265]-GRP.mkv"
         );
         assert_eq!(
             episode_file(
@@ -534,7 +534,7 @@ mod tests {
                 "mkv",
                 false
             ),
-            "American Dad! (2005) - S01E02-E03 - One + Two - Part.mkv"
+            "Hello Norbert! (2005) - S01E02-E03 - One + Two - Part.mkv"
         );
         assert_eq!(
             episode_file(
@@ -544,7 +544,7 @@ mod tests {
                 "mkv",
                 true
             ),
-            "American Dad! (2005) - E007-E008.mkv"
+            "Hello Norbert! (2005) - E007-E008.mkv"
         );
     }
 

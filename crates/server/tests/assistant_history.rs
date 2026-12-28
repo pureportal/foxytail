@@ -77,17 +77,17 @@ async fn assistant_history_searches_and_settings() {
     let outcome = std::panic::AssertUnwindSafe(async {
         let (token, profile) = admin(&state).await;
         let request_id = Uuid::new_v4();
-        sqlx::query("INSERT INTO requests(id,profile_id,kind,title,protected,status,scope,search_names) VALUES($1,$2,'anime','Euphoria',false,'monitoring','{\"type\":\"title\"}',ARRAY['Yuuforia'])")
+        sqlx::query("INSERT INTO requests(id,profile_id,kind,title,protected,status,scope,search_names) VALUES($1,$2,'anime','Aurelia',false,'monitoring','{\"type\":\"title\"}',ARRAY['Aureria'])")
             .bind(request_id).bind(profile).execute(&state.db).await.unwrap();
         let indexer = Uuid::new_v4();
         sqlx::query("INSERT INTO integrations(id,kind,name,base_url,encrypted_secret,priority) VALUES($1,'newznab','Indexer A','https://indexer.example','sealed',1)")
             .bind(indexer).execute(&state.db).await.unwrap();
         let search = Uuid::new_v4();
-        sqlx::query("INSERT INTO release_searches(id,request_id,indexer_id,profile_id,policy,total,queries) VALUES($1,$2,$3,$4,'{}',2,ARRAY['Euphoria','Yuuforia'])")
+        sqlx::query("INSERT INTO release_searches(id,request_id,indexer_id,profile_id,policy,total,queries) VALUES($1,$2,$3,$4,'{}',2,ARRAY['Aurelia','Aureria'])")
             .bind(search).bind(request_id).bind(indexer).bind(profile).execute(&state.db).await.unwrap();
         for (title, eligible, score, reasons) in [
-            ("Euphoria.US.S01E01.1080p.WEB.H264-GRP", false, 40, json!(["title_mismatch"])),
-            ("[Group] Euphoria - 01 [1080p]", true, 180, json!(["title_year_matched"])),
+            ("Aurelia.US.S01E01.1080p.WEB.H264-GRP", false, 40, json!(["title_mismatch"])),
+            ("[Group] Aurelia - 01 [1080p]", true, 180, json!(["title_year_matched"])),
         ] {
             sqlx::query("INSERT INTO release_candidates(id,search_id,guid,release,assessment) VALUES($1,$2,$3,$4,$5)")
                 .bind(Uuid::new_v4())
@@ -102,14 +102,14 @@ async fn assistant_history_searches_and_settings() {
         let searches = value(&origin, &token, &format!("/api/v1/requests/{request_id}/release-searches")).await;
         let latest = &searches["items"][0];
         assert_eq!(latest["indexer"], "Indexer A");
-        assert_eq!(latest["queries"], json!(["Euphoria", "Yuuforia"]));
+        assert_eq!(latest["queries"], json!(["Aurelia", "Aureria"]));
         assert_eq!((latest["found"].as_i64(), latest["usable"].as_i64()), (Some(2), Some(1)));
         assert_eq!(latest["reasons"], json!([{"reason": "title_mismatch", "count": 1}]));
-        assert_eq!(latest["releases"][0]["title"], "[Group] Euphoria - 01 [1080p]");
+        assert_eq!(latest["releases"][0]["title"], "[Group] Aurelia - 01 [1080p]");
         assert_eq!(latest["releases"][1]["usable"], false);
         assert_eq!(latest["releases"][0]["size"], 734003200);
 
-        sqlx::query("INSERT INTO ai_runs(id,task,title,request_id,subject_id,evidence_hash,state,result,summary,provider,model,attempts,sources,created_at,finished_at) VALUES($1,'release_names','Euphoria',$2,$2,'hash','answered','names_found','Yuuforia Found under its romanized title.','claude','claude-sonnet-5-5',$3,$4,now()-interval '1 minute',now())")
+        sqlx::query("INSERT INTO ai_runs(id,task,title,request_id,subject_id,evidence_hash,state,result,summary,provider,model,attempts,sources,created_at,finished_at) VALUES($1,'release_names','Aurelia',$2,$2,'hash','answered','names_found','Aureria Found under its romanized title.','claude','claude-sonnet-5-5',$3,$4,now()-interval '1 minute',now())")
             .bind(Uuid::new_v4())
             .bind(request_id)
             .bind(json!([
@@ -137,7 +137,7 @@ async fn assistant_history_searches_and_settings() {
         let failed = value(&origin, &token, "/api/v1/ai/history?failed=true").await;
         assert_eq!(failed["runs"].as_array().unwrap().len(), 1);
         let scoped = value(&origin, &token, &format!("/api/v1/ai/history?request={request_id}&task=release_names")).await;
-        assert_eq!(scoped["runs"][0]["title"], "Euphoria");
+        assert_eq!(scoped["runs"][0]["title"], "Aurelia");
 
         let overview = value(&origin, &token, "/api/v1/ai").await;
         assert_eq!(overview["ready"], false);

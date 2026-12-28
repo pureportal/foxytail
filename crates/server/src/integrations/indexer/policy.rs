@@ -227,7 +227,7 @@ mod tests {
         assert!(assess(&item, &german, &[2040], Some("en")).eligible);
         assert!(assess(&item, &both, &[2040], Some("en")).eligible);
         assert!(!assess(&item, &both, &[2040], Some("ko")).eligible);
-        item.title = "The.German.Doctor.2013.1080p.BluRay.x264-GRP".into();
+        item.title = "The.German.Lighthouse.2013.1080p.BluRay.x264-GRP".into();
         assert!(!assess(&item, &german, &[2040], Some("en")).eligible);
     }
 

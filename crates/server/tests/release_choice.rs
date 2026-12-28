@@ -60,7 +60,7 @@ async fn indexer(
     let body = match (function, query.get("q").map(String::as_str)) {
         ("caps", _) => "<caps><limits max='100' default='50'/><searching><search available='yes' supportedParams='q'/><movie-search available='yes' supportedParams='q,imdbid'/></searching><categories><category id='2000' name='Movies'><subcat id='2030' name='SD'/><subcat id='2040' name='HD'/></category></categories></caps>".to_owned(),
         ("movie", None) => page(2, 0, &[
-            item("Test.Parody.2011.XXX.DVDRip.XviD-STARLETS", "dvdrip", 2030, false),
+            item("Test.Parody.2011.XXX.DVDRip.XviD-GRP", "dvdrip", 2030, false),
             item("Test.Parody.2011.1080p.BluRay.x264-LOCKED", "locked", 2040, true),
         ]),
         ("movie", Some(_)) => page(1, 0, &[item("Test.Parody.2011.720p.WEB.x264-TITLED", "titled", 2040, false)]),
@@ -242,7 +242,7 @@ async fn owners_search_their_own_words_and_pick_releases_below_the_minimum() {
                 .unwrap_or_else(|| panic!("{title} missing from {candidates:?}"))
                 .clone()
         };
-        let dvdrip = find("Test.Parody.2011.XXX.DVDRip.XviD-STARLETS");
+        let dvdrip = find("Test.Parody.2011.XXX.DVDRip.XviD-GRP");
         let locked = find("Test.Parody.2011.1080p.BluRay.x264-LOCKED");
         find("Test.Parody.2011.720p.WEB.x264-TITLED");
         assert_eq!(dvdrip["assessment"]["eligible"], false);

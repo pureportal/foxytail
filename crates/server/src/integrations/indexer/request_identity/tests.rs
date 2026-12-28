@@ -112,7 +112,7 @@ fn explicit_television_scopes_and_absolute_numbering_require_sufficient_evidence
 #[test]
 fn translated_titles_and_country_suffixes_identify_a_release() {
     let check = |entity: &str, title: &str| {
-        let source: Patch = serde_json::from_value(json!({"provider":"tmdb","reference":{"entity":entity,"id":"12345","locale":"en-US"},"fields":{"title":"The Office","year":1968},"aliases":["Die Nacht der lebenden Toten"],"external_ids":{},"fetched_at":chrono::Utc::now(),"attribution":"TMDB"})).unwrap();
+        let source: Patch = serde_json::from_value(json!({"provider":"tmdb","reference":{"entity":entity,"id":"12345","locale":"en-US"},"fields":{"title":"The Workshop","year":1968},"aliases":["Die Nacht der silbernen Flut"],"external_ids":{},"fetched_at":chrono::Utc::now(),"attribution":"TMDB"})).unwrap();
         let release: IndexedRelease = serde_json::from_value(json!({"title":title,"size":1024,"categories":[2000],"passworded":false,"inner_archive":false,"season":1})).unwrap();
         let mut assessment = policy::assess(&release, &ReleasePolicy::default(), &[2000], None);
         assess(
@@ -125,25 +125,28 @@ fn translated_titles_and_country_suffixes_identify_a_release() {
     };
     assert!(check(
         "movie",
-        "Die.Nacht.der.lebenden.Toten.1968.German.DL.1080p.BluRay.x264-GRP"
+        "Die.Nacht.der.silbernen.Flut.1968.German.DL.1080p.BluRay.x264-GRP"
     ));
     assert!(!check(
         "movie",
-        "Die.Nacht.der.lebenden.Toten.1990.German.DL.1080p.BluRay.x264-GRP"
+        "Die.Nacht.der.silbernen.Flut.1990.German.DL.1080p.BluRay.x264-GRP"
     ));
     assert!(!check(
         "movie",
         "Die.Nacht.1968.German.DL.1080p.BluRay.x264-GRP"
     ));
-    assert!(check("tv", "The.Office.US.S01E01.1080p.WEB-DL.H.264-GRP"));
-    assert!(check("tv", "Office.S01E01.1080p.WEB-DL.H.264-GRP"));
-    assert!(!check("movie", "The.Office.US.1968.1080p.WEB-DL.H.264-GRP"));
+    assert!(check("tv", "The.Workshop.US.S01E01.1080p.WEB-DL.H.264-GRP"));
+    assert!(check("tv", "Workshop.S01E01.1080p.WEB-DL.H.264-GRP"));
+    assert!(!check(
+        "movie",
+        "The.Workshop.US.1968.1080p.WEB-DL.H.264-GRP"
+    ));
 }
 
 #[test]
 fn foreign_titles_reject_same_named_country_versions_and_other_years() {
     let check = |title: &str| {
-        let source: Patch = serde_json::from_value(json!({"provider":"tmdb","reference":{"entity":"tv","id":"45789","locale":"en-US"},"fields":{"title":"Euphoria","original_title":"ユーフォリア","original_language":"ja","year":2011},"aliases":[],"external_ids":{},"fetched_at":chrono::Utc::now(),"attribution":"TMDB"})).unwrap();
+        let source: Patch = serde_json::from_value(json!({"provider":"tmdb","reference":{"entity":"tv","id":"1000004","locale":"en-US"},"fields":{"title":"Aurelia","original_title":"アウレリア","original_language":"ja","year":2011},"aliases":[],"external_ids":{},"fetched_at":chrono::Utc::now(),"attribution":"TMDB"})).unwrap();
         let release: IndexedRelease = serde_json::from_value(json!({"title":title,"size":1024,"categories":[5070],"passworded":false,"inner_archive":false,"season":1})).unwrap();
         let mut assessment = policy::assess(&release, &ReleasePolicy::default(), &[5070], None);
         assess(
@@ -154,18 +157,18 @@ fn foreign_titles_reject_same_named_country_versions_and_other_years() {
         );
         (assessment.eligible, assessment.reasons)
     };
-    let (eligible, reasons) = check("Euphoria.US.S01E01.1080p.WEB.H264-GRP");
+    let (eligible, reasons) = check("Aurelia.US.S01E01.1080p.WEB.H264-GRP");
     assert!(!eligible);
     assert!(reasons.contains(&"title_mismatch".to_owned()));
-    let (eligible, reasons) = check("Euphoria.2019.S01E01.1080p.WEB.H264-GRP");
+    let (eligible, reasons) = check("Aurelia.2019.S01E01.1080p.WEB.H264-GRP");
     assert!(!eligible);
     assert!(reasons.contains(&"year_mismatch".to_owned()));
-    assert!(check("Euphoria.2011.S01E01.1080p.BluRay.x264-GRP").0);
+    assert!(check("Aurelia.2011.S01E01.1080p.BluRay.x264-GRP").0);
 }
 
 #[test]
 fn adult_movies_match_their_title_without_a_year_only_in_adult_categories() {
-    let source: Patch = serde_json::from_value(json!({"provider":"tmdb","reference":{"entity":"movie","id":"128190","locale":"en-US"},"fields":{"title":"Paranormal Activity: A Hardcore Parody","year":2012},"aliases":[],"external_ids":{},"fetched_at":chrono::Utc::now(),"attribution":"TMDB"})).unwrap();
+    let source: Patch = serde_json::from_value(json!({"provider":"tmdb","reference":{"entity":"movie","id":"1000005","locale":"en-US"},"fields":{"title":"Midnight Garden: A Hardcore Parody","year":2012},"aliases":[],"external_ids":{},"fetched_at":chrono::Utc::now(),"attribution":"TMDB"})).unwrap();
     let check = |title: &str, category: u32| {
         let release: IndexedRelease = serde_json::from_value(json!({"title":title,"size":1024,"categories":[category],"passworded":false,"inner_archive":false})).unwrap();
         let mut assessment = policy::assess(&release, &ReleasePolicy::default(), &[category], None);
@@ -178,28 +181,25 @@ fn adult_movies_match_their_title_without_a_year_only_in_adult_categories() {
         assessment
     };
     let adult = check(
-        "Paranormal.Activity.A.Hardcore.Parody.XXX.720p.WEB.x264-GRP",
+        "Midnight.Garden.A.Hardcore.Parody.XXX.720p.WEB.x264-GRP",
         6040,
     );
     assert!(adult.eligible);
     assert!(!adult.review_required);
     assert!(adult.reasons.contains(&"title_matched".to_owned()));
-    let regular = check(
-        "Paranormal.Activity.A.Hardcore.Parody.720p.WEB.x264-GRP",
-        2040,
-    );
+    let regular = check("Midnight.Garden.A.Hardcore.Parody.720p.WEB.x264-GRP", 2040);
     assert!(regular.eligible);
     assert!(regular.review_required);
-    let other = check("Paranormal.Activity.XXX.720p.WEB.x264-GRP", 6040);
+    let other = check("Midnight.Garden.XXX.720p.WEB.x264-GRP", 6040);
     assert!(!other.eligible);
     assert!(other.reasons.contains(&"title_mismatch".to_owned()));
 }
 
 #[test]
 fn provider_ids_on_a_differently_named_release_need_an_identity_check() {
-    let source: Patch = serde_json::from_value(json!({"provider":"tmdb","reference":{"entity":"movie","id":"487672","locale":"en-US"},"fields":{"title":"Reign of the Supermen","year":2019},"aliases":["Le Règne des Supermen"],"external_ids":{"imdb:movie":{"id":"tt7167686"}},"fetched_at":chrono::Utc::now(),"attribution":"TMDB"})).unwrap();
+    let source: Patch = serde_json::from_value(json!({"provider":"tmdb","reference":{"entity":"movie","id":"1000002","locale":"en-US"},"fields":{"title":"Reign of the Tidekeepers","year":2019},"aliases":["Le Règne des Tidekeepers"],"external_ids":{"imdb:movie":{"id":"tt10000002"}},"fetched_at":chrono::Utc::now(),"attribution":"TMDB"})).unwrap();
     let check = |title: &str| {
-        let release: IndexedRelease = serde_json::from_value(json!({"title":title,"size":1024,"categories":[2000],"passworded":false,"inner_archive":false,"imdb_id":"tt7167686","tmdb_id":"487672"})).unwrap();
+        let release: IndexedRelease = serde_json::from_value(json!({"title":title,"size":1024,"categories":[2000],"passworded":false,"inner_archive":false,"imdb_id":"tt10000002","tmdb_id":"1000002"})).unwrap();
         let mut assessment = policy::assess(&release, &ReleasePolicy::default(), &[2000], None);
         assess(
             &mut assessment,
@@ -209,9 +209,9 @@ fn provider_ids_on_a_differently_named_release_need_an_identity_check() {
         );
         assessment
     };
-    let named = check("Reign.of.the.Supermen.2019.1080p.BluRay.x264-GRP");
+    let named = check("Reign.of.the.Tidekeepers.2019.1080p.BluRay.x264-GRP");
     assert!(named.eligible && !named.review_required);
-    let combined = check("The.Death.and.Return.of.Superman.2019.German.DL.1080p.BluRay.AV1");
+    let combined = check("The.Rise.and.Return.of.Tidekeeper.2019.German.DL.1080p.BluRay.AV1");
     assert!(combined.eligible);
     assert!(combined.review_required);
     assert!(needs_identity_check(&combined));
@@ -224,7 +224,7 @@ fn provider_ids_on_a_differently_named_release_need_an_identity_check() {
 
 #[test]
 fn assistant_verdicts_settle_identity_reviews() {
-    let release: IndexedRelease = serde_json::from_value(json!({"title":"Alien.Cubed.1992.1080p","size":1024,"categories":[2000],"passworded":false,"inner_archive":false})).unwrap();
+    let release: IndexedRelease = serde_json::from_value(json!({"title":"Lodestar.Cubed.1992.1080p","size":1024,"categories":[2000],"passworded":false,"inner_archive":false})).unwrap();
     let pending = || policy::assess(&release, &ReleasePolicy::default(), &[2000], None);
     let mut same = pending();
     apply_check(&mut same, "same");

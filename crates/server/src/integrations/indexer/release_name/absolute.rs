@@ -79,18 +79,18 @@ mod tests {
     #[test]
     fn reads_dashed_and_worded_episode_numbers() {
         for (title, name, episodes) in [
-            ("[Hentai] Oni Chichi - 01 [1080p]", "oni chichi", vec![1]),
-            ("Oni Chichi - 02v2 (DVD 720x480)", "oni chichi", vec![2]),
+            ("[Hentai] Hana Kage - 01 [1080p]", "hana kage", vec![1]),
+            ("Hana Kage - 02v2 (DVD 720x480)", "hana kage", vec![2]),
             (
                 "[Group] Series - 012-014 [1080p]",
                 "series",
                 vec![12, 13, 14],
             ),
-            ("Oni.Chichi.Ep.03.1080p", "oni chichi", vec![3]),
-            ("Oni Chichi Episode 4", "oni chichi", vec![4]),
+            ("Hana.Kage.Ep.03.1080p", "hana kage", vec![3]),
+            ("Hana Kage Episode 4", "hana kage", vec![4]),
             (
-                "JK to Inkou Kyoushi 4 EP02 720p",
-                "jk to inkou kyoushi 4",
+                "Umi to Kaze Monogatari 4 EP02 720p",
+                "umi to kaze monogatari 4",
                 vec![2],
             ),
         ] {
@@ -101,9 +101,9 @@ mod tests {
     #[test]
     fn ignores_years_titles_and_missing_names() {
         for title in [
-            "Blade Runner - 2049 1080p",
+            "Outer Harbor - 2049 1080p",
             "Show - 01x 1080p",
-            "Oni Chichi 2 1080p",
+            "Hana Kage 2 1080p",
             "!! - 01 1080p",
             "Epic Story 2 1080p",
         ] {

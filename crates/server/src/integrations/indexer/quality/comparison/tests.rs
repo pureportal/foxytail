@@ -138,7 +138,7 @@ fn upgrades_need_a_higher_resolution_or_a_clearly_better_release() {
 #[test]
 fn a_downloaded_release_is_not_an_upgrade_over_its_own_file() {
     let plain = policy(&[ReleaseFeature::Av1, ReleaseFeature::OriginalAudio]);
-    let title = "Borg.McEnroe.2017.German.DL.AC3.1080p.BluRay.x265-FuN";
+    let title = "Nord.Rival.2017.German.DL.AC3.1080p.BluRay.x265-GRP";
     let probe = serde_json::json!({"streams": [
         {"codec_type": "video", "codec_name": "hevc", "width": 1920, "height": 1080},
         {"codec_type": "audio", "codec_name": "ac3", "channels": 6, "tags": {"language": "ger"}},

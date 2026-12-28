@@ -42,14 +42,14 @@ async fn indexer(
                 .unwrap()
                 .push((query["q"].clone(), query["cat"].clone()));
             let items = match query["q"].as_str() {
-                "Oni Chichi" => [
-                    item("first", "[Hentai] Oni Chichi - 01 [1080p]", 6030),
-                    item("revenge", "Oni Chichi 2 Revenge - 01 [1080p]", 6030),
+                "Hana Kage" => [
+                    item("first", "[Hentai] Hana Kage - 01 [1080p]", 6030),
+                    item("revenge", "Hana Kage 2 Revenge - 01 [1080p]", 6030),
                 ]
                 .concat(),
-                "Demon Father" => [
-                    item("first", "[Hentai] Oni Chichi - 01 [1080p]", 6030),
-                    item("second", "Oni Chichi - 02 [1080p]", 5070),
+                "Flower Shadow" => [
+                    item("first", "[Hentai] Hana Kage - 01 [1080p]", 6030),
+                    item("second", "Hana Kage - 02 [1080p]", 5070),
                 ]
                 .concat(),
                 _ => String::new(),
@@ -145,7 +145,7 @@ async fn unlocked_owner_searches_protected_anime_with_romanized_titles() {
         let request: Value = call(
             Method::POST,
             "/requests".into(),
-            json!({"kind":"anime","title":"Oni Chichi","protected":true}),
+            json!({"kind":"anime","title":"Hana Kage","protected":true}),
         )
         .await
         .unwrap()
@@ -157,10 +157,10 @@ async fn unlocked_owner_searches_protected_anime_with_romanized_titles() {
             .bind(request)
             .bind(json!({
                 "provider":"tmdb",
-                "reference":{"entity":"tv","id":"88568","locale":"en-US"},
-                "fields":{"title":"Oni Chichi","original_title":"鬼父","year":2009},
+                "reference":{"entity":"tv","id":"1000006","locale":"en-US"},
+                "fields":{"title":"Hana Kage","original_title":"花影","year":2009},
                 "external_ids":{},
-                "aliases":["Oni Chichi","鬼父","Похотливый папаша","Demon Father","Oni-Chichi"],
+                "aliases":["Hana Kage","花影","Цветочная тень","Flower Shadow","Hana-Kage"],
                 "fetched_at":"2026-01-01T00:00:00Z",
                 "attribution":"TMDB"
             }))
@@ -203,8 +203,8 @@ async fn unlocked_owner_searches_protected_anime_with_romanized_titles() {
         assert_eq!(
             *searches.lock().unwrap(),
             [
-                ("Oni Chichi".to_owned(), "5070,5170,6000".to_owned()),
-                ("Demon Father".to_owned(), "5070,5170,6000".to_owned()),
+                ("Hana Kage".to_owned(), "5070,5170,6000".to_owned()),
+                ("Flower Shadow".to_owned(), "5070,5170,6000".to_owned()),
             ]
         );
         let search = &operation["result"]["search"];
@@ -226,8 +226,8 @@ async fn unlocked_owner_searches_protected_anime_with_romanized_titles() {
         assert_eq!(
             eligible,
             [
-                ("Oni Chichi - 02 [1080p]".to_owned(), json!(1), json!(2)),
-                ("[Hentai] Oni Chichi - 01 [1080p]".to_owned(), json!(1), json!(1)),
+                ("Hana Kage - 02 [1080p]".to_owned(), json!(1), json!(2)),
+                ("[Hentai] Hana Kage - 01 [1080p]".to_owned(), json!(1), json!(1)),
             ]
         );
         let releases: Value = call(Method::GET, format!("/requests/{request}/releases"), Value::Null)
