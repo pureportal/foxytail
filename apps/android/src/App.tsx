@@ -60,6 +60,7 @@ import type { NzbFile } from "./NzbUpload";
 import { Music } from "./Music";
 import { Television } from "./Television";
 import { Collections } from "./Collections";
+import { ComingUp } from "./ComingUp";
 import { Franchises } from "./Franchises";
 import { AskAi } from "./AskAi";
 import { distribution } from "./distribution";
@@ -76,9 +77,14 @@ import {
   DevicePairing,
   OfflineLibrary,
   message,
+  notificationTitle,
   offlineOwner,
   receiveRemoteCommands,
+  remoteSeriesStart,
+  reportPlayback,
+  takeOverPlayback,
   type DiscoverKind,
+  type NotificationTarget,
   type TitleTarget,
   type VideoQueueStart,
 } from "@foxytail/features";
@@ -90,9 +96,18 @@ import { OfflineProvider } from "./offline/OfflineContext";
 import { useVideoPlayback } from "./useVideoPlayback";
 import { musicPlaybackSnapshot, videoSnapshot } from "./playbackSnapshot";
 import { NowPlaying } from "./NowPlaying";
+import { NotificationsButton } from "./notifications/Notifications";
+import { Person } from "./Person";
 import { Connection } from "./Connection";
 import { Credits } from "./Credits";
-import { AppHeader, Navigation, tabLabel, useNavigationLayout, type NativeTab } from "./Navigation";
+import {
+  AppHeader,
+  Navigation,
+  tabLabel,
+  useNavigationLayout,
+  type AccountAction,
+  type NativeTab,
+} from "./Navigation";
 import { LauncherActions } from "./launcher/LauncherActions";
 import { useDeviceEvent } from "./useDeviceEvent";
 import { ProtectedToggle } from "./ProtectedToggle";
@@ -104,6 +119,7 @@ import { KeptScreen } from "./KeptScreen";
 import { useTrail } from "./useTrail";
 import type { ReturnTo } from "./useBack";
 import { RemotePlaybackButton } from "./RemotePlayback";
+import { readPlayback, type StartedSeries } from "./remoteReceiver";
 import { Uploads } from "./uploads/Uploads";
 
 const startupAttempts = 4;
@@ -118,6 +134,8 @@ const titleTabs: Record<TitleTarget["type"], NativeTab> = {
 
 const sharedIdleMillis = 10 * 60 * 1000;
 const deviceClient = Platform.isTV ? "foxytail-tv" : "foxytail-android";
+const noSubscription = () => () => undefined;
+const notRequired = () => false;
 
 async function viewerRequired(restore: () => Promise<Identity>): Promise<Identity | null> {
   try {
@@ -130,6 +148,7 @@ async function viewerRequired(restore: () => Promise<Identity>): Promise<Identit
 
 export function App() {
   const [appearance, setAppearance] = useState(false);
+  const [creditsOpen, setCreditsOpen] = useState(false);
   const [ambient, setAmbient] = useState(false);
   const { width } = useWindowDimensions();
   const styles = useAppStyles();
@@ -143,6 +162,12 @@ export function App() {
   const [servers, setServers] = useState<SavedServer[]>([]);
   const [serversLoaded, setServersLoaded] = useState(false);
   const [serverStoreFailed, setServerStoreFailed] = useState(false);
+  const updateServer = servers.at(-1)?.origin;
+  useEffect(() => distribution.appUpdates?.watchAppUpdates(updateServer), [updateServer]);
+  const updateRequired = useSyncExternalStore(
+    distribution.appUpdates?.subscribe ?? noSubscription,
+    distribution.appUpdates?.updateRequired ?? notRequired,
+  );
   const serverRead = useRef(0);
   const connectionBusy = useRef(false);
   const [connecting, setConnecting] = useState(false);
@@ -274,6 +299,7 @@ export function App() {
   }, []);
   const clearBrowsing = useCallback(() => {
     setPickedNzb(null);
+    setCreditsOpen(false);
     setQuery("");
     libraries?.movies.close();
     libraries?.series.close();
@@ -492,13 +518,19 @@ export function App() {
   useEffect(() => {
     setRemoteTarget(null);
   }, [api, identity?.sessionId, identity?.profileId]);
+  const startedSeries = useRef<StartedSeries | null>(null);
   const remoteCommand = useRef<(command: RemoteCommand) => Promise<void>>(async () => undefined);
   useEffect(() => {
     remoteCommand.current = handleRemoteCommand;
   });
   useEffect(() => {
     if (!Platform.isTV || Platform.OS !== "android" || !api || !identity) return;
-    return receiveRemoteCommands(
+    const stopReporting = reportPlayback(
+      api,
+      readPlayback(api, Media.playerState, () => startedSeries.current),
+      Media.delay,
+    );
+    const stopReceiving = receiveRemoteCommands(
       api,
       Platform.constants.Model,
       (command) => remoteCommand.current(command),
@@ -510,7 +542,12 @@ export function App() {
           return;
         setError(message(failure));
       },
+      Media.delay,
     );
+    return () => {
+      stopReporting();
+      stopReceiving();
+    };
   }, [api, identity?.sessionId, identity?.profileId]);
   useEffect(() => {
     closeTitles();
@@ -1049,12 +1086,7 @@ export function App() {
           startPosition: command.startPosition,
         });
       case "series":
-        return playSeries(command.seriesId ?? undefined, {
-          startEpisodeId: command.startEpisodeId ?? undefined,
-          order: command.order ?? undefined,
-          orderId: command.orderId ?? undefined,
-          shuffle: command.shuffle,
-        });
+        return playSeries(command.seriesId ?? undefined, remoteSeriesStart(command));
       case "item":
         if (api) await play(await get_item(api, { id: command.itemId }));
         return;
@@ -1071,6 +1103,33 @@ export function App() {
         return;
       case "stop":
         return stopPlayback();
+      default:
+        return Media.controlPlayer(JSON.stringify(command));
+    }
+  }
+  async function continueHere(receiver: RemoteReceiver) {
+    if (!api) return;
+    const { source, position } = await takeOverPlayback(api, receiver);
+    setRemoteTarget(null);
+    switch (source.type) {
+      case "movie":
+        return playMovie(
+          source.movieId,
+          {
+            editionId: source.editionId,
+            fileId: source.fileId,
+            expectedFingerprint: source.expectedFingerprint,
+            resume: false,
+            startPosition: position,
+          },
+          null,
+        );
+      case "series":
+        return playSeries(source.seriesId ?? undefined, remoteSeriesStart(source), position, null);
+      case "item":
+        return play(await get_item(api, { id: source.itemId }), position, null);
+      case "music":
+        return startMusic(source.items, source.position, true, null);
     }
   }
   async function startPlayback(intent: number, start: (isCurrent: () => boolean) => Promise<void>) {
@@ -1097,13 +1156,18 @@ export function App() {
     setStartingVideo(null);
     return Media.stop();
   }
-  async function startMusic(items?: string[], position = 0) {
+  async function startMusic(
+    items?: string[],
+    position = 0,
+    resume = items === undefined,
+    target = remoteTarget,
+  ) {
     if (!api || !identity || !musicQueue) return;
-    if (remoteTarget) {
-      if (items) return playRemotely(remoteTarget, { type: "music", items, position });
+    if (target) {
+      if (items) return playRemotely(target, { type: "music", items, position });
       await musicQueue.restore();
       const { queue } = musicQueue.getSnapshot();
-      return playRemotely(remoteTarget, {
+      return playRemotely(target, {
         type: "music",
         items: queue.items,
         position: queue.position,
@@ -1118,15 +1182,15 @@ export function App() {
         identity.profileId,
         identity.sessionId,
         identity.permissionsVersion,
-        items === undefined,
+        resume,
       );
     });
   }
-  async function play(item: Item) {
-    if (remoteTarget && item.kind !== "music")
-      return playRemotely(remoteTarget, { type: "item", itemId: item.id });
+  async function play(item: Item, startAt: number | null = null, target = remoteTarget) {
+    if (target && item.kind !== "music")
+      return playRemotely(target, { type: "item", itemId: item.id });
     if (item.kind === "music") {
-      await startMusic([item.id]);
+      await startMusic([item.id], 0, startAt !== null, target);
       return;
     }
     if (!identity) return;
@@ -1137,12 +1201,18 @@ export function App() {
         identity.sessionId,
         identity.permissionsVersion,
         item.id,
+        startAt,
       ),
     );
   }
-  async function playSeries(series?: string, from?: VideoQueueStart) {
-    if (remoteTarget)
-      return playRemotely(remoteTarget, {
+  async function playSeries(
+    series?: string,
+    from?: VideoQueueStart,
+    startAt: number | null = null,
+    target = remoteTarget,
+  ) {
+    if (target)
+      return playRemotely(target, {
         type: "series",
         seriesId: series ?? null,
         startEpisodeId: from?.startEpisodeId ?? null,
@@ -1151,6 +1221,7 @@ export function App() {
         shuffle: from?.shuffle ?? false,
       });
     if (!identity || !videoQueue) return;
+    if (series) startedSeries.current = { seriesId: series, ...from };
     await startVideo(async (isCurrent) => {
       try {
         await Media.startVideoQueue(
@@ -1163,15 +1234,20 @@ export function App() {
           from?.order ?? null,
           from?.orderId ?? null,
           from?.shuffle ?? false,
+          startAt,
         );
       } finally {
         if (isCurrent()) await videoQueue.restore();
       }
     });
   }
-  async function playMovie(movie: string, input: Omit<MoviePlaybackInput, "capabilities">) {
-    if (remoteTarget)
-      return playRemotely(remoteTarget, {
+  async function playMovie(
+    movie: string,
+    input: Omit<MoviePlaybackInput, "capabilities">,
+    target = remoteTarget,
+  ) {
+    if (target)
+      return playRemotely(target, {
         type: "movie",
         movieId: movie,
         editionId: input.editionId ?? null,
@@ -1199,6 +1275,14 @@ export function App() {
   function openTitle(target: TitleTarget) {
     setRemoteReading(null);
     visit(titleTabs[target.type], { title: target.id });
+  }
+  function openPerson(name: string) {
+    visit(tab, { person: name });
+  }
+  function openNotification(notification: NotificationTarget) {
+    const target = notificationTitle(notification);
+    if (target) openTitle(target);
+    else selectTab("requests");
   }
   function openSettings(page: SettingsPage) {
     selectTab("settings");
@@ -1287,14 +1371,22 @@ export function App() {
       ? pickedNzb
       : null;
   const pendingNzbUnlock = !!(scopedNzb?.requiresUnlock && !identity?.unlocked);
+  const launcherHeader = Platform.isTV && (
+    <AppHeader>
+      <LauncherActions connected={false} />
+    </AppHeader>
+  );
+  if (distribution.appUpdates && updateRequired)
+    return (
+      <SafeAreaView style={styles.container}>
+        {launcherHeader}
+        <distribution.appUpdates.RequiredAppUpdate />
+      </SafeAreaView>
+    );
   if (resuming)
     return (
       <SafeAreaView style={styles.container}>
-        {Platform.isTV && (
-          <AppHeader>
-            <LauncherActions connected={false} />
-          </AppHeader>
-        )}
+        {launcherHeader}
         <View style={{ flex: 1, justifyContent: "center" }}>
           <ActivityIndicator size="large" accessibilityLabel="Connecting" />
         </View>
@@ -1330,7 +1422,8 @@ export function App() {
   const returnTo = (index: number): ReturnTo | undefined => {
     const origin = trail[index - 1];
     if (!origin) return undefined;
-    const label = origin.franchises ? "franchises" : tabLabel(origin.tab).toLowerCase();
+    const label =
+      origin.person ?? (origin.franchises ? "franchises" : tabLabel(origin.tab).toLowerCase());
     return { label: `Back to ${label}`, action: back };
   };
   const offlineValue = {
@@ -1341,6 +1434,12 @@ export function App() {
     open: () => visit("offline", {}),
   };
   const storedDownloads = offlineSnapshot.entries.some((entry) => entry.owner === storedOwner);
+  const accountActions: AccountAction[] = [
+    { label: "Credits", icon: "info", action: () => setCreditsOpen(true) },
+    { label: "Switch server", icon: "server", action: () => void run(switchServer) },
+  ];
+  if (!identity?.shared)
+    accountActions.push({ label: "Sign out", icon: "signOut", action: confirmSignOut });
   return (
     <OfflineProvider value={offlineValue}>
       <SafeAreaView
@@ -1355,9 +1454,7 @@ export function App() {
             },
         ]}
       >
-        {distribution.appUpdates && (
-          <distribution.appUpdates.AppUpdates connected={api !== null && identity !== null} />
-        )}
+        {distribution.appUpdates && <distribution.appUpdates.AppUpdateButton />}
         {appearance && <AppearanceDialog close={() => setAppearance(false)} />}
         {ambient && (
           <DeviceSettingsProvider value={deviceSettings}>
@@ -1384,11 +1481,17 @@ export function App() {
                   api={api!}
                   target={remoteTarget}
                   choose={setRemoteTarget}
-                  stop={() => {
-                    if (remoteTarget) void run(() => playRemotely(remoteTarget, { type: "stop" }));
-                  }}
+                  continueHere={(receiver) => void run(() => continueHere(receiver))}
                 />
               )}
+              <NotificationsButton
+                key={`${identity.sessionId}:${identity.profileId}`}
+                api={api!}
+                identity={identity}
+                server={{ id: serverId, origin }}
+                run={run}
+                open={openNotification}
+              />
               {!Platform.isTV && identity.admin && (
                 <Uploads
                   key={`${identity.sessionId}:${identity.profileId}`}
@@ -1401,7 +1504,6 @@ export function App() {
                   }}
                 />
               )}
-              <Credits key={`${identity.profileId}:${identity.unlocked}`} api={api!} run={run} />
               {(identity.shared || !identity.child) && (
                 <IconButton
                   icon="users"
@@ -1411,14 +1513,8 @@ export function App() {
                   action={() => (identity.shared ? void run(returnToViewers) : setPartyOpen(true))}
                 />
               )}
-              <IconButton
-                icon="server"
-                label="Switch server"
-                action={() => void run(switchServer)}
-              />
-              {!identity.shared && (
-                <IconButton icon="signOut" label="Sign out" action={confirmSignOut} />
-              )}
+              {layout !== "bar" &&
+                accountActions.map((entry) => <IconButton key={entry.label} {...entry} />)}
             </>
           ) : (
             <IconButton icon="palette" label="Appearance" action={() => setAppearance(true)} />
@@ -1445,6 +1541,9 @@ export function App() {
               />
             </View>
           </ThemedModal>
+        )}
+        {creditsOpen && identity && api && (
+          <Credits api={api} close={() => setCreditsOpen(false)} />
         )}
         {partyOpen && identity && api && (
           <ThemedModal title="Watch party" close={() => setPartyOpen(false)}>
@@ -1527,6 +1626,7 @@ export function App() {
                 settings={identity.deviceSettings !== "unavailable"}
                 assistant={assistant}
                 select={selectTab}
+                account={accountActions}
               />
             )}
             <View key={identity.party.join()} style={{ flex: 1, minWidth: 0, minHeight: 0 }}>
@@ -1550,8 +1650,18 @@ export function App() {
                   </TVFocusGuideView>
                 </View>
               )}
-              {trail.map(
-                (place, index) =>
+              {trail.map((place, index) =>
+                place.person ? (
+                  <KeptScreen key={place.id} active={place === current}>
+                    <Person
+                      api={api!}
+                      name={place.person}
+                      run={run}
+                      returnTo={returnTo(index)!}
+                      openTitle={openTitle}
+                    />
+                  </KeptScreen>
+                ) : (
                   place.tab !== "discover" && (
                     <KeptScreen key={place.id} active={place === current}>
                       {place.tab === "home" && (
@@ -1566,7 +1676,8 @@ export function App() {
                           playSeries={playSeries}
                           open={openTitle}
                           openFranchise={openFranchise}
-                          show={selectTab}
+                          openPerson={openPerson}
+                          show={(tab, collection = null) => openTab(tab, { collection })}
                           ask={
                             assistant
                               ? (question) => {
@@ -1584,6 +1695,15 @@ export function App() {
                           identity={identity}
                           run={run}
                           play={play}
+                          openTitle={openTitle}
+                          discover={() => selectTab("discover")}
+                        />
+                      )}
+                      {place.tab === "upcoming" && !identity.child && (
+                        <ComingUp
+                          key={`${identity.profileId}:${identity.unlocked}`}
+                          api={api!}
+                          run={run}
                           openTitle={openTitle}
                           discover={() => selectTab("discover")}
                         />
@@ -1614,6 +1734,7 @@ export function App() {
                           play={playMovie}
                           initialMovie={place.title}
                           returnTo={returnTo(index)}
+                          openPerson={openPerson}
                           openFranchise={openFranchise}
                           openFranchises={openFranchises}
                           focusViewTabs={place.focusViewTabs}
@@ -1627,12 +1748,14 @@ export function App() {
                           api={api!}
                           library={libraries!.series}
                           admin={identity.admin}
+                          child={identity.child}
                           run={run}
                           play={play}
                           queue={videoQueue!}
                           playNext={playSeries}
                           initialSeries={place.title}
                           returnTo={returnTo(index)}
+                          openPerson={openPerson}
                           openFranchise={openFranchise}
                           openFranchises={openFranchises}
                           focusViewTabs={place.focusViewTabs}
@@ -1730,6 +1853,7 @@ export function App() {
                         <Collections
                           key={`${identity.profileId}:${identity.unlocked}`}
                           api={api!}
+                          opened={place.collection}
                           run={run}
                           open={openSaved}
                         />
@@ -1758,7 +1882,8 @@ export function App() {
                         </DeviceSettingsProvider>
                       )}
                     </KeptScreen>
-                  ),
+                  )
+                ),
               )}
               <NowPlaying
                 api={api!}
@@ -1780,6 +1905,7 @@ export function App() {
                 settings={identity.deviceSettings !== "unavailable"}
                 assistant={assistant}
                 select={selectTab}
+                account={accountActions}
               />
             )}
           </View>

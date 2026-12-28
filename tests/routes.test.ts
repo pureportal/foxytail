@@ -17,8 +17,7 @@ test("related title filters survive navigation and reject malformed values", () 
     [seriesFilters, (search: string) => seriesSearch("", seriesFilters(search))],
   ] as const) {
     for (const related of [
-      { field: "cast", value: "Lupita Nyong'o" },
-      { field: "crew", value: "A & B, 日本語", role: "Director" },
+      { field: "networks", value: "A & B, 日本語" },
       { field: "studios", value: "Studio 100%" },
       { field: "collection", value: "Collection ".repeat(27).trim() },
     ]) {
@@ -31,11 +30,10 @@ test("related title filters survive navigation and reject malformed values", () 
       null,
       [],
       { field: "__proto__", value: "name" },
-      { field: "cast", value: " " },
-      { field: "cast", value: "bad\nname" },
-      { field: "cast", value: "a".repeat(301) },
-      { field: "crew", value: "name" },
-      { field: "studios", value: "name", role: "Director" },
+      { field: "cast", value: "name" },
+      { field: "studios", value: " " },
+      { field: "studios", value: "bad\nname" },
+      { field: "studios", value: "a".repeat(301) },
     ])
       assert.equal(read(`?related=${encodeURIComponent(JSON.stringify(related))}`).related, null);
   }
@@ -57,6 +55,19 @@ test("paths map to screens, details and settings pages", () => {
     detail: "devices",
     search: "",
   });
+});
+
+test("people have their own page and Coming up its own address", () => {
+  assert.equal(
+    routeUrl({ screen: "People", detail: "Lupita Nyong'o", search: "" }),
+    "/people/Lupita%20Nyong'o",
+  );
+  assert.deepEqual(readRoute({ pathname: "/people/Lupita%20Nyong'o", search: "" }), {
+    screen: "People",
+    detail: "Lupita Nyong'o",
+    search: "",
+  });
+  assert.equal(readRoute({ pathname: "/coming-up", search: "" }).screen, "Coming up");
 });
 
 test("unknown paths, home details and malformed segments are dropped", () => {

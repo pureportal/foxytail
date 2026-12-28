@@ -23,6 +23,7 @@ export const navigationGroups: ReadonlyArray<{
     destinations: [
       ["Ask AI", "sparkles"],
       ["Discover", "discover"],
+      ["Coming up", "calendar"],
       ["Requests", "requests"],
       ["Downloads", "download"],
     ],
@@ -37,5 +38,7 @@ export const navigationGroups: ReadonlyArray<{
 ];
 
 export const settingsDestination: Destination = ["Settings", "settings"];
+
+export const grownUpScreens: readonly Screen[] = ["Discover", "Requests", "YouTube", "Coming up"];
 
 export const tabBarScreens: readonly Screen[] = ["Home", "Movies", "Series", "Discover"];

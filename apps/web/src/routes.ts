@@ -32,6 +32,8 @@ export const screens = [
   "Movies",
   "Series",
   "Franchises",
+  "People",
+  "Coming up",
   "Discover",
   "Ask AI",
   "Music",
@@ -52,6 +54,8 @@ const segments: Record<Screen, string> = {
   Movies: "movies",
   Series: "series",
   Franchises: "franchises",
+  People: "people",
+  "Coming up": "coming-up",
   Discover: "discover",
   "Ask AI": "ask",
   Music: "music",
@@ -309,6 +313,21 @@ export function returnToParentRoute() {
   return true;
 }
 
+const listScreens: ReadonlySet<Screen> = new Set<Screen>([
+  "Movies",
+  "Series",
+  "Franchises",
+  "Discover",
+  "Music",
+  "Books",
+  "Collections",
+]);
+
+function latestLists(panes: Pane[]) {
+  const start = panes.findLastIndex((pane) => pane.origin === null);
+  return panes.slice(Math.max(start, 0)).filter((pane) => listScreens.has(pane.route.screen));
+}
+
 export function useRouter(enabled: boolean, mayLeave: () => Promise<boolean>) {
   const [panes, setPanes] = useState<Pane[]>(() => [
     enabled
@@ -347,7 +366,7 @@ export function useRouter(enabled: boolean, mayLeave: () => Promise<boolean>) {
         : `${window.location.pathname}${window.location.search}`;
       if (url !== `${window.location.pathname}${window.location.search}`)
         window.history[replace ? "replaceState" : "pushState"]({ parent, pane: pane.id }, "", url);
-      show([...(restart ? [] : earlier), pane]);
+      show([...(restart && covering ? latestLists(shown.current) : earlier), pane]);
     },
     [enabled, show],
   );

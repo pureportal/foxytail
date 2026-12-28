@@ -1,122 +1,80 @@
 import { Text } from "./ThemedText";
 import { useTheme } from "./ThemeProvider";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { FlatList, Image, Linking, Pressable, View, Platform } from "react-native";
 import { allPages, list_metadata_credits, type Api } from "@foxytail/sdk";
 import type { components } from "@foxytail/contracts";
 import { providerCredits, message } from "@foxytail/features";
-import { ActionRow, Button, IconButton, useStyles } from "./controls";
+import { ActionRow, Button, useStyles } from "./controls";
 import { usePalette } from "./palette";
 import { ThemedModal } from "./ThemedModal";
 
-export function Credits({
-  api,
-  run: report,
-}: {
-  api: Api;
-  run: (work: () => Promise<void>) => Promise<void>;
-}) {
+export function Credits({ api, close }: { api: Api; close: () => void }) {
   const styles = useStyles();
   const { theme } = useTheme();
-  const [open, setOpen] = useState(false);
-  const [loading, setLoading] = useState(false);
-  const [credits, setCredits] = useState<components["schemas"]["Manifest"][]>([]);
+  const [credits, setCredits] = useState<components["schemas"]["Manifest"][] | null>(null);
   const [error, setError] = useState("");
-  const generation = useRef(0);
-  const run = (work: () => Promise<void>) => {
-    const current = generation.current;
-    return report(async () => {
-      setError("");
-      try {
-        await work();
-      } catch (error) {
-        if (current === generation.current) setError(message(error));
-      }
-    });
-  };
-  useEffect(
-    () => () => {
-      generation.current++;
-    },
-    [api],
-  );
-  function close() {
-    generation.current++;
-    setOpen(false);
-    setLoading(false);
-    setCredits([]);
+  useEffect(() => {
+    let current = true;
+    const client = api.sessionClient();
+    allPages((query) => list_metadata_credits(client, query)).then(
+      (rows) => {
+        if (current) setCredits(rows.filter((row) => providerCredits[row.provider]));
+      },
+      (failure) => {
+        if (current) setError(message(failure));
+      },
+    );
+    return () => {
+      current = false;
+    };
+  }, [api]);
+  const visit = (url: string) => {
     setError("");
-  }
-  function show() {
-    const current = ++generation.current;
-    setOpen(true);
-    setLoading(true);
-    setCredits([]);
-    void run(async () => {
-      try {
-        const client = api.sessionClient();
-        const rows = await allPages((query) => list_metadata_credits(client, query));
-        if (current === generation.current)
-          setCredits(rows.filter((row) => providerCredits[row.provider]));
-      } finally {
-        if (current === generation.current) setLoading(false);
-      }
-    });
-  }
+    Linking.openURL(url).catch((failure) => setError(message(failure)));
+  };
   return (
-    <>
-      <IconButton icon="info" label="Credits" action={show} />
-      {open && (
-        <ThemedModal title="Credits" close={close}>
-          {loading && <Text style={styles.text}>Loading credits…</Text>}
-          {!!error && (
-            <Text
-              accessibilityRole="alert"
-              accessibilityLiveRegion="polite"
-              style={[styles.text, { color: theme.colors.danger }]}
-            >
-              {error}
-            </Text>
-          )}
-          <FlatList
-            removeClippedSubviews={!Platform.isTV}
-            style={{ flexGrow: 0 }}
-            data={credits}
-            keyExtractor={(credit) => credit.provider}
-            initialNumToRender={4}
-            renderItem={({ item: credit, index }) => {
-              const provider = providerCredits[credit.provider];
-              const visit = () =>
-                void run(async () => {
-                  await Linking.openURL(provider.url);
-                });
-              return (
-                <View style={styles.item}>
-                  {credit.provider === "tmdb" ? (
-                    <CreditLogo preferredFocus={index === 0} open={visit} />
-                  ) : (
-                    <Button preferredFocus={index === 0} title={provider.name} action={visit} />
-                  )}
-                  {credit.attribution !== provider.name && (
-                    <Text style={styles.text}>{credit.attribution}</Text>
-                  )}
-                  <ActionRow>
-                    <Button
-                      title={`${provider.name} terms`}
-                      action={() =>
-                        void run(async () => {
-                          await Linking.openURL(provider.terms);
-                        })
-                      }
-                    />
-                  </ActionRow>
-                </View>
-              );
-            }}
-          />
-        </ThemedModal>
+    <ThemedModal title="Credits" close={close}>
+      {credits === null && error === "" && <Text style={styles.text}>Loading credits…</Text>}
+      {error !== "" && (
+        <Text
+          accessibilityRole="alert"
+          accessibilityLiveRegion="polite"
+          style={[styles.text, { color: theme.colors.danger }]}
+        >
+          {error}
+        </Text>
       )}
-    </>
+      <FlatList
+        removeClippedSubviews={!Platform.isTV}
+        style={{ flexGrow: 0 }}
+        data={credits ?? []}
+        keyExtractor={(credit) => credit.provider}
+        initialNumToRender={4}
+        renderItem={({ item: credit, index }) => {
+          const provider = providerCredits[credit.provider];
+          return (
+            <View style={styles.item}>
+              {credit.provider === "tmdb" ? (
+                <CreditLogo preferredFocus={index === 0} open={() => visit(provider.url)} />
+              ) : (
+                <Button
+                  preferredFocus={index === 0}
+                  title={provider.name}
+                  action={() => visit(provider.url)}
+                />
+              )}
+              {credit.attribution !== provider.name && (
+                <Text style={styles.text}>{credit.attribution}</Text>
+              )}
+              <ActionRow>
+                <Button title={`${provider.name} terms`} action={() => visit(provider.terms)} />
+              </ActionRow>
+            </View>
+          );
+        }}
+      />
+    </ThemedModal>
   );
 }
 

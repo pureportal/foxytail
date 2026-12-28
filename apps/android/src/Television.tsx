@@ -9,6 +9,8 @@ import {
   defaultSeriesFilters,
   filterValues,
   seriesCardMeta,
+  sortedByMatch,
+  titleSortChoices,
   titleSorts,
   type RelatedTitleFilter,
   type SeriesFilters,
@@ -42,12 +44,14 @@ export function Television({
   api,
   library,
   admin,
+  child,
   run,
   play,
   queue,
   playNext,
   initialSeries,
   returnTo,
+  openPerson,
   openFranchise,
   openFranchises,
   focusViewTabs,
@@ -57,12 +61,14 @@ export function Television({
   api: Api;
   library: TelevisionLibrary;
   admin: boolean;
+  child: boolean;
   run: (work: () => Promise<void>) => Promise<void>;
   play: (item: Item) => Promise<void>;
   queue: VideoQueue;
   playNext: (series?: string, from?: VideoQueueStart) => Promise<void>;
   initialSeries?: string | null;
   returnTo?: ReturnTo;
+  openPerson: (name: string) => void;
   openFranchise: (id: string, from: TitleTarget) => void;
   openFranchises: () => void;
   focusViewTabs: boolean;
@@ -185,6 +191,7 @@ export function Television({
       <SeriesDetail
         api={api}
         admin={admin}
+        child={child}
         back={back}
         model={model}
         state={state}
@@ -193,6 +200,7 @@ export function Television({
         playback={playback}
         playNext={playNext}
         browse={browse}
+        openPerson={openPerson}
         tag={tag}
         editCatalog={() => setEditingCatalog(true)}
         openFranchise={(id) => openFranchise(id, { type: "series", id: state.selected!.series.id })}
@@ -252,7 +260,8 @@ export function Television({
               filters={state.filters}
               facets={state.facets}
               unit="episode"
-              sorts={titleSorts}
+              sorts={titleSortChoices(state.filters, state.query)}
+              matched={sortedByMatch(state.filters, state.query)}
               active={active}
               apply={apply}
               clear={clearFilters}

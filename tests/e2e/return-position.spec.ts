@@ -54,7 +54,7 @@ async function openLongWatchlist(page: Page, library: string) {
     await expect(page.getByRole("button", { name: loaded, exact: true })).toBeVisible();
   }
   const last = page.getByRole("button", { name: "Saved 80", exact: true });
-  await last.scrollIntoViewIfNeeded();
+  await last.focus();
   return { last, position: () => page.evaluate(() => Math.round(window.scrollY)) };
 }
 
@@ -69,8 +69,15 @@ test("returning from a title keeps the place in the list it was opened from", as
     for (const leave of [
       () => page.goBack(),
       () => catalog.getByRole("button", { name: "Back to collections", exact: true }).click(),
+      async () => {
+        await openScreen(page, "Music");
+        await expect(page).toHaveTitle("Music · Foxytail");
+        await page.goBack();
+        await expect(catalog.getByRole("heading", { level: 1 })).toBeVisible();
+        await page.goBack();
+      },
     ]) {
-      await last.click();
+      await page.keyboard.press("Enter");
       await expect(catalog.getByRole("heading", { level: 1 })).toBeVisible();
       await leave();
       await expect(last).toBeFocused();

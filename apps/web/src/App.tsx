@@ -25,12 +25,12 @@ import {
   type ServerConnection,
 } from "@foxytail/sdk";
 import type {
-  DiscoverItem,
   Identity,
   Item,
   CollectionChoice,
   MoviePlayback,
   MoviePlaybackInput,
+  Notification,
   RemoteCommand,
   RemoteReceiver,
 } from "@foxytail/contracts";
@@ -43,9 +43,13 @@ import {
   DevicePairing,
   LyricsView,
   SleepTimer,
+  WatchingCheck,
+  remoteSeriesStart,
+  takeOverPlayback,
   defaultBookFilters,
   episodeLabel,
   message,
+  notificationTitle,
   clearImageCache,
 } from "@foxytail/features";
 import { Player } from "./Player";
@@ -61,12 +65,14 @@ import { AccountSignIn, SignInSetup } from "./auth/AccountSignIn";
 import { authClient } from "./auth/AuthKit";
 import { Brand } from "./Brand";
 import { AppChrome } from "./AppChrome";
+import { grownUpScreens } from "./navigation";
 import { CommandPalette } from "./CommandPalette";
 import { UploadsProvider } from "./uploads/UploadsProvider";
 import { UploadButton } from "./uploads/UploadDialog";
 import {
   bookSearch,
   franchiseMedia,
+  readRoute,
   screenNoun,
   searchString,
   useRouter,
@@ -88,8 +94,10 @@ import { Modal } from "./Modal";
 import { ErrorNotice } from "./ErrorNotice";
 import { Toasts, notify } from "./Toasts";
 import { RemotePlaybackButton } from "./RemotePlayback";
+import { NotificationsButton } from "./notifications/Notifications";
 import { Activation } from "./Activation";
 import { ScreenLoader } from "./ScreenLoader";
+import { useCurrentRelease } from "./useCurrentRelease";
 import { useUnsavedChanges } from "./useUnsavedChanges";
 import { useRememberedBrowsing } from "./useBrowsingPreferences";
 import {
@@ -97,6 +105,7 @@ import {
   offlineOwner,
   type OfflineEntry,
   type TitleTarget,
+  type UnownedTitle,
 } from "@foxytail/features";
 import { capabilities, type MoviePlaybackResolver } from "./playbackCapabilities";
 import { desktopOfflineStore } from "./offline/desktopStore";
@@ -123,6 +132,8 @@ const Collections = lazy(() =>
 const AskAi = lazy(() =>
   import("./recommendations/AskAi").then(({ AskAi }) => ({ default: AskAi })),
 );
+const ComingUp = lazy(() => import("./ComingUp").then(({ ComingUp }) => ({ default: ComingUp })));
+const Person = lazy(() => import("./Person").then(({ Person }) => ({ default: Person })));
 const Franchises = lazy(() =>
   import("./franchises/Franchises").then(({ Franchises }) => ({ default: Franchises })),
 );
@@ -226,10 +237,9 @@ export function App() {
   const pinInput = useRef<HTMLInputElement>(null);
   const [serverChooser, setServerChooser] = useState(false);
   const [searching, setSearching] = useState(false);
-  const [paletteDiscover, setPaletteDiscover] = useState<{
-    item: DiscoverItem;
-    integration: string;
-  } | null>(null);
+  const [paletteDiscover, setPaletteDiscover] = useState<
+    (UnownedTitle & { integration: string }) | null
+  >(null);
   const [browserSignIn, setBrowserSignIn] = useState(false);
   const [challenge, setChallenge] = useState<DeviceChallenge | null>(null);
   const devicePairing = useMemo(() => new DevicePairing(), []);
@@ -334,6 +344,7 @@ export function App() {
     [api, identity?.profileId],
   );
   useEffect(() => () => sleepTimer.clear(), [sleepTimer]);
+  const watching = useMemo(() => new WatchingCheck(() => performance.now()), []);
   useEffect(() => {
     return api.subscribeSessionInvalidation((reason) => {
       if (activeSession.current === null) return;
@@ -428,11 +439,11 @@ export function App() {
   useEffect(() => {
     if (identity && !identity.admin && screen === "Downloads") show("Home", null, true);
     if (identity && !offlineLibrary && screen === "Offline") show("Home", null, true);
-    if (identity?.child && (screen === "Discover" || screen === "Requests" || screen === "YouTube"))
-      show("Home", null, true);
+    if (identity?.child && grownUpScreens.includes(screen)) show("Home", null, true);
+    if (screen === "People" && !route.detail) show("Home", null, true);
     if (identity?.deviceSettings === "unavailable" && screen === "Settings")
       show("Home", null, true);
-  }, [identity, screen, show]);
+  }, [identity, screen, route.detail, show]);
   useEffect(() => {
     if (!playing) setPlayingFile(null);
   }, [playing]);
@@ -461,10 +472,39 @@ export function App() {
       if (error instanceof ApiError && error.code === "receiver_unavailable") setRemoteTarget(null);
       throw error;
     }
-    notify(command.type === "stop" ? `Stopped on ${target.name}` : `Playing on ${target.name}`);
+    notify(`Playing on ${target.name}`);
   }
-  function playItem(item: Item) {
-    if (remoteTarget) {
+  async function continueHere(receiver: RemoteReceiver) {
+    const { source, position } = await takeOverPlayback(api, receiver);
+    setRemoteTarget(null);
+    switch (source.type) {
+      case "movie":
+        await playMovie(
+          source.movieId,
+          {
+            editionId: source.editionId,
+            fileId: source.fileId,
+            expectedFingerprint: source.expectedFingerprint,
+            resume: false,
+            startPosition: position,
+          },
+          undefined,
+          true,
+        );
+        break;
+      case "series":
+        await startVideo(source.seriesId ?? undefined, remoteSeriesStart(source), position);
+        break;
+      case "music":
+        await startMusic(source.items, source.position, position);
+        break;
+      case "item":
+        playItem(await get_item(api, { id: source.itemId }), position);
+        break;
+    }
+  }
+  function playItem(item: Item, takenOverAt?: number) {
+    if (remoteTarget && takenOverAt === undefined) {
       const target = remoteTarget;
       void run(() =>
         playRemotely(
@@ -484,7 +524,7 @@ export function App() {
     setVideoPlayer(null);
     setQueuePlayback(null);
     setPlayerGeneration((value) => value + 1);
-    setPlaying(item);
+    setPlaying(takenOverAt === undefined ? item : { ...item, position: takenOverAt });
   }
   function openTitle(target: TitleTarget) {
     if (target.type === "series") show("Series", target.id);
@@ -494,6 +534,11 @@ export function App() {
       setReleaseTarget(target.id);
       show("Music");
     }
+  }
+  function openNotification(notification: Notification) {
+    const target = notificationTitle(notification);
+    if (target) openTitle(target);
+    else show("Requests");
   }
   async function openSaved({ target }: CollectionChoice) {
     if (target.type !== "item") {
@@ -511,6 +556,7 @@ export function App() {
       search: `?${new URLSearchParams(spoken ? { q: question, voice: "1" } : { q: question })}`,
     });
   }
+  const openPerson = (name: string) => show("People", name);
   function playMovieById(id: string) {
     return playMovie(id, { resume: true });
   }
@@ -519,8 +565,9 @@ export function App() {
     input: Omit<MoviePlaybackInput, "capabilities">,
     resolve: MoviePlaybackResolver = async (request) =>
       resolve_movie_playback(api, { id: movie }, await request()),
+    takenOver = false,
   ) {
-    if (remoteTarget)
+    if (remoteTarget && !takenOver)
       return playRemotely(remoteTarget, {
         type: "movie",
         movieId: movie,
@@ -543,10 +590,13 @@ export function App() {
       return;
     }
     if (!selected || generation !== scope.current || action !== videoAction.current) return;
-    playItem({ ...selected.version.item, position: selected.position });
+    playItem(
+      { ...selected.version.item, position: selected.position },
+      takenOver ? selected.position : undefined,
+    );
     setPlayingFile({ id: selected.version.fileId, fingerprint: selected.version.fingerprint });
   }
-  async function playQueued(id: string | null, generation: number) {
+  async function playQueued(id: string | null, generation: number, start = 0) {
     setPlayingFile(null);
     videoAction.current++;
     if (generation !== scope.current) return;
@@ -562,17 +612,18 @@ export function App() {
     setVideoPlayer(null);
     setQueuePlayback("music");
     setPlayerGeneration((value) => value + 1);
-    setPlaying({ ...item, position: 0 });
+    setPlaying({ ...item, position: start });
   }
-  async function startMusic(items: string[], position = 0) {
-    if (remoteTarget) return playRemotely(remoteTarget, { type: "music", items, position });
+  async function startMusic(items: string[], position = 0, takenOverAt?: number) {
+    if (remoteTarget && takenOverAt === undefined)
+      return playRemotely(remoteTarget, { type: "music", items, position });
     sleepTimer.clear();
     setPlayingFile(null);
     videoAction.current++;
     videoQueue.stop();
     setPlaying(null);
     const generation = scope.current;
-    await playQueued(await musicQueue.replace(items, position), generation);
+    await playQueued(await musicQueue.replace(items, position), generation, takenOverAt);
   }
   async function advanceMusic(direction: 1 | -1, ended = false) {
     if (ended && sleepTimer.expired) return;
@@ -595,8 +646,8 @@ export function App() {
     setPlayerGeneration((value) => value + 1);
     setPlaying(result.item);
   }
-  async function startVideo(series?: string, from?: VideoQueueStart) {
-    if (remoteTarget)
+  async function startVideo(series?: string, from?: VideoQueueStart, takenOverAt?: number) {
+    if (remoteTarget && takenOverAt === undefined)
       return playRemotely(remoteTarget, {
         type: "series",
         seriesId: series ?? null,
@@ -606,10 +657,18 @@ export function App() {
         shuffle: from?.shuffle ?? false,
       });
     sleepTimer.clear();
+    watching.attended();
     const generation = scope.current;
     const action = ++videoAction.current;
     setPlaying(null);
-    await playVideo(await videoQueue.start(series, from), generation, action);
+    const started = await videoQueue.start(series, from);
+    await playVideo(
+      started && takenOverAt !== undefined
+        ? { ...started, item: { ...started.item, position: takenOverAt } }
+        : started,
+      generation,
+      action,
+    );
   }
   async function advanceVideo(direction: 1 | -1, ended = false) {
     if (!videoPlayer || (ended && sleepTimer.expired)) return;
@@ -719,6 +778,7 @@ export function App() {
     setChoosingViewers(true);
   }, [api, clearBrowsing, show, sleepTimer]);
   const playback = Boolean(playing || queuePlayback || offlinePlaying);
+  useCurrentRelease(Boolean(identity) && !isWindows() && !activation && !playback);
   useEffect(() => {
     if (!identity?.shared || playback) return;
     let timer = setTimeout(() => void run(returnToViewers), sharedIdleMillis);
@@ -1029,9 +1089,16 @@ export function App() {
                 api={api}
                 target={remoteTarget}
                 choose={setRemoteTarget}
-                stop={() => {
-                  if (remoteTarget) void run(() => playRemotely(remoteTarget, { type: "stop" }));
-                }}
+                onContinue={(receiver) => void run(() => continueHere(receiver))}
+              />
+            )}
+            {browsing && identity && (
+              <NotificationsButton
+                key={`${identity.sessionId}:${identity.profileId}`}
+                api={api}
+                identity={identity}
+                onOpen={openNotification}
+                onPath={(path) => navigate(readRoute(new URL(path, window.location.origin)))}
               />
             )}
             {browsing && identity?.admin && <UploadButton api={api} identity={identity} />}
@@ -1100,7 +1167,7 @@ export function App() {
               onOpenDiscover={
                 identity.child
                   ? undefined
-                  : (item, integration) => setPaletteDiscover({ item, integration })
+                  : (title, integration) => setPaletteDiscover({ ...title, integration })
               }
               onAsk={assistant ? askAi : undefined}
               actions={[
@@ -1141,7 +1208,7 @@ export function App() {
                 identity={identity}
                 item={paletteDiscover.item}
                 integration={paletteDiscover.integration}
-                kind="movie"
+                kind={paletteDiscover.kind}
                 run={run}
                 onClose={() => setPaletteDiscover(null)}
                 openRequests={() => {
@@ -1254,11 +1321,16 @@ export function App() {
             </Modal>
           )}
           <div className="app-content">
-            {isWindows() && browsing && identity && (
+            {isWindows() && api.origin && (
               <WindowsUpdates
-                key={`${api.origin}:${identity.sessionId}`}
-                api={api}
-                playback={Boolean(playing || queuePlayback)}
+                key={api.origin}
+                origin={api.origin}
+                playback={playback}
+                watching={Boolean(offlinePlaying || (playing && playing.kind !== "music"))}
+                stopPlayback={() => {
+                  setPlaying(null);
+                  setQueuePlayback(null);
+                }}
                 mayLeave={mayLeave}
               />
             )}
@@ -1473,6 +1545,31 @@ export function App() {
                             }
                           />
                         )}
+                        {screen === "Coming up" && (
+                          <ComingUp
+                            key={`${identity.profileId}:${identity.unlocked}`}
+                            api={api}
+                            run={run}
+                            openTitle={openTitle}
+                            discover={() =>
+                              navigate({
+                                screen: "Discover",
+                                detail: null,
+                                search: searchString({ kind: "series" }),
+                              })
+                            }
+                          />
+                        )}
+                        {screen === "People" && route.detail && (
+                          <Person
+                            key={`${identity.profileId}:${identity.unlocked}:${route.detail}`}
+                            api={api}
+                            name={route.detail}
+                            run={run}
+                            back={returnTo(pane)}
+                            openTitle={openTitle}
+                          />
+                        )}
                         {screen === "Requests" && (
                           <Requests
                             key={`${identity.profileId}:${identity.unlocked}`}
@@ -1491,6 +1588,7 @@ export function App() {
                             key={`${identity.profileId}:${identity.unlocked}`}
                             api={api}
                             admin={identity.admin}
+                            child={identity.child}
                             run={run}
                             play={playItem}
                             queue={videoQueue}
@@ -1514,6 +1612,7 @@ export function App() {
                                 search: seriesFranchises,
                               })
                             }
+                            openPerson={openPerson}
                             manage={(page) => show("Settings", page)}
                           />
                         )}
@@ -1553,6 +1652,7 @@ export function App() {
                             back={returnTo(pane)}
                             openFranchise={(id) => show("Franchises", id)}
                             openFranchises={() => show("Franchises")}
+                            openPerson={openPerson}
                             playbackOpen={Boolean(playing)}
                             manage={(page) => show("Settings", page)}
                           />
@@ -1652,6 +1752,8 @@ export function App() {
                             api={api}
                             run={run}
                             open={openSaved}
+                            opened={route.detail}
+                            onList={() => show("Collections", null, true)}
                           />
                         )}
                         {screen === "Settings" && (
@@ -1726,6 +1828,7 @@ export function App() {
               onHide={() => void run(hide)}
               lyrics={lyrics}
               sleepTimer={sleepTimer}
+              watching={watching}
               upNext={
                 queuePlayback === "television" && videoQueueState.queue?.next
                   ? episodeLabel(videoQueueState.queue.next)

@@ -6,6 +6,8 @@ type Destination = {
   title: string | null;
   franchises: boolean;
   franchise: string | null;
+  person: string | null;
+  collection: string | null;
   focusViewTabs: boolean;
 };
 
@@ -20,6 +22,8 @@ function place(tab: NativeTab, details: Partial<Destination> = {}): Place {
     title: null,
     franchises: false,
     franchise: null,
+    person: null,
+    collection: null,
     focusViewTabs: false,
     returned: false,
     ...details,
@@ -47,9 +51,9 @@ export function useTrail() {
   }, []);
   const closeTitles = useCallback(() => {
     setTrail((current) => {
-      const { title, franchise } = current.at(-1)!;
-      if (current.length === 1 && title === null && franchise === null) return current;
-      return [{ ...current.at(-1)!, title: null, franchise: null }];
+      const last = current.at(-1)!;
+      if (current.length === 1 && !last.title && !last.franchise && !last.person) return current;
+      return [{ ...last, title: null, franchise: null, person: null }];
     });
   }, []);
   return {

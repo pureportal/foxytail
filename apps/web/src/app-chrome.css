@@ -63,19 +63,19 @@
   gap: 0.25rem;
   flex: none;
 }
-.app-actions button {
+.app-actions > button {
   min-height: 2.5rem;
   white-space: nowrap;
   background: transparent;
   border-color: transparent;
   color: var(--muted);
 }
-.app-actions button:hover:enabled {
+.app-actions > button:hover:enabled {
   color: var(--text);
   background: color-mix(in oklab, var(--text) 9%, transparent);
   border-color: transparent;
 }
-.app-actions button[data-unlocked] {
+.app-actions > button[data-unlocked] {
   color: var(--color-accent);
   background: var(--accent-soft);
 }
@@ -393,7 +393,7 @@ main {
   .app-action-label {
     display: none;
   }
-  .app-actions button {
+  .app-actions > button {
     width: 2.5rem;
     padding: 0;
   }
@@ -514,6 +514,9 @@ main {
 @media (max-width: 380px) {
   .app-header .brand-wordmark {
     display: none;
+  }
+  .app-actions {
+    gap: 0;
   }
 }
 .app:not(.app-connected) {

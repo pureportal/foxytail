@@ -4,6 +4,7 @@ import { Brand } from "./Brand";
 import { Icon } from "./Icon";
 import "./app-chrome.css";
 import {
+  grownUpScreens,
   navigationGroups,
   settingsDestination,
   tabBarScreens,
@@ -46,12 +47,13 @@ export function AppChrome({
   const [appearance, setAppearance] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const tabBar = useMediaQuery("(max-width: 600px)");
+  const compact = useMediaQuery("(max-width: 380px)");
   const allowed = ([name]: Destination) =>
     !(
       (name === "Downloads" && !admin) ||
       (name === "Offline" && !offline) ||
       (name === "Ask AI" && !assistant) ||
-      (child && (name === "Discover" || name === "Requests" || name === "YouTube"))
+      (child && grownUpScreens.includes(name))
     );
   const groups = navigationGroups
     .map((group) => ({ ...group, destinations: group.destinations.filter(allowed) }))
@@ -170,14 +172,16 @@ export function AppChrome({
           </button>
         )}
         <div className="app-actions">
-          <button
-            type="button"
-            className="icon-button"
-            aria-label="Appearance"
-            onClick={() => setAppearance(true)}
-          >
-            <Icon name="palette" />
-          </button>
+          {!(compact && connected && settings) && (
+            <button
+              type="button"
+              className="icon-button"
+              aria-label="Appearance"
+              onClick={() => setAppearance(true)}
+            >
+              <Icon name="palette" />
+            </button>
+          )}
           {children}
         </div>
       </header>

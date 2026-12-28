@@ -26,6 +26,8 @@ type DestinationGroup = "home" | "media" | "explore" | "saved" | "settings";
 
 type DestinationElement = ComponentRef<typeof View>;
 
+export type AccountAction = { label: string; icon: IconName; action: () => void };
+
 const destinations = [
   ["home", "Home", "home", "home"],
   ["movies", "Movies", "movies", "media"],
@@ -36,11 +38,14 @@ const destinations = [
   ["ask", "Ask AI", "sparkles", "explore"],
   ["discover", "Discover", "discover", "explore"],
   ["requests", "Requests", "requests", "explore"],
+  ["upcoming", "Coming up", "calendar", "explore"],
   ["downloads", "Downloads", "download", "explore"],
   ["collections", "Collections", "collections", "saved"],
   ["offline", "Offline", "offline", "saved"],
   ["settings", "Settings", "settings", "settings"],
 ] as const satisfies ReadonlyArray<readonly [string, string, IconName, DestinationGroup]>;
+
+const grownUpTabs: readonly NativeTab[] = ["discover", "requests", "upcoming", "youtube"];
 
 const groupHeadings = [
   ["media", "Media"],
@@ -194,7 +199,7 @@ function DestinationGroups({
   select,
   selectedRef,
   apps,
-  system,
+  actions,
 }: {
   entries: (typeof destinations)[number][];
   tab: NativeTab;
@@ -202,7 +207,7 @@ function DestinationGroups({
   select: (tab: NativeTab) => void;
   selectedRef?: Ref<DestinationElement>;
   apps?: ReactNode;
-  system?: ReactNode;
+  actions?: ReactNode;
 }) {
   const styles = useNavigationStyles();
   const group = (name: DestinationGroup) =>
@@ -237,7 +242,7 @@ function DestinationGroups({
       })}
       <View style={styles.spacer} />
       {group("settings")}
-      {system}
+      {actions}
     </>
   );
 }
@@ -246,10 +251,12 @@ function TabBar({
   entries,
   tab,
   select,
+  account,
 }: {
   entries: (typeof destinations)[number][];
   tab: NativeTab;
   select: (tab: NativeTab) => void;
+  account: readonly AccountAction[];
 }) {
   const styles = useNavigationStyles();
   const [more, setMore] = useState(false);
@@ -284,6 +291,18 @@ function TabBar({
                 setMore(false);
                 select(value);
               }}
+              actions={account.map(({ label, icon, action }) => (
+                <Destination
+                  key={label}
+                  role="button"
+                  label={label}
+                  icon={icon}
+                  action={() => {
+                    setMore(false);
+                    action();
+                  }}
+                />
+              ))}
             />
           </ScrollView>
         </ThemedModal>
@@ -301,6 +320,7 @@ export function Navigation({
   settings,
   assistant,
   select,
+  account,
 }: {
   layout: NavigationLayout;
   tab: NativeTab;
@@ -310,6 +330,7 @@ export function Navigation({
   settings: boolean;
   assistant: boolean;
   select: (tab: NativeTab) => void;
+  account: readonly AccountAction[];
 }) {
   const styles = useNavigationStyles();
   const { home } = useLauncher();
@@ -324,9 +345,10 @@ export function Navigation({
       (value !== "ask" || assistant) &&
       (value !== "settings" || settings) &&
       (value !== "youtube" || distribution.youtube !== null) &&
-      ((value !== "requests" && value !== "discover" && value !== "youtube") || !child),
+      (!grownUpTabs.includes(value) || !child),
   );
-  if (layout === "bar") return <TabBar entries={visible} tab={tab} select={select} />;
+  if (layout === "bar")
+    return <TabBar entries={visible} tab={tab} select={select} account={account} />;
   if (layout === "sidebar") {
     const launcher = Platform.isTV && !child;
     return (
@@ -358,7 +380,7 @@ export function Navigation({
                 />
               )
             }
-            system={
+            actions={
               launcher &&
               home && (
                 <Destination

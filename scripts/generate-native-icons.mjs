@@ -68,6 +68,11 @@ const icons = {
   history: "History",
   warning: "TriangleAlert",
   upload: "Upload",
+  bell: "Bell",
+  calendar: "Calendar",
+  replay: "RotateCcw",
+  forward: "RotateCw",
+  volume: "Volume2",
 };
 const filled = new Set([
   "play",
