@@ -358,6 +358,21 @@ export function control_playback(
   >(route, "POST", body, options);
 }
 
+export function correct_segments(
+  api: Api,
+  parameters: operations["correct_segments"]["parameters"]["path"],
+  body: NonNullable<operations["correct_segments"]["requestBody"]>["content"]["application/json"],
+  options?: RequestOptions,
+): Promise<operations["correct_segments"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/media-files/{id}/segments".replace(
+    "{id}",
+    encodeURIComponent(String(parameters["id"])),
+  );
+  return api.request<
+    operations["correct_segments"]["responses"][200]["content"]["application/json"]
+  >(route, "PUT", body, options);
+}
+
 export function count_removed_titles(
   api: Api,
   options?: RequestOptions,
@@ -676,6 +691,11 @@ export function delete_episode_order(
   return api.request<void>(route, "DELETE", undefined, options);
 }
 
+export function delete_google_push_setup(api: Api, options?: RequestOptions): Promise<void> {
+  const route = "/api/v1/settings/google-push";
+  return api.request<void>(route, "DELETE", undefined, options);
+}
+
 export function delete_integration(
   api: Api,
   parameters: operations["delete_integration"]["parameters"]["path"],
@@ -784,6 +804,11 @@ export function delete_playlist(
   );
 }
 
+export function delete_push_subscription(api: Api, options?: RequestOptions): Promise<void> {
+  const route = "/api/v1/push-subscriptions/current";
+  return api.request<void>(route, "DELETE", undefined, options);
+}
+
 export function delete_sign_in_provider(
   api: Api,
   parameters: operations["delete_sign_in_provider"]["parameters"]["path"],
@@ -822,6 +847,18 @@ export function delete_youtube_progress(
 
 export function delete_youtube_setup(api: Api, options?: RequestOptions): Promise<void> {
   const route = "/api/v1/settings/youtube";
+  return api.request<void>(route, "DELETE", undefined, options);
+}
+
+export function detect_segments(
+  api: Api,
+  parameters: operations["detect_segments"]["parameters"]["path"],
+  options?: RequestOptions,
+): Promise<void> {
+  const route = "/api/v1/media-files/{id}/segments".replace(
+    "{id}",
+    encodeURIComponent(String(parameters["id"])),
+  );
   return api.request<void>(route, "DELETE", undefined, options);
 }
 
@@ -949,6 +986,20 @@ export function find_youtube_videos(
   return api.request<
     operations["find_youtube_videos"]["responses"][200]["content"]["application/json"]
   >(search.size ? `${route}?${search}` : route, "GET", undefined, options);
+}
+
+export function follow_series(
+  api: Api,
+  body: NonNullable<operations["follow_series"]["requestBody"]>["content"]["application/json"],
+  options?: RequestOptions,
+): Promise<operations["follow_series"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/followed-series";
+  return api.request<operations["follow_series"]["responses"][200]["content"]["application/json"]>(
+    route,
+    "POST",
+    body,
+    options,
+  );
 }
 
 export function forget_movie_languages(
@@ -1261,6 +1312,26 @@ export function get_franchise(
   );
 }
 
+export function get_google_push_setup(
+  api: Api,
+  options?: RequestOptions,
+): Promise<operations["get_google_push_setup"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/settings/google-push";
+  return api.request<
+    operations["get_google_push_setup"]["responses"][200]["content"]["application/json"]
+  >(route, "GET", undefined, options);
+}
+
+export function get_home_layout(
+  api: Api,
+  options?: RequestOptions,
+): Promise<operations["get_home_layout"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/settings/home";
+  return api.request<
+    operations["get_home_layout"]["responses"][200]["content"]["application/json"]
+  >(route, "GET", undefined, options);
+}
+
 export function get_import_review(
   api: Api,
   parameters: operations["get_import_review"]["parameters"]["path"],
@@ -1513,6 +1584,18 @@ export function get_next_episode(
   >(search.size ? `${route}?${search}` : route, "GET", undefined, options);
 }
 
+export function get_notification_choices(
+  api: Api,
+  options?: RequestOptions,
+): Promise<
+  operations["get_notification_choices"]["responses"][200]["content"]["application/json"]
+> {
+  const route = "/api/v1/settings/notifications";
+  return api.request<
+    operations["get_notification_choices"]["responses"][200]["content"]["application/json"]
+  >(route, "GET", undefined, options);
+}
+
 export function get_pairing_policy(
   api: Api,
   options?: RequestOptions,
@@ -1521,6 +1604,23 @@ export function get_pairing_policy(
   return api.request<
     operations["get_pairing_policy"]["responses"][200]["content"]["application/json"]
   >(route, "GET", undefined, options);
+}
+
+export function get_person(
+  api: Api,
+  parameters: operations["get_person"]["parameters"]["path"],
+  options?: RequestOptions,
+): Promise<operations["get_person"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/people/{name}".replace(
+    "{name}",
+    encodeURIComponent(String(parameters["name"])),
+  );
+  return api.request<operations["get_person"]["responses"][200]["content"]["application/json"]>(
+    route,
+    "GET",
+    undefined,
+    options,
+  );
 }
 
 export function get_plan(
@@ -1595,6 +1695,16 @@ export function get_playlist(
     undefined,
     options,
   );
+}
+
+export function get_push_options(
+  api: Api,
+  options?: RequestOptions,
+): Promise<operations["get_push_options"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/push-options";
+  return api.request<
+    operations["get_push_options"]["responses"][200]["content"]["application/json"]
+  >(route, "GET", undefined, options);
 }
 
 export function get_recommendations(
@@ -2344,6 +2454,21 @@ export function list_expected_episode_history(
   >(search.size ? `${route}?${search}` : route, "GET", undefined, options);
 }
 
+export function list_followed_series(
+  api: Api,
+  query?: operations["list_followed_series"]["parameters"]["query"],
+  options?: RequestOptions,
+): Promise<operations["list_followed_series"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/followed-series";
+  const search = new URLSearchParams();
+  for (const [name, value] of Object.entries(query ?? {})) {
+    if (value !== undefined && value !== null) search.set(name, String(value));
+  }
+  return api.request<
+    operations["list_followed_series"]["responses"][200]["content"]["application/json"]
+  >(search.size ? `${route}?${search}` : route, "GET", undefined, options);
+}
+
 export function list_franchises(
   api: Api,
   query?: operations["list_franchises"]["parameters"]["query"],
@@ -2547,6 +2672,36 @@ export function list_music_metadata_history(
   }
   return api.request<
     operations["list_music_metadata_history"]["responses"][200]["content"]["application/json"]
+  >(search.size ? `${route}?${search}` : route, "GET", undefined, options);
+}
+
+export function list_new_episodes(
+  api: Api,
+  query?: operations["list_new_episodes"]["parameters"]["query"],
+  options?: RequestOptions,
+): Promise<operations["list_new_episodes"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/new-episode-items";
+  const search = new URLSearchParams();
+  for (const [name, value] of Object.entries(query ?? {})) {
+    if (value !== undefined && value !== null) search.set(name, String(value));
+  }
+  return api.request<
+    operations["list_new_episodes"]["responses"][200]["content"]["application/json"]
+  >(search.size ? `${route}?${search}` : route, "GET", undefined, options);
+}
+
+export function list_notifications(
+  api: Api,
+  query?: operations["list_notifications"]["parameters"]["query"],
+  options?: RequestOptions,
+): Promise<operations["list_notifications"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/notifications";
+  const search = new URLSearchParams();
+  for (const [name, value] of Object.entries(query ?? {})) {
+    if (value !== undefined && value !== null) search.set(name, String(value));
+  }
+  return api.request<
+    operations["list_notifications"]["responses"][200]["content"]["application/json"]
   >(search.size ? `${route}?${search}` : route, "GET", undefined, options);
 }
 
@@ -2771,6 +2926,21 @@ export function list_title_providers(
   >(search.size ? `${route}?${search}` : route, "GET", undefined, options);
 }
 
+export function list_upcoming_episodes(
+  api: Api,
+  query?: operations["list_upcoming_episodes"]["parameters"]["query"],
+  options?: RequestOptions,
+): Promise<operations["list_upcoming_episodes"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/upcoming-episodes";
+  const search = new URLSearchParams();
+  for (const [name, value] of Object.entries(query ?? {})) {
+    if (value !== undefined && value !== null) search.set(name, String(value));
+  }
+  return api.request<
+    operations["list_upcoming_episodes"]["responses"][200]["content"]["application/json"]
+  >(search.size ? `${route}?${search}` : route, "GET", undefined, options);
+}
+
 export function list_uploads(
   api: Api,
   query?: operations["list_uploads"]["parameters"]["query"],
@@ -2943,6 +3113,38 @@ export function mark_episode_watched(
   return api.request<
     operations["mark_episode_watched"]["responses"][200]["content"]["application/json"]
   >(route, "PUT", body, options);
+}
+
+export function mark_notifications_read(
+  api: Api,
+  options?: RequestOptions,
+): Promise<operations["mark_notifications_read"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/notifications/read";
+  return api.request<
+    operations["mark_notifications_read"]["responses"][200]["content"]["application/json"]
+  >(route, "POST", undefined, options);
+}
+
+export function mark_season_watched(
+  api: Api,
+  parameters: operations["mark_season_watched"]["parameters"]["path"],
+  body: NonNullable<
+    operations["mark_season_watched"]["requestBody"]
+  >["content"]["application/json"],
+  query?: operations["mark_season_watched"]["parameters"]["query"],
+  options?: RequestOptions,
+): Promise<operations["mark_season_watched"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/series/{id}/season-state".replace(
+    "{id}",
+    encodeURIComponent(String(parameters["id"])),
+  );
+  const search = new URLSearchParams();
+  for (const [name, value] of Object.entries(query ?? {})) {
+    if (value !== undefined && value !== null) search.set(name, String(value));
+  }
+  return api.request<
+    operations["mark_season_watched"]["responses"][200]["content"]["application/json"]
+  >(search.size ? `${route}?${search}` : route, "PUT", body, options);
 }
 
 export function mark_watched(
@@ -3199,6 +3401,21 @@ export function refresh_plan(
   );
 }
 
+export function register_push_subscription(
+  api: Api,
+  body: NonNullable<
+    operations["register_push_subscription"]["requestBody"]
+  >["content"]["application/json"],
+  options?: RequestOptions,
+): Promise<
+  operations["register_push_subscription"]["responses"][200]["content"]["application/json"]
+> {
+  const route = "/api/v1/push-subscriptions/current";
+  return api.request<
+    operations["register_push_subscription"]["responses"][200]["content"]["application/json"]
+  >(route, "PUT", body, options);
+}
+
 export function reject_request(
   api: Api,
   parameters: operations["reject_request"]["parameters"]["path"],
@@ -3273,6 +3490,19 @@ export function report_playback_progress(
   return api.request<
     operations["report_playback_progress"]["responses"][200]["content"]["application/json"]
   >(route, "POST", body, options);
+}
+
+export function report_remote_playback(
+  api: Api,
+  body: NonNullable<
+    operations["report_remote_playback"]["requestBody"]
+  >["content"]["application/json"],
+  options?: RequestOptions,
+): Promise<operations["report_remote_playback"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/remote-receivers/playback";
+  return api.request<
+    operations["report_remote_playback"]["responses"][200]["content"]["application/json"]
+  >(route, "PUT", body, options);
 }
 
 export function request_title(
@@ -3596,6 +3826,24 @@ export function search_order_members(
   >(search.size ? `${route}?${search}` : route, "GET", undefined, options);
 }
 
+export function search_people(
+  api: Api,
+  query: operations["search_people"]["parameters"]["query"],
+  options?: RequestOptions,
+): Promise<operations["search_people"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/people";
+  const search = new URLSearchParams();
+  for (const [name, value] of Object.entries(query ?? {})) {
+    if (value !== undefined && value !== null) search.set(name, String(value));
+  }
+  return api.request<operations["search_people"]["responses"][200]["content"]["application/json"]>(
+    search.size ? `${route}?${search}` : route,
+    "GET",
+    undefined,
+    options,
+  );
+}
+
 export function select_episode_order(
   api: Api,
   parameters: operations["select_episode_order"]["parameters"]["path"],
@@ -3792,6 +4040,18 @@ export function test_integration(
   return api.request<
     operations["test_integration"]["responses"][202]["content"]["application/json"]
   >(route, "POST", undefined, options);
+}
+
+export function unfollow_series(
+  api: Api,
+  parameters: operations["unfollow_series"]["parameters"]["path"],
+  options?: RequestOptions,
+): Promise<void> {
+  const route = "/api/v1/followed-series/{tmdbId}".replace(
+    "{tmdbId}",
+    encodeURIComponent(String(parameters["tmdbId"])),
+  );
+  return api.request<void>(route, "DELETE", undefined, options);
 }
 
 export function unlock_protected_content(
@@ -4025,6 +4285,32 @@ export function update_franchise_auto_request(
   >(route, "PUT", body, options);
 }
 
+export function update_google_push_setup(
+  api: Api,
+  body: NonNullable<
+    operations["update_google_push_setup"]["requestBody"]
+  >["content"]["application/json"],
+  options?: RequestOptions,
+): Promise<
+  operations["update_google_push_setup"]["responses"][200]["content"]["application/json"]
+> {
+  const route = "/api/v1/settings/google-push";
+  return api.request<
+    operations["update_google_push_setup"]["responses"][200]["content"]["application/json"]
+  >(route, "PUT", body, options);
+}
+
+export function update_home_layout(
+  api: Api,
+  body: NonNullable<operations["update_home_layout"]["requestBody"]>["content"]["application/json"],
+  options?: RequestOptions,
+): Promise<operations["update_home_layout"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/settings/home";
+  return api.request<
+    operations["update_home_layout"]["responses"][200]["content"]["application/json"]
+  >(route, "PUT", body, options);
+}
+
 export function update_indexer_priority(
   api: Api,
   body: NonNullable<
@@ -4203,6 +4489,21 @@ export function update_naming_scheme(
   return api.request<
     operations["update_naming_scheme"]["responses"][200]["content"]["application/json"]
   >(route, "PATCH", body, options);
+}
+
+export function update_notification_choices(
+  api: Api,
+  body: NonNullable<
+    operations["update_notification_choices"]["requestBody"]
+  >["content"]["application/json"],
+  options?: RequestOptions,
+): Promise<
+  operations["update_notification_choices"]["responses"][200]["content"]["application/json"]
+> {
+  const route = "/api/v1/settings/notifications";
+  return api.request<
+    operations["update_notification_choices"]["responses"][200]["content"]["application/json"]
+  >(route, "PUT", body, options);
 }
 
 export function update_pairing_policy(

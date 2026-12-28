@@ -4758,6 +4758,15 @@
           "fingerprint": {
             "type": "string"
           },
+          "segments": {
+            "items": {
+              "$ref": "#/components/schemas/Segment"
+            },
+            "type": "array"
+          },
+          "segmentsCorrected": {
+            "type": "boolean"
+          },
           "sidecars": {
             "items": {
               "$ref": "#/components/schemas/SidecarSubtitle"
@@ -4778,7 +4787,56 @@
           "bitrate",
           "tracks",
           "sidecars",
-          "chapters"
+          "chapters",
+          "segments",
+          "segmentsCorrected"
+        ],
+        "type": "object"
+      },
+      "FollowSeriesInput": {
+        "additionalProperties": false,
+        "properties": {
+          "tmdbId": {
+            "maxLength": 10,
+            "type": "string"
+          }
+        },
+        "required": [
+          "tmdbId"
+        ],
+        "type": "object"
+      },
+      "FollowedSeries": {
+        "properties": {
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "poster": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "seriesId": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "tmdbId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "tmdbId",
+          "title"
         ],
         "type": "object"
       },
@@ -5078,6 +5136,58 @@
         ],
         "type": "object"
       },
+      "GoogleApp": {
+        "properties": {
+          "apiKey": {
+            "type": "string"
+          },
+          "applicationId": {
+            "type": "string"
+          },
+          "projectId": {
+            "type": "string"
+          },
+          "senderId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "projectId",
+          "applicationId",
+          "apiKey",
+          "senderId"
+        ],
+        "type": "object"
+      },
+      "GooglePushSetup": {
+        "properties": {
+          "projectId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "GooglePushSetupInput": {
+        "additionalProperties": false,
+        "properties": {
+          "androidApp": {
+            "maxLength": 100000,
+            "type": "string"
+          },
+          "serviceAccount": {
+            "maxLength": 20000,
+            "type": "string"
+          }
+        },
+        "required": [
+          "serviceAccount",
+          "androidApp"
+        ],
+        "type": "object"
+      },
       "HistoryChoice": {
         "additionalProperties": false,
         "properties": {
@@ -5107,6 +5217,101 @@
           "changedAt"
         ],
         "type": "object"
+      },
+      "HomeLayout": {
+        "properties": {
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/HomeRow"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "rows"
+        ],
+        "type": "object"
+      },
+      "HomeLayoutInput": {
+        "additionalProperties": false,
+        "properties": {
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/HomeRowChoice"
+            },
+            "maxItems": 1000,
+            "type": "array"
+          }
+        },
+        "required": [
+          "rows"
+        ],
+        "type": "object"
+      },
+      "HomeRow": {
+        "properties": {
+          "collectionId": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "hidden": {
+            "type": "boolean"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/HomeRowKind"
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "kind",
+          "hidden"
+        ],
+        "type": "object"
+      },
+      "HomeRowChoice": {
+        "additionalProperties": false,
+        "properties": {
+          "collectionId": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "hidden": {
+            "type": "boolean"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/HomeRowKind"
+          }
+        },
+        "required": [
+          "kind",
+          "hidden"
+        ],
+        "type": "object"
+      },
+      "HomeRowKind": {
+        "enum": [
+          "continue_watching",
+          "reading",
+          "new_episodes",
+          "watchlist",
+          "movies",
+          "series",
+          "music",
+          "books",
+          "collection"
+        ],
+        "type": "string"
       },
       "Id": {
         "properties": {
@@ -5744,6 +5949,13 @@
             "format": "double",
             "type": [
               "number",
+              "null"
+            ]
+          },
+          "episodeId": {
+            "format": "uuid",
+            "type": [
+              "string",
               "null"
             ]
           },
@@ -7981,6 +8193,94 @@
         ],
         "type": "object"
       },
+      "Notification": {
+        "properties": {
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/NotificationKind"
+          },
+          "movieId": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "poster": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "read": {
+            "type": "boolean"
+          },
+          "requestId": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "seriesId": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "text": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "title",
+          "text",
+          "createdAt",
+          "read"
+        ],
+        "type": "object"
+      },
+      "NotificationChoices": {
+        "additionalProperties": false,
+        "properties": {
+          "approval": {
+            "type": "boolean"
+          },
+          "newEpisode": {
+            "type": "boolean"
+          },
+          "ready": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ready",
+          "newEpisode",
+          "approval"
+        ],
+        "type": "object"
+      },
+      "NotificationKind": {
+        "enum": [
+          "ready",
+          "new_episode",
+          "approval"
+        ],
+        "type": "string"
+      },
       "NumberingHint": {
         "properties": {
           "absoluteEpisodes": {
@@ -8894,6 +9194,27 @@
         ],
         "type": "object"
       },
+      "Page_FollowedSeries": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/FollowedSeries"
+            },
+            "type": "array"
+          },
+          "nextCursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor"
+        ],
+        "type": "object"
+      },
       "Page_FranchiseSummary": {
         "properties": {
           "items": {
@@ -9083,11 +9404,53 @@
         ],
         "type": "object"
       },
+      "Page_Notification": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Notification"
+            },
+            "type": "array"
+          },
+          "nextCursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor"
+        ],
+        "type": "object"
+      },
       "Page_PairingEvent": {
         "properties": {
           "items": {
             "items": {
               "$ref": "#/components/schemas/PairingEvent"
+            },
+            "type": "array"
+          },
+          "nextCursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor"
+        ],
+        "type": "object"
+      },
+      "Page_PersonSummary": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PersonSummary"
             },
             "type": "array"
           },
@@ -9256,6 +9619,27 @@
           "items": {
             "items": {
               "$ref": "#/components/schemas/TelevisionOrder"
+            },
+            "type": "array"
+          },
+          "nextCursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor"
+        ],
+        "type": "object"
+      },
+      "Page_UpcomingEpisode": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/UpcomingEpisode"
             },
             "type": "array"
           },
@@ -9636,6 +10020,106 @@
           "name"
         ],
         "type": "object"
+      },
+      "PersonDetail": {
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "profile": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "titles": {
+            "items": {
+              "$ref": "#/components/schemas/PersonTitle"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "name",
+          "titles"
+        ],
+        "type": "object"
+      },
+      "PersonSummary": {
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "profile": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "titleCount": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "name",
+          "titleCount"
+        ],
+        "type": "object"
+      },
+      "PersonTitle": {
+        "properties": {
+          "artwork": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ArtworkRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "role": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "type": {
+            "$ref": "#/components/schemas/PersonTitleType"
+          },
+          "watched": {
+            "type": "boolean"
+          },
+          "year": {
+            "format": "int32",
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "type",
+          "id",
+          "title",
+          "watched"
+        ],
+        "type": "object"
+      },
+      "PersonTitleType": {
+        "enum": [
+          "movie",
+          "series"
+        ],
+        "type": "string"
       },
       "PinInput": {
         "additionalProperties": false,
@@ -10063,6 +10547,170 @@
                   "type": {
                     "enum": [
                       "stop"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "type"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "type": {
+                    "enum": [
+                      "pause"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "type"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "type": {
+                    "enum": [
+                      "resume"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "type"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "type": {
+                    "enum": [
+                      "next"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "type"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "type": {
+                    "enum": [
+                      "previous"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "type"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "position": {
+                    "format": "double",
+                    "type": "number"
+                  },
+                  "type": {
+                    "enum": [
+                      "seek"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "position",
+                  "type"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "seconds": {
+                    "format": "double",
+                    "type": "number"
+                  },
+                  "type": {
+                    "enum": [
+                      "skip"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "seconds",
+                  "type"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "level": {
+                    "format": "int32",
+                    "maximum": 100,
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "type": {
+                    "enum": [
+                      "volume"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "level",
+                  "type"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "track": {
+                    "maxLength": 80,
+                    "type": "string"
+                  },
+                  "type": {
+                    "enum": [
+                      "audio"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "track",
+                  "type"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "track": {
+                    "maxLength": 80,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "type": {
+                    "enum": [
+                      "subtitles"
                     ],
                     "type": "string"
                   }
@@ -10966,6 +11614,90 @@
         ],
         "type": "string"
       },
+      "PushOptions": {
+        "properties": {
+          "google": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/GoogleApp"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "webKey": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "webKey"
+        ],
+        "type": "object"
+      },
+      "PushSubscriptionInput": {
+        "additionalProperties": false,
+        "properties": {
+          "subscription": {
+            "oneOf": [
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "auth": {
+                    "maxLength": 40,
+                    "type": "string"
+                  },
+                  "endpoint": {
+                    "maxLength": 4096,
+                    "type": "string"
+                  },
+                  "p256dh": {
+                    "maxLength": 100,
+                    "type": "string"
+                  },
+                  "service": {
+                    "enum": [
+                      "web"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "endpoint",
+                  "p256dh",
+                  "auth",
+                  "service"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "installation": {
+                    "maxLength": 200,
+                    "type": "string"
+                  },
+                  "service": {
+                    "enum": [
+                      "google"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "installation",
+                  "service"
+                ],
+                "type": "object"
+              }
+            ]
+          }
+        },
+        "required": [
+          "subscription"
+        ],
+        "type": "object"
+      },
       "QueueInput": {
         "additionalProperties": false,
         "properties": {
@@ -11002,6 +11734,19 @@
         ],
         "type": "object"
       },
+      "ReadNotifications": {
+        "properties": {
+          "marked": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "marked"
+        ],
+        "type": "object"
+      },
       "ReasonCount": {
         "properties": {
           "count": {
@@ -11018,6 +11763,435 @@
         ],
         "type": "object"
       },
+      "ReceiverPlayback": {
+        "additionalProperties": false,
+        "properties": {
+          "audio": {
+            "items": {
+              "$ref": "#/components/schemas/ReceiverTrack"
+            },
+            "maxItems": 200,
+            "type": "array"
+          },
+          "duration": {
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "hasNext": {
+            "type": "boolean"
+          },
+          "hasPrevious": {
+            "type": "boolean"
+          },
+          "itemId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "paused": {
+            "type": "boolean"
+          },
+          "position": {
+            "format": "double",
+            "type": "number"
+          },
+          "source": {
+            "oneOf": [
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "editionId": {
+                    "format": "uuid",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "expectedFingerprint": {
+                    "maxLength": 128,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "fileId": {
+                    "format": "uuid",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "movieId": {
+                    "format": "uuid",
+                    "type": "string"
+                  },
+                  "resume": {
+                    "type": "boolean"
+                  },
+                  "startPosition": {
+                    "format": "double",
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "type": {
+                    "enum": [
+                      "movie"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "movieId",
+                  "resume",
+                  "type"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "order": {
+                    "oneOf": [
+                      {
+                        "$ref": "#/components/schemas/EpisodeOrder"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "orderId": {
+                    "format": "uuid",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "seriesId": {
+                    "format": "uuid",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "shuffle": {
+                    "type": "boolean"
+                  },
+                  "startEpisodeId": {
+                    "format": "uuid",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "type": {
+                    "enum": [
+                      "series"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "type"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "itemId": {
+                    "format": "uuid",
+                    "type": "string"
+                  },
+                  "type": {
+                    "enum": [
+                      "item"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "itemId",
+                  "type"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "items": {
+                    "items": {
+                      "format": "uuid",
+                      "type": "string"
+                    },
+                    "maxItems": 10000,
+                    "type": "array"
+                  },
+                  "position": {
+                    "format": "int32",
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "type": {
+                    "enum": [
+                      "music"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "items",
+                  "position",
+                  "type"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "bookId": {
+                    "format": "uuid",
+                    "type": "string"
+                  },
+                  "type": {
+                    "enum": [
+                      "book"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "bookId",
+                  "type"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "type": {
+                    "enum": [
+                      "stop"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "type"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "type": {
+                    "enum": [
+                      "pause"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "type"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "type": {
+                    "enum": [
+                      "resume"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "type"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "type": {
+                    "enum": [
+                      "next"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "type"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "type": {
+                    "enum": [
+                      "previous"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "type"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "position": {
+                    "format": "double",
+                    "type": "number"
+                  },
+                  "type": {
+                    "enum": [
+                      "seek"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "position",
+                  "type"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "seconds": {
+                    "format": "double",
+                    "type": "number"
+                  },
+                  "type": {
+                    "enum": [
+                      "skip"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "seconds",
+                  "type"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "level": {
+                    "format": "int32",
+                    "maximum": 100,
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "type": {
+                    "enum": [
+                      "volume"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "level",
+                  "type"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "track": {
+                    "maxLength": 80,
+                    "type": "string"
+                  },
+                  "type": {
+                    "enum": [
+                      "audio"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "track",
+                  "type"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "track": {
+                    "maxLength": 80,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "type": {
+                    "enum": [
+                      "subtitles"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "type"
+                ],
+                "type": "object"
+              }
+            ]
+          },
+          "subtitle": {
+            "maxLength": 300,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "subtitles": {
+            "items": {
+              "$ref": "#/components/schemas/ReceiverTrack"
+            },
+            "maxItems": 200,
+            "type": "array"
+          },
+          "title": {
+            "maxLength": 300,
+            "type": "string"
+          },
+          "volume": {
+            "format": "int32",
+            "maximum": 100,
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "itemId",
+          "title",
+          "position",
+          "paused",
+          "hasNext",
+          "hasPrevious",
+          "audio",
+          "subtitles",
+          "source"
+        ],
+        "type": "object"
+      },
       "ReceiverPresence": {
         "additionalProperties": false,
         "properties": {
@@ -11028,6 +12202,44 @@
         },
         "required": [
           "name"
+        ],
+        "type": "object"
+      },
+      "ReceiverReport": {
+        "additionalProperties": false,
+        "properties": {
+          "playback": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ReceiverPlayback"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "ReceiverTrack": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "maxLength": 80,
+            "type": "string"
+          },
+          "label": {
+            "maxLength": 300,
+            "type": "string"
+          },
+          "selected": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "selected"
         ],
         "type": "object"
       },
@@ -12202,6 +13414,161 @@
               "type"
             ],
             "type": "object"
+          },
+          {
+            "properties": {
+              "type": {
+                "enum": [
+                  "pause"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "type"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "type": {
+                "enum": [
+                  "resume"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "type"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "type": {
+                "enum": [
+                  "next"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "type"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "type": {
+                "enum": [
+                  "previous"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "type"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "position": {
+                "format": "double",
+                "type": "number"
+              },
+              "type": {
+                "enum": [
+                  "seek"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "position",
+              "type"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "seconds": {
+                "format": "double",
+                "type": "number"
+              },
+              "type": {
+                "enum": [
+                  "skip"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "seconds",
+              "type"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "level": {
+                "format": "int32",
+                "maximum": 100,
+                "minimum": 0,
+                "type": "integer"
+              },
+              "type": {
+                "enum": [
+                  "volume"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "level",
+              "type"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "track": {
+                "maxLength": 80,
+                "type": "string"
+              },
+              "type": {
+                "enum": [
+                  "audio"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "track",
+              "type"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "track": {
+                "maxLength": 80,
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "type": {
+                "enum": [
+                  "subtitles"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "type"
+            ],
+            "type": "object"
           }
         ]
       },
@@ -12230,6 +13597,16 @@
           },
           "name": {
             "type": "string"
+          },
+          "playback": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ReceiverPlayback"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -13468,6 +14845,24 @@
         ],
         "type": "object"
       },
+      "SeasonWatched": {
+        "additionalProperties": false,
+        "properties": {
+          "season": {
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "watched": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "season",
+          "watched"
+        ],
+        "type": "object"
+      },
       "Section": {
         "enum": [
           "movies_tv",
@@ -13485,6 +14880,79 @@
           "music"
         ],
         "type": "string"
+      },
+      "Segment": {
+        "properties": {
+          "end": {
+            "format": "double",
+            "type": "number"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/SegmentKind"
+          },
+          "start": {
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "required": [
+          "kind",
+          "start",
+          "end"
+        ],
+        "type": "object"
+      },
+      "SegmentCorrection": {
+        "additionalProperties": false,
+        "properties": {
+          "credits": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/SegmentTimes"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "intro": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/SegmentTimes"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "SegmentKind": {
+        "enum": [
+          "recap",
+          "intro",
+          "credits"
+        ],
+        "type": "string"
+      },
+      "SegmentTimes": {
+        "additionalProperties": false,
+        "properties": {
+          "end": {
+            "format": "double",
+            "type": "number"
+          },
+          "start": {
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "required": [
+          "start",
+          "end"
+        ],
+        "type": "object"
       },
       "SelectionKind": {
         "enum": [
@@ -14340,12 +15808,16 @@
           "number": {
             "format": "int32",
             "type": "integer"
+          },
+          "watched": {
+            "type": "boolean"
           }
         },
         "required": [
           "id",
           "number",
-          "episodeCount"
+          "episodeCount",
+          "watched"
         ],
         "type": "object"
       },
@@ -14371,6 +15843,9 @@
           },
           "externalIds": {},
           "favorite": {
+            "type": "boolean"
+          },
+          "followed": {
             "type": "boolean"
           },
           "genres": {
@@ -14422,6 +15897,7 @@
           "watchedCount",
           "favorite",
           "watchlisted",
+          "followed",
           "genres"
         ],
         "type": "object"
@@ -14961,6 +16437,59 @@
             "type": "object"
           }
         ]
+      },
+      "UpcomingEpisode": {
+        "properties": {
+          "airDate": {
+            "format": "date",
+            "type": "string"
+          },
+          "episodeTitle": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "number": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "poster": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "season": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "seriesId": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "tmdbId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "tmdbId",
+          "title",
+          "season",
+          "number",
+          "airDate"
+        ],
+        "type": "object"
       },
       "UpdateSettings": {
         "additionalProperties": false,
@@ -22312,6 +23841,207 @@
         }
       }
     },
+    "/followed-series": {
+      "get": {
+        "description": "Lists the series whose new episodes and seasons are requested automatically for the current person.",
+        "operationId": "list_followed_series",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "maxLength": 500,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "format": "int32",
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_FollowedSeries"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Problem details"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "summary": "List followed series",
+        "tags": [
+          "series"
+        ],
+        "x-pureportal": {
+          "area": "requests",
+          "mcp": "catalog",
+          "scope": "mcp:read",
+          "synonyms": [
+            "subscriptions",
+            "tracked shows"
+          ]
+        }
+      },
+      "post": {
+        "description": "Requests every new episode and season of a series automatically from now on. Takes the TMDB id of the series.",
+        "operationId": "follow_series",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "maxLength": 255,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FollowSeriesInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FollowedSeries"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Problem details"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "summary": "Follow a series",
+        "tags": [
+          "series"
+        ],
+        "x-pureportal": {
+          "area": "requests",
+          "mcp": "catalog",
+          "scope": "mcp:write",
+          "synonyms": [
+            "subscribe",
+            "track show",
+            "new episodes automatically"
+          ]
+        }
+      }
+    },
+    "/followed-series/{tmdbId}": {
+      "delete": {
+        "description": "Stops requesting new episodes of a series automatically. Requests that already exist stay.",
+        "operationId": "unfollow_series",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tmdbId",
+            "required": true,
+            "schema": {
+              "maxLength": 10,
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "If-Match",
+            "required": false,
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No content"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Problem details"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "summary": "Stop following a series",
+        "tags": [
+          "series"
+        ],
+        "x-pureportal": {
+          "area": "requests",
+          "mcp": "catalog",
+          "scope": "mcp:write",
+          "synonyms": [
+            "unsubscribe"
+          ]
+        }
+      }
+    },
     "/franchises": {
       "get": {
         "description": "Lists movie and series franchises the library has titles of, such as a film series.",
@@ -23426,7 +25156,7 @@
     },
     "/items": {
       "get": {
-        "description": "Searches and browses the household library: movies, series, episodes, music, books and comics. `query` matches titles; filter by library or section, show only favorites or titles in progress, and sort by title, date added or release. Use `get_item` for one title and `find_titles` for titles the library does not have.",
+        "description": "Searches and browses the household library: movies, series, episodes, music, books and comics. `query` matches every known title and tolerates typos; filter by library or section, show only favorites or titles in progress, and sort by title, date added or release. Use `get_item` for one title and `find_titles` for titles the library does not have.",
         "operationId": "search_library",
         "parameters": [
           {
@@ -23474,7 +25204,8 @@
               "enum": [
                 "added",
                 "title",
-                "year"
+                "year",
+                "listed"
               ],
               "type": "string"
             }
@@ -23520,6 +25251,23 @@
             "required": false,
             "schema": {
               "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "watchlist",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "collectionId",
+            "required": false,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
             }
           },
           {
@@ -25707,6 +27455,139 @@
         }
       }
     },
+    "/media-files/{id}/segments": {
+      "delete": {
+        "description": "Discards corrected intro and credits times of a file and looks for them automatically again. Administrators only.",
+        "operationId": "detect_segments",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "If-Match",
+            "required": false,
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No content"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Problem details"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "summary": "Find intro and credits times automatically",
+        "tags": [
+          "playback"
+        ],
+        "x-pureportal": {
+          "area": "playback",
+          "mcp": "catalog",
+          "scope": "mcp:write",
+          "synonyms": [
+            "skip intro",
+            "reset",
+            "detect"
+          ]
+        }
+      },
+      "put": {
+        "description": "Sets where the intro and the credits of a file start and end, in seconds. A missing part means the file has none. Administrators only.",
+        "operationId": "correct_segments",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SegmentCorrection"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SegmentCorrection"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Problem details"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "summary": "Correct intro and credits times",
+        "tags": [
+          "playback"
+        ],
+        "x-pureportal": {
+          "area": "playback",
+          "mcp": "catalog",
+          "scope": "mcp:write",
+          "synonyms": [
+            "skip intro",
+            "opening",
+            "ending",
+            "end credits"
+          ]
+        }
+      }
+    },
     "/metadata-providers": {
       "get": {
         "description": "Lists the metadata providers the server supports and the fields each one offers.",
@@ -25844,7 +27725,7 @@
     },
     "/movies": {
       "get": {
-        "description": "Lists the library's movies with filters for genre, year, rating, watch state and more, sorted as asked. For a free-text search across all media use `search_library`.",
+        "description": "Lists the library's movies with filters for genre, year, rating, watch state and more, sorted as asked. `query` matches every known title, tolerates typos and puts the best match first unless `sort` is set. For a free-text search across all media use `search_library`.",
         "operationId": "list_movies",
         "parameters": [
           {
@@ -27602,6 +29483,207 @@
         }
       }
     },
+    "/new-episode-items": {
+      "get": {
+        "description": "Lists the first unwatched new episode of every series the caller watches or follows, newest first. An episode is new when it arrived in the last 30 days, after the caller started the series.",
+        "operationId": "list_new_episodes",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "maxLength": 500,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "format": "int32",
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_Item"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Problem details"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "summary": "List new episodes",
+        "tags": [
+          "items"
+        ],
+        "x-pureportal": {
+          "area": "library",
+          "mcp": "tool",
+          "scope": "mcp:read",
+          "synonyms": [
+            "what is new",
+            "latest episodes",
+            "new this week"
+          ]
+        }
+      }
+    },
+    "/notifications": {
+      "get": {
+        "description": "Lists what is ready to watch, which followed series have new episodes and which requests need an administrator's approval, newest first.",
+        "operationId": "list_notifications",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "maxLength": 500,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "format": "int32",
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_Notification"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Problem details"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "summary": "List notifications",
+        "tags": [
+          "notifications"
+        ],
+        "x-pureportal": {
+          "area": "requests",
+          "mcp": "tool",
+          "scope": "mcp:read",
+          "synonyms": [
+            "inbox",
+            "news",
+            "what is new",
+            "alerts"
+          ]
+        }
+      }
+    },
+    "/notifications/read": {
+      "post": {
+        "description": "Marks every notification of the current person as read.",
+        "operationId": "mark_notifications_read",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "maxLength": 255,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadNotifications"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Problem details"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "summary": "Mark all notifications as read",
+        "tags": [
+          "notifications"
+        ],
+        "x-pureportal": {
+          "area": "requests",
+          "mcp": "catalog",
+          "scope": "mcp:write"
+        }
+      }
+    },
     "/offline-downloads": {
       "post": {
         "description": "Prepares a title for download to the caller's device.",
@@ -27936,6 +30018,154 @@
           "synonyms": [
             "security log",
             "sign-in history"
+          ]
+        }
+      }
+    },
+    "/people": {
+      "get": {
+        "description": "Finds actors, directors and other people credited in the library's movies and series by name, best match first. Use `get_person` for their titles.",
+        "operationId": "search_people",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "query",
+            "required": true,
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "maxLength": 500,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "format": "int32",
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_PersonSummary"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Problem details"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "summary": "Search people",
+        "tags": [
+          "people"
+        ],
+        "x-pureportal": {
+          "area": "library",
+          "mcp": "tool",
+          "scope": "mcp:read",
+          "synonyms": [
+            "actor",
+            "actress",
+            "director",
+            "cast",
+            "crew",
+            "who is"
+          ]
+        }
+      }
+    },
+    "/people/{name}": {
+      "get": {
+        "description": "Returns a person credited in the library with the movies and series they worked on and their roles, newest first.",
+        "operationId": "get_person",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PersonDetail"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Problem details"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "summary": "Get a person's titles",
+        "tags": [
+          "people"
+        ],
+        "x-pureportal": {
+          "area": "library",
+          "mcp": "tool",
+          "scope": "mcp:read",
+          "synonyms": [
+            "actor",
+            "actress",
+            "director",
+            "filmography",
+            "what is he in",
+            "what is she in"
           ]
         }
       }
@@ -29464,6 +31694,156 @@
         }
       }
     },
+    "/push-options": {
+      "get": {
+        "description": "Returns what a browser or phone needs to register for push notifications.",
+        "operationId": "get_push_options",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PushOptions"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Problem details"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "summary": "Get push options",
+        "tags": [
+          "notifications"
+        ],
+        "x-pureportal": {
+          "area": "account",
+          "mcp": "excluded",
+          "reason": "Called by the device that registers itself",
+          "scope": "mcp:read"
+        }
+      }
+    },
+    "/push-subscriptions/current": {
+      "delete": {
+        "description": "Stops push notifications for the calling browser or phone.",
+        "operationId": "delete_push_subscription",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "If-Match",
+            "required": false,
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No content"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Problem details"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "summary": "Stop push notifications",
+        "tags": [
+          "notifications"
+        ],
+        "x-pureportal": {
+          "area": "account",
+          "mcp": "excluded",
+          "reason": "Called by the device that registers itself",
+          "scope": "mcp:write"
+        }
+      },
+      "put": {
+        "description": "Registers the calling browser or phone for push notifications.",
+        "operationId": "register_push_subscription",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PushSubscriptionInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PushSubscriptionInput"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Problem details"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "summary": "Register for push notifications",
+        "tags": [
+          "notifications"
+        ],
+        "x-pureportal": {
+          "area": "account",
+          "mcp": "excluded",
+          "reason": "Called by the device that registers itself",
+          "scope": "mcp:write"
+        }
+      }
+    },
     "/recommendations": {
       "post": {
         "description": "Asks the server's assistant what to watch next. Poll the answer with `get_recommendations`.",
@@ -29590,7 +31970,7 @@
     },
     "/remote-receivers": {
       "get": {
-        "description": "Lists the household's TVs, phones and computers that are open and can be controlled remotely right now. Use one with `control_playback`.",
+        "description": "Lists the household's TVs, phones and computers that are open and can be controlled remotely right now, with what each one is playing. Use one with `control_playback`.",
         "operationId": "list_playback_devices",
         "parameters": [
           {
@@ -29727,9 +32107,65 @@
         }
       }
     },
+    "/remote-receivers/playback": {
+      "put": {
+        "description": "Tells other devices what the calling device is playing, so they can control it.",
+        "operationId": "report_remote_playback",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReceiverReport"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReceiverReport"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Problem details"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "summary": "Report what is playing",
+        "tags": [
+          "remote"
+        ],
+        "x-pureportal": {
+          "area": "playback",
+          "mcp": "excluded",
+          "reason": "Called by the playing device itself",
+          "scope": "mcp:write"
+        }
+      }
+    },
     "/remote-receivers/{id}/commands": {
       "post": {
-        "description": "Sends a command to a device from `list_playback_devices`: play a movie, a series, a book, a list of tracks or any library title, or stop playback. Find titles with `search_library`.",
+        "description": "Sends a command to a device from `list_playback_devices`: play a movie, a series, a book, a list of tracks or any library title, or pause, resume, seek, skip, change the volume, the episode, the audio or the subtitles, or stop playback. Find titles with `search_library`.",
         "operationId": "control_playback",
         "parameters": [
           {
@@ -29805,7 +32241,9 @@
             "pause",
             "stop",
             "seek",
-            "put on"
+            "volume",
+            "next episode",
+            "subtitles"
           ]
         }
       }
@@ -31169,7 +33607,7 @@
     },
     "/series": {
       "get": {
-        "description": "Lists the library's TV series and anime with filters for genre, year, watch state and more. For a free-text search across all media use `search_library`.",
+        "description": "Lists the library's TV series and anime with filters for genre, year, watch state and more. `query` matches every known title, tolerates typos and puts the best match first unless `sort` is set. For a free-text search across all media use `search_library`.",
         "operationId": "list_series",
         "parameters": [
           {
@@ -32434,6 +34872,102 @@
         }
       }
     },
+    "/series/{id}/season-state": {
+      "put": {
+        "description": "Sets whether the caller has watched every episode of a season in the chosen episode order. Season 0 holds the specials.",
+        "operationId": "mark_season_watched",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "order",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/EpisodeOrder"
+            }
+          },
+          {
+            "in": "query",
+            "name": "orderId",
+            "required": false,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "orderRevision",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SeasonWatched"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SeasonWatched"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Problem details"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "summary": "Mark a season watched or unwatched",
+        "tags": [
+          "series"
+        ],
+        "x-pureportal": {
+          "area": "library",
+          "mcp": "catalog",
+          "scope": "mcp:write",
+          "synonyms": [
+            "seen",
+            "unseen"
+          ]
+        }
+      }
+    },
     "/series/{id}/state": {
       "put": {
         "description": "Sets whether the caller has watched every episode of a series.",
@@ -33174,6 +35708,261 @@
         }
       }
     },
+    "/settings/google-push": {
+      "delete": {
+        "description": "Removes the Google project. Phones then look for notifications themselves about every 15 minutes.",
+        "operationId": "delete_google_push_setup",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "If-Match",
+            "required": false,
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No content"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Problem details"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "summary": "Remove the Google push setup",
+        "tags": [
+          "notifications"
+        ],
+        "x-pureportal": {
+          "area": "server",
+          "mcp": "excluded",
+          "reason": "The setup takes Google credentials",
+          "scope": "mcp:write"
+        }
+      },
+      "get": {
+        "description": "Shows which Google project sends push notifications to phones, if one is set up.",
+        "operationId": "get_google_push_setup",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GooglePushSetup"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Problem details"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "summary": "Get the Google push setup",
+        "tags": [
+          "notifications"
+        ],
+        "x-pureportal": {
+          "area": "server",
+          "mcp": "catalog",
+          "scope": "mcp:read"
+        }
+      },
+      "put": {
+        "description": "Stores the Google project that sends push notifications to phones: the service account key and the google-services.json of the Android app.",
+        "operationId": "update_google_push_setup",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GooglePushSetupInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GooglePushSetup"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Problem details"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "summary": "Set up Google push",
+        "tags": [
+          "notifications"
+        ],
+        "x-pureportal": {
+          "area": "server",
+          "mcp": "excluded",
+          "reason": "The setup takes Google credentials",
+          "scope": "mcp:write"
+        }
+      }
+    },
+    "/settings/home": {
+      "get": {
+        "description": "Lists the rows of the caller's Home screen in their order, including the hidden ones.",
+        "operationId": "get_home_layout",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HomeLayout"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Problem details"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "summary": "Get the Home rows",
+        "tags": [
+          "settings"
+        ],
+        "x-pureportal": {
+          "area": "settings",
+          "mcp": "catalog",
+          "scope": "mcp:read",
+          "synonyms": [
+            "start page",
+            "home screen",
+            "shelves"
+          ]
+        }
+      },
+      "put": {
+        "description": "Sets the order of the caller's Home rows and which of them are hidden, on every device. Rows that are left out follow after the others.",
+        "operationId": "update_home_layout",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HomeLayoutInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HomeLayout"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Problem details"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "summary": "Change the Home rows",
+        "tags": [
+          "settings"
+        ],
+        "x-pureportal": {
+          "area": "settings",
+          "mcp": "catalog",
+          "scope": "mcp:write",
+          "synonyms": [
+            "start page",
+            "reorder",
+            "hide"
+          ]
+        }
+      }
+    },
     "/settings/indexer-priority": {
       "put": {
         "description": "Sets the order in which indexers are searched and preferred. Administrators with approved settings access only.",
@@ -33489,6 +36278,104 @@
             "file names",
             "templates"
           ]
+        }
+      }
+    },
+    "/settings/notifications": {
+      "get": {
+        "description": "Shows which kinds of notifications the current person gets.",
+        "operationId": "get_notification_choices",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationChoices"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Problem details"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "summary": "Get notification choices",
+        "tags": [
+          "notifications"
+        ],
+        "x-pureportal": {
+          "area": "account",
+          "mcp": "catalog",
+          "scope": "mcp:read"
+        }
+      },
+      "put": {
+        "description": "Sets which kinds of notifications the current person gets, on all their devices.",
+        "operationId": "update_notification_choices",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NotificationChoices"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationChoices"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Problem details"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "summary": "Change notification choices",
+        "tags": [
+          "notifications"
+        ],
+        "x-pureportal": {
+          "area": "account",
+          "mcp": "catalog",
+          "scope": "mcp:write"
         }
       }
     },
@@ -35040,6 +37927,79 @@
             "find movie",
             "find series",
             "find album"
+          ]
+        }
+      }
+    },
+    "/upcoming-episodes": {
+      "get": {
+        "description": "Lists when the next episodes of the series the current person follows or requested air, soonest first.",
+        "operationId": "list_upcoming_episodes",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "maxLength": 500,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "format": "int32",
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_UpcomingEpisode"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Problem details"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "summary": "List episodes that air soon",
+        "tags": [
+          "series"
+        ],
+        "x-pureportal": {
+          "area": "requests",
+          "mcp": "tool",
+          "scope": "mcp:read",
+          "synonyms": [
+            "calendar",
+            "coming up",
+            "air dates",
+            "release schedule"
           ]
         }
       }

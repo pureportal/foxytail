@@ -3,11 +3,11 @@
 | Layer | Count |
 |---|---|
 | Task tools | 0 |
-| Operations listed as tools | 20 |
-| Operations reachable through the catalog | 174 |
+| Operations listed as tools | 25 |
+| Operations reachable through the catalog | 186 |
 | View operations | 0 |
-| Excluded operations | 108 |
-| Operations in total | 302 |
+| Excluded operations | 114 |
+| Operations in total | 325 |
 
 ## Excluded
 
@@ -76,9 +76,13 @@
 | `update_request_policy` | Server settings take the administrator's PIN or password |
 | `lock_protected_content` | Changes the caller's own device session |
 | `unlock_protected_content` | Unlocking takes the person's PIN |
+| `get_push_options` | Called by the device that registers itself |
+| `register_push_subscription` | Called by the device that registers itself |
+| `delete_push_subscription` | Called by the device that registers itself |
 | `ask_for_recommendations` | Runs the server's own assistant; agents pick from search_library |
 | `get_recommendations` | Runs the server's own assistant; agents pick from search_library |
 | `receive_remote_commands` | Called by the playing device itself |
+| `report_remote_playback` | Called by the playing device itself |
 | `count_removed_titles` | Server settings take the administrator's PIN or password |
 | `purge_removed_titles` | Server settings take the administrator's PIN or password |
 | `lock_session` | Changes the caller's own device session |
@@ -88,6 +92,8 @@
 | `approve_settings` | Settings access takes the person's password or PIN |
 | `update_download_space` | Server settings take the administrator's PIN or password |
 | `update_downloader_settings` | Server settings take the administrator's PIN or password |
+| `update_google_push_setup` | The setup takes Google credentials |
+| `delete_google_push_setup` | The setup takes Google credentials |
 | `update_indexer_priority` | Server settings take the administrator's PIN or password |
 | `connect_mimorii` | Enrolment takes a code from Mimorii |
 | `disconnect_mimorii` | Server settings take the administrator's PIN or password |
@@ -132,13 +138,10 @@
 - `delete_account_pin`
 - `get_release_submission`
 - `cancel_release_submission`
-- `list_albums`
-- `get_music_facets`
 - `get_album`
 - `list_album_tracks`
 - `decide_app_authorization`
 - `review_app_authorization`
-- `list_artists`
 - `get_artist`
 - `refresh_all_artwork`
 - `get_artwork_candidates`
@@ -154,16 +157,13 @@
 - `update_my_avatar`
 - `delete_my_avatar`
 - `list_book_series`
-- `get_book_facets`
 - `get_book`
 - `update_book_progress`
 - `delete_book_progress`
 - `ask_about_book`
 - `get_book_answer`
 - `get_book_text`
-- `list_collections`
 - `create_collection`
-- `search_collection_choices`
 - `delete_collection`
 - `update_collection`
 - `list_collection_entries`
@@ -185,7 +185,6 @@
 - `list_disks`
 - `list_disk_folders`
 - `reconnect_download_client`
-- `get_download_queue`
 - `control_download`
 - `get_import_review`
 - `get_episode_order`
@@ -195,6 +194,9 @@
 - `restore_episode_order`
 - `mark_episode_watched`
 - `discover_titles`
+- `list_followed_series`
+- `follow_series`
+- `unfollow_series`
 - `list_franchises`
 - `get_franchise`
 - `update_franchise_auto_request`
@@ -239,10 +241,10 @@
 - `update_scan_schedule`
 - `import_licence`
 - `update_me`
+- `correct_segments`
+- `detect_segments`
 - `list_metadata_providers`
 - `list_metadata_credits`
-- `list_movies`
-- `get_movie_facets`
 - `list_movie_reviews`
 - `get_movie`
 - `select_movie_edition`
@@ -264,14 +266,16 @@
 - `navigate_music_queue`
 - `update_naming_scheme`
 - `preview_naming_scheme`
+- `mark_notifications_read`
 - `create_offline_download`
 - `sync_offline_downloads`
 - `delete_offline_download`
 - `complete_offline_download`
 - `list_pairing_events`
+- `search_people`
+- `get_person`
 - `create_plan_checkout`
 - `get_plan_checkout`
-- `get_plan`
 - `refresh_plan`
 - `restore_plan`
 - `create_play_purchase`
@@ -280,7 +284,6 @@
 - `stop_playback_session`
 - `report_playback_progress`
 - `renew_playback_session`
-- `list_playlists`
 - `create_playlist`
 - `get_playlist`
 - `delete_playlist`
@@ -291,10 +294,14 @@
 - `update_request_policy`
 - `lock_protected_content`
 - `unlock_protected_content`
+- `get_push_options`
+- `register_push_subscription`
+- `delete_push_subscription`
 - `ask_for_recommendations`
 - `get_recommendations`
 - `list_playback_devices`
 - `receive_remote_commands`
+- `report_remote_playback`
 - `control_playback`
 - `count_removed_titles`
 - `purge_removed_titles`
@@ -311,8 +318,6 @@
 - `retry_request`
 - `get_search_monitor`
 - `update_search_monitor`
-- `list_series`
-- `get_series_facets`
 - `list_series_reviews`
 - `get_series`
 - `list_episodes`
@@ -327,6 +332,7 @@
 - `list_episode_orders`
 - `create_episode_order`
 - `restore_expected_episodes`
+- `mark_season_watched`
 - `update_series_state`
 - `lock_session`
 - `resume_session`
@@ -337,14 +343,19 @@
 - `get_artwork_refresh`
 - `update_artwork_refresh`
 - `update_download_space`
-- `get_downloader_settings`
 - `update_downloader_settings`
+- `get_google_push_setup`
+- `update_google_push_setup`
+- `delete_google_push_setup`
+- `update_home_layout`
 - `update_indexer_priority`
 - `get_mimorii_connection`
 - `connect_mimorii`
 - `disconnect_mimorii`
 - `update_mimorii_reporting`
 - `get_naming_settings`
+- `get_notification_choices`
+- `update_notification_choices`
 - `get_pairing_policy`
 - `update_pairing_policy`
 - `get_playback_cache`
@@ -372,6 +383,7 @@
 - `get_active_streams`
 - `get_title_details`
 - `find_titles`
+- `list_upcoming_episodes`
 - `create_upload`
 - `get_upload`
 - `cancel_upload`
@@ -380,7 +392,6 @@
 - `claim_video_queue`
 - `set_video_queue`
 - `navigate_video_queue`
-- `list_watchlist`
 - `save_watchlist_entry`
 - `redeliver_webhook_delivery`
 - `delete_webhook_subscription`

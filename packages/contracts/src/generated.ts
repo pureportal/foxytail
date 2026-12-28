@@ -975,6 +975,38 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/followed-series": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations["list_followed_series"];
+    put?: never;
+    post: operations["follow_series"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/followed-series/{tmdbId}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    delete: operations["unfollow_series"];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/franchises": {
     parameters: {
       query?: never;
@@ -1551,6 +1583,22 @@ export interface paths {
     patch: operations["update_me"];
     trace?: never;
   };
+  "/media-files/{id}/segments": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put: operations["correct_segments"];
+    post?: never;
+    delete: operations["detect_segments"];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/metadata-providers": {
     parameters: {
       query?: never;
@@ -1887,6 +1935,54 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/new-episode-items": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations["list_new_episodes"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/notifications": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations["list_notifications"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/notifications/read": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations["mark_notifications_read"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/offline-downloads": {
     parameters: {
       query?: never;
@@ -1959,6 +2055,38 @@ export interface paths {
       cookie?: never;
     };
     get: operations["list_pairing_events"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/people": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations["search_people"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/people/{name}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations["get_person"];
     put?: never;
     post?: never;
     delete?: never;
@@ -2255,6 +2383,38 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/push-options": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations["get_push_options"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/push-subscriptions/current": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put: operations["register_push_subscription"];
+    post?: never;
+    delete: operations["delete_push_subscription"];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/recommendations": {
     parameters: {
       query?: never;
@@ -2297,6 +2457,22 @@ export interface paths {
     get: operations["list_playback_devices"];
     put?: never;
     post: operations["receive_remote_commands"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/remote-receivers/playback": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put: operations["report_remote_playback"];
+    post?: never;
     delete?: never;
     options?: never;
     head?: never;
@@ -2783,6 +2959,22 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/series/{id}/season-state": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put: operations["mark_season_watched"];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/series/{id}/state": {
     parameters: {
       query?: never;
@@ -2927,6 +3119,38 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/settings/google-push": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations["get_google_push_setup"];
+    put: operations["update_google_push_setup"];
+    post?: never;
+    delete: operations["delete_google_push_setup"];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/settings/home": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations["get_home_layout"];
+    put: operations["update_home_layout"];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/settings/indexer-priority": {
     parameters: {
       query?: never;
@@ -2968,6 +3192,22 @@ export interface paths {
     };
     get: operations["get_naming_settings"];
     put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/settings/notifications": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations["get_notification_choices"];
+    put: operations["update_notification_choices"];
     post?: never;
     delete?: never;
     options?: never;
@@ -3273,6 +3513,22 @@ export interface paths {
     get?: never;
     put?: never;
     post: operations["find_titles"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/upcoming-episodes": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations["list_upcoming_episodes"];
+    put?: never;
+    post?: never;
     delete?: never;
     options?: never;
     head?: never;
@@ -4867,8 +5123,20 @@ export interface components {
       container: string;
       fileId: string;
       fingerprint: string;
+      segments: components["schemas"]["Segment"][];
+      segmentsCorrected: boolean;
       sidecars: components["schemas"]["SidecarSubtitle"][];
       tracks: components["schemas"]["Track"][];
+    };
+    FollowSeriesInput: {
+      tmdbId: string;
+    };
+    FollowedSeries: {
+      error?: string | null;
+      poster?: string | null;
+      seriesId?: string | null;
+      title: string;
+      tmdbId: string;
     };
     FoundRelease: {
       reasons: string[];
@@ -4927,6 +5195,19 @@ export interface components {
       started: boolean;
       watchedCount: number;
     };
+    GoogleApp: {
+      apiKey: string;
+      applicationId: string;
+      projectId: string;
+      senderId: string;
+    };
+    GooglePushSetup: {
+      projectId?: string | null;
+    };
+    GooglePushSetupInput: {
+      androidApp: string;
+      serviceAccount: string;
+    };
     HistoryChoice: {
       historyId: number;
     };
@@ -4934,6 +5215,33 @@ export interface components {
       changedAt: string;
       id: number;
     };
+    HomeLayout: {
+      rows: components["schemas"]["HomeRow"][];
+    };
+    HomeLayoutInput: {
+      rows: components["schemas"]["HomeRowChoice"][];
+    };
+    HomeRow: {
+      collectionId?: string | null;
+      hidden: boolean;
+      kind: components["schemas"]["HomeRowKind"];
+      name?: string | null;
+    };
+    HomeRowChoice: {
+      collectionId?: string | null;
+      hidden: boolean;
+      kind: components["schemas"]["HomeRowKind"];
+    };
+    HomeRowKind:
+      | "continue_watching"
+      | "reading"
+      | "new_episodes"
+      | "watchlist"
+      | "movies"
+      | "series"
+      | "music"
+      | "books"
+      | "collection";
     Id: {
       id: string;
     };
@@ -5066,6 +5374,7 @@ export interface components {
       available?: boolean | null;
       category?: components["schemas"]["TitleCategory"] | null;
       duration?: number | null;
+      episodeId?: string | null;
       externalIds?: {
         [key: string]: unknown;
       } | null;
@@ -5520,6 +5829,24 @@ export interface components {
       offset: number;
       searchId: string;
     };
+    Notification: {
+      createdAt: string;
+      id: string;
+      kind: components["schemas"]["NotificationKind"];
+      movieId?: string | null;
+      poster?: string | null;
+      read: boolean;
+      requestId?: string | null;
+      seriesId?: string | null;
+      text: string;
+      title: string;
+    };
+    NotificationChoices: {
+      approval: boolean;
+      newEpisode: boolean;
+      ready: boolean;
+    };
+    NotificationKind: "ready" | "new_episode" | "approval";
     NumberingHint: {
       absoluteEpisodes: number[];
       episodes: number[];
@@ -5698,6 +6025,10 @@ export interface components {
       items: components["schemas"]["EventType"][];
       nextCursor: string | null;
     };
+    Page_FollowedSeries: {
+      items: components["schemas"]["FollowedSeries"][];
+      nextCursor: string | null;
+    };
     Page_FranchiseSummary: {
       items: components["schemas"]["FranchiseSummary"][];
       nextCursor: string | null;
@@ -5734,8 +6065,16 @@ export interface components {
       items: components["schemas"]["MusicEntityHistory"][];
       nextCursor: string | null;
     };
+    Page_Notification: {
+      items: components["schemas"]["Notification"][];
+      nextCursor: string | null;
+    };
     Page_PairingEvent: {
       items: components["schemas"]["PairingEvent"][];
+      nextCursor: string | null;
+    };
+    Page_PersonSummary: {
+      items: components["schemas"]["PersonSummary"][];
       nextCursor: string | null;
     };
     Page_PlaybackRecord: {
@@ -5768,6 +6107,10 @@ export interface components {
     };
     Page_TelevisionOrder: {
       items: components["schemas"]["TelevisionOrder"][];
+      nextCursor: string | null;
+    };
+    Page_UpcomingEpisode: {
+      items: components["schemas"]["UpcomingEpisode"][];
       nextCursor: string | null;
     };
     Page_Upload: {
@@ -5847,6 +6190,26 @@ export interface components {
       profile?: string | null;
       role?: string | null;
     };
+    PersonDetail: {
+      name: string;
+      profile?: string | null;
+      titles: components["schemas"]["PersonTitle"][];
+    };
+    PersonSummary: {
+      name: string;
+      profile?: string | null;
+      titleCount: number;
+    };
+    PersonTitle: {
+      artwork?: components["schemas"]["ArtworkRef"] | null;
+      id: string;
+      role?: string | null;
+      title: string;
+      type: components["schemas"]["PersonTitleType"];
+      watched: boolean;
+      year?: number | null;
+    };
+    PersonTitleType: "movie" | "series";
     PinInput: {
       pin: string;
     };
@@ -5934,6 +6297,38 @@ export interface components {
           }
         | {
             type: "stop";
+          }
+        | {
+            type: "pause";
+          }
+        | {
+            type: "resume";
+          }
+        | {
+            type: "next";
+          }
+        | {
+            type: "previous";
+          }
+        | {
+            position: number;
+            type: "seek";
+          }
+        | {
+            seconds: number;
+            type: "skip";
+          }
+        | {
+            level: number;
+            type: "volume";
+          }
+        | {
+            track: string;
+            type: "audio";
+          }
+        | {
+            track?: string | null;
+            type: "subtitles";
           };
     };
     PlaybackLanguages: {
@@ -6124,6 +6519,23 @@ export interface components {
       query: string;
     };
     PurchaseChannel: "web" | "msstore";
+    PushOptions: {
+      google?: components["schemas"]["GoogleApp"] | null;
+      webKey: string;
+    };
+    PushSubscriptionInput: {
+      subscription:
+        | {
+            auth: string;
+            endpoint: string;
+            p256dh: string;
+            service: "web";
+          }
+        | {
+            installation: string;
+            service: "google";
+          };
+    };
     QueueInput: {
       items: string[];
       position: number;
@@ -6131,12 +6543,102 @@ export interface components {
       revision: number;
       shuffle: boolean;
     };
+    ReadNotifications: {
+      marked: number;
+    };
     ReasonCount: {
       count: number;
       reason: string;
     };
+    ReceiverPlayback: {
+      audio: components["schemas"]["ReceiverTrack"][];
+      duration?: number | null;
+      hasNext: boolean;
+      hasPrevious: boolean;
+      itemId: string;
+      paused: boolean;
+      position: number;
+      source:
+        | {
+            editionId?: string | null;
+            expectedFingerprint?: string | null;
+            fileId?: string | null;
+            movieId: string;
+            resume: boolean;
+            startPosition?: number | null;
+            type: "movie";
+          }
+        | {
+            order?: components["schemas"]["EpisodeOrder"] | null;
+            orderId?: string | null;
+            seriesId?: string | null;
+            shuffle?: boolean;
+            startEpisodeId?: string | null;
+            type: "series";
+          }
+        | {
+            itemId: string;
+            type: "item";
+          }
+        | {
+            items: string[];
+            position: number;
+            type: "music";
+          }
+        | {
+            bookId: string;
+            type: "book";
+          }
+        | {
+            type: "stop";
+          }
+        | {
+            type: "pause";
+          }
+        | {
+            type: "resume";
+          }
+        | {
+            type: "next";
+          }
+        | {
+            type: "previous";
+          }
+        | {
+            position: number;
+            type: "seek";
+          }
+        | {
+            seconds: number;
+            type: "skip";
+          }
+        | {
+            level: number;
+            type: "volume";
+          }
+        | {
+            track: string;
+            type: "audio";
+          }
+        | {
+            track?: string | null;
+            type: "subtitles";
+          };
+      subtitle?: string | null;
+      subtitles: components["schemas"]["ReceiverTrack"][];
+      title: string;
+      volume?: number | null;
+    };
     ReceiverPresence: {
       name: string;
+    };
+    ReceiverReport: {
+      playback?: components["schemas"]["ReceiverPlayback"] | null;
+    };
+    ReceiverTrack: {
+      id: string;
+      label: string;
+      selected: boolean;
     };
     Recommendation: {
       answer?: components["schemas"]["RecommendationAnswer"] | null;
@@ -6382,6 +6884,38 @@ export interface components {
         }
       | {
           type: "stop";
+        }
+      | {
+          type: "pause";
+        }
+      | {
+          type: "resume";
+        }
+      | {
+          type: "next";
+        }
+      | {
+          type: "previous";
+        }
+      | {
+          position: number;
+          type: "seek";
+        }
+      | {
+          seconds: number;
+          type: "skip";
+        }
+      | {
+          level: number;
+          type: "volume";
+        }
+      | {
+          track: string;
+          type: "audio";
+        }
+      | {
+          track?: string | null;
+          type: "subtitles";
         };
     RemoteCommands: {
       commands: components["schemas"]["RemoteCommand"][];
@@ -6390,6 +6924,7 @@ export interface components {
       id: string;
       local: boolean;
       name: string;
+      playback?: components["schemas"]["ReceiverPlayback"] | null;
     };
     RemovedTitles: {
       count: number;
@@ -6643,6 +7178,10 @@ export interface components {
       name: string;
       provider: string;
     };
+    SeasonWatched: {
+      season: number;
+      watched: boolean;
+    };
     Section:
       | "movies_tv"
       | "movies_anime"
@@ -6657,6 +7196,20 @@ export interface components {
       | "books_comics"
       | "books_manga"
       | "music";
+    Segment: {
+      end: number;
+      kind: components["schemas"]["SegmentKind"];
+      start: number;
+    };
+    SegmentCorrection: {
+      credits?: components["schemas"]["SegmentTimes"] | null;
+      intro?: components["schemas"]["SegmentTimes"] | null;
+    };
+    SegmentKind: "recap" | "intro" | "credits";
+    SegmentTimes: {
+      end: number;
+      start: number;
+    };
     SelectionKind: "word" | "phrase" | "sentence" | "name" | "reference";
     ServerLoad: {
       cores: number;
@@ -6820,6 +7373,7 @@ export interface components {
       episodeCount: number;
       id: string;
       number: number;
+      watched: boolean;
     };
     TelevisionSeries: {
       artwork?: components["schemas"]["ArtworkRef"] | null;
@@ -6827,6 +7381,7 @@ export interface components {
       episodeCount: number;
       externalIds: unknown;
       favorite: boolean;
+      followed: boolean;
       genres: string[];
       id: string;
       kind: string;
@@ -6933,6 +7488,17 @@ export interface components {
           kind: "unverified";
           redirectHost: string;
         };
+    UpcomingEpisode: {
+      airDate: string;
+      episodeTitle?: string | null;
+      id: string;
+      number: number;
+      poster?: string | null;
+      season: number;
+      seriesId?: string | null;
+      title: string;
+      tmdbId: string;
+    };
     UpdateSettings: {
       automatic: boolean;
     };
@@ -9780,6 +10346,98 @@ export interface operations {
       };
     };
   };
+  list_followed_series: {
+    parameters: {
+      query?: {
+        cursor?: string;
+        limit?: number;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Page_FollowedSeries"];
+        };
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+    };
+  };
+  follow_series: {
+    parameters: {
+      query?: never;
+      header?: {
+        "Idempotency-Key"?: string;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["FollowSeriesInput"];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["FollowedSeries"];
+        };
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+    };
+  };
+  unfollow_series: {
+    parameters: {
+      query?: never;
+      header?: {
+        "If-Match"?: string;
+      };
+      path: {
+        tmdbId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+    };
+  };
   list_franchises: {
     parameters: {
       query?: {
@@ -10278,12 +10936,14 @@ export interface operations {
           | "books"
           | "music"
           | "adult";
-        sort?: "added" | "title" | "year";
+        sort?: "added" | "title" | "year" | "listed";
         cursor?: string;
         limit?: number;
         favorites?: boolean;
         continueWatching?: boolean;
         unwatched?: boolean;
+        watchlist?: boolean;
+        collectionId?: string;
         groupTitles?: boolean;
       };
       header?: never;
@@ -11296,6 +11956,68 @@ export interface operations {
       };
     };
   };
+  correct_segments: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["SegmentCorrection"];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["SegmentCorrection"];
+        };
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+    };
+  };
+  detect_segments: {
+    parameters: {
+      query?: never;
+      header?: {
+        "If-Match"?: string;
+      };
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+    };
+  };
   list_metadata_providers: {
     parameters: {
       query?: {
@@ -12142,6 +12864,95 @@ export interface operations {
       };
     };
   };
+  list_new_episodes: {
+    parameters: {
+      query?: {
+        cursor?: string;
+        limit?: number;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Page_Item"];
+        };
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+    };
+  };
+  list_notifications: {
+    parameters: {
+      query?: {
+        cursor?: string;
+        limit?: number;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Page_Notification"];
+        };
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+    };
+  };
+  mark_notifications_read: {
+    parameters: {
+      query?: never;
+      header?: {
+        "Idempotency-Key"?: string;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ReadNotifications"];
+        };
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+    };
+  };
   create_offline_download: {
     parameters: {
       query?: never;
@@ -12287,6 +13098,66 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["Page_PairingEvent"];
+        };
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+    };
+  };
+  search_people: {
+    parameters: {
+      query: {
+        query: string;
+        cursor?: string;
+        limit?: number;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Page_PersonSummary"];
+        };
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+    };
+  };
+  get_person: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        name: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["PersonDetail"];
         };
       };
       default: {
@@ -12997,6 +13868,91 @@ export interface operations {
       };
     };
   };
+  get_push_options: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["PushOptions"];
+        };
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+    };
+  };
+  register_push_subscription: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["PushSubscriptionInput"];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["PushSubscriptionInput"];
+        };
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+    };
+  };
+  delete_push_subscription: {
+    parameters: {
+      query?: never;
+      header?: {
+        "If-Match"?: string;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+    };
+  };
   ask_for_recommendations: {
     parameters: {
       query?: never;
@@ -13110,6 +14066,37 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["RemoteCommands"];
+        };
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+    };
+  };
+  report_remote_playback: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ReceiverReport"];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ReceiverReport"];
         };
       };
       default: {
@@ -14289,6 +15276,43 @@ export interface operations {
       };
     };
   };
+  mark_season_watched: {
+    parameters: {
+      query?: {
+        order?: components["schemas"]["EpisodeOrder"];
+        orderId?: string;
+        orderRevision?: number;
+      };
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["SeasonWatched"];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["SeasonWatched"];
+        };
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+    };
+  };
   update_series_state: {
     parameters: {
       query?: never;
@@ -14683,6 +15707,149 @@ export interface operations {
       };
     };
   };
+  get_google_push_setup: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["GooglePushSetup"];
+        };
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+    };
+  };
+  update_google_push_setup: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["GooglePushSetupInput"];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["GooglePushSetup"];
+        };
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+    };
+  };
+  delete_google_push_setup: {
+    parameters: {
+      query?: never;
+      header?: {
+        "If-Match"?: string;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+    };
+  };
+  get_home_layout: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HomeLayout"];
+        };
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+    };
+  };
+  update_home_layout: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["HomeLayoutInput"];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HomeLayout"];
+        };
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+    };
+  };
   update_indexer_priority: {
     parameters: {
       query?: never;
@@ -14847,6 +16014,64 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["NamingSettings"];
+        };
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+    };
+  };
+  get_notification_choices: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["NotificationChoices"];
+        };
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+    };
+  };
+  update_notification_choices: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["NotificationChoices"];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["NotificationChoices"];
         };
       };
       default: {
@@ -15666,6 +16891,36 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["Job"];
+        };
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+    };
+  };
+  list_upcoming_episodes: {
+    parameters: {
+      query?: {
+        cursor?: string;
+        limit?: number;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Page_UpcomingEpisode"];
         };
       };
       default: {
