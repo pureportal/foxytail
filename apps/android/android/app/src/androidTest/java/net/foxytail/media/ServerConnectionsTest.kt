@@ -38,12 +38,12 @@ class ServerConnectionsTest {
     }
 
     private fun UiAutomatorTestScope.connect(origin: String) {
-        if (onElementOrNull(500) { isVisibleToUser && contentDescription == "Switch server" } != null)
+        if (onElementOrNull(500) { isVisibleToUser && contentDescription == "Home" } != null)
             acquisitionControl("Switch server")
         onElement(30000) { isVisibleToUser && contentDescription == "Server URL" }.setText(origin)
         hideAcquisitionKeyboard()
         onElement(15000) { isVisibleToUser && isEnabled && contentDescription == "Connect" }.click()
-        onElement(30000) { contentDescription == "Switch server" }
+        onElement(30000) { contentDescription == "Home" }
     }
 
     private fun status(origin: String, token: String) = http.newCall(Request.Builder()
@@ -100,7 +100,7 @@ class ServerConnectionsTest {
             onElement(10000) { contentDescription == "New server URL" }.setText(alias)
             hideAcquisitionKeyboard()
             acquisitionControl("Connect at new address")
-            onElement(30000) { contentDescription == "Switch server" }
+            onElement(30000) { contentDescription == "Home" }
             val second = requireNotNull(storedCredential(context, primaryId, alias))
             assertNotEquals(first, second)
             assertEquals(first, storedCredential(context, primaryId, primary))
@@ -130,7 +130,7 @@ class ServerConnectionsTest {
         val credential = requireNotNull(storedCredential(context, primaryId, primary))
         try {
             launch()
-            onElement(30000) { contentDescription == "Switch server" }
+            onElement(30000) { contentDescription == "Home" }
             acquisitionControl("Switch server")
             onElement(30000) { contentDescription == "Server URL" }
             barrier("servers-offline-ready", "servers-offline-active")
@@ -161,7 +161,7 @@ class ServerConnectionsTest {
             assertEquals(credential, storedCredential(context, primaryId, primary))
             barrier("servers-online-ready", "servers-online-active")
             acquisitionControl("Connect to $primary")
-            onElement(30000) { contentDescription == "Switch server" }
+            onElement(30000) { contentDescription == "Home" }
             assertEquals(credential, storedCredential(context, primaryId, primary))
             acquisitionControl("Switch server")
             acquisitionControl("Options for $primary")
@@ -189,7 +189,7 @@ class ServerConnectionsTest {
         val retained = requireNotNull(storedCredential(context, secondaryId, secondary))
         try {
             launch()
-            onElement(30000) { contentDescription == "Switch server" }
+            onElement(30000) { contentDescription == "Home" }
             acquisitionControl("Switch server")
             onElement(30000) { contentDescription == "Server URL" }
             acquisitionControl("Options for $primary")
@@ -207,7 +207,7 @@ class ServerConnectionsTest {
             assertNull(storedCredential(context, primaryId, argument("aliasUrl")))
             assertEquals(retained, storedCredential(context, secondaryId, secondary))
             acquisitionControl("Connect to $secondary")
-            onElement(30000) { contentDescription == "Switch server" }
+            onElement(30000) { contentDescription == "Home" }
             assertEquals(retained, storedCredential(context, secondaryId, secondary))
             acquisitionControl("Switch server")
         } catch (error: Throwable) {

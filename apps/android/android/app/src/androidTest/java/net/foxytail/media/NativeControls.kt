@@ -59,7 +59,7 @@ internal fun activateNativeControl(control: UiObject2) {
     }
 }
 
-internal val sheetDestinations = setOf("Music", "Books", "Requests", "Downloads", "Collections", "Offline", "Settings")
+internal val sheetDestinations = setOf("Music", "Books", "Requests", "Coming up", "Downloads", "Collections", "Offline", "Settings", "Credits", "Switch server", "Sign out")
 
 internal fun UiAutomatorTestScope.revealNativeControl(label: String, upward: Boolean = false, widgetClass: String? = null, requireEnabled: Boolean = true): UiObject2 {
     val instrumentation = InstrumentationRegistry.getInstrumentation()

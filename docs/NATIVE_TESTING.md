@@ -1,5 +1,11 @@
 # Native tests
 
+## Installed app
+
+Build the selected flavor's debug application and instrumentation APKs with `FOXYTAIL_NATIVE_TEST_CA`, set `NATIVE_TEST_SERIAL`, `NATIVE_APP_FLAVOR=phone` or `tv` and the native HTTPS settings below, then run `pnpm test:native:app` on a dedicated, booted AVD. The runner clears that application's data.
+
+The cases cover the video player, choosing Home rows, the inbox, Coming up, a phone system notification and controlling a TV from a phone. Set `NATIVE_APP_TESTS` to comma-separated `Class#method` names to run a selection. Results live under `test-results/native-installed-app`.
+
 ## Installed LAN discovery
 
 Build the selected flavor's debug application and instrumentation APKs with `FOXYTAIL_NATIVE_TEST_CA`, configure the native HTTPS settings below and set `NATIVE_TEST_SERIAL` plus `NATIVE_DISCOVERY_FLAVOR=phone` or `tv`. Run `pnpm test:native:discovery` on a dedicated, booted Foxytail AVD; the runner clears that application's data before each case.

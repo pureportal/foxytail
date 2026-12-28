@@ -25,7 +25,6 @@ const command = async (args) =>
     })
   ).stdout;
 assert.equal((await command(["shell", "getprop", "sys.boot_completed"])).trim(), "1");
-process.env.NATIVE_TEST_ADMINISTRATION = "true";
 const { close, origin, schema, api } = await import("./start.mjs");
 const { createBookLibrary } = await import("../e2e/support/book-files.ts");
 const directory = path.resolve("test-results", "native-books", schema);

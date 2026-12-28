@@ -202,6 +202,8 @@ test("settings tabs and add-title dialog support keyboard navigation on small sc
   await expect(page.getByRole("tab", { name: "Appearance", exact: true })).toBeFocused();
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("ArrowDown");
+  await expect(page.getByRole("tab", { name: "Notifications", exact: true })).toBeFocused();
+  await page.keyboard.press("ArrowDown");
   const libraries = page.getByRole("tab", { name: "Libraries", exact: true });
   await expect(libraries).toBeFocused();
   await page.keyboard.press("Enter");
@@ -243,7 +245,9 @@ test("sign-in layout and labeled actions fit the live application at 320px", asy
   await expect(page.getByRole("heading", { name: "Connect to server", exact: true })).toBeVisible();
   await fitsViewport(page);
   await page.getByRole("button", { name: "Cancel", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Sign in", exact: true })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Sign in to Foxytail", exact: true }),
+  ).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath("sign-in-320.png"), fullPage: true });
   const accessibility = await new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa", "wcag21aa"])

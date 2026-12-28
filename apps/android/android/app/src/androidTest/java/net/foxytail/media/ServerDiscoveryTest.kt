@@ -84,7 +84,7 @@ class ServerDiscoveryTest {
                 assertNull(storedCredential(context, argument("serverId"), argument("serverUrl")))
                 File(context.filesDir, "discovery-review.json").writeText(JSONObject().put("userCode", code).toString())
                 waitForHost("discovery-approved")
-                onElement(30000) { contentDescription == "Switch server" }
+                onElement(30000) { contentDescription == "Home" }
                 val credential = storedDeviceCredential(context, argument("serverId"), argument("serverUrl"))
                 val digest = MessageDigest.getInstance("SHA-256").digest(credential.accessToken.toByteArray(Charsets.UTF_8)).joinToString("") { byte -> "%02x".format(byte) }
                 File(context.filesDir, "discovery-connected.json").writeText(JSONObject().put("sessionId", credential.sessionId).put("credentialSha256", digest).toString())

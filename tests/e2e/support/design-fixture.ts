@@ -176,6 +176,7 @@ export async function designFixture(
                     resolution: 1080,
                     tracks: [],
                     chapters: [],
+                    segments: [],
                   },
                 ],
                 nextCursor: null,

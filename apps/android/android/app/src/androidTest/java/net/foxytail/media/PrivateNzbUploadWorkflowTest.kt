@@ -28,7 +28,7 @@ class PrivateNzbUploadWorkflowTest {
             acquisitionOption("Request", title)
             acquisitionControl("Lock and choose NZB")
             chooseAcquisitionDocument(filename)
-            onElement(15000) { contentDescription == "Switch server" }
+            onElement(15000) { contentDescription == "Home" }
             acquisitionText("Unlock to submit the NZB.")
             assertNull(onElementOrNull(250) { textAsString() == filename })
             assertNull(onElementOrNull(250) { contentDescription == "Hide protected libraries" })

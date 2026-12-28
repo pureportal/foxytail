@@ -47,7 +47,6 @@ assert.equal(
 );
 await command(["shell", "input", "keyevent", "KEYCODE_WAKEUP"]);
 await command(["shell", "wm", "dismiss-keyguard"]);
-process.env.NATIVE_TEST_ADMINISTRATION = "true";
 const { api, database, schema, origin, close } = await import("./start.mjs");
 const data = path.resolve("data", schema);
 const directory = path.resolve("test-results", "native-import-review", schema);

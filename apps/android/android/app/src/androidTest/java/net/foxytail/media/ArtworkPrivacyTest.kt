@@ -131,7 +131,7 @@ class ArtworkPrivacyTest {
                 while (!resume.exists() && SystemClock.elapsedRealtime() < resumeDeadline) SystemClock.sleep(100)
                 assertTrue("The residual server grant was not prepared", resume.exists())
                 acquisitionControl("Connect to $origin")
-                onElement(30000) { contentDescription == "Switch server" }
+                onElement(30000) { contentDescription == "Home" }
                 onElement(10000) { contentDescription == "Unlock protected libraries" }
                 onElement(10000) { contentDescription == "Search" }
                 instrumentation.runOnMainSync {

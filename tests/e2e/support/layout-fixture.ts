@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import type { Identity, Item, Library } from "@foxytail/contracts";
+import type { HomeRowKind, Identity, Item, Library } from "@foxytail/contracts";
 
 export async function layoutFixture(
   page: Page,
@@ -206,6 +206,26 @@ export async function layoutFixture(
     "/uploads": emptyPage,
     "/collections/choices": emptyPage,
     "/watchlist-items": emptyPage,
+    "/settings/home": {
+      rows: (
+        [
+          "continue_watching",
+          "reading",
+          "new_episodes",
+          "watchlist",
+          "movies",
+          "series",
+          "music",
+          "books",
+        ] satisfies HomeRowKind[]
+      ).map((kind) => ({ kind, hidden: false })),
+    },
+    "/new-episode-items": emptyPage,
+    "/notifications": emptyPage,
+    "/followed-series": emptyPage,
+    "/upcoming-episodes": emptyPage,
+    "/people": emptyPage,
+    "/remote-receivers": emptyPage,
     "/requests": emptyPage,
     "/requests/quota": { policy, used: 0, remaining: null, serverTime: identity.serverTime },
     "/profiles/layout-profile/request-policy": policy,
@@ -338,12 +358,14 @@ export async function layoutFixture(
       const library = url.searchParams.get("libraryId");
       const section = url.searchParams.get("section");
       const favorites = url.searchParams.get("favorites") === "true";
+      const watchlist = url.searchParams.get("watchlist") === "true";
       const filtered = items.filter(
         (item) =>
           item.title.toLowerCase().includes(query) &&
           (!library || item.libraryId === library) &&
           (!section || item.kind === sectionKinds[section]) &&
-          (!favorites || item.favorite),
+          (!favorites || item.favorite) &&
+          !watchlist,
       );
       await route.fulfill({ json: { items: filtered, nextCursor: null } });
       return;

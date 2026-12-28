@@ -30,7 +30,7 @@ class NzbUploadWorkflowTest {
             onElement(10000) { contentDescription == "Submit NZB" && !isEnabled }
             acquisitionControl("Choose NZB")
             chooseAcquisitionDocument(filename)
-            onElement(15000) { contentDescription == "Switch server" }
+            onElement(15000) { contentDescription == "Home" }
             acquisitionText(filename)
             acquisitionControl("Submit NZB")
             acquisitionControl("Pause download")

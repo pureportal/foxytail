@@ -100,7 +100,7 @@ class ConnectionQrTest {
             acquisitionDiagnostics("qr-camera-proposed-address")
             barrier("qr-proposal")
             acquisitionControl("Connect")
-            onElement(30000) { contentDescription == "Switch server" }
+            onElement(30000) { contentDescription == "Home" }
             assertTrue(storedDeviceCredential(context, serverId, origin).serverId == serverId)
             acquisitionDiagnostics("qr-camera-connected")
         } catch (error: Throwable) {
@@ -145,7 +145,7 @@ class ConnectionQrTest {
             assertNull(storedCredential(context, serverId, origin))
             File(external, "qr-television-code.json").writeText(JSONObject().put("activationUrl", url).put("publicCode", code).toString(2))
             barrier("qr-television-reviewed")
-            onElement(30000) { contentDescription == "Switch server" }
+            onElement(30000) { contentDescription == "Home" }
             acquisitionDiagnostics("qr-television-connected")
         } catch (error: Throwable) {
             acquisitionDiagnostics("qr-television-failure")

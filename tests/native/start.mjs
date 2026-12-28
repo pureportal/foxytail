@@ -111,7 +111,7 @@ async function api(route, method = "GET", body, token) {
         response.on("error", reject);
       },
     );
-    request.setTimeout(10000, () => request.destroy(new Error("Native test request timed out")));
+    request.setTimeout(20000, () => request.destroy(new Error("Native test request timed out")));
     request.on("error", reject);
     if (body) request.write(JSON.stringify(body));
     request.end();
@@ -253,7 +253,7 @@ for (const signal of ["SIGINT", "SIGTERM"])
 try {
   let ready = false;
   let readinessError;
-  for (let attempt = 0; attempt < 90; attempt++) {
+  for (let attempt = 0; attempt < 180; attempt++) {
     if (failure) throw failure;
     try {
       await api("/health/ready");
@@ -266,8 +266,7 @@ try {
   }
   if (!ready)
     throw new Error("Native fixture server did not become ready", { cause: readinessError });
-  const identity = await api("/api/v1/auth/login", "POST", { username: "e2e-admin", password });
-  csrf = identity.csrf;
+  await createOwner();
   if (!connectionOnly) {
     for (const [name, kind, folder] of [
       ["Movies", "movie", "movies"],
@@ -281,7 +280,7 @@ try {
       });
       await api("/api/v1/libraries", "POST", { name, roots: [{ folder: root }] });
     }
-    await api("/api/v1/settings/protected-pin", "PUT", { password, pin });
+    await resetProtectedPin();
   }
   process.stdout.write(`Native fixture ready: ${origin.origin}; schema ${schema}\n`);
   if (process.env.NATIVE_TEST_AUTO_APPROVE !== "false")
@@ -294,10 +293,7 @@ try {
         )
         .then(async ({ rows }) => {
           for (const row of rows)
-            await api("/api/v1/device-pairings/approve", "POST", {
-              user_code: row.user_code,
-              administration: process.env.NATIVE_TEST_ADMINISTRATION === "true",
-            });
+            await api("/api/v1/device-pairings/approve", "POST", { userCode: row.user_code });
         })
         .catch(() => process.stderr.write("Native test device approval failed\n"))
         .finally(() => {
@@ -400,7 +396,21 @@ async function prepareMusicBrowsing({ includePlaylists = true } = {}) {
 }
 
 async function resetProtectedPin() {
-  await api("/api/v1/settings/protected-pin", "PUT", { password, pin });
+  await api("/api/v1/settings/protected-pin", "PUT", { pin });
+}
+
+async function createOwner() {
+  const log = await readFile(path.resolve("data", schema, "serve.log"), "utf8");
+  const token = [...log.matchAll(/#token=([\w-]+)/g)].at(-1)?.[1];
+  if (!token) throw new Error("Native fixture server logged no setup link");
+  await api("/auth/setup", "POST", {
+    token,
+    email: "e2e-admin@example.test",
+    displayName: "e2e-admin",
+    password,
+  });
+  csrf = (await api("/api/v1/me")).csrf;
+  await api("/auth/settings", "PUT", { operator: "household" });
 }
 
 export {

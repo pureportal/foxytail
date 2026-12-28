@@ -102,7 +102,7 @@ class PairingRecoveryTest {
             assertTrue("A failed credential write remains readable", storedCredential(context, argument("serverId"), argument("serverUrl")) == null)
             barrier("pairing-write-failed", "pairing-write-restored")
             acquisitionControl("Retry connection")
-            onElement(30000) { contentDescription == "Switch server" }
+            onElement(30000) { contentDescription == "Home" }
             assertTrue(File(context.applicationInfo.dataDir, "shared_prefs/foxytail-credentials.xml").isFile)
             assertNotNull(storedCredential(context, argument("serverId"), argument("serverUrl")))
             record("pairing-write-recovered.json")
@@ -117,7 +117,7 @@ class PairingRecoveryTest {
         try {
             val previous = JSONObject(File(context.filesDir, "pairing-write-recovered.json").readText())
             launch()
-            onElement(30000) { contentDescription == "Switch server" }
+            onElement(30000) { contentDescription == "Home" }
             record("pairing-write-reopened.json")
             val current = JSONObject(File(context.filesDir, "pairing-write-reopened.json").readText())
             assertEquals(previous.getString("credentialSha256"), current.getString("credentialSha256"))

@@ -63,7 +63,6 @@ assert.equal(
 );
 await command(["shell", "input", "keyevent", "KEYCODE_WAKEUP"]);
 await command(["shell", "input", "keyevent", "KEYCODE_HOME"]);
-process.env.NATIVE_TEST_ADMINISTRATION = "true";
 const { api, close, origin, schema } = await import("./start.mjs");
 const directory = path.resolve("test-results", "native-smart-playlists", schema);
 const id = `net.foxytail.media${flavor === "tv" ? ".tv" : ""}`;

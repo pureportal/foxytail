@@ -13,7 +13,6 @@ assert(flavors.length && flavors.every((flavor) => ["phone", "tv"].includes(flav
 const editorOnly = process.env.NATIVE_ARTWORK_EDITOR_ONLY === "true";
 assert.match(serial ?? "", /^emulator-\d+$/);
 assert(process.env.ANDROID_HOME);
-process.env.NATIVE_TEST_ADMINISTRATION = "true";
 const adb = path.join(
   process.env.ANDROID_HOME,
   "platform-tools",

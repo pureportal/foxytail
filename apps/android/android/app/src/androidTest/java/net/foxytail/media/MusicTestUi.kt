@@ -23,7 +23,7 @@ internal fun UiAutomatorTestScope.openMusicAlbum(origin: String) {
             onElement { className == "android.widget.EditText" }.setText(origin)
             hideAcquisitionKeyboard()
             acquisitionControl("Connect")
-            onElement(30000) { contentDescription == "Switch server" }
+            onElement(30000) { contentDescription == "Home" }
         }
         acquisitionControl("Music")
         onElement(30000) { contentDescription == "Refresh music" }

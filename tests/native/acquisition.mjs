@@ -41,7 +41,6 @@ const command = async (...args) => {
 assert.equal((await command("shell", "getprop", "sys.boot_completed")).trim(), "1");
 await command("shell", "input", "keyevent", "KEYCODE_WAKEUP");
 await command("shell", "wm", "dismiss-keyguard");
-process.env.NATIVE_TEST_ADMINISTRATION = "true";
 const { close, origin, api, database, schema, pin } = await import("./start.mjs");
 const results = [];
 const artifacts = {};

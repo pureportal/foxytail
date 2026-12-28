@@ -31,7 +31,6 @@ async function command(args, timeout = 60000) {
 assert.equal((await command(["shell", "getprop", "sys.boot_completed"])).trim(), "1");
 const androidUser = (await command(["shell", "am", "get-current-user"])).trim();
 assert.match(androidUser, /^\d+$/);
-process.env.NATIVE_TEST_ADMINISTRATION = "true";
 const { api, close, origin, schema } = await import("./start.mjs");
 const directory = path.resolve("test-results", "native-context-menus", schema);
 const id = `net.foxytail.media${flavor === "tv" ? ".tv" : ""}`;

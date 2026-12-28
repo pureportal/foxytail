@@ -63,7 +63,7 @@ class ArtworkControlsTest {
         onElement(10000) { textAsString() == "This product uses the TMDB API but is not endorsed or certified by TMDB." }
         device.takeScreenshot(File(output, "artwork-credits.png"))
         device.pressBack()
-        onElement(10000) { contentDescription == "Credits" }
+        onElement(10000) { contentDescription == "Play album" }
     }
 
     private fun verify(work: UiAutomatorTestScope.(String, UiDevice, File) -> Unit) = uiAutomator {

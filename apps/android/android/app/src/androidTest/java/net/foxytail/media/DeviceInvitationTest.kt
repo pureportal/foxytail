@@ -47,7 +47,7 @@ class DeviceInvitationTest {
             val deadline = SystemClock.elapsedRealtime() + 20000
             while (!approved.exists() && SystemClock.elapsedRealtime() < deadline) SystemClock.sleep(100)
             assertTrue("The host did not approve the reviewed invitation", approved.exists())
-            onElement(30000) { contentDescription == "Switch server" }
+            onElement(30000) { contentDescription == "Home" }
             File(context.filesDir, "invitation-stored.json").writeText(JSONObject().put("credentialSha256", fingerprint()).toString())
         } catch (error: Throwable) {
             acquisitionDiagnostics("invitation-pairing-failure")
@@ -60,7 +60,7 @@ class DeviceInvitationTest {
         try {
             val previous = JSONObject(File(context.filesDir, "invitation-stored.json").readText())
             launch()
-            onElement(30000) { contentDescription == "Switch server" }
+            onElement(30000) { contentDescription == "Home" }
             val current = fingerprint()
             assertEquals(previous.getString("credentialSha256"), current)
             File(context.filesDir, "invitation-restored.json").writeText(JSONObject().put("credentialSha256", current).toString())

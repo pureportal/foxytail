@@ -15,7 +15,6 @@ await mkdir(directory, { recursive: true });
 console.log(`Windows accessibility artifacts: ${directory}`);
 process.env.NATIVE_TEST_ORIGIN = "https://127.0.0.1:18516";
 process.env.NATIVE_TEST_BACKEND_PORT = "18117";
-process.env.NATIVE_TEST_ADMINISTRATION = "false";
 const executable = "apps/windows/src-tauri/target/release/foxytail-windows.exe";
 const hash = async (file) =>
   createHash("sha256")

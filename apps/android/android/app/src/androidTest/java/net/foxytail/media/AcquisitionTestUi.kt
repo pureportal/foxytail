@@ -9,6 +9,7 @@ import androidx.test.uiautomator.UiScrollable
 import androidx.test.uiautomator.UiSelector
 import androidx.test.uiautomator.StaleObjectException
 import androidx.test.uiautomator.textAsString
+import androidx.test.uiautomator.uiAutomator
 import androidx.test.uiautomator.waitForStable
 import androidx.test.uiautomator.activeWindow
 import androidx.test.uiautomator.onElement
@@ -38,7 +39,7 @@ internal fun UiAutomatorTestScope.openAcquisitionClient(keepKeyboard: Boolean = 
     val context = instrumentation.targetContext
     val device = UiDevice.getInstance(instrumentation)
     device.executeShellCommand("am start -W -f 0x34000000 -n ${context.packageName}/net.foxytail.media.MainActivity")
-    val screen = onElement(30000) { isVisibleToUser && (contentDescription == "Switch server" || contentDescription == "Server URL") }
+    val screen = onElement(30000) { isVisibleToUser && (contentDescription == "Home" || contentDescription == "Server URL") }
     if (screen.contentDescription == "Server URL") {
         val address = onElement(30000) { contentDescription == "Server URL" }
         check(address.visibleBounds.height() >= 32) { "Server URL input is clipped" }
@@ -47,9 +48,8 @@ internal fun UiAutomatorTestScope.openAcquisitionClient(keepKeyboard: Boolean = 
         onElement(10000) { contentDescription == "Server URL" && textAsString() == origin }
         if (keepKeyboard) showNativeKeyboard() else hideAcquisitionKeyboard()
         acquisitionControl("Connect")
-        onElement(30000) { contentDescription == "Switch server" }
     }
-    onElement(30000) { isVisibleToUser && contentDescription in setOf("Downloads", "More") }
+    onElement(30000) { isVisibleToUser && contentDescription == "Home" }
 }
 
 internal fun UiAutomatorTestScope.openApprovedSettings(password: String) {
@@ -75,8 +75,8 @@ internal fun acquisitionDiagnostics(name: String) {
     val instrumentation = InstrumentationRegistry.getInstrumentation()
     val root = requireNotNull(instrumentation.targetContext.getExternalFilesDir(null))
     val device = UiDevice.getInstance(instrumentation)
-    device.dumpWindowHierarchy(File(root, "$name.xml"))
     device.takeScreenshot(File(root, "$name.png"))
+    device.dumpWindowHierarchy(File(root, "$name.xml"))
     val layouts = JSONArray()
     instrumentation.runOnMainSync {
         fun inspect(view: View, parent: Int) {
@@ -101,6 +101,15 @@ internal fun acquisitionDiagnostics(name: String) {
         ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED).forEach { inspect(it.window.decorView, -1) }
     }
     File(root, "$name-layout.json").writeText(layouts.toString(2))
+}
+
+internal fun recorded(name: String, test: UiAutomatorTestScope.() -> Unit) = uiAutomator {
+    try {
+        test()
+    } catch (error: Throwable) {
+        runCatching { acquisitionDiagnostics("$name-failure") }.onFailure(error::addSuppressed)
+        throw error
+    }
 }
 
 internal fun UiAutomatorTestScope.createAlbumRequest(title: String) {

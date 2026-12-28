@@ -71,7 +71,7 @@ class DeviceRefreshTest {
             val code = requireNotNull(onElement(30000) { textAsString()?.matches(Regex("[0-9A-F]{8}")) == true }.text)
             File(context.filesDir, "refresh-review.json").writeText(JSONObject().put("userCode", code).toString())
             acknowledge("refresh-approved")
-            onElement(30000) { contentDescription == "Switch server" }
+            onElement(30000) { contentDescription == "Home" }
             val initial = storedDeviceCredential(context, serverId, origin)
             val owner = identity(initial)
             assertFalse(owner.getBoolean("admin"))
@@ -101,7 +101,7 @@ class DeviceRefreshTest {
         try {
             val previous = JSONObject(File(context.filesDir, "refresh-background.json").readText())
             launch()
-            onElement(30000) { contentDescription == "Switch server" }
+            onElement(30000) { contentDescription == "Home" }
             val current = record("refresh-restarted.json")
             assertEquals(previous.getString("sessionId"), current.getString("sessionId"))
             assertTrue(previous.getString("accessSha256") != current.getString("accessSha256"))

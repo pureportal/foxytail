@@ -20,7 +20,6 @@ const privacyCases = [
 ];
 const selectedCase = process.env.NATIVE_ARTWORK_PRIVACY_CASE;
 assert(selectedCase === undefined || privacyCases.some(([method]) => method === selectedCase));
-process.env.NATIVE_TEST_ADMINISTRATION = "false";
 const adb = path.join(
   process.env.ANDROID_HOME,
   "platform-tools",

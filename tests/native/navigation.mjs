@@ -30,7 +30,6 @@ const television = (await command(["shell", "pm", "list", "features"]))
   .split(/\r?\n/)
   .some((feature) => feature.trim() === "feature:android.software.leanback");
 assert.equal(television, kind === "tv");
-process.env.NATIVE_TEST_ADMINISTRATION = "true";
 const { close, origin, schema } = await import("./start.mjs");
 const directory = path.resolve("test-results", "native-navigation", schema);
 const id = `net.foxytail.media${kind === "tv" ? ".tv" : ""}`;

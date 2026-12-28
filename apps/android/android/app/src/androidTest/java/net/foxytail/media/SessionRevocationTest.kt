@@ -44,7 +44,7 @@ class SessionRevocationTest {
             }
             assertTrue("Actual music did not start", playing)
             UiDevice.getInstance(instrumentation).executeShellCommand("am start -W -f 0x34000000 -n ${context.packageName}/net.foxytail.media.MainActivity")
-            onElement(15000) { contentDescription == "Switch server" }
+            onElement(15000) { contentDescription == "Home" }
             marker.writeText("ready")
             onElement(35000) { contentDescription == "Server URL" }
             val stoppedDeadline = SystemClock.elapsedRealtime() + 10000
@@ -57,7 +57,7 @@ class SessionRevocationTest {
             }
             assertTrue("Revocation retained native music state", cleared)
             assertNull(storedCredential(context, serverId, origin))
-            assertNull(onElementOrNull(250) { contentDescription == "Sign out" })
+            assertNull(onElementOrNull(250) { contentDescription == "Home" })
             http.newCall(Request.Builder().url("$origin/api/v1/me").header("Authorization", "Bearer $access").build()).execute().use {
                 assertTrue("The old device credential was still accepted", it.code == 401)
             }

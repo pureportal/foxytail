@@ -21,8 +21,8 @@ import java.util.regex.Pattern
 
 @RunWith(AndroidJUnit4::class)
 class NavigationTest {
-    private val destinations = listOf("Home", "Movies", "Series", "Discover", "Music", "Books", "Collections", "Requests", "Downloads", "Settings")
-    private val sidebar = listOf("Home", "Movies", "Series", "Music", "Books", "Discover", "Requests", "Downloads", "Collections", "Offline", "Settings")
+    private val destinations = listOf("Home", "Movies", "Series", "Discover", "Music", "Books", "Collections", "Requests", "Coming up", "Downloads", "Settings")
+    private val sidebar = listOf("Home", "Movies", "Series", "Music", "Books", "Discover", "Requests", "Coming up", "Downloads", "Collections", "Offline", "Settings")
     private val headerActions = Pattern.compile("Unlock protected libraries|Hide protected libraries|Credits|Switch account|Switch server|Sign out")
 
     @Test
@@ -55,6 +55,7 @@ class NavigationTest {
                     "Movies" -> "Search movies"
                     "Collections" -> "Refresh saved items"
                     "Requests" -> "Search"
+                    "Coming up" -> "Find series"
                     "Downloads" -> "Reload services"
                     "Series" -> "Search series"
                     "Discover" -> "Search titles"

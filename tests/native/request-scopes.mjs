@@ -44,7 +44,6 @@ assert.equal(
   ),
   flavor === "tv",
 );
-process.env.NATIVE_TEST_ADMINISTRATION = "true";
 const { api, close, origin, schema, observeApiRequests } = await import("./start.mjs");
 const directory = path.resolve("test-results", "native-request-scopes", schema);
 const id = `net.foxytail.media${flavor === "tv" ? ".tv" : ""}`;
