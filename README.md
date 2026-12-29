@@ -6,7 +6,7 @@
 
 <p align="center">
   <strong>Your movies, shows, anime and music — on your own server, on every screen.</strong><br />
-  Watch, request and organize everything in one place. No cloud account, no subscription, no tracking.
+  Watch, request and organize everything in one place. No cloud account, no tracking.
 </p>
 
 <p align="center">
