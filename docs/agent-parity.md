@@ -4,10 +4,10 @@
 |---|---|
 | Task tools | 0 |
 | Operations listed as tools | 25 |
-| Operations reachable through the catalog | 186 |
+| Operations reachable through the catalog | 187 |
 | View operations | 0 |
-| Excluded operations | 114 |
-| Operations in total | 325 |
+| Excluded operations | 115 |
+| Operations in total | 327 |
 
 ## Excluded
 
@@ -56,6 +56,7 @@
 | `import_licence` | Licence files come from the user's account download |
 | `list_metadata_credits` | Attribution shown in the app's about page |
 | `resolve_movie_playback` | Returns streams for the caller's player |
+| `list_music_queue_tracks` | Streams and sessions are for the caller's own player |
 | `get_music_queue` | Streams and sessions are for the caller's own player |
 | `set_music_queue` | Streams and sessions are for the caller's own player |
 | `navigate_music_queue` | Streams and sessions are for the caller's own player |
@@ -164,6 +165,7 @@
 - `get_book_answer`
 - `get_book_text`
 - `create_collection`
+- `search_collection_choices`
 - `delete_collection`
 - `update_collection`
 - `list_collection_entries`
@@ -262,6 +264,7 @@
 - `update_music_metadata`
 - `list_music_metadata_history`
 - `restore_music_metadata`
+- `list_music_queue_tracks`
 - `set_music_queue`
 - `navigate_music_queue`
 - `update_naming_scheme`
@@ -274,6 +277,7 @@
 - `list_pairing_events`
 - `search_people`
 - `get_person`
+- `get_person_details`
 - `create_plan_checkout`
 - `get_plan_checkout`
 - `refresh_plan`

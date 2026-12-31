@@ -126,6 +126,7 @@ fn music() -> OpenApiRouter<AppState> {
         .routes(routes!(crate::music::entities::history::restore))
         .routes(routes!(crate::music::queue::get, crate::music::queue::set))
         .routes(routes!(crate::music::queue::navigate))
+        .routes(routes!(crate::music::queue::tracks::list))
         .routes(routes!(
             crate::music::playlists::create,
             crate::music::playlists::browse::list
@@ -350,6 +351,7 @@ fn metadata() -> OpenApiRouter<AppState> {
         ))
         .routes(routes!(crate::metadata::search::request))
         .routes(routes!(crate::metadata::discover::details))
+        .routes(routes!(crate::metadata::discover::people::details))
         .routes(routes!(crate::metadata::search::providers))
         .routes(routes!(crate::metadata::search::start))
 }

@@ -1,7 +1,9 @@
 pub mod images;
+mod library;
+pub mod people;
 pub(crate) mod titles;
 
-use super::{adapters, transport};
+use super::{adapters, details::TitleDetails, transport};
 use crate::{
     AppState, auth,
     books::models::BookCategory,
@@ -33,6 +35,8 @@ pub struct DiscoverQuery {
     pub query: Option<String>,
     #[param(max_length = 200)]
     pub genre: Option<String>,
+    #[param(max_length = 200)]
+    pub keyword: Option<String>,
     pub year: Option<u16>,
     #[param(max_length = 40)]
     pub sort: Option<String>,
@@ -66,20 +70,23 @@ pub(crate) enum Sort {
     Newest,
 }
 
+fn phrase(value: Option<&str>) -> Result<Option<&str>, &'static str> {
+    let Some(text) = value.map(str::trim).filter(|text| !text.is_empty()) else {
+        return Ok(None);
+    };
+    if text.chars().count() > 200 || text.chars().any(char::is_control) {
+        return Err("invalid_discover_query");
+    }
+    Ok(Some(text))
+}
+
 impl DiscoverQuery {
     pub(crate) fn search(&self) -> Result<Option<&str>, &'static str> {
-        let Some(query) = self
-            .query
-            .as_deref()
-            .map(str::trim)
-            .filter(|query| !query.is_empty())
-        else {
-            return Ok(None);
-        };
-        if query.chars().count() > 200 || query.chars().any(char::is_control) {
-            return Err("invalid_discover_query");
-        }
-        Ok(Some(query))
+        phrase(self.query.as_deref())
+    }
+
+    pub(crate) fn keyword(&self) -> Result<Option<&str>, &'static str> {
+        phrase(self.keyword.as_deref())
     }
 
     pub(crate) fn list(&self) -> Result<List, &'static str> {
@@ -189,6 +196,8 @@ pub struct DiscoverItem {
     #[serde(default)]
     pub in_library: bool,
     #[serde(default)]
+    pub library_id: Option<Uuid>,
+    #[serde(default)]
     pub request: Option<DiscoverRequest>,
     #[serde(default)]
     pub library_languages: Vec<String>,
@@ -216,6 +225,7 @@ impl DiscoverItem {
             genres: Vec::new(),
             original_language: None,
             in_library: false,
+            library_id: None,
             request: None,
             library_languages: Vec::new(),
             versions: Vec::new(),
@@ -262,20 +272,17 @@ pub struct DiscoverSeason {
     pub air_date: Option<String>,
 }
 
-#[derive(Default, Serialize, Deserialize, utoipa::ToSchema)]
+#[derive(Serialize, Deserialize, utoipa::ToSchema)]
 #[schema(rename_all = "camelCase")]
 pub struct DiscoverDetails {
-    #[schema(schema_with = crate::api::untrusted_optional_text)]
-    pub overview: Option<String>,
-    #[schema(schema_with = crate::api::untrusted_optional_text)]
-    pub tagline: Option<String>,
-    pub runtime: Option<u32>,
+    pub integration_id: Uuid,
+    pub item: Option<DiscoverItem>,
+    pub title: TitleDetails,
     pub pages: Option<u32>,
     pub volumes: Option<u32>,
-    pub status: Option<String>,
-    pub genres: Vec<String>,
     pub seasons: Vec<DiscoverSeason>,
     pub languages: Vec<String>,
+    pub similar: Vec<DiscoverItem>,
 }
 
 #[derive(Debug, Deserialize, utoipa::IntoParams)]
@@ -312,30 +319,36 @@ pub(crate) fn total_pages(page: u32, more: bool) -> u32 {
     if more { page + 1 } else { page }
 }
 
-pub(crate) fn patch_details(fields: &Value) -> DiscoverDetails {
+pub(crate) fn patch_details(integration_id: Uuid, fields: &Value) -> DiscoverDetails {
     let count = |name: &str| {
         fields[name]
             .as_u64()
             .and_then(|count| u32::try_from(count).ok())
     };
     DiscoverDetails {
-        overview: fields["overview"].as_str().map(str::to_owned),
+        integration_id,
+        item: None,
+        title: TitleDetails {
+            overview: fields["overview"].as_str().map(str::to_owned),
+            genres: fields["genres"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(text)
+                .take(8)
+                .collect(),
+            ..TitleDetails::default()
+        },
         pages: count("pages"),
         volumes: count("volume_count"),
-        genres: fields["genres"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .filter_map(text)
-            .take(8)
-            .collect(),
+        seasons: Vec::new(),
+        similar: Vec::new(),
         languages: fields["languages"]
             .as_array()
             .into_iter()
             .flatten()
             .filter_map(text)
             .collect(),
-        ..DiscoverDetails::default()
     }
 }
 
@@ -387,7 +400,7 @@ pub(crate) async fn tmdb_get(
     operation_id = "discover_titles",
     tag = "discover",
     summary = "Browse titles to request",
-    description = "Lists trending, popular, new, upcoming or top-rated movies, series, books and comics from the metadata providers, or titles matching a genre, year or text. Each title says whether it is already in the library or requested.",
+    description = "Lists trending, popular, new, upcoming or top-rated movies, series, books and comics from the metadata providers, or titles matching a genre, keyword, year or text. Each title says whether it is already in the library or requested.",
     params(DiscoverQuery),
     responses((status = 200, description = "OK", body = DiscoverPage)),
     extensions(("x-pureportal" = json!({"mcp": "tool", "area": "requests", "synonyms": ["trending", "popular", "browse", "explore"], "openWorld": true})))
@@ -413,7 +426,7 @@ pub async fn browse(
     operation_id = "get_title_details",
     tag = "discover",
     summary = "Get details of a title to request",
-    description = "Returns the description, cast, ratings and seasons of a title from `discover_titles`.",
+    description = "Returns the description, cast, crew, tags, ratings, trailer, seasons and similar titles of a title from `discover_titles`.",
     params(DetailsQuery),
     responses((status = 200, description = "OK", body = DiscoverDetails)),
     extensions(("x-pureportal" = json!({"mcp": "catalog", "area": "requests", "openWorld": true})))

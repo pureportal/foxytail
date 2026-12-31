@@ -1,5 +1,5 @@
 mod age;
-mod decode;
+pub(crate) mod decode;
 mod names;
 
 use crate::{
@@ -57,6 +57,23 @@ pub struct TitleDetails {
     pub crew: Vec<Person>,
 }
 
+impl TitleDetails {
+    pub(crate) fn rated(mut self, ratings: Vec<super::ratings::TitleRating>) -> Self {
+        self.ratings = self
+            .rating
+            .map(|value| super::ratings::TitleRating {
+                source: "tmdb".into(),
+                value,
+                scale: 10,
+                votes: self.votes,
+            })
+            .into_iter()
+            .chain(ratings)
+            .collect();
+        self
+    }
+}
+
 pub(crate) fn genres_sql(entity: &str, external_ids: &str) -> String {
     format!(
         "(SELECT jsonb_build_object('genres',d.details->'genres') FROM title_details d WHERE d.provider='tmdb' AND d.entity='{entity}' AND d.provider_id={external_ids}->'tmdb:{entity}'->>'id' AND d.details IS NOT NULL)"
@@ -93,20 +110,7 @@ pub(crate) async fn load(
     if stored.is_none() && ratings.is_empty() {
         return Ok(None);
     }
-    let mut details = stored.unwrap_or_default();
-    details.ratings = ratings;
-    if let Some(value) = details.rating {
-        details.ratings.insert(
-            0,
-            super::ratings::TitleRating {
-                source: "tmdb".into(),
-                value,
-                scale: 10,
-                votes: details.votes,
-            },
-        );
-    }
-    Ok(Some(details))
+    Ok(Some(stored.unwrap_or_default().rated(ratings)))
 }
 
 async fn integration(state: &AppState) -> Result<Option<Integration>> {
@@ -122,28 +126,35 @@ struct Fetched {
     names: Vec<String>,
 }
 
+pub(crate) fn facts(entity: &str) -> &'static str {
+    if entity == "movie" {
+        "credits,keywords,release_dates,videos"
+    } else {
+        "aggregate_credits,keywords,content_ratings,videos"
+    }
+}
+
 async fn fetch(
     state: &AppState,
     integration: &Integration,
     entity: &str,
     id: &str,
 ) -> ApiResult<Fetched> {
-    let append = if entity == "movie" {
-        "credits,keywords,release_dates,videos,alternative_titles,translations"
-    } else {
-        "aggregate_credits,keywords,content_ratings,videos,alternative_titles,translations"
-    };
     let value = super::discover::tmdb_get(
         state,
         integration,
         &format!("/3/{entity}/{id}"),
         &[
             ("language", "en-US".to_owned()),
-            ("append_to_response", append.to_owned()),
+            (
+                "append_to_response",
+                format!("{},alternative_titles,translations", facts(entity)),
+            ),
         ],
     )
     .await?;
-    let details = decode::decode(entity, id, &value);
+    let details = (decode::matches(id, &value) && value["adult"] != true)
+        .then(|| decode::decode(entity, &value));
     let collection = details
         .as_ref()
         .and(value["belongs_to_collection"]["id"].as_u64())

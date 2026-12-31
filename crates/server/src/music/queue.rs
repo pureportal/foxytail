@@ -14,6 +14,7 @@ use serde::{Deserialize, Serialize};
 use sqlx::{PgConnection, Postgres, Transaction};
 use uuid::Uuid;
 mod navigation;
+pub mod tracks;
 use navigation::apply;
 
 #[derive(Deserialize, utoipa::ToSchema)]

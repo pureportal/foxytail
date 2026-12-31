@@ -800,6 +800,12 @@ async fn complete_live_workflows() {
             assert_eq!(queue["items"], json!([track_id]));
             assert_eq!(queue["repeatMode"], "all");
             assert_eq!(queue["shuffle"], true);
+            let tracks = viewer.json(Method::GET, "/api/v1/music-queues/current/tracks?offset=0&limit=50", Value::Null).await;
+            assert_eq!(tracks["revision"], queue["revision"]);
+            assert_eq!(tracks["items"][0]["id"], json!(track_id));
+            let beyond = viewer.json(Method::GET, "/api/v1/music-queues/current/tracks?offset=1&limit=50", Value::Null).await;
+            assert_eq!(beyond["items"], json!([]));
+            assert_eq!(viewer.call(Method::GET, "/api/v1/music-queues/current/tracks?offset=0&limit=101", Value::Null).await.status(), 422);
             let rejected=viewer.call(Method::PUT,"/api/v1/music-queues/current",json!({"items":[],"position":0,"repeatMode":"off","shuffle":false,"revision":0})).await;assert_eq!(rejected.status(),409);
             let navigation=viewer.json(Method::POST,"/api/v1/music-queues/navigate",json!({"revision":queue["revision"],"action":{"type":"advance","direction":1,"ended":true}})).await;
             assert_eq!(navigation["itemId"],track_id);assert_eq!(navigation["queue"]["revision"],2);
@@ -821,6 +827,8 @@ async fn complete_live_workflows() {
             let queue = viewer.json(Method::GET, "/api/v1/music-queues/current", Value::Null).await;
             assert_eq!(queue["items"], json!([]));
             assert_eq!(queue["position"], 0);
+            let tracks = viewer.json(Method::GET, "/api/v1/music-queues/current/tracks?offset=0&limit=50", Value::Null).await;
+            assert_eq!(tracks["items"], json!([]));
         }
     }
     assert_eq!(viewer.call(Method::PUT, "/api/v1/music-queues/current", json!({"items":[],"position":1,"repeatMode":"off","shuffle":false,"revision":0})).await.status(), 422);

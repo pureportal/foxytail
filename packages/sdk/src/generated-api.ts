@@ -1623,6 +1623,21 @@ export function get_person(
   );
 }
 
+export function get_person_details(
+  api: Api,
+  query: operations["get_person_details"]["parameters"]["query"],
+  options?: RequestOptions,
+): Promise<operations["get_person_details"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/person-details";
+  const search = new URLSearchParams();
+  for (const [name, value] of Object.entries(query ?? {})) {
+    if (value !== undefined && value !== null) search.set(name, String(value));
+  }
+  return api.request<
+    operations["get_person_details"]["responses"][200]["content"]["application/json"]
+  >(search.size ? `${route}?${search}` : route, "GET", undefined, options);
+}
+
 export function get_plan(
   api: Api,
   query?: operations["get_plan"]["parameters"]["query"],
@@ -2672,6 +2687,21 @@ export function list_music_metadata_history(
   }
   return api.request<
     operations["list_music_metadata_history"]["responses"][200]["content"]["application/json"]
+  >(search.size ? `${route}?${search}` : route, "GET", undefined, options);
+}
+
+export function list_music_queue_tracks(
+  api: Api,
+  query?: operations["list_music_queue_tracks"]["parameters"]["query"],
+  options?: RequestOptions,
+): Promise<operations["list_music_queue_tracks"]["responses"][200]["content"]["application/json"]> {
+  const route = "/api/v1/music-queue-tracks";
+  const search = new URLSearchParams();
+  for (const [name, value] of Object.entries(query ?? {})) {
+    if (value !== undefined && value !== null) search.set(name, String(value));
+  }
+  return api.request<
+    operations["list_music_queue_tracks"]["responses"][200]["content"]["application/json"]
   >(search.size ? `${route}?${search}` : route, "GET", undefined, options);
 }
 

@@ -27,6 +27,7 @@ impl Fixture {
         let schema = config.schema.clone();
         let root = tempfile::tempdir().unwrap();
         config.data_root = root.path().into();
+        config.library_roots = vec![root.path().into()];
         config.local_http = true;
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let origin = format!("http://{}", listener.local_addr().unwrap());

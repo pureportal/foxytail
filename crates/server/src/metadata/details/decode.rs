@@ -225,19 +225,16 @@ fn series_crew(value: &Value) -> Vec<Person> {
         .collect()
 }
 
-pub(super) fn decode(entity: &str, id: &str, value: &Value) -> Option<TitleDetails> {
-    let movie = entity == "movie";
-    if value["id"]
+pub(super) fn matches(id: &str, value: &Value) -> bool {
+    value["id"]
         .as_u64()
-        .map(|found| found.to_string())
-        .as_deref()
-        != Some(id)
-        || value["adult"] == true
-    {
-        return None;
-    }
+        .is_some_and(|found| found.to_string() == id)
+}
+
+pub(crate) fn decode(entity: &str, value: &Value) -> TitleDetails {
+    let movie = entity == "movie";
     let (rating, votes) = rating(value);
-    Some(TitleDetails {
+    TitleDetails {
         overview: text(&value["overview"], 16000),
         tagline: text(&value["tagline"], 500),
         genres: names(&value["genres"], "name", NAME_LIMIT),
@@ -296,7 +293,7 @@ pub(super) fn decode(entity: &str, id: &str, value: &Value) -> Option<TitleDetai
         } else {
             series_crew(value)
         },
-    })
+    }
 }
 
 #[cfg(test)]
@@ -308,7 +305,6 @@ mod tests {
     fn movie_details_keep_credits_tags_ratings_and_trailer() {
         let details = decode(
             "movie",
-            "42",
             &json!({
                 "id": 42,
                 "adult": false,
@@ -350,8 +346,7 @@ mod tests {
                     ]
                 }
             }),
-        )
-        .unwrap();
+        );
         assert_eq!(details.tagline.as_deref(), Some("Two dancers."));
         assert_eq!(details.genres, ["Drama", "Romance"]);
         assert_eq!(details.keywords, ["dance", "rivalry"]);
@@ -381,7 +376,6 @@ mod tests {
     fn series_details_use_aggregate_credits_and_creators() {
         let details = decode(
             "tv",
-            "7",
             &json!({
                 "id": 7,
                 "name": "Show",
@@ -403,8 +397,7 @@ mod tests {
                     "crew": [{"name": "Composer", "jobs": [{"job": "Original Music Composer"}]}]
                 }
             }),
-        )
-        .unwrap();
+        );
         assert_eq!(details.runtime, Some(44));
         assert_eq!(details.original_title, None);
         assert_eq!((details.seasons, details.episodes), (Some(2), Some(24)));
@@ -417,8 +410,9 @@ mod tests {
     }
 
     #[test]
-    fn mismatched_or_adult_results_are_rejected() {
-        assert!(decode("movie", "42", &json!({"id": 43})).is_none());
-        assert!(decode("movie", "42", &json!({"id": 42, "adult": true})).is_none());
+    fn results_belong_to_the_wanted_title() {
+        assert!(matches("42", &json!({"id": 42})));
+        assert!(!matches("42", &json!({"id": 43})));
+        assert!(!matches("42", &json!({"id": "42"})));
     }
 }

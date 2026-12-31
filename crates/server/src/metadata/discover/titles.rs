@@ -1,25 +1,26 @@
 use super::{
     DetailsQuery, DiscoverDetails, DiscoverGenre, DiscoverItem, DiscoverPage, DiscoverQuery,
-    DiscoverRequest, DiscoverSeason, DiscoverVersion, List, Sort, bad_request, tmdb_get,
-    tmdb_integration,
+    DiscoverSeason, List, Sort, bad_request, library::annotate, tmdb_get, tmdb_integration,
 };
 use crate::{
     AppState, auth,
     error::{ApiError, ApiResult},
     integrations::Integration,
+    metadata::details,
     security,
 };
 use axum::http::StatusCode;
 use chrono::{Days, NaiveDate, Utc};
 use futures_util::future::try_join_all;
 use serde_json::{Value, json};
-use std::collections::{BTreeMap, HashSet};
+use std::collections::HashSet;
 use uuid::Uuid;
 
 const CACHE_SECONDS: f64 = 3600.0;
 const ADULT_KEYWORDS: &str = "385955|155139|154986";
 const HENTAI_KEYWORDS: &str = "198385|384581";
 const ANIMATION_GENRE: u32 = 16;
+const SIMILAR_LIMIT: usize = 20;
 
 fn entity(kind: &str) -> Option<&'static str> {
     match kind {
@@ -34,14 +35,25 @@ fn restricted(kind: &str) -> bool {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum AdultTitles {
+pub(super) enum AdultTitles {
     Exclude,
     Include,
     Only,
 }
 
+impl AdultTitles {
+    fn allow(self, flagged: bool) -> bool {
+        match self {
+            Self::Exclude => !flagged,
+            Self::Include => true,
+            Self::Only => flagged,
+        }
+    }
+}
+
 struct Refinement {
     genres: Vec<u32>,
+    keyword: Option<u32>,
     language: Option<String>,
     sort: Option<Sort>,
 }
@@ -68,6 +80,7 @@ fn refinement(input: &DiscoverQuery) -> Result<Refinement, &'static str> {
     };
     Ok(Refinement {
         genres,
+        keyword: None,
         language,
         sort: input.sort()?,
     })
@@ -166,6 +179,7 @@ fn lookup(
     };
     let list = input.list()?;
     let filtered = !refinement.genres.is_empty()
+        || refinement.keyword.is_some()
         || refinement.language.is_some()
         || refinement.sort.is_some()
         || input.year.is_some()
@@ -229,10 +243,14 @@ fn lookup(
                 .join(","),
         ));
     }
-    match input.kind.as_str() {
-        "adult" => parameters.push(("with_keywords", ADULT_KEYWORDS.to_owned())),
-        "hentai" => parameters.push(("with_keywords", HENTAI_KEYWORDS.to_owned())),
-        _ => {}
+    let keywords = match (refinement.keyword, input.kind.as_str()) {
+        (Some(keyword), _) => Some(keyword.to_string()),
+        (None, "adult") => Some(ADULT_KEYWORDS.to_owned()),
+        (None, "hentai") => Some(HENTAI_KEYWORDS.to_owned()),
+        (None, _) => None,
+    };
+    if let Some(keywords) = keywords {
+        parameters.push(("with_keywords", keywords));
     }
     if let Some(year) = input.year {
         parameters.push((year_parameter, year.to_string()));
@@ -293,9 +311,66 @@ fn merge_results(primary: &mut Value, translated: Vec<Value>) {
     }
 }
 
-fn image_file(value: &Value) -> Option<String> {
+pub(super) fn image_file(value: &Value) -> Option<String> {
     let name = value.as_str()?.strip_prefix('/')?;
     super::images::valid_image_file(name).then(|| name.to_owned())
+}
+
+pub(super) fn trimmed(value: &Value, limit: usize) -> Option<String> {
+    value
+        .as_str()
+        .map(str::trim)
+        .filter(|text| !text.is_empty() && text.len() <= limit)
+        .map(str::to_owned)
+}
+
+fn genre_ids(result: &Value) -> Vec<u32> {
+    let listed = result["genre_ids"].as_array().into_iter().flatten();
+    let named = result["genres"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(|genre| &genre["id"]);
+    listed
+        .chain(named)
+        .filter_map(|genre| u32::try_from(genre.as_u64()?).ok())
+        .collect()
+}
+
+pub(super) fn decode_item(kind: &str, result: &Value) -> Option<DiscoverItem> {
+    let entity = entity(kind)?;
+    let (name, original, released) = if entity == "tv" {
+        ("name", "original_name", "first_air_date")
+    } else {
+        ("title", "original_title", "release_date")
+    };
+    let id = result["id"]
+        .as_u64()
+        .filter(|id| *id > 0 && *id <= i32::MAX as u64)?;
+    let title = trimmed(&result[name], 300)?;
+    let release_date = trimmed(&result[released], 10);
+    Some(DiscoverItem {
+        original_title: trimmed(&result[original], 300).filter(|original| *original != title),
+        year: release_date
+            .as_deref()
+            .and_then(|date| date.split('-').next())
+            .and_then(|year| year.parse().ok()),
+        release_date,
+        overview: trimmed(&result["overview"], 16000),
+        rating: result["vote_average"]
+            .as_f64()
+            .filter(|rating| *rating > 0.0 && *rating <= 10.0)
+            .map(|rating| rating as f32),
+        votes: result["vote_count"]
+            .as_u64()
+            .and_then(|votes| u32::try_from(votes).ok())
+            .unwrap_or(0),
+        poster: image_file(&result["poster_path"]),
+        backdrop: image_file(&result["backdrop_path"]),
+        genres: genre_ids(result),
+        original_language: trimmed(&result["original_language"], 16),
+        ..DiscoverItem::new(id.to_string(), entity, kind, title)
+    })
 }
 
 fn decode_page(
@@ -304,90 +379,14 @@ fn decode_page(
     value: &Value,
     adult: AdultTitles,
 ) -> Result<DiscoverPage, &'static str> {
-    const INVALID: &str = "invalid_provider_response";
-    let results = value["results"].as_array().ok_or(INVALID)?;
-    let entity = entity(kind).ok_or(INVALID)?;
-    let tv = entity == "tv";
-    let text = |value: &Value, limit: usize| {
-        value
-            .as_str()
-            .map(str::trim)
-            .filter(|text| !text.is_empty() && text.len() <= limit)
-            .map(str::to_owned)
-    };
-    let mut items = Vec::with_capacity(results.len());
-    for result in results {
-        let flagged = result["adult"] == true;
-        if match adult {
-            AdultTitles::Exclude => flagged,
-            AdultTitles::Include => false,
-            AdultTitles::Only => !flagged,
-        } {
-            continue;
-        }
-        let Some(id) = result["id"]
-            .as_u64()
-            .filter(|id| *id > 0 && *id <= i32::MAX as u64)
-        else {
-            continue;
-        };
-        let Some(title) = text(&result[if tv { "name" } else { "title" }], 300) else {
-            continue;
-        };
-        let release_date = text(
-            &result[if tv { "first_air_date" } else { "release_date" }],
-            10,
-        );
-        items.push(DiscoverItem {
-            id: id.to_string(),
-            entity: entity.to_owned(),
-            kind: kind.to_owned(),
-            original_title: text(
-                &result[if tv {
-                    "original_name"
-                } else {
-                    "original_title"
-                }],
-                300,
-            )
-            .filter(|original| *original != title),
-            title,
-            creators: Vec::new(),
-            format: None,
-            year: release_date
-                .as_deref()
-                .and_then(|date| date.split('-').next())
-                .and_then(|year| year.parse().ok()),
-            release_date,
-            overview: text(&result["overview"], 16000),
-            rating: result["vote_average"]
-                .as_f64()
-                .filter(|rating| *rating > 0.0 && *rating <= 10.0)
-                .map(|rating| rating as f32),
-            votes: result["vote_count"]
-                .as_u64()
-                .and_then(|votes| u32::try_from(votes).ok())
-                .unwrap_or(0),
-            poster: image_file(&result["poster_path"]),
-            backdrop: image_file(&result["backdrop_path"]),
-            genres: result["genre_ids"]
-                .as_array()
-                .map(|genres| {
-                    genres
-                        .iter()
-                        .filter_map(|genre| {
-                            genre.as_u64().and_then(|genre| u32::try_from(genre).ok())
-                        })
-                        .collect()
-                })
-                .unwrap_or_default(),
-            original_language: text(&result["original_language"], 16),
-            in_library: false,
-            request: None,
-            library_languages: Vec::new(),
-            versions: Vec::new(),
-        });
-    }
+    let results = value["results"]
+        .as_array()
+        .ok_or("invalid_provider_response")?;
+    let items = results
+        .iter()
+        .filter(|result| adult.allow(result["adult"] == true))
+        .filter_map(|result| decode_item(kind, result))
+        .collect();
     Ok(DiscoverPage::new(
         integration,
         items,
@@ -396,7 +395,7 @@ fn decode_page(
     ))
 }
 
-async fn fetch_cached(
+pub(super) async fn fetch_cached(
     state: &AppState,
     integration: &Integration,
     path: &str,
@@ -413,82 +412,6 @@ async fn fetch_cached(
     sqlx::query("INSERT INTO provider_search_cache(integration_id,query_hash,results,expires_at,configuration_signature) VALUES($1,$2,$3,now()+$4*interval '1 second',$5) ON CONFLICT(integration_id,query_hash) DO UPDATE SET results=excluded.results,expires_at=excluded.expires_at,configuration_signature=excluded.configuration_signature")
         .bind(integration.id).bind(hash).bind(&value).bind(CACHE_SECONDS).bind(&signature).execute(&state.db).await?;
     Ok(value)
-}
-
-async fn annotate(
-    state: &AppState,
-    identity: &auth::Identity,
-    page: &mut DiscoverPage,
-    entity: &str,
-    restricted: bool,
-) -> ApiResult<()> {
-    let ids: Vec<String> = page.items.iter().map(|item| item.id.clone()).collect();
-    let namespace = format!("tmdb:{entity}");
-    let available: HashSet<String> = sqlx::query_scalar::<_, String>(
-        "SELECT DISTINCT i.external_ids->$1->>'id' FROM items i JOIN libraries l ON l.id=i.library_id WHERE (NOT l.protected OR $3) AND l.available AND i.external_ids->$1->>'id'=ANY($2) AND EXISTS(SELECT 1 FROM media_files f WHERE f.item_id=i.id AND f.available)",
-    )
-    .bind(&namespace)
-    .bind(&ids)
-    .bind(restricted)
-    .fetch_all(&state.db)
-    .await?
-    .into_iter()
-    .collect();
-    let requests: Vec<(String, Uuid, String, Option<i16>)> = sqlx::query_as(
-        "SELECT DISTINCT ON (external_id,resolution) external_id,id,status,resolution FROM requests WHERE provider=$1 AND external_id=ANY($2) AND NOT upgrade AND protected=$3 AND (NOT protected OR profile_id=$4) AND status NOT IN ('cancelled','rejected') ORDER BY external_id,resolution,created_at DESC",
-    )
-    .bind(&namespace)
-    .bind(&ids)
-    .bind(restricted)
-    .bind(identity.profile_id)
-    .fetch_all(&state.db)
-    .await?;
-    let held: Vec<(String, i16)> = sqlx::query_as(
-        "SELECT DISTINCT i.external_ids->$1->>'id',video_resolution_class(f.video_resolution) FROM items i JOIN libraries l ON l.id=i.library_id JOIN media_files f ON f.item_id=i.id WHERE (NOT l.protected OR $3) AND l.available AND f.available AND f.video_resolution IS NOT NULL AND i.external_ids->$1->>'id'=ANY($2)",
-    )
-    .bind(&namespace)
-    .bind(&ids)
-    .bind(restricted)
-    .fetch_all(&state.db)
-    .await?;
-    for item in &mut page.items {
-        item.in_library = available.contains(&item.id);
-        let mut versions: BTreeMap<u16, DiscoverVersion> = BTreeMap::new();
-        for (_, resolution) in held.iter().filter(|(id, _)| *id == item.id) {
-            let resolution = *resolution as u16;
-            versions.insert(
-                resolution,
-                DiscoverVersion {
-                    resolution,
-                    held: true,
-                    request: None,
-                },
-            );
-        }
-        for (_, id, status, resolution) in requests.iter().filter(|(id, ..)| *id == item.id) {
-            let request = DiscoverRequest {
-                id: *id,
-                status: status.clone(),
-                languages: Vec::new(),
-            };
-            match resolution {
-                None => item.request = Some(request),
-                Some(resolution) => {
-                    let resolution = *resolution as u16;
-                    versions
-                        .entry(resolution)
-                        .or_insert(DiscoverVersion {
-                            resolution,
-                            held: false,
-                            request: None,
-                        })
-                        .request = Some(request);
-                }
-            }
-        }
-        item.versions = versions.into_values().rev().collect();
-    }
-    Ok(())
 }
 
 pub(crate) async fn chart(
@@ -520,6 +443,30 @@ fn require_access(identity: &auth::Identity, kind: &str) -> ApiResult<&'static s
     entity(kind).ok_or(bad_request("invalid_discover_kind"))
 }
 
+async fn keyword_id(
+    state: &AppState,
+    integration: &Integration,
+    name: &str,
+) -> ApiResult<Option<u32>> {
+    let found = fetch_cached(
+        state,
+        integration,
+        "/3/search/keyword",
+        &[("query", name.to_owned())],
+    )
+    .await?;
+    Ok(found["results"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .find(|keyword| {
+            keyword["name"]
+                .as_str()
+                .is_some_and(|found| found.eq_ignore_ascii_case(name))
+        })
+        .and_then(|keyword| u32::try_from(keyword["id"].as_u64()?).ok()))
+}
+
 pub(super) async fn browse(
     state: &AppState,
     identity: &auth::Identity,
@@ -527,7 +474,14 @@ pub(super) async fn browse(
 ) -> ApiResult<DiscoverPage> {
     let entity = require_access(identity, &input.kind)?;
     let restricted = restricted(&input.kind);
-    let refinement = refinement(input).map_err(bad_request)?;
+    let mut refinement = refinement(input).map_err(bad_request)?;
+    let integration = tmdb_integration(state).await?;
+    if let Some(keyword) = input.keyword().map_err(bad_request)? {
+        refinement.keyword = keyword_id(state, &integration, keyword).await?;
+        if refinement.keyword.is_none() {
+            return Ok(DiscoverPage::new(integration.id, Vec::new(), 1, 1));
+        }
+    }
     let lookup = lookup(input, &refinement, Utc::now().date_naive()).map_err(bad_request)?;
     let search = lookup.path.starts_with("/3/search");
     let locales = if search {
@@ -535,7 +489,6 @@ pub(super) async fn browse(
     } else {
         Vec::new()
     };
-    let integration = tmdb_integration(state).await?;
     let mut value = fetch_cached(state, &integration, &lookup.path, &lookup.parameters).await?;
     if search {
         let translated = try_join_all(locales.into_iter().map(|locale| {
@@ -554,55 +507,24 @@ pub(super) async fn browse(
     };
     let mut page = decode_page(integration.id, &input.kind, &value, adult)
         .map_err(|code| ApiError(StatusCode::BAD_GATEWAY, code))?;
-    annotate(state, identity, &mut page, entity, restricted).await?;
+    annotate(state, identity, &mut page.items, entity, restricted).await?;
     Ok(page)
 }
 
-fn decode_details(value: &Value) -> DiscoverDetails {
-    let text = |value: &Value| {
-        value
-            .as_str()
-            .map(str::trim)
-            .filter(|text| !text.is_empty())
-            .map(str::to_owned)
-    };
-    DiscoverDetails {
-        overview: text(&value["overview"]),
-        tagline: text(&value["tagline"]),
-        runtime: value["runtime"]
-            .as_u64()
-            .or_else(|| value["episode_run_time"][0].as_u64())
-            .or_else(|| value["last_episode_to_air"]["runtime"].as_u64())
-            .and_then(|minutes| u32::try_from(minutes).ok())
-            .filter(|minutes| *minutes > 0),
-        status: text(&value["status"]),
-        genres: value["genres"]
-            .as_array()
-            .map(|genres| {
-                genres
-                    .iter()
-                    .filter_map(|genre| text(&genre["name"]))
-                    .collect()
+fn seasons(value: &Value) -> Vec<DiscoverSeason> {
+    value["seasons"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|season| {
+            Some(DiscoverSeason {
+                number: u32::try_from(season["season_number"].as_u64()?).ok()?,
+                name: trimmed(&season["name"], 300)?,
+                episodes: u32::try_from(season["episode_count"].as_u64()?).ok()?,
+                air_date: trimmed(&season["air_date"], 10),
             })
-            .unwrap_or_default(),
-        seasons: value["seasons"]
-            .as_array()
-            .map(|seasons| {
-                seasons
-                    .iter()
-                    .filter_map(|season| {
-                        Some(DiscoverSeason {
-                            number: u32::try_from(season["season_number"].as_u64()?).ok()?,
-                            name: text(&season["name"])?,
-                            episodes: u32::try_from(season["episode_count"].as_u64()?).ok()?,
-                            air_date: text(&season["air_date"]),
-                        })
-                    })
-                    .collect()
-            })
-            .unwrap_or_default(),
-        ..DiscoverDetails::default()
-    }
+        })
+        .collect()
 }
 
 pub(super) async fn details(
@@ -611,6 +533,7 @@ pub(super) async fn details(
     input: &DetailsQuery,
 ) -> ApiResult<DiscoverDetails> {
     let entity = require_access(identity, &input.kind)?;
+    let restricted = restricted(&input.kind);
     let id = input
         .id
         .parse::<u32>()
@@ -622,10 +545,50 @@ pub(super) async fn details(
         state,
         &integration,
         &format!("/3/{entity}/{id}"),
-        &[("language", "en-US".to_owned())],
+        &[
+            ("language", "en-US".to_owned()),
+            (
+                "append_to_response",
+                format!("{},recommendations", details::facts(entity)),
+            ),
+        ],
     )
     .await?;
-    Ok(decode_details(&value))
+    if value["adult"] == true && !restricted {
+        return Err(ApiError(StatusCode::NOT_FOUND, "unavailable"));
+    }
+    let item = decode_item(&input.kind, &value).ok_or(ApiError(
+        StatusCode::BAD_GATEWAY,
+        "invalid_provider_response",
+    ))?;
+    let adult = if restricted {
+        AdultTitles::Include
+    } else {
+        AdultTitles::Exclude
+    };
+    let mut items = vec![item];
+    if value["recommendations"].is_object() {
+        let similar = decode_page(
+            integration.id,
+            &input.kind,
+            &value["recommendations"],
+            adult,
+        )
+        .map_err(|code| ApiError(StatusCode::BAD_GATEWAY, code))?;
+        items.extend(similar.items.into_iter().take(SIMILAR_LIMIT));
+    }
+    annotate(state, identity, &mut items, entity, restricted).await?;
+    let similar = items.split_off(1);
+    Ok(DiscoverDetails {
+        integration_id: integration.id,
+        item: items.pop(),
+        title: details::decode::decode(entity, &value).rated(Vec::new()),
+        pages: None,
+        volumes: None,
+        seasons: seasons(&value),
+        languages: Vec::new(),
+        similar,
+    })
 }
 
 pub(super) async fn genres(
@@ -928,17 +891,29 @@ mod tests {
     }
 
     #[test]
-    fn details_keep_seasons_and_episode_runtime() {
-        let value = json!({"status":"Ended","overview":"Plot","episode_run_time":[42],"genres":[{"name":"Drama"}],"seasons":[
+    fn details_keep_the_item_and_its_seasons() {
+        let value = json!({"id":7,"name":"Show","first_air_date":"2022-09-21","genres":[{"id":18,"name":"Drama"}],"seasons":[
             {"season_number":0,"name":"Specials","episode_count":2},
             {"season_number":1,"name":"Season 1","episode_count":12,"air_date":"2022-09-21"},
             {"name":"Broken"}
         ]});
-        let details = decode_details(&value);
-        assert_eq!(details.runtime, Some(42));
-        assert_eq!(details.overview.as_deref(), Some("Plot"));
-        assert_eq!(details.seasons.len(), 2);
-        assert_eq!(details.seasons[1].episodes, 12);
-        assert_eq!(details.genres, vec!["Drama"]);
+        let item = decode_item("series", &value).unwrap();
+        assert_eq!((item.id.as_str(), item.entity.as_str()), ("7", "tv"));
+        assert_eq!((item.year, item.genres), (Some(2022), vec![18]));
+        let seasons = seasons(&value);
+        assert_eq!(seasons.len(), 2);
+        assert_eq!(seasons[1].episodes, 12);
+    }
+
+    #[test]
+    fn keywords_narrow_a_list() {
+        let input = query("movie", "popular");
+        let refinement = Refinement {
+            keyword: Some(4344),
+            ..refinement(&input).unwrap()
+        };
+        let result = lookup(&input, &refinement, TODAY.parse().unwrap()).unwrap();
+        assert_eq!(result.path, "/3/discover/movie");
+        assert!(has(&result, "with_keywords", "4344"));
     }
 }

@@ -190,6 +190,20 @@ async fn verify(fixture: &Fixture) {
         )
         .await;
     assert_eq!(selection["items"][0]["artwork"], track["artwork"]);
+    let track_id: Uuid = track["id"].as_str().unwrap().parse().unwrap();
+    sqlx::query("DELETE FROM artwork_links WHERE target_kind='item' AND target_id=$1")
+        .bind(track_id)
+        .execute(&fixture.state.db)
+        .await
+        .unwrap();
+    let coverless = fixture
+        .api(
+            Method::GET,
+            &format!("/api/v1/items/{track_id}"),
+            Value::Null,
+        )
+        .await;
+    assert_eq!(coverless["artwork"], first["artwork"]);
     assert_eq!(
         fixture
             .request(

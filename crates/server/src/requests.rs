@@ -275,7 +275,7 @@ pub async fn detail(
     .fetch_all(&state.db)
     .await?;
     let query = format!(
-        "SELECT {ITEM_VALUE}||jsonb_build_object('release_id',t.release_id,'parent_title',r.title) FROM request_items ri JOIN items i ON i.id=ri.item_id JOIN libraries l ON l.id=i.library_id LEFT JOIN progress p ON p.item_id=i.id AND p.profile_id=$2 LEFT JOIN music_tracks t ON t.item_id=i.id LEFT JOIN music_releases r ON r.id=t.release_id WHERE {} AND l.available AND ri.request_id=$4 AND EXISTS(SELECT 1 FROM media_files f WHERE f.item_id=i.id AND f.available) ORDER BY i.sort_title,i.id LIMIT 1000",
+        "SELECT {ITEM_VALUE}||jsonb_build_object('parent_title',r.title) FROM request_items ri JOIN items i ON i.id=ri.item_id JOIN libraries l ON l.id=i.library_id LEFT JOIN progress p ON p.item_id=i.id AND p.profile_id=$2 LEFT JOIN music_tracks t ON t.item_id=i.id LEFT JOIN music_releases r ON r.id=t.release_id WHERE {} AND l.available AND ri.request_id=$4 AND EXISTS(SELECT 1 FROM media_files f WHERE f.item_id=i.id AND f.available) ORDER BY i.sort_title,i.id LIMIT 1000",
         crate::catalog::ACCESS
     );
     let items: Vec<Value> = sqlx::query_scalar(sqlx::AssertSqlSafe(query))

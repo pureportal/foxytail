@@ -1871,6 +1871,22 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/music-queue-tracks": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations["list_music_queue_tracks"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/music-queues/current": {
     parameters: {
       query?: never;
@@ -2087,6 +2103,22 @@ export interface paths {
       cookie?: never;
     };
     get: operations["get_person"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/person-details": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations["get_person_details"];
     put?: never;
     post?: never;
     delete?: never;
@@ -4265,6 +4297,7 @@ export interface components {
       blackBars: boolean;
       brightness: number;
       controllers: components["schemas"]["AmbientController"][];
+      delayMs: number;
       enabled: boolean;
       mode: components["schemas"]["AmbientMode"];
       smoothingMs: number;
@@ -4909,14 +4942,13 @@ export interface components {
           provider: "newznab";
         };
     DiscoverDetails: {
-      genres: string[];
+      integrationId: string;
+      item?: components["schemas"]["DiscoverItem"] | null;
       languages: string[];
-      overview?: string | null;
       pages?: number | null;
-      runtime?: number | null;
       seasons: components["schemas"]["DiscoverSeason"][];
-      status?: string | null;
-      tagline?: string | null;
+      similar: components["schemas"]["DiscoverItem"][];
+      title: components["schemas"]["TitleDetails"];
       volumes?: number | null;
     };
     DiscoverGenre: {
@@ -4932,6 +4964,7 @@ export interface components {
       id: string;
       inLibrary?: boolean;
       kind: string;
+      libraryId?: string | null;
       libraryLanguages?: string[];
       originalLanguage?: string | null;
       originalTitle?: string | null;
@@ -4949,6 +4982,16 @@ export interface components {
       integrationId: string;
       items: components["schemas"]["DiscoverItem"][];
       nextCursor?: string | null;
+    };
+    DiscoverPerson: {
+      biography?: string | null;
+      birthday?: string | null;
+      birthplace?: string | null;
+      deathday?: string | null;
+      integrationId: string;
+      name: string;
+      profile?: string | null;
+      titles: components["schemas"]["DiscoverItem"][];
     };
     DiscoverRequest: {
       id: string;
@@ -10316,6 +10359,7 @@ export interface operations {
         list?: string;
         query?: string;
         genre?: string;
+        keyword?: string;
         year?: number;
         sort?: string;
         language?: string;
@@ -12703,6 +12747,36 @@ export interface operations {
       };
     };
   };
+  list_music_queue_tracks: {
+    parameters: {
+      query?: {
+        cursor?: string;
+        limit?: number;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CatalogPage"];
+        };
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+    };
+  };
   get_music_queue: {
     parameters: {
       query?: never;
@@ -13158,6 +13232,35 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["PersonDetail"];
+        };
+      };
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+    };
+  };
+  get_person_details: {
+    parameters: {
+      query: {
+        name: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["DiscoverPerson"];
         };
       };
       default: {

@@ -9,12 +9,24 @@ function apiResponse(page: Page, method: string, path: RegExp): Promise<Response
   );
 }
 
+const screens: [name: string, data: RegExp][] = [
+  ["Movies", /^\/api\/v1\/movies$/],
+  ["Series", /^\/api\/v1\/series$/],
+  ["Music", /^\/api\/v1\/albums$/],
+  ["Books", /^\/api\/v1\/books$/],
+  ["Collections", /^\/api\/v1\/collections$/],
+  ["Downloads", /^\/api\/v1\/downloads$/],
+];
+
 test("the library, requests and agent settings use only agent-reachable operations", async ({
   page,
 }) => {
   await signInAsAdmin(page);
-  for (const screen of ["Movies", "Series", "Music", "Books", "Collections", "Downloads"])
+  for (const [screen, data] of screens) {
+    const loaded = apiResponse(page, "GET", data);
     await openScreen(page, screen);
+    expect((await loaded).ok()).toBe(true);
+  }
 
   await openScreen(page, "Requests");
   const form = await openRequestForm(page);

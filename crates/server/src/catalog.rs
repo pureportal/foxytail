@@ -46,6 +46,8 @@ pub(crate) const ITEM_VALUE: &str = "jsonb_build_object(
     'id',i.id,
     'series_id',(SELECT e.series_id FROM tv_episode_items m JOIN tv_episodes e ON e.id=m.episode_id WHERE m.item_id=i.id ORDER BY e.id LIMIT 1),
     'episode_id',(SELECT m.episode_id FROM tv_episode_items m WHERE m.item_id=i.id ORDER BY m.episode_id LIMIT 1),
+    'movie_id',(SELECT m.movie_id FROM movie_items m WHERE m.item_id=i.id),
+    'release_id',(SELECT t.release_id FROM music_tracks t WHERE t.item_id=i.id),
     'title',i.title,'kind',i.kind,'library_id',l.id,'protected',l.protected,
     'category',item_category(i.id,i.kind),
     'metadata',i.metadata-'episode_details'-'episode_members','external_ids',i.external_ids,
@@ -60,13 +62,15 @@ pub(crate) const ITEM_VALUE: &str = "jsonb_build_object(
             UNION SELECT 'series',e.series_id FROM tv_episode_items m
                 JOIN tv_episodes e ON e.id=m.episode_id WHERE m.item_id=i.id
             UNION SELECT 'movie',m.movie_id FROM movie_items m WHERE m.item_id=i.id
+            UNION SELECT 'release',t.release_id FROM music_tracks t WHERE t.item_id=i.id
             UNION SELECT CASE WHEN c.series_id IS NULL THEN 'movie' ELSE 'series' END,
                 coalesce(c.series_id,m.movie_id) FROM catalog_imports c
                 LEFT JOIN movie_items m ON m.item_id=c.item_id WHERE c.item_id=i.id
         ) targets
         JOIN artwork_links a ON a.target_kind=targets.target_kind AND a.target_id=targets.target_id
         JOIN artwork_blobs b ON b.library_id=a.library_id AND b.fingerprint=a.fingerprint
-        WHERE a.library_id=l.id AND b.ready
+        WHERE a.library_id=l.id AND b.ready AND NOT EXISTS(SELECT 1 FROM artwork_selections s
+            WHERE s.target_kind='item' AND s.target_id=i.id AND s.mode='none')
         ORDER BY (a.target_kind='item') DESC LIMIT 1))";
 pub async fn authorize_item(state: &AppState, identity: &Identity, id: Uuid) -> ApiResult<Value> {
     let sql = format!(

@@ -156,7 +156,7 @@ pub(crate) async fn details(state: &AppState, input: &DetailsQuery) -> ApiResult
         locale: "en".into(),
     };
     let patch = transport::fetch_queued(state, &integration, &reference).await?;
-    Ok(patch_details(&patch.fields))
+    Ok(patch_details(integration.id, &patch.fields))
 }
 
 pub(crate) fn genres(category: BookCategory) -> Vec<DiscoverGenre> {

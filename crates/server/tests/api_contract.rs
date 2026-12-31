@@ -2,7 +2,7 @@ use pureportal_api::mcp::{UNTRUSTED_DESCRIPTION, project_operations};
 use serde_json::Value;
 use std::collections::HashSet;
 
-const UNTRUSTED_OUTPUTS: [(&str, &str); 36] = [
+const UNTRUSTED_OUTPUTS: [(&str, &str); 38] = [
     ("get_item", "/properties/metadata"),
     (
         "search_library",
@@ -66,8 +66,13 @@ const UNTRUSTED_OUTPUTS: [(&str, &str); 36] = [
     ("get_music_metadata", "/properties/sourceFields"),
     ("get_music_metadata", "/properties/overrides"),
     ("get_music_metadata", "/properties/fields"),
-    ("get_title_details", "/properties/overview"),
-    ("get_title_details", "/properties/tagline"),
+    ("get_title_details", "/properties/title/properties/overview"),
+    ("get_title_details", "/properties/title/properties/tagline"),
+    (
+        "get_title_details",
+        "/properties/similar/items/properties/overview",
+    ),
+    ("get_person_details", "/properties/biography"),
     ("get_franchise", "/properties/overview"),
     (
         "get_franchise",

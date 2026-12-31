@@ -211,6 +211,9 @@ pub struct AmbientSettings {
     pub mode: AmbientMode,
     pub brightness: u32,
     pub smoothing_ms: u32,
+    #[serde(default)]
+    #[schema(required = true)]
+    pub delay_ms: u32,
     pub black_bars: bool,
     #[schema(max_items = 64)]
     pub controllers: Vec<AmbientController>,
@@ -221,6 +224,7 @@ impl AmbientSettings {
         require(
             (10..=100).contains(&self.brightness)
                 && self.smoothing_ms <= 1000
+                && self.delay_ms <= 500
                 && self.controllers.len() <= AMBIENT_CONTROLLER_LIMIT,
         )?;
         for controller in &self.controllers {
