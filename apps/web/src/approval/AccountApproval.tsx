@@ -6,6 +6,21 @@ import { authClient, AuthKit } from "../auth/AuthKit";
 
 type StepUp = Pick<ComponentProps<typeof StepUpDialog>, "methods" | "email">;
 
+async function loadStepUp(): Promise<StepUp> {
+  const [{ methods }, security] = await Promise.all([authClient.config(), authClient.security()]);
+  const { email } = security.user;
+  const hasPasskey = security.passkeys.length > 0;
+  const needsPasskey = hasPasskey && !security.totp && security.recoveryCodesLeft === 0;
+  return {
+    methods: {
+      passkey: methods.passkey && hasPasskey,
+      password: !needsPasskey && methods.password && security.password,
+      email: !needsPasskey && methods.email && email !== null,
+    },
+    email,
+  };
+}
+
 export function AccountApproval({
   api,
   onApproved,
@@ -21,9 +36,8 @@ export function AccountApproval({
   const failed = useEffectEvent(onFailed);
   useEffect(() => {
     let active = true;
-    void Promise.all([authClient.config(), authClient.session()]).then(
-      ([config, session]) =>
-        active && setStepUp({ methods: config.methods, email: session.user?.email ?? null }),
+    void loadStepUp().then(
+      (loaded) => active && setStepUp(loaded),
       (error: unknown) => active && failed(error),
     );
     return () => {
