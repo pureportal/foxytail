@@ -71,6 +71,12 @@ const searchStates: Record<string, SearchState> = {
     detail: "None could be confirmed automatically.",
     tone: "attention",
   },
+  assistant_unavailable: {
+    label: "Choose a release",
+    detail: "AI is not available. Check Settings → AI.",
+    tone: "attention",
+  },
+  assistant_limited: { label: "Waiting for AI", detail: "Usage limit reached.", tone: "blocked" },
   automatic_search_incomplete: { label: "Search incomplete", detail: null, tone: "blocked" },
   automatic_release_already_submitted: {
     label: "Every matching release was tried",

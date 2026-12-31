@@ -2,6 +2,8 @@ import type { MediaRequest, ReleasePage } from "@foxytail/contracts";
 import { requestRelease } from "./request-release.ts";
 
 const automaticDeadEnds = new Set([
+  "assistant_limited",
+  "assistant_unavailable",
   "automatic_identity_review",
   "automatic_release_already_submitted",
 ]);

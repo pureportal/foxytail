@@ -221,6 +221,11 @@ test("explains why nothing is downloading yet", () => {
   );
   assert.equal(unconfirmed.label, "Choose a release");
   assert.equal(unconfirmed.detail, "None could be confirmed automatically.");
+  const unchecked = requestProgress(
+    request({ activity: { ...activity, monitorError: "assistant_unavailable" } }),
+  );
+  assert.equal(unchecked.label, "Choose a release");
+  assert.equal(unchecked.detail, "AI is not available. Check Settings → AI.");
 });
 
 test("requests without a library folder say where to add one", () => {

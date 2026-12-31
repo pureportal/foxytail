@@ -38,15 +38,15 @@ const searched = (usable: number) =>
 test("a release choice is offered once automatic search found nothing usable", () => {
   assert.equal(offersReleaseChoice(request(), now), true);
   assert.equal(offersReleaseChoice(request({ activity: searched(2) }), now), false);
-  assert.equal(
-    offersReleaseChoice(
-      request({
-        activity: { ...searched(2)!, monitorError: "automatic_identity_review" },
-      }),
-      now,
-    ),
-    true,
-  );
+  for (const monitorError of [
+    "automatic_identity_review",
+    "assistant_limited",
+    "assistant_unavailable",
+  ])
+    assert.equal(
+      offersReleaseChoice(request({ activity: { ...searched(2)!, monitorError } }), now),
+      true,
+    );
   assert.equal(offersReleaseChoice(request({ activity: null }), now), true);
   assert.equal(
     offersReleaseChoice(

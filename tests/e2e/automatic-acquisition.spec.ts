@@ -110,7 +110,7 @@ for (const unconfirmed of [false, true])
                 ).lastError,
               { timeout: 20000 },
             )
-            .toBe("automatic_identity_review");
+            .toBe("assistant_unavailable");
           expect(fixture.stats()).toEqual({ searches: 1, grabs: 0, downloads: 0, errors: [] });
           await review.getByLabel("Interval (minutes)", { exact: true }).fill("15");
           await db.query(
