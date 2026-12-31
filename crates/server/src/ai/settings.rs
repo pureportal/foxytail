@@ -1,4 +1,6 @@
-use crate::{config::Config, integrations::indexer::identity, security};
+use crate::{
+    acquisition_import::autopilot, config::Config, integrations::indexer::identity, security,
+};
 use pureportal_ai::{
     ApiProvider, Capability, Change, ChangeListener, Credential, Error, ErrorCode, LocalizedText,
     Policy, Provider, Service, ServiceOptions, Settings, SettingsStore, Task, async_trait,
@@ -100,7 +102,12 @@ impl SettingsStore for Store {
     }
 }
 
-fn resume_release_checks(db: PgPool) -> ChangeListener {
+async fn resume_waiting_checks(db: &PgPool) -> Result<(), sqlx::Error> {
+    autopilot::resume(db).await?;
+    identity::resume(db).await
+}
+
+fn resume_when_connected(db: PgPool) -> ChangeListener {
     Arc::new(move |change| {
         let connected = matches!(
             change,
@@ -115,8 +122,8 @@ fn resume_release_checks(db: PgPool) -> ChangeListener {
         }
         let db = db.clone();
         tokio::spawn(async move {
-            if let Err(error) = identity::resume(&db).await {
-                tracing::warn!(error_code = "release_checks_not_resumed", cause = %error, "Waiting release checks not resumed");
+            if let Err(error) = resume_waiting_checks(&db).await {
+                tracing::warn!(error_code = "ai_checks_not_resumed", cause = %error, "Waiting AI checks not resumed");
             }
         });
     })
@@ -144,7 +151,7 @@ pub(crate) fn service(config: &Config, db: PgPool) -> anyhow::Result<Service> {
             .map(|url| url.origin().ascii_serialization()),
         providers: PROVIDERS.to_vec(),
         policy: Policy::from_environment()?,
-        on_change: Some(resume_release_checks(db)),
+        on_change: Some(resume_when_connected(db)),
     }))
 }
 

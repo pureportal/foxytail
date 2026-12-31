@@ -12,6 +12,7 @@ use axum::{
     routing::{get, post},
 };
 use futures_util::FutureExt;
+use media_server::jobs;
 use reqwest::Method;
 use serde_json::{Value, json};
 use std::{
@@ -68,6 +69,9 @@ fn answer(evidence: &Value) -> Value {
             })
             .collect();
         return json!({"releases": verdicts, "reason": "One release is only a summary.", "sources": []});
+    }
+    if evidence["files"].is_array() {
+        return json!({"verdict": "different", "quality": "fine", "file_index": 0, "reason": "It is another film.", "sources": []});
     }
     let matching: Vec<&Value> = evidence["releases_found"]
         .as_array()
@@ -236,6 +240,53 @@ impl Case {
             .clone()
     }
 
+    async fn hold_import(&self) -> String {
+        let db = &self.harness.state.db;
+        let (request, acquisition) = (Uuid::new_v4(), Uuid::new_v4());
+        sqlx::query("INSERT INTO requests(id,profile_id,kind,title,status,reason,scope) VALUES($1,$2,'movie','Lantern Dancer','needs_attention','import_identity_review','{\"type\":\"title\"}')")
+            .bind(request)
+            .bind(self.harness.profile)
+            .execute(db)
+            .await
+            .unwrap();
+        let history: i64 = sqlx::query_scalar("INSERT INTO request_history(request_id,status,reason) VALUES($1,'needs_attention','import_identity_review') RETURNING id")
+            .bind(request)
+            .fetch_one(db)
+            .await
+            .unwrap();
+        sqlx::query("INSERT INTO acquisitions(id,request_id,fingerprint,download_id,status,details) VALUES($1,$2,$3,$3,'needs_attention',$4)")
+            .bind(acquisition)
+            .bind(request)
+            .bind(acquisition.to_string())
+            .bind(json!({"import_manifest": [{
+                "path": "Laternentanz.mkv",
+                "size": 4_000_000_000_u64,
+                "claims": {"title": null, "external_ids": {}, "season": null, "episodes": [], "absolute_episodes": [], "disc": null, "track": null, "duration": 5400.0},
+                "streams": []
+            }]}))
+            .execute(db)
+            .await
+            .unwrap();
+        let key = format!("ai_import_review:{acquisition}:{history}");
+        jobs::enqueue(
+            &self.harness.state,
+            "ai_import_review",
+            json!({"acquisition_id": acquisition}),
+            key.clone(),
+        )
+        .await
+        .unwrap();
+        key
+    }
+
+    async fn job_queued(&self, key: &str) -> bool {
+        sqlx::query_scalar("SELECT state='queued' FROM jobs WHERE idempotency_key=$1")
+            .bind(key)
+            .fetch_one(&self.harness.state.db)
+            .await
+            .unwrap()
+    }
+
     async fn chosen(&self) -> Vec<String> {
         sqlx::query_scalar("SELECT c.release->>'title' FROM automatic_acquisitions a JOIN release_candidates c ON c.id=a.release_id WHERE a.request_id=$1")
             .bind(self.request)
@@ -335,6 +386,36 @@ async fn ai_accepts_a_release_that_was_rejected_for_its_name() {
         );
         let runs = case.harness.runs().await;
         assert_eq!(runs[0]["result"], "retried", "{runs:?}");
+    })
+    .catch_unwind()
+    .await;
+    case.finish(outcome).await;
+}
+
+#[tokio::test]
+#[ignore = "Uses configured PostgreSQL/Redis and controlled Newznab/AI HTTP boundaries; needs PUREPORTAL_AI_PRIVATE_NETWORK=enabled"]
+async fn ai_checks_a_held_import_again_once_it_is_connected() {
+    let case = Case::start(&[], &["en"]).await;
+    let outcome = std::panic::AssertUnwindSafe(async {
+        case.choose_model().await;
+        let job = case.hold_import().await;
+        assert!(case.harness.run_kind("ai_import_review").await);
+        let runs = case.harness.runs().await;
+        assert_eq!(runs[0]["attempts"][0]["status"], "signed_out", "{runs:?}");
+        assert!(!case.job_queued(&job).await);
+
+        case.sign_in().await;
+        tokio::time::timeout(Duration::from_secs(10), async {
+            while !case.job_queued(&job).await {
+                tokio::time::sleep(Duration::from_millis(20)).await;
+            }
+        })
+        .await
+        .expect("the held import is checked again");
+        assert!(case.harness.run_kind("ai_import_review").await);
+        let runs = case.harness.runs().await;
+        assert_eq!(runs[0]["attempts"][0]["status"], "answered", "{runs:?}");
+        assert_eq!(runs[0]["summary"], "It is another film.");
     })
     .catch_unwind()
     .await;

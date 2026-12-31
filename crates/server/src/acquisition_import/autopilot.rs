@@ -165,6 +165,17 @@ async fn enqueue_pending(state: &AppState) -> Result<()> {
     Ok(())
 }
 
+pub(crate) async fn resume(db: &sqlx::PgPool) -> Result<(), sqlx::Error> {
+    let mut connection = db.acquire().await?;
+    if !ai::autopilot_active(&mut connection).await? {
+        return Ok(());
+    }
+    sqlx::query("UPDATE jobs j SET state='queued',attempts=0,available_at=now() FROM requests r JOIN acquisitions a ON a.request_id=r.id WHERE r.status='needs_attention' AND r.reason='import_identity_review' AND a.status='needs_attention' AND j.state IN ('done','failed') AND j.idempotency_key='ai_import_review:'||a.id::text||':'||(SELECT max(h.id) FROM request_history h WHERE h.request_id=r.id)::text")
+        .execute(&mut *connection)
+        .await?;
+    Ok(())
+}
+
 async fn hand_over(state: &AppState, request: Uuid) -> Result<()> {
     let mut tx = state.db.begin().await?;
     let checking: bool = sqlx::query_scalar(
