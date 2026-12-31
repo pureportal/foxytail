@@ -139,3 +139,15 @@ test("the test screen plays patterns with live delay figures", async ({ page }, 
   await screen.getByRole("button", { name: "Close", exact: true }).click();
   await expect(screen).toHaveCount(0);
 });
+
+test("the test keeps the lights on while they are held back", async ({ page }) => {
+  const desktop = await desktopFixture(page, { ...strip, enabled: false });
+  await desktop.openAmbientLight();
+  await page.getByRole("button", { name: "Test", exact: true }).click();
+  const screen = page.getByRole("dialog", { name: "Ambient light test", exact: true });
+  await expect.poll(desktop.settings).toMatchObject({ enabled: true, delayMs: 0 });
+  await screen.getByRole("button", { name: "More: Hold back lights", exact: true }).click();
+  await expect.poll(desktop.settings).toMatchObject({ enabled: true, delayMs: 10 });
+  await screen.getByRole("button", { name: "Close", exact: true }).click();
+  await expect.poll(desktop.settings).toMatchObject({ enabled: false, delayMs: 10 });
+});

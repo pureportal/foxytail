@@ -31,16 +31,16 @@ export function AmbientTest({
   const screen = useRef<HTMLDivElement>(null);
   const [pattern, setPattern] = useState<AmbientPattern>("wheel");
   const [timer, setTimer] = useState(() => new AmbientFlashTimer());
+  const [delayMs, setDelayMs] = useState(settings.delayMs);
   const { stats, measured, reaches } = useTestStats(settings.controllers, timer, onError);
   const leave = useEffectEvent(close);
   const failed = useEffectEvent(onError);
-  const latest = useEffectEvent(() => settings);
-  useEffect(() => {
-    saveAmbientSettings({ ...latest(), enabled: true }).catch(failed);
-    return () => {
-      saveAmbientSettings(latest()).catch(failed);
-    };
-  }, []);
+  const light = useEffectEvent(() => {
+    saveAmbientSettings({ ...settings, delayMs, enabled: true }).catch(failed);
+  });
+  const keep = useEffectEvent(() => change({ ...settings, delayMs }));
+  useEffect(() => light(), [delayMs]);
+  useEffect(() => () => keep(), []);
   useEffect(() => {
     const element = screen.current!;
     const app = document.getElementById("root")!;
@@ -80,7 +80,7 @@ export function AmbientTest({
           stats={stats}
           reaches={reaches}
           measured={pattern === "flash" ? measured : null}
-          heldBack={settings.delayMs}
+          heldBack={delayMs}
         />
         <fieldset className="chips">
           <legend className="sr-only">Pattern</legend>
@@ -105,11 +105,11 @@ export function AmbientTest({
           <NumberInput
             label="Hold back lights"
             unit="ms"
-            value={settings.delayMs}
+            value={delayMs}
             minimum={0}
             maximum={ambientDelayLimit}
             step={delayStep}
-            change={(delayMs) => change({ ...settings, delayMs })}
+            change={setDelayMs}
           />
           <button type="button" className="button-with-icon" onClick={close}>
             <Icon name="close" />
