@@ -161,7 +161,7 @@ pub async fn inspect(
 ) -> ApiResult<Json<Page<StorageDisk>>> {
     auth::authenticate(&state, &headers)
         .await?
-        .require_settings()?;
+        .require_admin()?;
     Ok(Json(
         page.apply(list(&state).await?, |disk| disk.path.clone())?,
     ))

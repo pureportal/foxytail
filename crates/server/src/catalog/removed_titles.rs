@@ -36,7 +36,7 @@ pub async fn count(
 ) -> ApiResult<Json<RemovedTitles>> {
     auth::authenticate(&state, &headers)
         .await?
-        .require_settings()?;
+        .require_admin()?;
     let count: i64 = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
         "{REMOVED} SELECT count(*) FROM removed"
     )))

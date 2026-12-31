@@ -8,11 +8,13 @@ import {
 import { oauthRequest, type OAuthClient } from "./oauth.ts";
 import { allPages } from "./pages.ts";
 import { validateOrigin, serverDescriptor } from "./server-origin.ts";
+import { SettingsApproval, type SettingsApprovalPrompt } from "./settings-approval.ts";
 export { validateOrigin } from "./server-origin.ts";
 export { ApiError } from "./errors.ts";
 export * from "./device-credentials.ts";
 export * from "./oauth.ts";
 export * from "./server-discovery.ts";
+export { isApprovalCancelled } from "./settings-approval.ts";
 import {
   approve_settings,
   choose_session_viewers,
@@ -73,6 +75,7 @@ export class Api {
   private transport: Transport;
   private invalidationListeners = new Set<(reason: SessionInvalidation) => void>();
   private invalidateParent: ((reason: SessionInvalidation) => void) | null = null;
+  private approval = new SettingsApproval();
   constructor(
     origin: string = "",
     token: string | null = null,
@@ -181,6 +184,19 @@ export class Api {
     )) as T;
   }
   private async authorized<R extends { ok: boolean; status: number; json(): Promise<unknown> }, V>(
+    generation: number,
+    send: (token: string | null) => Promise<R>,
+    read: (response: R) => Promise<V>,
+  ): Promise<V> {
+    try {
+      return await this.exchange(generation, send, read);
+    } catch (error) {
+      if (!this.approval.canResolve(error)) throw error;
+      await this.approval.confirm();
+      return this.exchange(generation, send, read);
+    }
+  }
+  private async exchange<R extends { ok: boolean; status: number; json(): Promise<unknown> }, V>(
     generation: number,
     send: (token: string | null) => Promise<R>,
     read: (response: R) => Promise<V>,
@@ -309,6 +325,12 @@ export class Api {
       if (restored.unlocked) throw new ApiError("protected_lock_failed", 409);
     }
     return restored;
+  }
+  promptForApproval(prompt: SettingsApprovalPrompt) {
+    return this.approval.promptWith(prompt);
+  }
+  requestApproval() {
+    return this.approval.request();
   }
   async approveSettings(secret: { pin: string }) {
     await approve_settings(this, secret);
@@ -441,6 +463,7 @@ export class Api {
     client.ownsDeviceSession = false;
     client.identity = this.identity;
     client.unlockDeadline = this.unlockDeadline;
+    client.approval = this.approval;
     client.invalidateParent = (reason) => {
       if (generation === this.generation) this.invalidateSession(reason);
     };
