@@ -1032,7 +1032,7 @@
     {
       "name": "discover_titles",
       "title": "Browse titles to request",
-      "description": "Lists trending, popular, new, upcoming or top-rated movies, series, books and comics from the metadata providers, or titles matching a genre, year or text. Each title says whether it is already in the library or requested.\n\nAlso called: trending, popular, browse, explore.",
+      "description": "Lists trending, popular, new, upcoming or top-rated movies, series, books and comics from the metadata providers, or titles matching a genre, keyword, year or text. Each title says whether it is already in the library or requested.\n\nAlso called: trending, popular, browse, explore.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
@@ -1050,6 +1050,10 @@
             "type": "string"
           },
           "genre": {
+            "maxLength": 200,
+            "type": "string"
+          },
+          "keyword": {
             "maxLength": 200,
             "type": "string"
           },
@@ -1134,6 +1138,13 @@
                 },
                 "kind": {
                   "type": "string"
+                },
+                "libraryId": {
+                  "format": "uuid",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
                 },
                 "libraryLanguages": {
                   "items": {
