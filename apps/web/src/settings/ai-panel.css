@@ -135,7 +135,7 @@
 }
 @media (max-width: 600px) {
   .pp-ai-task {
-    grid-template: auto auto minmax(4.5rem, auto) auto / repeat(2, minmax(0, 1fr));
+    grid-template: auto 1fr 1fr auto / repeat(2, minmax(0, 1fr));
   }
   .pp-ai-task > label + button[type="button"] {
     grid-area: 3 / 1;
