@@ -19,13 +19,17 @@ export function YoutubeHome({
   run: (work: () => Promise<void>) => Promise<void>;
 }) {
   const [home, setHome] = useState<Home | null>(null);
-  const [feed, setFeed] = useState<YoutubeVideo[] | null>(null);
+  const [homeSettled, setHomeSettled] = useState(false);
+  const [feed, setFeed] = useState<YoutubeVideo[]>([]);
+  const [feedSettled, setFeedSettled] = useState(false);
   const [expanded, setExpanded] = useState(false);
   useEffect(() => {
     void run(async () =>
       setHome(await get_youtube_home(api, { region: youtubeRegion(navigator.language) })),
+    ).finally(() => setHomeSettled(true));
+    void run(async () => setFeed((await list_youtube_feed(api)).items)).finally(() =>
+      setFeedSettled(true),
     );
-    void run(async () => setFeed((await list_youtube_feed(api)).items));
   }, [api, run]);
   const dismiss = (video: YoutubeVideo) =>
     run(async () => {
@@ -34,10 +38,11 @@ export function YoutubeHome({
         (current) =>
           current && {
             ...current,
-            continue_watching: current.continueWatching.filter((item) => item.id !== video.id),
+            continueWatching: current.continueWatching.filter((item) => item.id !== video.id),
           },
       );
     });
+  if (!homeSettled) return <YoutubeSkeleton />;
   return (
     <div className="yt-home">
       {home && home.continueWatching.length > 0 && (
@@ -50,7 +55,7 @@ export function YoutubeHome({
           />
         </Shelf>
       )}
-      {feed === null ? (
+      {!feedSettled ? (
         <Shelf title="New from subscriptions">
           <YoutubeSkeleton />
         </Shelf>
@@ -78,7 +83,7 @@ export function YoutubeHome({
           </Shelf>
         )
       )}
-      {home && home.popular.length > 0 && (
+      {feedSettled && home && home.popular.length > 0 && (
         <Shelf title="Popular">
           <VideoRow videos={home.popular} open={open} label="Popular" />
         </Shelf>

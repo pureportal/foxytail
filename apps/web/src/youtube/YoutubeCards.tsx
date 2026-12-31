@@ -11,6 +11,8 @@ import {
 } from "@foxytail/features";
 import { useContextMenu } from "../ContextMenu";
 import { Icon } from "../Icon";
+import { LoadFailed } from "../LoadFailed";
+import { useFailedLoad } from "../LoadRetry";
 
 export type OpenView = (view: YoutubeView) => void;
 
@@ -302,6 +304,8 @@ export function PlaylistCard({ playlist, open }: { playlist: YoutubePlaylist; op
 }
 
 export function YoutubeSkeleton({ count = 8 }: { count?: number }) {
+  const retry = useFailedLoad();
+  if (retry) return <LoadFailed retry={retry} />;
   return (
     <ul className="yt-grid yt-skeleton" aria-hidden="true">
       {Array.from({ length: count }, (_, index) => (

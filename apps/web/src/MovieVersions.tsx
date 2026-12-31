@@ -89,7 +89,11 @@ function VersionCard({
           Play
         </button>
         {resume && (
-          <button disabled={unavailable} onClick={() => play(version, false)}>
+          <button
+            className="movie-version-restart"
+            disabled={unavailable}
+            onClick={() => play(version, false)}
+          >
             From start
           </button>
         )}

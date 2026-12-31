@@ -13,6 +13,7 @@ import {
   type DeviceSettings,
   type DeviceSettingsSections,
 } from "@foxytail/features";
+import { ErrorNotice } from "../ErrorNotice";
 import { SectionSpinner } from "../Spinner";
 import { OfflineSettingsFields } from "../offline/OfflineSettingsFields";
 import { AmbientFields } from "./ambient/AmbientSettings";
@@ -94,11 +95,7 @@ export function RemoteDeviceSettings({ api, device }: { api: Api; device: Device
           </label>
         </section>
       )}
-      {error && (
-        <p role="alert" className="form-error">
-          {error}
-        </p>
-      )}
+      {error && <ErrorNotice message={error} />}
     </div>
   );
 }

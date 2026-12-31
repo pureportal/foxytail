@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Command } from "cmdk";
+import { Command, defaultFilter } from "cmdk";
 import type { Api } from "@foxytail/sdk";
 import type { ArtworkRef } from "@foxytail/contracts";
 import {
@@ -31,12 +31,14 @@ const destinations = [
 
 export type PaletteAction = { label: string; icon: IconName; run: () => void };
 
-type Results = CatalogSearchResults & { query: string; scope: CatalogSearchScope };
+type Results = CatalogSearchResults & { scope: CatalogSearchScope };
 
-type Unowned = UnownedTitles & { query: string; scope: CatalogSearchScope };
+type Unowned = UnownedTitles & { scope: CatalogSearchScope };
 
 const MIXED_UNOWNED_LIMIT = 5;
 const SCOPED_UNOWNED_LIMIT = 20;
+const UNOWNED_PREFIX = "discover:";
+const LAST_SCORE = Number.EPSILON;
 
 type Entry = {
   key: string;
@@ -47,6 +49,10 @@ type Entry = {
   poster?: string | null;
   open: () => void;
 };
+
+function rank(value: string, search: string, keywords?: string[]) {
+  return value.startsWith(UNOWNED_PREFIX) ? LAST_SCORE : defaultFilter(value, search, keywords);
+}
 
 export function CommandPalette({
   api,
@@ -77,13 +83,10 @@ export function CommandPalette({
 }) {
   const [search, setSearch] = useState("");
   const [scope, setScope] = useState<CatalogSearchScope>("all");
-  const [results, setResults] = useState<Results>({
-    ...emptyCatalogSearch,
-    query: "",
-    scope: "all",
-  });
+  const [results, setResults] = useState<Results>({ ...emptyCatalogSearch, scope: "all" });
   const [unowned, setUnowned] = useState<Unowned | null>(null);
   const query = search.trim();
+  const searching = query.length >= 2;
   const discovering = Boolean(onOpenDiscover) && unownedKinds(scope).length > 0;
   const returnFocus = useRef<Element | null>(null);
   useEffect(() => {
@@ -106,43 +109,47 @@ export function CommandPalette({
     return () => cancelAnimationFrame(frame);
   }, [open]);
   useEffect(() => {
-    if (query.length < 2) return;
+    if (searching) return;
+    setResults({ ...emptyCatalogSearch, scope: "all" });
+    setUnowned(null);
+  }, [searching]);
+  useEffect(() => {
+    if (!searching) return;
     let current = true;
     const timer = window.setTimeout(() => {
       void searchCatalog(api, query, scope).then((found) => {
-        if (current) setResults({ ...found, query, scope });
+        if (current) setResults({ ...found, scope });
       });
     }, 160);
     return () => {
       current = false;
       window.clearTimeout(timer);
     };
-  }, [api, query, scope]);
+  }, [api, query, scope, searching]);
   useEffect(() => {
-    if (!discovering || query.length < 2) return;
+    if (!discovering || !searching) return;
     let current = true;
     const timer = window.setTimeout(() => {
       void searchUnownedTitles(api, query, navigator.languages, unownedKinds(scope))
         .catch(() => emptyUnownedTitles)
         .then((found) => {
-          if (current) setUnowned({ ...found, query, scope });
+          if (current) setUnowned({ ...found, scope });
         });
     }, 160);
     return () => {
       current = false;
       window.clearTimeout(timer);
     };
-  }, [api, query, scope, discovering]);
+  }, [api, query, scope, searching, discovering]);
   const close = () => onOpenChange(false);
   const go = (screen: Screen, detail?: string) => {
     close();
     onNavigate(screen, detail);
   };
   const advanced = localStorage.getItem("foxytail.settings.advanced") === "true";
-  const titles =
-    results.query === query && results.scope === scope && query.length >= 2 ? results : null;
+  const titles = searching && results.scope === scope ? results : null;
   const unownedTitles =
-    discovering && unowned?.query === query && unowned.scope === scope && query.length >= 2
+    discovering && searching && unowned?.scope === scope
       ? unowned.titles.slice(0, scope === "all" ? MIXED_UNOWNED_LIMIT : SCOPED_UNOWNED_LIMIT)
       : [];
   const scopeLabel = catalogSearchScopes.find(([value]) => value === scope)?.[1] ?? "";
@@ -223,7 +230,7 @@ export function CommandPalette({
     groups.push([
       "Not in library",
       unownedTitles.map((title) => ({
-        key: `discover:${title.kind}:${title.item.id}`,
+        key: `${UNOWNED_PREFIX}${title.kind}:${title.item.id}`,
         title: title.item.title,
         detail: [title.kind === "movie" ? "Movie" : "Series", title.item.year]
           .filter(Boolean)
@@ -243,6 +250,7 @@ export function CommandPalette({
       label="Search"
       overlayClassName="command-overlay"
       contentClassName="command-dialog"
+      filter={rank}
       loop
     >
       <div className="command-input">

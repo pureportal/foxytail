@@ -171,16 +171,18 @@ export function ActivitySettings({
       {error && <ErrorNotice message={error} dismiss={() => setError("")} />}
       <section className="settings-section activity-section" aria-busy={!overview}>
         <h2>Now playing</h2>
-        {overview && <ServerSummary server={overview.server} />}
-        {!overview && <SectionSpinner label="Loading" />}
-        {overview && overview.streams.length === 0 && <p className="muted">Nothing playing.</p>}
-        {overview && overview.streams.length > 0 && (
-          <ul className="activity-streams">
-            {overview.streams.map((stream) => (
-              <ActivityStream key={stream.record.id} stream={stream} server={overview.server} />
-            ))}
-          </ul>
-        )}
+        <div className="activity-now">
+          {overview && <ServerSummary server={overview.server} />}
+          {!overview && <SectionSpinner label="Loading" />}
+          {overview && overview.streams.length === 0 && <p className="muted">Nothing playing.</p>}
+          {overview && overview.streams.length > 0 && (
+            <ul className="activity-streams">
+              {overview.streams.map((stream) => (
+                <ActivityStream key={stream.record.id} stream={stream} server={overview.server} />
+              ))}
+            </ul>
+          )}
+        </div>
       </section>
       <section className="settings-section activity-section" aria-busy={!history}>
         <div className="activity-heading">

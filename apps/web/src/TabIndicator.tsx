@@ -19,15 +19,23 @@ export function TabIndicator() {
     };
     place();
     const frame = requestAnimationFrame(() => (indicator.dataset.ready = "true"));
-    const changes = new MutationObserver(place);
+    const sizes = new ResizeObserver(place);
+    const followTabs = () => {
+      sizes.disconnect();
+      sizes.observe(container);
+      for (const tab of container.children) if (tab !== indicator) sizes.observe(tab);
+    };
+    followTabs();
+    const changes = new MutationObserver((records) => {
+      if (records.some((record) => record.type === "childList")) followTabs();
+      place();
+    });
     changes.observe(container, {
       subtree: true,
       childList: true,
       attributes: true,
       attributeFilter: ["aria-current"],
     });
-    const sizes = new ResizeObserver(place);
-    sizes.observe(container);
     return () => {
       cancelAnimationFrame(frame);
       changes.disconnect();

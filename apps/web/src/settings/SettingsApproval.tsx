@@ -3,6 +3,7 @@ import { StepUpDialog, useAuth } from "@pureportal/auth-react";
 import type { Api } from "@foxytail/sdk";
 import type { Identity } from "@foxytail/contracts";
 import { message } from "@foxytail/features";
+import { ErrorNotice } from "../ErrorNotice";
 import { AuthKit } from "../auth/AuthKit";
 import { isWindows } from "../native";
 import { Spinner } from "../Spinner";
@@ -47,11 +48,7 @@ function AccountStepUp({ api, onIdentity }: ApprovalProps) {
   }, [client]);
   return (
     <div className="settings-approval">
-      {error && (
-        <p className="form-error" role="alert">
-          {error}
-        </p>
-      )}
+      {error && <ErrorNotice message={error} />}
       <button className="primary" disabled={!stepUp} onClick={() => setOpen(true)}>
         Continue
       </button>
@@ -111,13 +108,10 @@ function PinApproval({ api, identity, onIdentity }: ApprovalProps) {
           disabled={busy}
         />
       </label>
-      {error && (
-        <p className="form-error" role="alert">
-          {error}
-        </p>
-      )}
+      {error && <ErrorNotice message={error} />}
       <button className="primary" disabled={busy}>
-        {busy ? <Spinner label="Checking" /> : "Continue"}
+        {busy && <Spinner />}
+        Continue
       </button>
     </form>
   );

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { allPages, list_accounts, update_device, type Api } from "@foxytail/sdk";
 import type { Device, components } from "@foxytail/contracts";
 import { message } from "@foxytail/features";
+import { ErrorNotice } from "../ErrorNotice";
 import { SectionSpinner, Spinner } from "../Spinner";
 
 type Account = components["schemas"]["Account"];
@@ -136,20 +137,18 @@ export function DeviceConfiguration({
         </>
       )}
       {!accounts && !error && <SectionSpinner label="Loading" />}
-      {error && (
-        <p role="alert" className="form-error">
-          {error}
-        </p>
+      {error && <ErrorNotice message={error} />}
+      {accounts && (
+        <div className="row">
+          <button
+            className="primary"
+            disabled={saving || !name.trim() || (shared && viewers.length === 0)}
+          >
+            {saving && <Spinner />}
+            Save
+          </button>
+        </div>
       )}
-      <div className="row">
-        <button
-          className="primary"
-          disabled={!accounts || saving || !name.trim() || (shared && viewers.length === 0)}
-        >
-          {saving && <Spinner />}
-          Save
-        </button>
-      </div>
     </form>
   );
 }

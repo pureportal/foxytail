@@ -107,17 +107,6 @@ export function RefinementFilters({
 }) {
   return (
     <>
-      {filters.genres.length > 1 && (
-        <FilterSelect
-          label="Genre match"
-          value={filters.anyGenre ? "any" : "all"}
-          options={[
-            ["all", "All selected genres"],
-            ["any", "Any selected genre"],
-          ]}
-          onChange={(match) => apply({ anyGenre: match === "any" })}
-        />
-      )}
       <MultiValueFilter
         label="Exclude genres"
         values={filters.excludedGenres}
@@ -158,6 +147,17 @@ export function RefinementFilters({
         quick={[String(quickAddedDays)]}
       />
       {children}
+      {filters.genres.length > 1 && (
+        <FilterSelect
+          label="Genre match"
+          value={filters.anyGenre ? "any" : "all"}
+          options={[
+            ["all", "All selected genres"],
+            ["any", "Any selected genre"],
+          ]}
+          onChange={(match) => apply({ anyGenre: match === "any" })}
+        />
+      )}
     </>
   );
 }

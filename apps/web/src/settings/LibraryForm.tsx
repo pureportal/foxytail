@@ -5,6 +5,7 @@ import { diskLabel } from "@foxytail/features";
 import { ActionForm } from "../ActionForm";
 import { Icon } from "../Icon";
 import { FolderField } from "./FolderField";
+import { SectionSpinner } from "../Spinner";
 
 export function useStorageDisks(api: Api) {
   const [disks, setDisks] = useState<StorageDisk[] | null>(null);
@@ -61,7 +62,7 @@ export function LibraryForm({ api, onSaved }: { api: Api; onSaved: () => Promise
   const [rows, setRows] = useState([0]);
   const [next, setNext] = useState(1);
   if (error) return <p role="alert">{error}</p>;
-  if (!disks) return null;
+  if (!disks) return <SectionSpinner label="Loading disks" />;
   if (!disks.length) return <p role="alert">No disks found in the server's media folders.</p>;
   return (
     <ActionForm

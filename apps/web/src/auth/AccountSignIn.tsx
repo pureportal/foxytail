@@ -3,6 +3,7 @@ import { SetupScreen, SignInScreen } from "@pureportal/auth-react";
 import type { Api } from "@foxytail/sdk";
 import type { Identity } from "@foxytail/contracts";
 import { message } from "@foxytail/features";
+import { ErrorNotice } from "../ErrorNotice";
 import { AuthKit, authClient, privacyDetails } from "./AuthKit";
 
 export function AccountSignIn({
@@ -37,13 +38,16 @@ export function AccountSignIn({
 
   return (
     <main id="main-content" className="connection-page auth-page" tabIndex={-1}>
-      {error && (
-        <p className="form-error" role="alert">
-          {error}
-        </p>
-      )}
+      {error && setupRequired !== null && <ErrorNotice message={error} />}
       {setupRequired === null ? (
-        error && <button onClick={() => setAttempt((value) => value + 1)}>Retry</button>
+        error && (
+          <div className="auth-unreachable">
+            <p className="form-error" role="alert">
+              {error}
+            </p>
+            <button onClick={() => setAttempt((value) => value + 1)}>Retry</button>
+          </div>
+        )
       ) : (
         <AuthKit>
           {setupRequired ? (

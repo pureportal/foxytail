@@ -16,6 +16,10 @@
   justify-items: start;
 }
 
+.request-policy-pending {
+  min-block-size: 13.5rem;
+}
+
 .request-policy-settings fieldset {
   display: grid;
   gap: 1rem;

@@ -24,6 +24,7 @@ import {
 } from "@foxytail/features";
 import { Icon } from "../Icon";
 import { Spinner } from "../Spinner";
+import { StableLabel } from "../StableLabel";
 import { Avatar, VideoCard, type OpenView } from "./YoutubeCards";
 import {
   YoutubePlayer,
@@ -279,7 +280,10 @@ export function YoutubeWatch({
                   onClick={() => void subscribe()}
                 >
                   <Icon name={detail.subscribed ? "bellRing" : "bell"} />
-                  {detail.subscribed ? "Subscribed" : "Subscribe"}
+                  <StableLabel
+                    value={detail.subscribed ? "Subscribed" : "Subscribe"}
+                    options={["Subscribe", "Subscribed"]}
+                  />
                 </button>
               </div>
               <span className="yt-watch-actions">
@@ -308,7 +312,7 @@ export function YoutubeWatch({
                 </span>
                 <button type="button" className="button-with-icon" onClick={() => void run(share)}>
                   <Icon name={shared ? "check" : "link"} />
-                  {shared ? "Copied" : "Share"}
+                  <StableLabel value={shared ? "Copied" : "Share"} options={["Share", "Copied"]} />
                 </button>
                 <a
                   className="button button-with-icon"
@@ -341,36 +345,36 @@ export function YoutubeWatch({
         )}
       </div>
       <aside className="yt-watch-side">
-        {queue ? (
-          <section aria-labelledby="yt-queue-title">
-            <h2 id="yt-queue-title">{queue.playlist?.title ?? "Liked videos"}</h2>
-            <ol className="yt-list">
-              {queue.items.map((item, index) => (
-                <VideoCard
-                  key={item.id}
-                  video={item}
-                  open={open}
-                  list={list}
-                  compact
-                  index={index + 1}
-                  current={item.id === video}
-                />
-              ))}
-            </ol>
-          </section>
-        ) : (
-          detail &&
-          detail.moreFromChannel.length > 0 && (
-            <section aria-labelledby="yt-more-title">
-              <h2 id="yt-more-title">More from {detail.channel.title}</h2>
-              <ul className="yt-list">
-                {detail.moreFromChannel.map((item) => (
-                  <VideoCard key={item.id} video={item} open={open} compact />
-                ))}
-              </ul>
-            </section>
-          )
-        )}
+        {list
+          ? queue && (
+              <section aria-labelledby="yt-queue-title">
+                <h2 id="yt-queue-title">{queue.playlist?.title ?? "Liked videos"}</h2>
+                <ol className="yt-list">
+                  {queue.items.map((item, index) => (
+                    <VideoCard
+                      key={item.id}
+                      video={item}
+                      open={open}
+                      list={list}
+                      compact
+                      index={index + 1}
+                      current={item.id === video}
+                    />
+                  ))}
+                </ol>
+              </section>
+            )
+          : detail &&
+            detail.moreFromChannel.length > 0 && (
+              <section aria-labelledby="yt-more-title">
+                <h2 id="yt-more-title">More from {detail.channel.title}</h2>
+                <ul className="yt-list">
+                  {detail.moreFromChannel.map((item) => (
+                    <VideoCard key={item.id} video={item} open={open} compact />
+                  ))}
+                </ul>
+              </section>
+            )}
       </aside>
     </div>
   );

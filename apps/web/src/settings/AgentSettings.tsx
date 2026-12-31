@@ -25,7 +25,7 @@ function useIntegrationsClient(api: Api) {
 function AgentSection({ title, children }: { title: string; children: ReactNode }) {
   return (
     <AuthKit locale="en">
-      <section className="settings-section">
+      <section className="settings-section agent-section">
         <h2 className="settings-page-title">{title}</h2>
         {children}
       </section>

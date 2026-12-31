@@ -37,17 +37,15 @@ export function TitleStateButtons({
       >
         <Icon name="check" />
       </button>
-      {started && !watched && (
-        <button
-          className="icon-button"
-          aria-label={labels.reset}
-          title={labels.reset}
-          disabled={disabled}
-          onClick={() => onWatched(false)}
-        >
-          <Icon name="replay" />
-        </button>
-      )}
+      <button
+        className={`icon-button title-state-reset${started && !watched ? "" : " invisible"}`}
+        aria-label={labels.reset}
+        title={labels.reset}
+        disabled={disabled}
+        onClick={() => onWatched(false)}
+      >
+        <Icon name="replay" />
+      </button>
       <button
         className="icon-button"
         aria-pressed={favorite}

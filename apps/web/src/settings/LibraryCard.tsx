@@ -12,6 +12,8 @@ import { ActionForm } from "../ActionForm";
 import { Icon } from "../Icon";
 import { DiskFields, useStorageDisks } from "./LibraryForm";
 import { DeleteLibraryButton, LibraryOptions } from "./LibraryControls";
+import { StableLabel } from "../StableLabel";
+import { SectionSpinner } from "../Spinner";
 
 function AddDisk({
   api,
@@ -26,7 +28,7 @@ function AddDisk({
 }) {
   const { disks, error } = useStorageDisks(api);
   if (error) return <p role="alert">{error}</p>;
-  if (!disks) return null;
+  if (!disks) return <SectionSpinner label="Loading disks" />;
   return (
     <ActionForm
       label="Add disk"
@@ -83,7 +85,7 @@ export function LibraryCard({
         <div className="library-card-actions">
           <button className="button-with-icon" disabled={scanning} onClick={scan}>
             <Icon name="refresh" />
-            {scanning ? "Scanning…" : "Scan"}
+            <StableLabel value={scanning ? "Scanning…" : "Scan"} options={["Scan", "Scanning…"]} />
           </button>
           <ActionDialog label="Rename" icon="edit">
             {(close) => (
@@ -140,7 +142,7 @@ export function LibraryCard({
         })}
       </ul>
       <footer className="library-card-footer">
-        <ActionDialog label="Add disk" icon="plus">
+        <ActionDialog label="Add disk" icon="plus" steady="compact">
           {(close) => <AddDisk api={api} library={library} refresh={refresh} close={close} />}
         </ActionDialog>
         <LibraryOptions openMetadata={openMetadata} openSchedule={openSchedule} />

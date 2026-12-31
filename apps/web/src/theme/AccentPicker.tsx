@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { accentChoices, contrastIssues, type Theme } from "@foxytail/design";
+import { ErrorNotice } from "../ErrorNotice";
 
 export function AccentPicker({
   theme,
@@ -46,11 +47,7 @@ export function AccentPicker({
           />
         </label>
       </div>
-      {rejected && (
-        <p className="form-error" role="alert">
-          {rejected}
-        </p>
-      )}
+      {rejected && <ErrorNotice message={rejected} />}
     </div>
   );
 }

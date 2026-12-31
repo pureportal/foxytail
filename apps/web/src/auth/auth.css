@@ -1,9 +1,97 @@
-.auth-page {
-  display: grid;
-  place-items: center;
-  min-height: 100dvh;
+.auth-page > .pp-auth {
+  inline-size: 100%;
 }
 
-.auth-page > .form-error {
+.auth-unreachable {
+  display: grid;
+  justify-items: center;
+  gap: 1rem;
   max-width: 28rem;
+}
+
+.pp-auth :is(form, fieldset, .pp-stack) > [role="alert"] {
+  align-content: center;
+  min-block-size: 4.1rem;
+  margin-block: -0.75rem;
+  padding: 0.25rem 0.75rem;
+  font-size: 0.875rem;
+  line-height: 1.35;
+}
+
+.pp-auth .pp-screen form:only-of-type {
+  display: contents;
+}
+
+.pp-auth .pp-screen :is(form:only-of-type, .pp-stack:has(> form:only-of-type)) > [role="alert"],
+.pp-auth .pp-sections > [role="alert"] {
+  order: 1;
+}
+
+.pp-auth .pp-screen form:only-of-type > button:not([type="button"]),
+.pp-auth .pp-screen form:only-of-type ~ :not([role="alert"]) {
+  order: 2;
+}
+
+.pp-auth
+  .pp-screen
+  .pp-stack:not(:has(> [role="alert"], > form > [role="alert"]))
+  > form:only-of-type
+  > button:not([type="button"]) {
+  margin-block-start: 3.6rem;
+}
+
+.pp-auth
+  :is(dialog .pp-stack:not(:has(> form:only-of-type)), .pp-sections):not(
+    :has(> [role="alert"])
+  )::after {
+  content: "";
+  order: 1;
+  min-block-size: 4.1rem;
+  margin-block: -0.75rem;
+}
+
+.pp-auth p.pp-hint[role="status"] {
+  display: block;
+  min-block-size: 1lh;
+}
+
+.pp-auth button > span[aria-hidden] {
+  inline-size: 0;
+  margin-inline-start: -0.65rem;
+  font-variant-numeric: tabular-nums;
+  text-indent: 0.35em;
+  white-space: nowrap;
+}
+
+.pp-auth button[aria-busy="true"] {
+  position: relative;
+  -webkit-text-fill-color: transparent;
+}
+
+.pp-auth button[aria-busy="true"] .pp-icon {
+  visibility: hidden;
+}
+
+.pp-auth button[aria-busy="true"]::after {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+}
+
+.pp-auth
+  form:has([name="registration"], [name="scope"], [name="eventType"], [name="origin"]):not(
+    :has(> [role="alert"])
+  )
+  > button:not([type="button"]) {
+  margin-block-start: 3.6rem;
+}
+
+.pp-auth .pp-stack:has(> form [name="eventType"]) > fieldset:not(:has(> [role="alert"]))::after {
+  content: "";
+  min-block-size: 4.1rem;
+  margin-block: -0.75rem;
+}
+
+.pp-auth :is(.pp-copy > button, pre + button) {
+  min-inline-size: 6.75rem;
 }

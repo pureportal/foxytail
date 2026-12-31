@@ -1,4 +1,5 @@
 import { themeSteps, type Theme } from "@foxytail/design";
+import { ErrorNotice } from "../ErrorNotice";
 import { useTheme } from "./ThemeProvider";
 import { AccentPicker } from "./AccentPicker";
 import { AdvancedAppearance } from "./AdvancedAppearance";
@@ -105,11 +106,7 @@ export function Appearance() {
             </div>
           </section>
           <AdvancedAppearance theme={theme} onChange={update} />
-          {error && (
-            <p className="form-error" role="alert">
-              {error}
-            </p>
-          )}
+          {error && <ErrorNotice message={error} />}
         </div>
       </div>
     </div>

@@ -7,6 +7,7 @@ import {
   playbackCacheDraft,
   playbackCacheInput,
 } from "@foxytail/features";
+import { DraftStatus } from "../DraftStatus";
 
 type CacheStatus = components["schemas"]["CacheStatus"];
 
@@ -122,12 +123,12 @@ export function PlaybackCacheSettings({
               <button className="primary" disabled={!dirty || busy}>
                 Save cache settings
               </button>
-              {dirty && (
-                <button type="button" disabled={busy} onClick={() => apply(status)}>
-                  Discard changes
-                </button>
-              )}
-              {saved && <span role="status">Saved</span>}
+              <DraftStatus
+                dirty={dirty}
+                saved={saved}
+                busy={busy}
+                onDiscard={() => apply(status)}
+              />
             </div>
           </form>
         </>

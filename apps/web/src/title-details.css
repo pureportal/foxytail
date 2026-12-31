@@ -58,6 +58,10 @@
   margin: 0;
   font-weight: 600;
 }
+.media-key-crew .title-detail-values {
+  position: relative;
+  inset-inline-start: calc(-0.375rem - 1px);
+}
 .title-section {
   margin-top: 2.5rem;
 }

@@ -74,19 +74,21 @@ export function ThemeColors({
           </label>
         ))}
       </div>
-      {issues.length > 0 && (
-        <p className="form-error" role="alert">
-          {issues[0]!.foreground} on {issues[0]!.background} is{" "}
-          {contrastRatio(
-            draft.colors[issues[0]!.foreground],
-            draft.colors[issues[0]!.background],
-          ).toFixed(1)}
-          :1. Use at least 4.5:1.
-        </p>
-      )}
-      <button type="submit" disabled={issues.length > 0 || !draft.name.trim()}>
-        Apply colors
-      </button>
+      <div className="form-actions">
+        <button type="submit" disabled={issues.length > 0 || !draft.name.trim()}>
+          Apply colors
+        </button>
+        {issues.length > 0 && (
+          <span role="alert">
+            {issues[0]!.foreground} on {issues[0]!.background} is{" "}
+            {contrastRatio(
+              draft.colors[issues[0]!.foreground],
+              draft.colors[issues[0]!.background],
+            ).toFixed(1)}
+            :1. Use at least 4.5:1.
+          </span>
+        )}
+      </div>
     </form>
   );
 }

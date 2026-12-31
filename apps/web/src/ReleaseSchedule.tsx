@@ -3,6 +3,7 @@ import { message } from "@foxytail/features";
 import type { Library } from "@foxytail/contracts";
 import { ApiError } from "@foxytail/sdk";
 import { useEffect, useState, useSyncExternalStore } from "react";
+import { StableLabel } from "./StableLabel";
 
 export function ReleaseSchedule({
   model,
@@ -87,7 +88,7 @@ export function ReleaseSchedule({
           {!libraries.length && <p>Add a library first.</p>}
         </>
       )}
-      {state.conflict && (
+      {state.conflict ? (
         <div>
           <button
             type="button"
@@ -112,21 +113,26 @@ export function ReleaseSchedule({
             Keep my changes
           </button>
         </div>
+      ) : (
+        <button
+          type="button"
+          disabled={working || !state.loaded || !value.indexer}
+          onClick={() =>
+            void run(async () => {
+              if (await model.save()) await updated();
+            })
+          }
+        >
+          <StableLabel
+            value={state.saving ? "Saving schedule…" : "Save search schedule"}
+            options={["Save search schedule", "Saving schedule…"]}
+          />
+        </button>
       )}
-      <button
-        type="button"
-        disabled={working || !state.loaded || state.conflict || !value.indexer}
-        onClick={() =>
-          void run(async () => {
-            if (await model.save()) await updated();
-          })
-        }
-      >
-        {state.saving ? "Saving schedule…" : "Save search schedule"}
-      </button>
-      {state.monitor?.enabled && (
-        <p>Next search: {new Date(state.monitor.nextSearchAt).toLocaleString()}</p>
-      )}
+      <p className="reserved-line">
+        {state.monitor?.enabled &&
+          `Next search: ${new Date(state.monitor.nextSearchAt).toLocaleString()}`}
+      </p>
       {state.monitor?.lastError && <p>{message(new ApiError(state.monitor.lastError, 502))}</p>}
     </details>
   );

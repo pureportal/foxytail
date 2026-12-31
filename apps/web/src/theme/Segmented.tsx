@@ -11,9 +11,16 @@ export function Segmented<Value extends string | number>({
 }) {
   const custom = !options.some(([, option]) => option === value);
   return (
-    <div className="appearance-field">
-      <span className="appearance-label">{label}</span>
-      <div className="segmented" role="group" aria-label={label}>
+    <div className="appearance-field" role="group" aria-label={label}>
+      <span className="appearance-label">
+        {label}
+        {custom && (
+          <button type="button" className="appearance-custom" aria-pressed disabled>
+            Custom
+          </button>
+        )}
+      </span>
+      <div className="segmented">
         {options.map(([name, option]) => (
           <button
             key={String(option)}
@@ -24,11 +31,6 @@ export function Segmented<Value extends string | number>({
             {name}
           </button>
         ))}
-        {custom && (
-          <button type="button" aria-pressed disabled>
-            Custom
-          </button>
-        )}
       </div>
     </div>
   );

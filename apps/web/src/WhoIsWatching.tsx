@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import type { Api } from "@foxytail/sdk";
 import type { Identity, components } from "@foxytail/contracts";
 import { message } from "@foxytail/features";
+import { ErrorNotice } from "./ErrorNotice";
 import { Icon } from "./Icon";
 import { SectionSpinner, Spinner } from "./Spinner";
 import { ViewerAvatar } from "./ViewerAvatar";
@@ -13,7 +14,6 @@ export function ViewerChoices({
   api,
   initial,
   submitLabel,
-  busyLabel,
   allowEmpty,
   hint,
   empty,
@@ -23,7 +23,6 @@ export function ViewerChoices({
   api: Api;
   initial: string[];
   submitLabel: string;
-  busyLabel: string;
   allowEmpty: boolean;
   hint?: string;
   ordered?: boolean;
@@ -93,12 +92,13 @@ export function ViewerChoices({
           );
         })}
       </ul>
-      {error && <p role="alert">{error}</p>}
+      {error && <ErrorNotice message={error} />}
       <button
         className="primary"
         disabled={busy || unchanged || (!allowEmpty && selected.length === 0)}
       >
-        {busy ? <Spinner label={busyLabel} /> : submitLabel}
+        {busy && <Spinner />}
+        {submitLabel}
       </button>
     </form>
   );
@@ -119,7 +119,6 @@ export function WhoIsWatching({
           api={api}
           initial={[]}
           submitLabel="Start"
-          busyLabel="Starting"
           allowEmpty={false}
           ordered
           onChosen={onChosen}

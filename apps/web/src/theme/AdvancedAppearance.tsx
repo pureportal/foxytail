@@ -8,6 +8,7 @@ import {
   type Theme,
 } from "@foxytail/design";
 import { ratingGroupLabels, ratingSourceLabel, type RatingGroup } from "@foxytail/features";
+import { ErrorNotice } from "../ErrorNotice";
 import { invoke, isWindows } from "../native";
 import { ThemeColors } from "./ThemeColors";
 
@@ -137,11 +138,7 @@ export function AdvancedAppearance({
           theme={theme}
           onChange={onChange}
         />
-        {fileError && (
-          <p className="form-error" role="alert">
-            {fileError}
-          </p>
-        )}
+        {fileError && <ErrorNotice message={fileError} />}
         <div className="appearance-actions">
           <input
             ref={file}

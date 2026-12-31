@@ -264,11 +264,11 @@ export function OfflinePlayer({
         />
         <div className="player-actions">
           <div className="player-transport">
-            {previous && (
+            {queue.length > 1 && (
               <Control
                 icon="skipBack"
                 label={music ? "Previous track" : "Previous episode"}
-                className="player-queue-button"
+                className={previous ? "player-queue-button" : "player-queue-button invisible"}
                 onClick={() => void go(previous).catch(onError)}
               />
             )}
@@ -291,11 +291,11 @@ export function OfflinePlayer({
               disabled={!ready}
               onClick={() => seek(playback.position + 10)}
             />
-            {next && (
+            {queue.length > 1 && (
               <Control
                 icon="skipForward"
                 label={music ? "Next track" : "Next episode"}
-                className="player-queue-button"
+                className={next ? "player-queue-button" : "player-queue-button invisible"}
                 onClick={() => void go(next).catch(onError)}
               />
             )}

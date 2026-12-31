@@ -1,8 +1,10 @@
 import { useLayoutEffect, useRef } from "react";
 
-export function useCatalogFocus(selected: string | undefined) {
+export function useCatalogFocus<List extends HTMLElement = HTMLUListElement>(
+  selected: string | undefined,
+) {
   const heading = useRef<HTMLHeadingElement>(null);
-  const list = useRef<HTMLUListElement>(null);
+  const list = useRef<List>(null);
   const previous = useRef<string | undefined>(undefined);
   useLayoutEffect(() => {
     if (selected) {

@@ -11,6 +11,7 @@ import {
   type SegmentField,
   type SegmentTimes,
 } from "@foxytail/features";
+import { ErrorNotice } from "./ErrorNotice";
 import { Modal } from "./Modal";
 import { SectionSpinner } from "./Spinner";
 import { notify } from "./Toasts";
@@ -63,6 +64,7 @@ export function SegmentEditor({
     <Modal
       title="Intro and credits"
       className="segment-editor-modal"
+      steady="compact"
       busy={busy}
       dirty={saved !== null && times !== saved.times}
       onClose={onClose}
@@ -89,7 +91,6 @@ export function SegmentEditor({
               </label>
             ))}
           </div>
-          {problem && <p role="alert">{problem}</p>}
           <div className="form-actions">
             {saved.corrected && (
               <button
@@ -111,7 +112,7 @@ export function SegmentEditor({
           </div>
         </form>
       )}
-      {!saved && problem && <p role="alert">{problem}</p>}
+      {problem && <ErrorNotice message={problem} />}
     </Modal>
   );
 }

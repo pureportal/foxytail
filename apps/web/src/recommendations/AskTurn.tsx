@@ -32,7 +32,12 @@ export function AskTurn({
   const answer = turn.answer;
   const question = turnQuestion(turn);
   return (
-    <section className="ask-turn" data-latest={latest || undefined} aria-label={question}>
+    <section
+      className="ask-turn"
+      data-latest={latest || undefined}
+      data-thinking={turn.state === "loading" || undefined}
+      aria-label={question}
+    >
       <p className="ask-question">
         <Icon name={turn.spoken ? "microphone" : category.icon} />
         {question}

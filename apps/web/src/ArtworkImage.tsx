@@ -37,7 +37,7 @@ export function ArtworkImage({
     <div
       ref={element}
       className={`artwork${square ? " artwork-square" : ""}${variant === "backdrop" ? " artwork-backdrop" : ""}`}
-      hidden={status === "unavailable"}
+      data-unavailable={status === "unavailable" || undefined}
       aria-hidden="true"
     >
       {image &&

@@ -7,6 +7,7 @@ import {
   type RecommendationAnswer,
 } from "@foxytail/features";
 import { Icon } from "../Icon";
+import { StableLabel } from "../StableLabel";
 import { AskArtwork } from "./AskPick";
 
 export function AskPlaylist({
@@ -47,7 +48,10 @@ export function AskPlaylist({
           }
         >
           <Icon name={saved ? "check" : "plus"} />
-          {saved ? "Saved" : "Save playlist"}
+          <StableLabel
+            value={saved ? "Saved" : "Save playlist"}
+            options={["Save playlist", "Saved"]}
+          />
         </button>
       </div>
       <ol className="ask-tracks" aria-label="Playlist">

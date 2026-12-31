@@ -1,3 +1,19 @@
+.catalog-import-modal[open],
+.catalog-import-modal > .modal-content {
+  display: flex;
+  flex-direction: column;
+}
+.catalog-import-modal > .modal-content {
+  flex: 1 0 auto;
+  padding-bottom: 0;
+}
+.catalog-import-modal .modal-actions {
+  position: sticky;
+  bottom: 0;
+  margin-top: auto;
+  padding-block: 1rem;
+  background: var(--surface);
+}
 .catalog-import-form {
   display: grid;
   gap: 1rem;

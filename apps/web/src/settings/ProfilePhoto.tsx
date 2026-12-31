@@ -3,6 +3,7 @@ import type { Api } from "@foxytail/sdk";
 import { loadAvatar, removeAvatar, uploadAvatar } from "@foxytail/features";
 import { Icon } from "../Icon";
 import { ViewerAvatar } from "../ViewerAvatar";
+import { StableLabel } from "../StableLabel";
 
 export function ProfilePhoto({
   api,
@@ -45,12 +46,17 @@ export function ProfilePhoto({
         onClick={() => input.current?.click()}
       >
         <Icon name="edit" />
-        {avatar ? "Change photo" : "Add photo"}
+        <StableLabel
+          value={avatar ? "Change photo" : "Add photo"}
+          options={["Add photo", "Change photo"]}
+        />
       </button>
       {avatar && (
         <button
           type="button"
-          className="button-with-icon"
+          className="icon-button"
+          aria-label="Remove photo"
+          title="Remove photo"
           disabled={busy}
           onClick={() =>
             change(async () => {
@@ -60,7 +66,6 @@ export function ProfilePhoto({
           }
         >
           <Icon name="trash" />
-          Remove photo
         </button>
       )}
       <input

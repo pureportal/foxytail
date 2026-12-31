@@ -312,7 +312,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 0.75rem;
-  margin-bottom: 1rem;
+  margin-block: 0.5rem 1rem;
   padding: 0.75rem 1rem;
   border: 1px solid color-mix(in oklab, var(--warning) 45%, var(--hairline));
   border-radius: var(--radius);
@@ -572,9 +572,6 @@
   justify-items: start;
   min-width: 0;
 }
-.integration-card-title .integration-state {
-  margin-top: 0.5rem;
-}
 .integration-card-title h3 {
   margin: 0;
   font-size: 1rem;
@@ -613,9 +610,6 @@
 .integration-card[data-status="failed"] .integration-state {
   color: var(--danger);
 }
-.integration-card[data-status="checking"] .integration-state {
-  color: var(--warning);
-}
 .integration-card > .warning-text {
   margin: 0;
   font-size: 0.875rem;
@@ -641,6 +635,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem;
+  min-height: var(--control-height);
 }
 .switch-field {
   min-height: 2.25rem;

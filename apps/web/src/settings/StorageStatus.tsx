@@ -39,7 +39,6 @@ export function StorageStatus({ balance, running }: { balance: StorageBalance; r
     );
   }
   const outcome = runOutcome(balance.run);
-  if (!outcome && !balance.nextRunAt) return null;
   return (
     <div className="storage-status" role="status">
       {outcome && balance.run?.finishedAt && (

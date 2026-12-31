@@ -77,13 +77,6 @@ export function AccountSettings({
           </div>
         </section>
       )}
-      {!isWindows() && (
-        <section className="settings-section">
-          <AuthKit locale="en">
-            <SecuritySettings onSignedOut={signOut} />
-          </AuthKit>
-        </section>
-      )}
       {identity.adult && (
         <section className="settings-section">
           <h2>Protected libraries</h2>
@@ -135,6 +128,13 @@ export function AccountSettings({
           </button>
         </div>
       </section>
+      {!isWindows() && (
+        <section className="settings-section">
+          <AuthKit locale="en">
+            <SecuritySettings onSignedOut={signOut} />
+          </AuthKit>
+        </section>
+      )}
     </>
   );
 }

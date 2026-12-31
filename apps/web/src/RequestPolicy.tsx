@@ -9,6 +9,7 @@ import {
 import { SectionSpinner, Spinner } from "./Spinner";
 import { useConfirm } from "./Confirmation";
 import { Icon } from "./Icon";
+import { FormStatus } from "./FormStatus";
 import "./request-policy.css";
 
 function PolicyEditor({
@@ -36,8 +37,7 @@ function PolicyEditor({
   }, [model, run]);
   return (
     <>
-      {state.loading && <SectionSpinner label="Loading request policy" />}
-      {state.policy && (
+      {state.policy ? (
         <form
           aria-label="Request policy"
           aria-busy={state.saving}
@@ -90,14 +90,19 @@ function PolicyEditor({
             <button type="button" disabled={busy} onClick={reload}>
               Reload policy
             </button>
-            {saved && <span role="status">Policy saved.</span>}
+            <FormStatus shown={saved}>Policy saved.</FormStatus>
           </div>
         </form>
-      )}
-      {!state.policy && !state.loading && (
-        <button disabled={busy} onClick={reload}>
-          Reload policy
-        </button>
+      ) : (
+        <div className="request-policy-pending">
+          {state.loading ? (
+            <SectionSpinner label="Loading request policy" />
+          ) : (
+            <button disabled={busy} onClick={reload}>
+              Reload policy
+            </button>
+          )}
+        </div>
       )}
     </>
   );
@@ -178,6 +183,11 @@ export function RequestPolicyAdministration({
             </label>
             <button disabled={state.loading}>Search accounts</button>
           </form>
+          <p className="reserved-line">
+            {!state.loading && state.query && !state.items.length && (
+              <span role="status">No accounts</span>
+            )}
+          </p>
           <nav className="actions" aria-label="Accounts">
             <button
               disabled={state.loading || !state.hasPrevious}
@@ -194,8 +204,6 @@ export function RequestPolicyAdministration({
           </nav>
         </>
       )}
-      {state.loading && <SectionSpinner label="Loading accounts" />}
-      {!state.loading && state.query && !state.items.length && <p role="status">No accounts</p>}
       <label>
         Account
         <select

@@ -15,6 +15,9 @@
   font-weight: 650;
   white-space: nowrap;
 }
+.request-versions .stable-slot > .request-version {
+  justify-self: start;
+}
 .request-version svg {
   width: 0.875rem;
   height: 0.875rem;

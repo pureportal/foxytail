@@ -8,50 +8,21 @@ import {
   nextPart,
   orderedGroups,
   partState,
-  partYear,
-  type PartState,
+  partTitle,
+  type DiscoverTarget,
   type TitleTarget,
 } from "@foxytail/features";
-import { DiscoverDetails } from "../DiscoverDetails";
 import { DiscoverImageView } from "../DiscoverPoster";
-import { ArtworkImage } from "../ArtworkImage";
+import { useTitleRequest } from "../discover/useDiscoverActions";
 import { Icon } from "../Icon";
 import { TabIndicator } from "../TabIndicator";
 import { FilterToggle } from "../TitleFilters";
 import type { ReturnTo } from "../routes";
 import { FranchiseAutoRequest } from "./FranchiseAutoRequest";
+import { FranchisePartRow } from "./FranchisePartRow";
 
 const orderStorage = (api: Api, id: string) =>
   `foxytail.watch-order.${api.identity?.profileId}.${id}`;
-
-const stateLabels: Partial<Record<PartState, string>> = {
-  started: "In progress",
-  unavailable: "Not on disk",
-  requested: "Requested",
-  missing: "Not in library",
-};
-
-function releaseLabel(date: string) {
-  return new Date(`${date}T00:00:00`).toLocaleDateString(undefined, {
-    year: "numeric",
-    month: "short",
-    day: "numeric",
-  });
-}
-
-function PartArt({ api, part }: { api: Api; part: FranchisePart }) {
-  const artwork = part.movie?.artwork ?? part.series?.artwork;
-  return (
-    <span className="franchise-part-art" aria-hidden="true">
-      <Icon name={part.entity === "movie" ? "movies" : "series"} />
-      {artwork ? (
-        <ArtworkImage api={api} artwork={artwork} />
-      ) : (
-        <DiscoverImageView api={api} file={part.poster} size="w185" />
-      )}
-    </span>
-  );
-}
 
 export function FranchisePage({
   api,
@@ -63,10 +34,8 @@ export function FranchisePage({
   back,
   onOpenFranchise,
   openTitle,
-  playMovie,
-  playSeries,
-  openRequests,
-  openSettings,
+  playTitle,
+  openDiscovered,
   onRequested,
 }: {
   api: Api;
@@ -78,10 +47,8 @@ export function FranchisePage({
   back: ReturnTo;
   onOpenFranchise: (id: string) => void;
   openTitle: (target: TitleTarget) => void;
-  playMovie: (id: string) => Promise<void>;
-  playSeries: (id: string) => Promise<void>;
-  openRequests: () => void;
-  openSettings: () => void;
+  playTitle: (target: TitleTarget) => Promise<void>;
+  openDiscovered: (target: DiscoverTarget) => void;
   onRequested: () => void;
 }) {
   const { franchise } = detail;
@@ -89,28 +56,29 @@ export function FranchisePage({
     () => localStorage.getItem(orderStorage(api, franchise.id)) ?? "release",
   );
   const [ownedOnly, setOwnedOnly] = useState(false);
-  const [requesting, setRequesting] = useState<FranchisePart | null>(null);
   const order = detail.orders.find((entry) => entry.key === orderKey) ?? detail.orders[0];
   const groups = orderedGroups(detail, order?.key ?? "release", ownedOnly);
   const next = nextPart(orderedGroups(detail, order?.key ?? "release"));
   const progress = franchiseProgress(franchise);
   const canRequest = !identity.child && Boolean(detail.integrationId);
+  const requestTitle = useTitleRequest({ api, identity, run });
   const chooseOrder = (key: string) => {
     setOrderKey(key);
     localStorage.setItem(orderStorage(api, franchise.id), key);
   };
-  const play = (part: FranchisePart) =>
-    void run(() =>
-      part.movie
-        ? playMovie(part.movie.id)
-        : part.series
-          ? playSeries(part.series.id)
-          : Promise.resolve(),
-    );
+  const discovered = (part: FranchisePart): DiscoverTarget => ({
+    kind: part.entity === "movie" ? "movie" : "series",
+    item: franchiseDiscoverItem(part),
+    integration: detail.integrationId!,
+  });
+  const play = (part: FranchisePart) => {
+    const title = partTitle(part);
+    if (title) void run(() => playTitle(title));
+  };
   const open = (part: FranchisePart) => {
-    if (part.movie) openTitle({ type: "movie", id: part.movie.id });
-    else if (part.series) openTitle({ type: "series", id: part.series.id });
-    else if (canRequest) setRequesting(part);
+    const title = partTitle(part);
+    if (title) openTitle(title);
+    else openDiscovered(discovered(part));
   };
   let position = 0;
   return (
@@ -199,83 +167,24 @@ export function FranchisePage({
           <ol className="franchise-parts">
             {group.parts.map((part) => {
               position += 1;
-              const state = partState(part);
-              const year = partYear(part);
-              const meta = [
-                state === "upcoming" && part.releaseDate ? releaseLabel(part.releaseDate) : year,
-                part.entity === "tv" ? "Series" : null,
-                stateLabels[state],
-              ].filter(Boolean);
-              const playable = state === "owned" || state === "started" || state === "watched";
               return (
-                <li
+                <FranchisePartRow
                   key={part.key}
-                  className="franchise-part"
-                  data-state={state}
-                  data-next={part.key === next?.key || undefined}
-                >
-                  <span className="franchise-part-number" aria-hidden="true">
-                    {position}
-                  </span>
-                  <button
-                    type="button"
-                    className="franchise-part-open"
-                    disabled={busy || (!part.movie && !part.series && !canRequest)}
-                    onClick={() => open(part)}
-                  >
-                    <PartArt api={api} part={part} />
-                    <span className="franchise-part-text">
-                      <strong>{part.title}</strong>
-                      <span>{meta.join(" · ")}</span>
-                    </span>
-                  </button>
-                  {state === "watched" && (
-                    <span className="franchise-part-watched" title="Watched">
-                      <Icon name="check" />
-                    </span>
-                  )}
-                  {playable && (
-                    <button
-                      type="button"
-                      className="icon-button"
-                      aria-label={`Play ${part.title}`}
-                      disabled={busy}
-                      onClick={() => play(part)}
-                    >
-                      <Icon name="play" filled />
-                    </button>
-                  )}
-                  {state === "missing" && canRequest && (
-                    <button
-                      type="button"
-                      className="button-with-icon"
-                      disabled={busy}
-                      onClick={() => setRequesting(part)}
-                    >
-                      <Icon name="plus" />
-                      Request
-                    </button>
-                  )}
-                </li>
+                  api={api}
+                  part={part}
+                  position={position}
+                  next={part.key === next?.key}
+                  busy={busy}
+                  canRequest={canRequest}
+                  onOpen={() => open(part)}
+                  onPlay={() => play(part)}
+                  onRequest={() => requestTitle(discovered(part))}
+                />
               );
             })}
           </ol>
         </section>
       ))}
-      {requesting && detail.integrationId && (
-        <DiscoverDetails
-          api={api}
-          identity={identity}
-          item={franchiseDiscoverItem(requesting)}
-          integration={detail.integrationId}
-          kind={requesting.entity === "movie" ? "movie" : "series"}
-          run={run}
-          onClose={() => setRequesting(null)}
-          onRequested={onRequested}
-          openRequests={openRequests}
-          openSettings={openSettings}
-        />
-      )}
     </>
   );
 }

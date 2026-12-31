@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } from "react";
 import { Icon } from "./Icon";
+import { RetryLoad } from "./LoadRetry";
 import { isWindows } from "./native";
 import { WindowTitlebar } from "./WindowTitlebar";
 import "./modal.css";
@@ -10,6 +11,7 @@ export function Modal({
   onClose,
   busy = false,
   dirty = false,
+  steady = false,
   className = "",
   initialFocus,
   children,
@@ -19,12 +21,14 @@ export function Modal({
   onClose: () => void;
   busy?: boolean;
   dirty?: boolean;
+  steady?: boolean | "compact";
   className?: string;
   initialFocus?: RefObject<HTMLElement | null>;
   children: ReactNode;
 }) {
   const id = useId();
   const dialog = useRef<HTMLDialogElement>(null);
+  const feedback = useRef<HTMLDivElement>(null);
   const stay = useRef<HTMLButtonElement>(null);
   const editingFocus = useRef<HTMLElement | null>(null);
   const editingScroll = useRef(0);
@@ -34,10 +38,12 @@ export function Modal({
   const closed = useRef(false);
   useEffect(() => {
     const modal = dialog.current!;
+    const notices = feedback.current!;
     const trigger = document.activeElement;
     const overflow = document.documentElement.style.overflow;
     document.documentElement.style.overflow = "hidden";
     modal.showModal();
+    notices.showPopover();
     const firstField = [
       ...modal.querySelectorAll<HTMLElement>(
         ".modal-content form input:not(:disabled), .modal-content form select:not(:disabled), .modal-content form textarea:not(:disabled)",
@@ -45,6 +51,7 @@ export function Modal({
     ].find((element) => element.getClientRects().length > 0);
     (initialFocus?.current ?? firstField)?.focus({ preventScroll: true });
     return () => {
+      notices.hidePopover();
       modal.close();
       document.documentElement.style.overflow = overflow;
       if (trigger instanceof HTMLElement && trigger.isConnected)
@@ -110,7 +117,7 @@ export function Modal({
   return (
     <dialog
       ref={dialog}
-      className={`modal ${className}`}
+      className={`modal ${steady ? "modal-steady " : ""}${steady === "compact" ? "modal-steady-compact " : ""}${className}`}
       aria-labelledby={id}
       data-unsaved={dirty || undefined}
       data-discarding={discarding || undefined}
@@ -157,7 +164,7 @@ export function Modal({
           </>
         )}
       </div>
-      <div className="modal-feedback" />
+      <div ref={feedback} popover="manual" className="modal-feedback" />
       {discarding && (
         <div className="discard-changes" role="alert">
           <p>Discard unsaved changes?</p>
@@ -172,7 +179,7 @@ export function Modal({
         </div>
       )}
       <div className="modal-content" hidden={discarding}>
-        {children}
+        <RetryLoad value={null}>{children}</RetryLoad>
       </div>
     </dialog>
   );

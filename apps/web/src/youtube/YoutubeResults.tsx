@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { find_youtube_videos, type Api } from "@foxytail/sdk";
-import type { YoutubeSearchResults } from "@foxytail/contracts";
+import type { YoutubeSearchResults, YoutubeVideo } from "@foxytail/contracts";
 import { Icon } from "../Icon";
 import { Spinner } from "../Spinner";
 import {
@@ -24,9 +24,11 @@ export function YoutubeResults({
   run: (work: () => Promise<void>) => Promise<void>;
 }) {
   const [results, setResults] = useState<YoutubeSearchResults | null>(null);
+  const [added, setAdded] = useState<YoutubeVideo[]>([]);
   const [loading, setLoading] = useState(false);
   useEffect(() => {
     setResults(null);
+    setAdded([]);
     void run(async () => setResults(await find_youtube_videos(api, { q: query })));
   }, [api, run, query]);
   const more = (page: string) =>
@@ -34,15 +36,8 @@ export function YoutubeResults({
       setLoading(true);
       try {
         const found = await find_youtube_videos(api, { q: query, cursor: page });
-        setResults(
-          (current) =>
-            current && {
-              channels: current.channels,
-              playlists: current.playlists,
-              videos: [...current.videos, ...found.videos],
-              nextCursor: found.nextCursor,
-            },
-        );
+        setAdded((current) => [...current, ...found.videos]);
+        setResults((current) => current && { ...current, nextCursor: found.nextCursor });
       } finally {
         setLoading(false);
       }
@@ -80,6 +75,7 @@ export function YoutubeResults({
           </ul>
         </Shelf>
       )}
+      {added.length > 0 && <VideoGrid videos={added} open={open} label="More videos" />}
       {results.nextCursor && (
         <button
           type="button"
@@ -87,7 +83,8 @@ export function YoutubeResults({
           disabled={loading}
           onClick={() => void more(results.nextCursor as string)}
         >
-          {loading ? <Spinner label="Loading more results" /> : "More results"}
+          {loading && <Spinner label="Loading more results" />}
+          More results
         </button>
       )}
     </div>

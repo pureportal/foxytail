@@ -1,3 +1,6 @@
+import { LoadFailed } from "./LoadFailed";
+import { useFailedLoad } from "./LoadRetry";
+
 export function Spinner({ label, large = false }: { label?: string; large?: boolean }) {
   return (
     <span
@@ -12,6 +15,8 @@ export function Spinner({ label, large = false }: { label?: string; large?: bool
 }
 
 export function PageSpinner({ label }: { label: string }) {
+  const retry = useFailedLoad();
+  if (retry) return <LoadFailed retry={retry} />;
   return (
     <div className="page-loading">
       <Spinner label={label} large />
@@ -20,6 +25,8 @@ export function PageSpinner({ label }: { label: string }) {
 }
 
 export function SectionSpinner({ label }: { label: string }) {
+  const retry = useFailedLoad();
+  if (retry) return <LoadFailed retry={retry} />;
   return (
     <div className="section-loading">
       <Spinner label={label} large />

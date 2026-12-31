@@ -6,10 +6,13 @@ import {
   downloadStatus,
   downloadTone,
   message,
+  requestDiscoverTarget,
   requestScopeLabel,
   submissionStatus,
+  type DiscoverTarget,
   type DownloadTone,
 } from "@foxytail/features";
+import { useContextMenu, type MenuAction } from "./ContextMenu";
 import { DiscoverImageView } from "./DiscoverPoster";
 import { Icon, type IconName } from "./Icon";
 
@@ -26,6 +29,8 @@ function DownloadFrame({
   request,
   tone,
   status,
+  actions,
+  openDiscovered,
   children,
 }: {
   api: Api;
@@ -33,15 +38,39 @@ function DownloadFrame({
   request: MediaRequest | undefined;
   tone: DownloadTone;
   status: string;
+  actions: MenuAction[];
+  openDiscovered: (target: DiscoverTarget) => void;
   children: ReactNode;
 }) {
   const detail = request ? (requestScopeLabel(request.scope) ?? request.year) : null;
+  const discovered = request ? requestDiscoverTarget(request) : null;
+  const openDetails = discovered ? () => openDiscovered(discovered) : null;
+  const context = useContextMenu(`${title} actions`, () => [
+    ...(openDetails ? [{ label: "Details", icon: "info", onSelect: openDetails } as const] : []),
+    ...actions,
+  ]);
+  const hasMenu = openDetails !== null || actions.length > 0;
+  const poster = (
+    <>
+      <Icon name={request ? (kindIcons[request.kind] ?? "book") : "download"} />
+      <DiscoverImageView api={api} file={request?.poster} size="w185" />
+    </>
+  );
   return (
-    <li className="download-row" data-tone={tone}>
-      <span className="download-poster">
-        <Icon name={request ? (kindIcons[request.kind] ?? "book") : "download"} />
-        <DiscoverImageView api={api} file={request?.poster} size="w185" />
-      </span>
+    <li className="download-row" data-tone={tone} {...(hasMenu ? context.pressProps : {})}>
+      {openDetails ? (
+        <button
+          type="button"
+          className="download-poster"
+          aria-label={`Details for ${title}`}
+          onClick={openDetails}
+          {...context.keyProps}
+        >
+          {poster}
+        </button>
+      ) : (
+        <span className="download-poster">{poster}</span>
+      )}
       <div className="download-body">
         <div className="download-header">
           <div className="download-title">
@@ -52,6 +81,7 @@ function DownloadFrame({
         </div>
         {children}
       </div>
+      {context.menu}
     </li>
   );
 }
@@ -64,6 +94,7 @@ export function DownloadRow({
   request,
   history,
   busy,
+  openDiscovered,
   onAction,
   children,
 }: {
@@ -72,6 +103,7 @@ export function DownloadRow({
   request: MediaRequest | undefined;
   history: boolean;
   busy: boolean;
+  openDiscovered: (target: DiscoverTarget) => void;
   onAction: (action: string) => void;
   children?: ReactNode;
 }) {
@@ -80,6 +112,26 @@ export function DownloadRow({
   const measured = measurable.includes(tone);
   const percentage = measured ? (download.percentage ?? 0) : null;
   const details = downloadDetails(download).join(" · ");
+  const queueActions: MenuAction[] = [
+    {
+      label: paused ? "Resume download" : "Pause download",
+      icon: paused ? "play" : "pause",
+      disabled: busy,
+      onSelect: () => onAction(paused ? "resume" : "pause"),
+    },
+    "separator",
+    {
+      label: "Cancel download",
+      icon: "trash",
+      danger: true,
+      disabled: busy,
+      onSelect: () => onAction("cancel"),
+    },
+  ];
+  const historyActions: MenuAction[] =
+    download.status === "Failed"
+      ? [{ label: "Retry", icon: "replay", disabled: busy, onSelect: () => onAction("retry") }]
+      : [];
   return (
     <DownloadFrame
       api={api}
@@ -87,6 +139,8 @@ export function DownloadRow({
       request={request}
       tone={tone}
       status={downloadStatus(download)}
+      actions={history ? historyActions : queueActions}
+      openDiscovered={openDiscovered}
     >
       {!history && (
         <div className="download-progress">
@@ -95,11 +149,14 @@ export function DownloadRow({
             value={percentage ?? undefined}
             max={100}
           />
-          {percentage != null && percentage > 0 && <span>{Math.floor(percentage)}%</span>}
+          <span>{percentage != null && percentage > 0 && `${Math.floor(percentage)}%`}</span>
         </div>
       )}
       <div className="download-footer">
-        {details && <span className="download-details">{details}</span>}
+        <div className="download-notes">
+          {details && <span className="download-details">{details}</span>}
+          {download.error && <p className="download-error">{download.error}</p>}
+        </div>
         <div className="download-actions">
           {children}
           {history ? (
@@ -140,7 +197,6 @@ export function DownloadRow({
           )}
         </div>
       </div>
-      {download.error && <p className="download-error">{download.error}</p>}
     </DownloadFrame>
   );
 }
@@ -158,6 +214,7 @@ export function SubmissionRow({
   submission,
   request,
   busy,
+  openDiscovered,
   onCancel,
   onRequest,
 }: {
@@ -165,6 +222,7 @@ export function SubmissionRow({
   submission: Submission;
   request: MediaRequest | undefined;
   busy: boolean;
+  openDiscovered: (target: DiscoverTarget) => void;
   onCancel: () => void;
   onRequest: (status: "monitoring" | "cancelled") => void;
 }) {
@@ -177,37 +235,39 @@ export function SubmissionRow({
       request={request}
       tone={tone}
       status={submissionStatus(submission)}
+      actions={[]}
+      openDiscovered={openDiscovered}
     >
-      {submission.errorCode && (
-        <p className="download-error">{message(new ApiError(submission.errorCode, 502))}</p>
-      )}
-      {(submission.status === "pending_submission" || attention) && (
-        <div className="download-footer">
-          <div className="download-actions">
-            {submission.status === "pending_submission" && (
-              <button type="button" disabled={busy} onClick={onCancel}>
-                Cancel submission
-              </button>
-            )}
-            {attention && (
-              <>
-                <button
-                  type="button"
-                  className="button-with-icon"
-                  disabled={busy}
-                  onClick={() => onRequest("monitoring")}
-                >
-                  <Icon name="replay" />
-                  Resume request
-                </button>
-                <button type="button" disabled={busy} onClick={() => onRequest("cancelled")}>
-                  Cancel request
-                </button>
-              </>
-            )}
-          </div>
+      <div className="download-footer">
+        <div className="download-notes">
+          {submission.errorCode && (
+            <p className="download-error">{message(new ApiError(submission.errorCode, 502))}</p>
+          )}
         </div>
-      )}
+        <div className="download-actions">
+          {submission.status === "pending_submission" && (
+            <button type="button" disabled={busy} onClick={onCancel}>
+              Cancel submission
+            </button>
+          )}
+          {attention && (
+            <>
+              <button
+                type="button"
+                className="button-with-icon"
+                disabled={busy}
+                onClick={() => onRequest("monitoring")}
+              >
+                <Icon name="replay" />
+                Resume request
+              </button>
+              <button type="button" disabled={busy} onClick={() => onRequest("cancelled")}>
+                Cancel request
+              </button>
+            </>
+          )}
+        </div>
+      </div>
     </DownloadFrame>
   );
 }

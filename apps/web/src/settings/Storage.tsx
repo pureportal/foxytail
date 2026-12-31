@@ -14,9 +14,10 @@ import { ErrorNotice } from "../ErrorNotice";
 import { StorageDisks } from "./StorageDisks";
 import { StorageBalancing } from "./StorageBalancing";
 import { UpgradeButton } from "../plan/UpgradeButton";
-import { useLocked } from "../plan/usePlan";
+import { preparePlan, useLocked } from "../plan/usePlan";
 import { StorageMoves } from "./StorageMoves";
 import { StorageStatus } from "./StorageStatus";
+import { PageSpinner } from "../Spinner";
 import "./storage.css";
 
 export function StorageSettings({
@@ -31,6 +32,7 @@ export function StorageSettings({
   const [balance, setBalance] = useState<StorageBalance | null>(null);
   const locked = useLocked(api, planFeatures.storageBalancing);
   const [plan, setPlan] = useState<BalancePlan | null>(null);
+  const [ready, setReady] = useState(false);
   const [busy, setBusy] = useState(false);
   const [pollError, setPollError] = useState("");
   const [savedRevision, setSavedRevision] = useState<number | null>(null);
@@ -42,9 +44,13 @@ export function StorageSettings({
   }, [api]);
   useEffect(() => {
     void run(async () => {
-      await Promise.all([load(), loadPlan()]);
+      try {
+        await Promise.all([load(), loadPlan(), preparePlan(api)]);
+      } finally {
+        setReady(true);
+      }
     });
-  }, [run, load, loadPlan]);
+  }, [api, run, load, loadPlan]);
   const running = balance !== null && balanceRunning(balance);
   const wasRunning = useRef(false);
   useEffect(() => {
@@ -83,7 +89,7 @@ export function StorageSettings({
       await update_library(api, { id: library }, { balanced });
       await Promise.all([load(), loadPlan(), refreshLibraries()]);
     });
-  if (!balance) return <section className="settings-section" aria-busy="true" />;
+  if (!balance || !ready) return <PageSpinner label="Loading storage settings" />;
   const libraries = balanceableLibraries(balance);
   return (
     <>

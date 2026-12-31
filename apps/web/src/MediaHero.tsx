@@ -5,6 +5,26 @@ import { ArtworkImage } from "./ArtworkImage";
 import { useTheme } from "./theme/ThemeProvider";
 import "./media-hero.css";
 
+export function HeroLayout({
+  backdrop,
+  cover,
+  children,
+}: {
+  backdrop?: ReactNode;
+  cover?: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <div className={`media-hero${backdrop ? " media-hero-with-backdrop" : ""}`}>
+      {backdrop && <div className="media-hero-backdrop">{backdrop}</div>}
+      <div className="entity-hero">
+        {cover && <div className="entity-artwork">{cover}</div>}
+        <div className="entity-copy">{children}</div>
+      </div>
+    </div>
+  );
+}
+
 export function MediaHero({
   api,
   artwork,
@@ -21,20 +41,11 @@ export function MediaHero({
   const { theme } = useTheme();
   const backdrop = theme.layout.backdrops && artwork?.backdropFingerprint;
   return (
-    <div className={`media-hero${backdrop ? " media-hero-with-backdrop" : ""}`}>
-      {backdrop && (
-        <div className="media-hero-backdrop">
-          <ArtworkImage api={api} artwork={artwork} variant="backdrop" />
-        </div>
-      )}
-      <div className="entity-hero">
-        {(artwork || fallback) && (
-          <div className="entity-artwork">
-            {artwork ? <ArtworkImage api={api} artwork={artwork} square={square} /> : fallback}
-          </div>
-        )}
-        <div className="entity-copy">{children}</div>
-      </div>
-    </div>
+    <HeroLayout
+      backdrop={backdrop && <ArtworkImage api={api} artwork={artwork} variant="backdrop" />}
+      cover={artwork ? <ArtworkImage api={api} artwork={artwork} square={square} /> : fallback}
+    >
+      {children}
+    </HeroLayout>
   );
 }

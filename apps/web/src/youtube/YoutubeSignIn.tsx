@@ -8,6 +8,7 @@ import {
 } from "@foxytail/sdk";
 import type { YoutubeAccount } from "@foxytail/contracts";
 import { message } from "@foxytail/features";
+import { ErrorNotice } from "../ErrorNotice";
 import { Icon } from "../Icon";
 import { Spinner } from "../Spinner";
 
@@ -85,6 +86,17 @@ export function YoutubeSignIn({
         <Icon name="youtube" />
       </span>
       <h1 id="yt-sign-in-title">YouTube</h1>
+      <p className="yt-terms">
+        By signing in you agree to the{" "}
+        <a href="https://www.youtube.com/t/terms" target="_blank" rel="noreferrer noopener">
+          YouTube Terms of Service
+        </a>{" "}
+        and the{" "}
+        <a href="https://policies.google.com/privacy" target="_blank" rel="noreferrer noopener">
+          Google Privacy Policy
+        </a>
+        .
+      </p>
       {pending ? (
         <div className="yt-device">
           <p className="yt-device-hint">
@@ -113,7 +125,9 @@ export function YoutubeSignIn({
             <Icon name="external" />
             Copy code and open Google
           </button>
-          {qr && <img className="yt-device-qr" src={qr} alt="QR code for the sign-in page" />}
+          <span className="yt-device-qr">
+            {qr && <img src={qr} alt="QR code for the sign-in page" />}
+          </span>
           <p className="yt-waiting">
             <Spinner />
             Waiting for Google
@@ -132,26 +146,12 @@ export function YoutubeSignIn({
         </div>
       ) : (
         <button type="button" className="primary" disabled={busy} onClick={() => void start()}>
-          {busy ? <Spinner label="Starting sign-in" /> : <Icon name="signIn" />}
+          {busy && <Spinner label="Starting sign-in" />}
+          <Icon name="signIn" />
           Sign in with Google
         </button>
       )}
-      {error && (
-        <p className="form-error" role="alert">
-          {error}
-        </p>
-      )}
-      <p className="yt-terms">
-        By signing in you agree to the{" "}
-        <a href="https://www.youtube.com/t/terms" target="_blank" rel="noreferrer noopener">
-          YouTube Terms of Service
-        </a>{" "}
-        and the{" "}
-        <a href="https://policies.google.com/privacy" target="_blank" rel="noreferrer noopener">
-          Google Privacy Policy
-        </a>
-        .
-      </p>
+      {error && <ErrorNotice message={error} />}
     </section>
   );
 }

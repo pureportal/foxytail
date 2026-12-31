@@ -183,12 +183,17 @@ export function ProviderRequestForm({
             />
           </label>
         </Disclosure>
-        <button className="primary" disabled={busy || !configured.length}>
-          Search titles
-        </button>
-        {busy && (
+        <div className="stable-slot">
+          <button
+            className="primary"
+            data-shown={!busy || undefined}
+            disabled={busy || !configured.length}
+          >
+            Search titles
+          </button>
           <button
             type="button"
+            data-shown={busy || undefined}
             onClick={() =>
               void run(async () => {
                 await model.cancel();
@@ -198,7 +203,7 @@ export function ProviderRequestForm({
           >
             Cancel operation
           </button>
-        )}
+        </div>
         {!configured.length && <p>Add a metadata provider in Settings.</p>}
       </form>
       {snapshot.page && (

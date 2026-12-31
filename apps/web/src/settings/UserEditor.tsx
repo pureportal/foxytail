@@ -26,21 +26,6 @@ function AccountActions({
   const confirm = useConfirm();
   return (
     <div className="user-editor-actions">
-      {account.pin && (
-        <button
-          type="button"
-          className="button-with-icon"
-          onClick={() =>
-            void run(async () => {
-              await delete_account_pin(api, { id: account.id });
-              await refresh();
-            })
-          }
-        >
-          <Icon name="unlock" />
-          Remove PIN
-        </button>
-      )}
       <button
         type="button"
         className="button-with-icon danger"
@@ -62,6 +47,21 @@ function AccountActions({
         <Icon name="trash" />
         Delete account
       </button>
+      {account.pin && (
+        <button
+          type="button"
+          className="button-with-icon"
+          onClick={() =>
+            void run(async () => {
+              await delete_account_pin(api, { id: account.id });
+              await refresh();
+            })
+          }
+        >
+          <Icon name="unlock" />
+          Remove PIN
+        </button>
+      )}
     </div>
   );
 }

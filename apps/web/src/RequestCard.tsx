@@ -2,19 +2,21 @@ import { useState } from "react";
 import {
   ReleaseSubmission,
   formatBytes,
-  isBookKind,
   isVideoKind,
   itemTitles,
   languageName,
-  offersReleaseChoice,
   releaseFacts,
   requestActions,
+  requestCommands,
+  requestDiscoverTarget,
   requestAge,
   requestKindLabels,
   requestOrigin,
   requestRelease,
   resolutionLabel,
   skippedFileText,
+  type DiscoverTarget,
+  type RequestCommandKey,
   type TitleTarget,
 } from "@foxytail/features";
 import {
@@ -27,25 +29,16 @@ import {
   type Api,
 } from "@foxytail/sdk";
 import type { Identity, Item, MediaRequest } from "@foxytail/contracts";
-import { ActionDialog } from "./ActionDialog";
 import { useConfirm } from "./Confirmation";
+import { useContextMenu, type MenuAction } from "./ContextMenu";
 import { DiscoverImageView } from "./DiscoverPoster";
-import { Icon, type IconName } from "./Icon";
+import { Icon } from "./Icon";
 import { Modal } from "./Modal";
 import { ReleaseReview } from "./ReleaseReview";
 import { RequestEpisodes } from "./RequestEpisodes";
 import { RequestImport } from "./RequestImport";
 import { RequestProgressView } from "./RequestProgress";
 import { RequestSearches } from "./RequestSearches";
-
-const pendingMedia = ["episodes_pending", "media_pending", "languages_pending"];
-const cancellable = ["awaiting_approval", "monitoring", "needs_attention"];
-
-function mediaAction(kind: string): { icon: IconName; label: string } {
-  if (isBookKind(kind)) return { icon: "book", label: "Open book" };
-  if (kind === "music") return { icon: "music", label: "Open album" };
-  return { icon: "movies", label: "View media" };
-}
 
 function scopeLabel(scope: MediaRequest["scope"]) {
   if (scope.type === "season") return `Season ${scope.season}`;
@@ -116,6 +109,7 @@ export function RequestCard({
   refresh,
   play,
   openTitle,
+  openDiscovered,
 }: {
   api: Api;
   identity: Identity;
@@ -125,11 +119,11 @@ export function RequestCard({
   refresh: () => Promise<void>;
   play: (item: Item) => void;
   openTitle: (target: TitleTarget) => void;
+  openDiscovered: (target: DiscoverTarget) => void;
 }) {
   const confirm = useConfirm();
-  const [panel, setPanel] = useState<"episodes" | "releases" | "searches" | null>(null);
+  const [panel, setPanel] = useState<"episodes" | "files" | "releases" | "searches" | null>(null);
   const [media, setMedia] = useState<Item[] | null>(null);
-  const admin = identity.admin;
   const closed = ["cancelled", "rejected"].includes(request.status);
   const release = requestRelease(request);
   const origin = requestOrigin(request);
@@ -137,9 +131,6 @@ export function RequestCard({
   const languages = (request.languages ?? []).map((code) => languageName(code) || code);
   const download = request.download;
   const facts = download?.releaseTitle ? releaseFacts(download.traits) : [];
-  const reason = request.reason ?? "";
-  const actions = requestActions(request);
-  const showsMedia = request.status === "available" || pendingMedia.includes(reason);
   const singleVideo = media?.length === 1 && (request.kind === "movie" || request.kind === "adult");
 
   const transition = (change: (api: Api, parameters: { id: string }) => Promise<unknown>) =>
@@ -169,7 +160,7 @@ export function RequestCard({
 
   const searchAgain = async () => {
     if (
-      !actions.discardsDownload ||
+      !requestActions(request).discardsDownload ||
       (await confirm("Delete the downloaded files and look for another release?", "Search again"))
     )
       await transition(retry_request);
@@ -180,20 +171,77 @@ export function RequestCard({
       await transition(cancel_request);
   };
 
+  const perform: Record<RequestCommandKey, () => void> = {
+    approve: () => void transition(approve_request),
+    reject: () => void transition((api, parameters) => reject_request(api, parameters, {})),
+    reviewFiles: () => setPanel("files"),
+    checkAgain: () => void checkAgain(),
+    retry: () => void transition(retry_request),
+    searchAgain: () => void searchAgain(),
+    media: openMedia,
+    chooseRelease: () => setPanel("releases"),
+    episodes: () => setPanel((current) => (current === "episodes" ? null : "episodes")),
+    searches: () => setPanel("searches"),
+    cancel: () => void cancel(),
+  };
+  const commands = requestCommands(request, identity.admin);
+  const discovered = requestDiscoverTarget(request);
+  const openDetails = discovered ? () => openDiscovered(discovered) : null;
+  const context = useContextMenu(`${request.title} actions`, () => {
+    const entries: MenuAction[] = commands.map(({ key, label, icon, danger = false }) => ({
+      label,
+      icon,
+      danger,
+      onSelect: perform[key],
+    }));
+    if (openDetails) entries.unshift({ label: "Details", icon: "info", onSelect: openDetails });
+    if (commands.at(-1)?.danger && entries.length > 1) entries.splice(-1, 0, "separator");
+    return entries;
+  });
+  const hasMenu = commands.length > 0 || openDetails !== null;
+  const name = (
+    <>
+      {request.title}
+      {request.year ? <span className="request-year"> ({request.year})</span> : null}
+    </>
+  );
+  const poster = <DiscoverImageView api={api} file={request.poster} size="w185" />;
+
   return (
     <li className="request-item" data-request-id={request.id}>
-      <article className="request-card" data-closed={closed || undefined}>
-        <DiscoverImageView
-          api={api}
-          file={request.poster}
-          size="w185"
-          className="request-card-poster"
-        />
+      <article
+        className="request-card"
+        data-closed={closed || undefined}
+        {...(hasMenu ? context.pressProps : {})}
+      >
+        {openDetails ? (
+          <button
+            type="button"
+            className="request-card-poster"
+            tabIndex={-1}
+            aria-hidden="true"
+            onClick={openDetails}
+          >
+            {poster}
+          </button>
+        ) : (
+          <span className="request-card-poster">{poster}</span>
+        )}
         <div className="request-card-body">
           <header className="request-card-heading">
             <h2>
-              {request.title}
-              {request.year ? <span className="request-year"> ({request.year})</span> : null}
+              {openDetails ? (
+                <button
+                  type="button"
+                  className="request-title"
+                  onClick={openDetails}
+                  {...context.keyProps}
+                >
+                  {name}
+                </button>
+              ) : (
+                name
+              )}
             </h2>
             <ul className="request-tags">
               {release && (
@@ -253,107 +301,68 @@ export function RequestCard({
         </div>
       </article>
       <div className="request-card-actions">
-        {admin && request.status === "awaiting_approval" && (
-          <>
-            <button className="primary" onClick={() => void transition(approve_request)}>
-              Approve
-            </button>
+        {commands.map(({ key, label, primary, danger }) =>
+          key === "media" && singleVideo ? (
             <button
-              onClick={() =>
-                void transition((api, parameters) => reject_request(api, parameters, {}))
-              }
+              key={key}
+              type="button"
+              autoFocus
+              className="primary button-with-icon"
+              onClick={() => play(media[0]!)}
             >
-              Reject
+              <Icon name="play" filled />
+              Play
             </button>
-          </>
-        )}
-        {admin && actions.reviewFiles && (
-          <ActionDialog label="Review files" primary>
-            {(close) => (
-              <RequestImport
-                api={api}
-                request={request}
-                download={download!.downloadId!}
-                run={run}
-                changed={async () => {
-                  await refresh();
-                  close();
-                }}
-              />
-            )}
-          </ActionDialog>
-        )}
-        {admin && actions.checkAgain && (
-          <button
-            className={actions.reviewFiles ? undefined : "primary"}
-            onClick={() => void checkAgain()}
-          >
-            Check again
-          </button>
-        )}
-        {admin && actions.retryImport && (
-          <button className="primary" onClick={() => void transition(retry_request)}>
-            Retry import
-          </button>
-        )}
-        {admin && actions.searchAgain && (
-          <button
-            className={
-              actions.checkAgain || request.status === "monitoring" ? undefined : "primary"
-            }
-            onClick={() => void searchAgain()}
-          >
-            Search again
-          </button>
-        )}
-        {showsMedia && !(media && singleVideo) && (
-          <button className="button-with-icon" onClick={openMedia}>
-            <Icon name={mediaAction(request.kind).icon} />
-            {mediaAction(request.kind).label}
-          </button>
-        )}
-        {media && singleVideo && (
-          <button
-            type="button"
-            autoFocus
-            className="primary button-with-icon request-play-button"
-            onClick={() => play(media[0]!)}
-          >
-            <Icon name="play" filled />
-            Play
-          </button>
-        )}
-        {admin && offersReleaseChoice(request) && (
-          <button className="primary" onClick={() => setPanel("releases")}>
-            Choose release
-          </button>
-        )}
-        {(request.scope.type === "season" || request.episodeSummary) && (
-          <button
-            aria-expanded={panel === "episodes"}
-            onClick={() => setPanel((value) => (value === "episodes" ? null : "episodes"))}
-          >
-            Episodes
-          </button>
-        )}
-        {admin && request.activity?.lastSearchAt && (
-          <button type="button" onClick={() => setPanel("searches")}>
-            Search history
-          </button>
-        )}
-        {cancellable.includes(request.status) && (
-          <button className="request-cancel" onClick={() => void cancel()}>
-            Cancel request
-          </button>
-        )}
-        {media && !singleVideo && (
-          <PlayableMedia request={request} items={media} play={play} open={openTitle} />
+          ) : (
+            <button
+              key={key}
+              type="button"
+              className={primary ? "primary" : danger ? "request-cancel" : undefined}
+              aria-expanded={key === "episodes" ? panel === "episodes" : undefined}
+              data-media={key === "media" || undefined}
+              onClick={perform[key]}
+            >
+              {label}
+            </button>
+          ),
         )}
       </div>
+      {context.menu}
+      {media && !singleVideo && (
+        <Modal title={request.title} onClose={() => setMedia(null)}>
+          <PlayableMedia
+            request={request}
+            items={media}
+            play={(item) => {
+              setMedia(null);
+              play(item);
+            }}
+            open={(target) => {
+              setMedia(null);
+              openTitle(target);
+            }}
+          />
+        </Modal>
+      )}
+      {panel === "files" && (
+        <Modal title="Review files" steady onClose={() => setPanel(null)}>
+          <RequestImport
+            api={api}
+            request={request}
+            download={download!.downloadId!}
+            run={run}
+            changed={async () => {
+              await refresh();
+              setPanel(null);
+            }}
+          />
+        </Modal>
+      )}
       {panel === "episodes" && <RequestEpisodes api={api} id={request.id} run={run} />}
       {panel === "searches" && (
         <Modal
           title={`Search history for ${request.title}`}
+          steady
           className="release-modal"
           onClose={() => setPanel(null)}
         >
@@ -363,6 +372,7 @@ export function RequestCard({
       {panel === "releases" && (
         <Modal
           title={`Releases for ${request.title}`}
+          steady
           className="release-modal"
           onClose={() => setPanel(null)}
         >

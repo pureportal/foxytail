@@ -18,6 +18,8 @@ import {
 } from "@foxytail/features";
 import { useConfirm } from "../Confirmation";
 import { ErrorNotice } from "../ErrorNotice";
+import { StableLabel } from "../StableLabel";
+import { SectionSpinner } from "../Spinner";
 
 type ConnectionStatus = components["schemas"]["ConnectionStatus"];
 
@@ -122,17 +124,18 @@ export function MimoriiSettings({ api }: { api: Api }) {
     <section className="settings-section">
       <h2>Mimorii</h2>
       {!status ? (
-        !loadError && <p role="status">Loading…</p>
+        !loadError && <SectionSpinner label="Loading" />
       ) : status.connected ? (
         <>
           <p role="status">{mimoriiStatusLabel(status)}</p>
           <p className="connection-address">{status.baseUrl}</p>
-          {status.lastSentAt && (
-            <p className="muted">Last report: {new Date(status.lastSentAt).toLocaleString()}</p>
-          )}
-          {status.lastError && (
+          {status.lastError ? (
             <p role="alert">
               {mimoriiError(status.lastError, "Health reports could not be sent. Check Mimorii.")}
+            </p>
+          ) : (
+            <p className="muted reserved-line">
+              {status.lastSentAt && `Last report: ${new Date(status.lastSentAt).toLocaleString()}`}
             </p>
           )}
           <button disabled={busy} onClick={() => void disconnect()}>
@@ -202,11 +205,14 @@ export function MimoriiSettings({ api }: { api: Api }) {
             type="submit"
             disabled={busy || !code.trim() || !enrollmentUrl}
           >
-            {busy ? "Connecting…" : "Connect Mimorii"}
+            <StableLabel
+              value={busy ? "Connecting…" : "Connect Mimorii"}
+              options={["Connect Mimorii", "Connecting…"]}
+            />
           </button>
         </form>
       )}
-      {error && <p role="alert">{error}</p>}
+      {error && <ErrorNotice message={error} />}
       {loadError && status && <ErrorNotice message="Connection status could not be refreshed." />}
       {loadError && !status && (
         <div>

@@ -9,8 +9,8 @@ import {
 import { useState } from "react";
 import { Icon } from "./Icon";
 import { SleepTimerField } from "./SleepTimerField";
-import { isWindows } from "./native";
 import { AmbientPlayerSetting } from "./settings/ambient/AmbientPlayerSetting";
+import type { AmbientPlayer } from "./settings/ambient/useAmbientPlayer";
 import {
   defaultPlayerPreferences,
   pictureAdjustmentRange,
@@ -37,6 +37,7 @@ export function PlayerSettingsMenu({
   preferences,
   queued,
   sleepTimer,
+  ambient,
   onRate,
   onQuality,
   onVideo,
@@ -45,7 +46,6 @@ export function PlayerSettingsMenu({
   onSaveFrame,
   onStats,
   onShortcuts,
-  onError,
 }: {
   files: FileTracks[];
   source: FileTracks;
@@ -56,6 +56,7 @@ export function PlayerSettingsMenu({
   preferences: PlayerPreferences;
   queued: boolean;
   sleepTimer?: SleepTimer;
+  ambient: AmbientPlayer | null;
   onRate: (rate: number) => void;
   onQuality: (quality: QualityOption | null) => void;
   onVideo: (track: number) => void;
@@ -64,7 +65,6 @@ export function PlayerSettingsMenu({
   onSaveFrame: () => void;
   onStats: () => void;
   onShortcuts: () => void;
-  onError: (error: unknown) => void;
 }) {
   const videos = source.tracks.filter((track) => track.kind === "video");
   const current = videos.find((track) => track.index === session.plan.videoTrack) ?? videos[0];
@@ -186,24 +186,24 @@ export function PlayerSettingsMenu({
               <output>{preferences[name]}%</output>
             </label>
           ))}
-          {pictureFilter(preferences) && (
-            <button
-              className="player-text-button"
-              onClick={() =>
-                onPreferences({
-                  ...preferences,
-                  brightness: defaultPlayerPreferences.brightness,
-                  contrast: defaultPlayerPreferences.contrast,
-                  saturation: defaultPlayerPreferences.saturation,
-                })
-              }
-            >
-              Reset picture
-            </button>
-          )}
+          <button
+            className={
+              pictureFilter(preferences) ? "player-text-button" : "player-text-button invisible"
+            }
+            onClick={() =>
+              onPreferences({
+                ...preferences,
+                brightness: defaultPlayerPreferences.brightness,
+                contrast: defaultPlayerPreferences.contrast,
+                saturation: defaultPlayerPreferences.saturation,
+              })
+            }
+          >
+            Reset picture
+          </button>
         </div>
       )}
-      {isWindows() && <AmbientPlayerSetting onError={onError} />}
+      {ambient && <AmbientPlayerSetting {...ambient} />}
       <label>
         Volume boost
         <select
@@ -251,6 +251,17 @@ export function PlayerSettingsMenu({
         </label>
       )}
       {sleepTimer && <SleepTimerField model={sleepTimer} />}
+      <div className="player-menu-actions">
+        <button className="player-text-button" disabled={!ready} onClick={onSaveFrame}>
+          Save frame
+        </button>
+        <button className="player-text-button" onClick={onStats}>
+          Stream info
+        </button>
+        <button className="player-text-button" onClick={onShortcuts}>
+          Keyboard shortcuts
+        </button>
+      </div>
       {session.plan.delivery === "hls-fmp4" && (
         <>
           <label>
@@ -287,17 +298,6 @@ export function PlayerSettingsMenu({
           </label>
         </>
       )}
-      <div className="player-menu-actions">
-        <button className="player-text-button" disabled={!ready} onClick={onSaveFrame}>
-          Save frame
-        </button>
-        <button className="player-text-button" onClick={onStats}>
-          Stream info
-        </button>
-        <button className="player-text-button" onClick={onShortcuts}>
-          Keyboard shortcuts
-        </button>
-      </div>
     </div>
   );
 }

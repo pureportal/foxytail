@@ -19,21 +19,26 @@ const FilterSheet = createContext<{ chips: HTMLElement | null } | null>(null);
 
 const choiceLimit = 12;
 
+type FilterChipProps = {
+  label: string;
+  description?: string;
+  icon?: IconName;
+  loading?: boolean;
+  onRemove: () => void;
+};
+
 function FilterChip({
   label,
   description = label,
   icon,
+  loading = false,
   onRemove,
-}: {
-  label: string;
-  description?: string;
-  icon?: IconName;
-  onRemove: () => void;
-}) {
+}: FilterChipProps) {
   return (
     <button
       type="button"
       className="title-filter-chip"
+      data-loading={loading || undefined}
       aria-label={`Remove ${description}`}
       onClick={(event) => {
         const filters = event.currentTarget.closest(".title-filters");
@@ -54,12 +59,7 @@ function FilterChip({
   );
 }
 
-export function ActiveFilterChip(props: {
-  label: string;
-  description?: string;
-  icon?: IconName;
-  onRemove: () => void;
-}) {
+export function ActiveFilterChip(props: FilterChipProps) {
   const chips = useContext(FilterSheet)?.chips;
   return chips ? createPortal(<FilterChip {...props} />, chips) : null;
 }
@@ -185,11 +185,13 @@ export function TitleFilters({
           />
         ))}
         <span ref={setChips} className="title-filter-chip-slot" />
-        {active > 0 && (
-          <button type="button" className="title-filters-clear" onClick={onClear}>
-            Clear all
-          </button>
-        )}
+        <button
+          type="button"
+          className={`title-filters-clear${active > 0 ? "" : " invisible"}`}
+          onClick={onClear}
+        >
+          Clear all
+        </button>
       </div>
       <dialog
         ref={sheet}
@@ -233,12 +235,14 @@ export function FilterSelect({
   label,
   value,
   options,
+  loading = false,
   onChange,
   quick = [],
 }: {
   label: string;
   value: string;
   options: ReadonlyArray<readonly [string, string]>;
+  loading?: boolean;
   onChange: (value: string) => void;
   quick?: readonly string[];
 }) {
@@ -281,6 +285,7 @@ export function FilterSelect({
         <ActiveFilterChip
           label={`${label}: ${selected}`}
           description={`${label} ${selected}`}
+          loading={loading}
           onRemove={() => onChange(fallback)}
         />
       )}
@@ -345,10 +350,9 @@ export function FilterToggle({
       type="button"
       className="title-filter-toggle"
       aria-pressed={pressed}
-      data-icon={icon ? "" : undefined}
       onClick={() => onChange(!pressed)}
     >
-      <Icon name={icon ?? "check"} />
+      {icon && <Icon name={icon} />}
       {label}
     </button>
   );

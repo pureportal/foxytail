@@ -274,6 +274,10 @@
   gap: 1rem;
   margin: 0;
 }
+.ask-turn[data-thinking] {
+  align-content: start;
+  min-height: 100dvh;
+}
 .ask-turn:not([data-latest]) {
   opacity: 0.85;
 }
@@ -434,6 +438,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem;
+  min-height: 2.25rem;
   margin-top: 0.25rem;
 }
 .ask-pick-actions button {

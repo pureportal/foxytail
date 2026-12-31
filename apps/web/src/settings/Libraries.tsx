@@ -40,7 +40,7 @@ export function LibrarySettings({
     <section className="settings-list">
       <div className="section-heading">
         <h2 className="settings-page-title">Libraries</h2>
-        <ActionDialog label="Add library" icon="plus" primary>
+        <ActionDialog label="Add library" icon="plus" primary steady="compact">
           {(close) => (
             <LibraryForm
               api={api}

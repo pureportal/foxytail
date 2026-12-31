@@ -1,12 +1,24 @@
 import { UploadQueue, message } from "@foxytail/features";
 import type { Identity, UploadTarget } from "@foxytail/contracts";
 import { ApiError, type Api } from "@foxytail/sdk";
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import {
+  createContext,
+  lazy,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from "react";
 import { Modal } from "../Modal";
-import { SettingsApproval } from "../settings/SettingsApproval";
+import { ScreenLoader } from "../ScreenLoader";
 import { notify } from "../Toasts";
 import { UploadsTray } from "./UploadsTray";
 import "./uploads.css";
+
+const SettingsApproval = lazy(() =>
+  import("../settings/SettingsApproval").then((module) => ({ default: module.SettingsApproval })),
+);
 
 interface UploadRequest {
   files: File[];
@@ -85,20 +97,23 @@ export function UploadsProvider({
       {queue && approval && api.identity && (
         <Modal
           title="Upload"
+          steady="compact"
           onClose={() => {
             approval.settle(false);
             setApproval(null);
           }}
         >
-          <SettingsApproval
-            api={api}
-            identity={api.identity}
-            onIdentity={(identity) => {
-              onIdentity(identity);
-              setApproval(null);
-              void send(queue, approval, setApproval).then(approval.settle);
-            }}
-          />
+          <ScreenLoader>
+            <SettingsApproval
+              api={api}
+              identity={api.identity}
+              onIdentity={(identity) => {
+                onIdentity(identity);
+                setApproval(null);
+                void send(queue, approval, setApproval).then(approval.settle);
+              }}
+            />
+          </ScreenLoader>
         </Modal>
       )}
     </UploadsContext.Provider>

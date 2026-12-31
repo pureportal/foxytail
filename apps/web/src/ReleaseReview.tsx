@@ -14,6 +14,7 @@ import {
 } from "@foxytail/features";
 import { ReleaseFilters } from "./ReleaseFilters";
 import { ReleaseSchedule } from "./ReleaseSchedule";
+import { StableLabel } from "./StableLabel";
 import {
   allPages,
   get_search_monitor,
@@ -116,13 +117,9 @@ export function ReleaseReview({
     };
   }, [api, request.id, request.kind, run, search, catalog, schedule, attempt]);
   const indexers = integrations.filter((integration) => integration.kind === "newznab");
+  const downloadLabel = selected?.assessment.eligible ? "Download release" : "Download anyway";
   return (
     <section className="release-review" aria-label={`Releases for ${request.title}`}>
-      {!busy && !scheduleState.loaded && (
-        <button type="button" onClick={() => setAttempt((value) => value + 1)}>
-          Reload releases
-        </button>
-      )}
       <form
         onSubmit={(event) => {
           event.preventDefault();
@@ -182,12 +179,51 @@ export function ReleaseReview({
           change={(search) => schedule.edit({ search })}
           disabled={working || !scheduleState.loaded}
         />
-        <button
-          className="primary"
-          disabled={working || !scheduleState.loaded || !scheduleState.draft.indexer}
-        >
-          {searchState.running ? "Searching…" : "Search releases"}
-        </button>
+        <div className="release-operation">
+          {!busy && !scheduleState.loaded ? (
+            <button
+              type="button"
+              className="primary"
+              onClick={() => setAttempt((value) => value + 1)}
+            >
+              Reload releases
+            </button>
+          ) : (
+            <button
+              className="primary"
+              disabled={working || !scheduleState.loaded || !scheduleState.draft.indexer}
+            >
+              <StableLabel
+                value={searchState.running ? "Searching…" : "Search releases"}
+                options={["Search releases", "Searching…"]}
+              />
+            </button>
+          )}
+          <span className="stable-slot">
+            <button
+              type="button"
+              data-shown={searchState.running || undefined}
+              disabled={!searchState.running || searchState.cancelling}
+              onClick={() => void run(async () => acceptSearch(await search.cancel()))}
+            >
+              <StableLabel
+                value={searchState.cancelling ? "Cancelling…" : "Cancel search"}
+                options={["Cancel search", "Cancelling…"]}
+              />
+            </button>
+            <button
+              type="button"
+              data-shown={submissionState.running || undefined}
+              disabled={!submissionState.running || submissionState.cancelling}
+              onClick={() => void run(cancel)}
+            >
+              <StableLabel
+                value={submissionState.cancelling ? "Cancelling…" : "Cancel submission"}
+                options={["Cancel submission", "Cancelling…"]}
+              />
+            </button>
+          </span>
+        </div>
         <ReleaseSchedule
           model={schedule}
           libraries={libraries}
@@ -195,26 +231,8 @@ export function ReleaseReview({
           run={run}
           updated={updated}
         />
-        {!indexers.length && <p>Add a Newznab integration in Settings.</p>}
+        {scheduleState.loaded && !indexers.length && <p>Add a Newznab integration in Settings.</p>}
       </form>
-      {searchState.running && (
-        <button
-          type="button"
-          disabled={searchState.cancelling}
-          onClick={() => void run(async () => acceptSearch(await search.cancel()))}
-        >
-          {searchState.cancelling ? "Cancelling…" : "Cancel search"}
-        </button>
-      )}
-      {submissionState.running && (
-        <button
-          type="button"
-          disabled={submissionState.cancelling}
-          onClick={() => void run(cancel)}
-        >
-          {submissionState.cancelling ? "Cancelling…" : "Cancel submission"}
-        </button>
-      )}
       {releases.search?.nextOffset != null && (
         <button
           type="button"
@@ -275,11 +293,10 @@ export function ReleaseReview({
             </p>
           )}
           <button disabled={working || !libraries.length}>
-            {submissionState.running
-              ? "Preparing download…"
-              : selected.assessment.eligible
-                ? "Download release"
-                : "Download anyway"}
+            <StableLabel
+              value={submissionState.running ? "Preparing download…" : downloadLabel}
+              options={[downloadLabel, "Preparing download…"]}
+            />
           </button>
           {!libraries.length && <p>Add a library in Settings.</p>}
         </form>

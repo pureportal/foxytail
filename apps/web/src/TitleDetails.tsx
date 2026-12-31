@@ -21,7 +21,10 @@ import { useMinuteClock } from "./useMinuteClock";
 import "./title-details.css";
 
 const keyRoles = ["Creator", "Director", "Screenplay", "Writer", "Novel"];
-type Ending = { duration?: number; resume?: { position: number; duration: number } | null };
+type Ending = {
+  duration?: number;
+  resume?: { position: number; duration: number } | null;
+};
 
 function EndsAt({ duration, ending }: { duration: number; ending: Ending }) {
   const now = useMinuteClock();
@@ -36,8 +39,9 @@ function DetailValues({
 }: {
   values: string[];
   text?: (value: string) => string;
-  onOpen: (value: string) => void;
+  onOpen?: ((value: string) => void) | undefined;
 }) {
+  if (!onOpen) return values.map(text).join(", ");
   return (
     <span className="title-detail-values">
       {values.map((value, index) => (
@@ -143,19 +147,26 @@ export function KeyCrew({
   );
 }
 
-export function TrailerLink({ details }: { details?: TitleDetails | null }) {
+export function TrailerLink({
+  details,
+  labelled = false,
+}: {
+  details?: TitleDetails | null;
+  labelled?: boolean;
+}) {
   const [playing, setPlaying] = useState(false);
   if (!details?.trailer) return null;
   return (
     <>
       <button
         type="button"
-        className="icon-button"
+        className={labelled ? "button-with-icon" : "icon-button"}
         aria-label="Play trailer"
-        title="Play trailer"
+        title={labelled ? undefined : "Play trailer"}
         onClick={() => setPlaying(true)}
       >
-        <Icon name="movies" />
+        <Icon name={labelled ? "play" : "movies"} />
+        {labelled && "Trailer"}
       </button>
       {playing && (
         <Modal title="Trailer" className="trailer-modal" onClose={() => setPlaying(false)}>
@@ -169,14 +180,14 @@ export function TrailerLink({ details }: { details?: TitleDetails | null }) {
 export function TitleAbout({
   details,
   onTag,
-  selectedTags,
+  selectedTags = [],
   onBrowse,
   onPerson,
 }: {
-  details?: TitleDetails | null;
+  details?: TitleDetails | null | undefined;
   onTag: (tag: string) => void;
-  selectedTags: readonly string[];
-  onBrowse: (filter: RelatedTitleFilter) => void;
+  selectedTags?: readonly string[];
+  onBrowse?: (filter: RelatedTitleFilter) => void;
   onPerson: (name: string) => void;
 }) {
   if (!details) return null;
@@ -186,7 +197,7 @@ export function TitleAbout({
       <DetailValues
         values={entries}
         text={(value) => relatedTitleText({ field, value })}
-        onOpen={(value) => onBrowse({ field, value })}
+        onOpen={onBrowse && ((value) => onBrowse({ field, value }))}
       />
     ) : null;
   const facts: [string, ReactNode][] = [

@@ -65,6 +65,7 @@ export function WindowsUpdates({
   const playing = useRef(playback);
   playing.current = playback;
   const [manual, setManual] = useState(false);
+  const [dismissed, setDismissed] = useState<string | null>(null);
   const [available, setAvailable] = useState<boolean | null>(null);
   const [initializationError, setInitializationError] = useState("");
   useEffect(() => {
@@ -128,7 +129,7 @@ export function WindowsUpdates({
         )}
       </RequiredUpdate>
     );
-  if (!manual && state.phase !== "ready") return null;
+  if (!manual && (state.phase !== "ready" || dismissed === state.version)) return null;
   return (
     <section className="app-update" aria-label="App update">
       {manual && available === false && (
@@ -150,7 +151,16 @@ export function WindowsUpdates({
       {manual && (state.error || initializationError) && (
         <p role="alert">{state.error || initializationError}</p>
       )}
-      {manual && !label && <button onClick={() => setManual(false)}>Dismiss</button>}
+      {!label && (
+        <button
+          onClick={() => {
+            setManual(false);
+            setDismissed(state.version);
+          }}
+        >
+          Dismiss
+        </button>
+      )}
     </section>
   );
 }

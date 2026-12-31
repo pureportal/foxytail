@@ -10,6 +10,7 @@ import {
   savePlayerPreferences,
 } from "../playerPreferences";
 import { PlaybackLanguagesSettings } from "./PlaybackLanguages";
+import "../player.css";
 
 const bufferAheadChoices = [15, 30, 60, 120];
 const bufferBehindChoices = [0, 30, 60, 120];
@@ -76,14 +77,6 @@ export function PlaybackFields<Preferences extends LocalPlayback>({
             </select>
           </label>
         </div>
-        {bufferLimited && preferences.bufferBehind > 0 && (
-          <div className="buffer-recommendation" role="status">
-            <p>Playback keeps pausing to buffer because Keep behind uses this device's memory.</p>
-            <button type="button" onClick={() => onChange({ ...preferences, bufferBehind: 0 })}>
-              Set Keep behind to 0 seconds
-            </button>
-          </div>
-        )}
         <label className="playback-settings-toggle">
           <input
             type="checkbox"
@@ -100,6 +93,21 @@ export function PlaybackFields<Preferences extends LocalPlayback>({
           />
           Skip intros and recaps
         </label>
+        {bufferLimited && (
+          <div
+            className={
+              preferences.bufferBehind > 0
+                ? "buffer-recommendation"
+                : "buffer-recommendation invisible"
+            }
+            role="status"
+          >
+            <p>Playback keeps pausing to buffer because Keep behind uses this device's memory.</p>
+            <button type="button" onClick={() => onChange({ ...preferences, bufferBehind: 0 })}>
+              Set Keep behind to 0 seconds
+            </button>
+          </div>
+        )}
       </section>
       <section className="settings-section">
         <h2>Subtitle style</h2>
@@ -136,7 +144,6 @@ export function PlaybackSettings({
   useEffect(() => sync?.subscribe(() => setPreferences(readPlayerPreferences())), [sync]);
   return (
     <>
-      <PlaybackLanguagesSettings api={api} onError={onError} />
       <PlaybackFields
         preferences={preferences}
         bufferLimited={Boolean(state?.bufferLimited)}
@@ -151,6 +158,7 @@ export function PlaybackSettings({
           sync?.sync().catch(onError);
         }}
       />
+      <PlaybackLanguagesSettings api={api} onError={onError} />
     </>
   );
 }

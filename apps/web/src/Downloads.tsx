@@ -7,7 +7,12 @@ import { DownloadRow, SubmissionRow } from "./DownloadRow";
 import { DownloaderStatus } from "./DownloaderStatus";
 import { DownloadSpace } from "./DownloadSpace";
 import "./downloads.css";
-import { downloadSpeed, downloadsRemaining, holdsKind } from "@foxytail/features";
+import {
+  downloadSpeed,
+  downloadsRemaining,
+  holdsKind,
+  type DiscoverTarget,
+} from "@foxytail/features";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   allPages,
@@ -37,11 +42,13 @@ export function Downloads({
   api,
   run,
   configure,
+  openDiscovered,
   onError,
 }: {
   api: Api;
   run: (work: () => Promise<void>) => Promise<void>;
   configure: () => void;
+  openDiscovered: (target: DiscoverTarget) => void;
   onError: (error: unknown) => void;
 }) {
   const confirm = useConfirm();
@@ -55,6 +62,7 @@ export function Downloads({
     submissions: [],
   });
   const [loading, setLoading] = useState(true);
+  const [polled, setPolled] = useState(false);
   const [busy, setBusy] = useState(false);
   const [history, setHistory] = useState(false);
   const generation = useRef(0);
@@ -113,6 +121,7 @@ export function Downloads({
         .catch(onError)
         .finally(() => {
           polling = false;
+          setPolled(true);
         });
     };
     poll();
@@ -165,6 +174,7 @@ export function Downloads({
           request={request}
           history={history}
           busy={busy}
+          openDiscovered={openDiscovered}
           onAction={(name) => action(download, name)}
         >
           {history && download.status === "Completed" && !download.importState && (
@@ -184,7 +194,7 @@ export function Downloads({
             </button>
           )}
           {history && download.importState === "needs_attention" && (
-            <ActionDialog label="Review import">
+            <ActionDialog label="Review import" steady>
               {() => (
                 <ImportReview
                   api={api}
@@ -213,16 +223,6 @@ export function Downloads({
       <div className="page-heading">
         <h1>Downloads</h1>
         <div className="actions">
-          {configured && (
-            <button
-              className="icon-button"
-              aria-label="Refresh downloads"
-              disabled={busy}
-              onClick={() => void run(refresh)}
-            >
-              <Icon name="refresh" />
-            </button>
-          )}
           {configured && approved.length > 0 && (
             <ActionDialog label="Upload NZB" icon="upload" disabled={busy}>
               {(close) => (
@@ -284,9 +284,19 @@ export function Downloads({
               )}
             </ActionDialog>
           )}
+          {configured && (
+            <button
+              className="icon-button"
+              aria-label="Refresh downloads"
+              disabled={busy}
+              onClick={() => void run(refresh)}
+            >
+              <Icon name="refresh" />
+            </button>
+          )}
         </div>
       </div>
-      {loading ? (
+      {loading || !polled ? (
         <PageSpinner label="Loading downloads" />
       ) : !settings ? (
         <button onClick={() => window.location.reload()}>Reload downloads</button>
@@ -333,6 +343,7 @@ export function Downloads({
                   submission={submission}
                   request={requests.find((request) => request.id === submission.requestId)}
                   busy={busy}
+                  openDiscovered={openDiscovered}
                   onCancel={() =>
                     change(async () => {
                       await cancel_release_submission(api, { id: submission.acquisitionId });

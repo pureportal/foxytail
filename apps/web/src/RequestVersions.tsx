@@ -14,28 +14,40 @@ export function RequestVersions({
   disabled: boolean;
   request: (resolution: number) => void;
 }) {
-  const extra = extraResolutions(versions).filter((resolution) => !skip.includes(resolution));
-  if (!extra.length && !versions.length) return null;
+  const held = versions.filter((version) => version.held);
+  const open = [
+    ...versions.filter((version) => !version.held),
+    ...extraResolutions(versions)
+      .filter((resolution) => !skip.includes(resolution))
+      .map((resolution) => ({ resolution, held: null })),
+  ].sort((a, b) => b.resolution - a.resolution);
+  if (!held.length && !open.length) return null;
   return (
     <div className="request-versions" role="group" aria-label="Versions">
-      {versions.map((version) => (
-        <span key={version.resolution} className="request-version">
-          {version.held && <Icon name="check" />}
-          {version.held
-            ? resolutionLabel(version.resolution)
-            : `${resolutionLabel(version.resolution)} requested`}
+      {held.map(({ resolution }) => (
+        <span key={resolution} className="request-version">
+          <Icon name="check" />
+          {resolutionLabel(resolution)}
         </span>
       ))}
-      {extra.map((resolution) => (
-        <button
-          key={resolution}
-          type="button"
-          disabled={disabled}
-          onClick={() => request(resolution)}
-        >
-          Request in {resolutionLabel(resolution)}
-        </button>
-      ))}
+      {open.map(({ resolution, held }) => {
+        const requested = held !== null;
+        return (
+          <span key={resolution} className="stable-slot">
+            <button
+              type="button"
+              data-shown={!requested || undefined}
+              disabled={disabled || requested}
+              onClick={() => request(resolution)}
+            >
+              Request in {resolutionLabel(resolution)}
+            </button>
+            <span className="request-version" data-shown={requested || undefined}>
+              {resolutionLabel(resolution)} requested
+            </span>
+          </span>
+        );
+      })}
     </div>
   );
 }

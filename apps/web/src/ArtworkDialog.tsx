@@ -18,7 +18,7 @@ export function ArtworkDialog({
   onClose: () => void;
 }) {
   return (
-    <Modal title={`Artwork · ${target.title}`} onClose={onClose}>
+    <Modal title={`Artwork · ${target.title}`} steady onClose={onClose}>
       <ArtworkEditor
         api={api}
         kind={target.kind}

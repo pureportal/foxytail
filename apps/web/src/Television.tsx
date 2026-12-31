@@ -40,10 +40,11 @@ import { useCatalogFocus } from "./useCatalogFocus";
 import { PageSpinner, SectionSpinner, Spinner } from "./Spinner";
 import { InfiniteScroll } from "./InfiniteScroll";
 import { AddCatalogTitle } from "./AddCatalogTitle";
-import { CategoryTabs, LibraryFilter, ManageLibrariesButton } from "./CategoryTabs";
+import { CategoryTabs, LibraryFilter, ManageLibrariesButton, useLibraries } from "./CategoryTabs";
 import { ArtworkDialog } from "./ArtworkDialog";
 import { seriesActions, type ArtworkTarget } from "./catalogActions";
 import { Icon } from "./Icon";
+import { LoadFailed } from "./LoadFailed";
 import { TitleStateButtons } from "./TitleStateButtons";
 import { RememberedLanguages } from "./RememberedLanguages";
 import { EpisodeBrowser } from "./EpisodeBrowser";
@@ -55,6 +56,7 @@ import { MultiValueFilter } from "./MultiValueFilter";
 import { QuickFilters, RefinementFilters, titleSortMenu } from "./RefinementFilters";
 import { MediaGridSkeleton } from "./MediaGridSkeleton";
 import { searchQuery, seriesFilters, seriesSearch, type ReturnTo } from "./routes";
+import { StableLabel } from "./StableLabel";
 
 type SeriesRoute = { detail: string | null; search: string };
 
@@ -73,6 +75,7 @@ export function Television({
   back,
   manage,
   openFranchise,
+  playFranchise,
   openFranchises,
   openPerson,
 }: {
@@ -83,6 +86,7 @@ export function Television({
   play: (item: Item) => void;
   manage: (page: string) => void;
   openFranchise: (id: string) => void;
+  playFranchise: (id: string) => void;
   openFranchises: () => void;
   openPerson: (name: string) => void;
   queue: VideoQueue;
@@ -111,8 +115,10 @@ export function Television({
   const [season, setSeason] = useState("");
   const [episodes, setEpisodes] = useState("");
   const [absolute, setAbsolute] = useState("");
+  const [prepared, setPrepared] = useState(false);
+  const libraries = useLibraries(api, seriesKinds);
   useEffect(() => {
-    void run(() => model.loadFacets());
+    void run(() => model.loadFacets()).then(() => setPrepared(true));
   }, [model, run]);
   useEffect(() => {
     let disposed = false;
@@ -214,7 +220,12 @@ export function Television({
               {back.label}
             </button>
             {admin && (
-              <ActionDialog label="Edit" title={`Edit ${state.selected.series.title}`} icon="edit">
+              <ActionDialog
+                label="Edit"
+                title={`Edit ${state.selected.series.title}`}
+                icon="edit"
+                steady
+              >
                 {() => (
                   <>
                     <ArtworkEditor
@@ -244,21 +255,16 @@ export function Television({
               {state.selected.series.episodeCount > 0 && (
                 <span>{state.selected.series.episodeCount} episodes</span>
               )}
-              {state.selected.series.watchedCount > 0 && (
-                <span>{state.selected.series.watchedCount} watched</span>
-              )}
               {state.selected.series.availableCount < state.selected.series.episodeCount && (
                 <span>{state.selected.series.availableCount} available</span>
               )}
+              <span className={state.selected.series.watchedCount > 0 ? undefined : "invisible"}>
+                {state.selected.series.watchedCount} watched
+              </span>
             </TitleFacts>
             <TitleTagline details={details} />
             {overview && <p className="media-overview">{overview}</p>}
             <KeyCrew details={details} onPerson={openPerson} />
-            <RememberedLanguages
-              api={api}
-              title={{ kind: "series", id: state.selected.series.id }}
-              onError={(error) => void run(() => Promise.reject(error))}
-            />
             {state.selected.series.availableCount === 0 && (
               <p className="media-availability">Not on disk</p>
             )}
@@ -317,40 +323,51 @@ export function Television({
                   }}
                 >
                   <Icon name={state.selected.series.followed ? "bellRing" : "bell"} />
-                  {state.selected.series.followed ? "Following" : "Follow"}
+                  <StableLabel
+                    value={state.selected.series.followed ? "Following" : "Follow"}
+                    options={["Follow", "Following"]}
+                  />
                 </button>
               )}
               <TrailerLink details={details} />
             </div>
+            <RememberedLanguages
+              api={api}
+              title={{ kind: "series", id: state.selected.series.id }}
+              onError={(error) => void run(() => Promise.reject(error))}
+            >
+              {playback.queue?.series?.id === state.selected.series.id &&
+                playback.queue.status === "complete" && <p role="status">Queue finished.</p>}
+              {playback.queue?.series?.id === state.selected.series.id &&
+                playback.queue.status !== "complete" && (
+                  <>
+                    <button
+                      disabled={playback.busy || playback.queue.status === "blocked"}
+                      onClick={() => void run(() => playNext())}
+                    >
+                      Resume queue
+                    </button>
+                    {playback.queue.reason === "episode_unavailable" && (
+                      <p role="status">
+                        Episode{" "}
+                        {playback.queue.current?.number ?? playback.queue.current?.absoluteNumber}{" "}
+                        is unavailable.
+                      </p>
+                    )}
+                    {playback.queue.reason === "order_changed" && (
+                      <p role="status">
+                        The episode order changed. Play next to rebuild the queue.
+                      </p>
+                    )}
+                    {playback.queue.reason === "library_unavailable" && (
+                      <p role="status">
+                        The library is unavailable. Check its folder and scan it again.
+                      </p>
+                    )}
+                  </>
+                )}
+            </RememberedLanguages>
           </MediaHero>
-          {playback.queue?.series?.id === state.selected.series.id &&
-            playback.queue.status === "complete" && <p role="status">Queue finished.</p>}
-          {playback.queue?.series?.id === state.selected.series.id &&
-            playback.queue.status !== "complete" && (
-              <>
-                <button
-                  disabled={playback.busy || playback.queue.status === "blocked"}
-                  onClick={() => void run(() => playNext())}
-                >
-                  Resume queue
-                </button>
-                {playback.queue.reason === "episode_unavailable" && (
-                  <p role="status">
-                    Episode{" "}
-                    {playback.queue.current?.number ?? playback.queue.current?.absoluteNumber} is
-                    unavailable.
-                  </p>
-                )}
-                {playback.queue.reason === "order_changed" && (
-                  <p role="status">The episode order changed. Play next to rebuild the queue.</p>
-                )}
-                {playback.queue.reason === "library_unavailable" && (
-                  <p role="status">
-                    The library is unavailable. Check its folder and scan it again.
-                  </p>
-                )}
-              </>
-            )}
           <EpisodeBrowser
             detail={state.selected}
             episodes={state.episodes}
@@ -382,25 +399,29 @@ export function Television({
             run={run}
             filter={{ seriesId: state.selected.series.id }}
             onOpen={openFranchise}
-          />
-          <TitleAbout
-            details={details}
-            onBrowse={browseRelated}
-            onPerson={openPerson}
-            selectedTags={filters.tags}
-            onTag={(tag) => {
-              setQuery("");
-              onRoute({
-                detail: null,
-                search: seriesSearch("", {
-                  ...filters,
-                  tags: filterValues([...filters.tags, tag]),
-                }),
-              });
-              window.scrollTo({ top: 0 });
-            }}
-          />
+            onPlay={playFranchise}
+          >
+            <TitleAbout
+              details={details}
+              onBrowse={browseRelated}
+              onPerson={openPerson}
+              selectedTags={filters.tags}
+              onTag={(tag) => {
+                setQuery("");
+                onRoute({
+                  detail: null,
+                  search: seriesSearch("", {
+                    ...filters,
+                    tags: filterValues([...filters.tags, tag]),
+                  }),
+                });
+                window.scrollTo({ top: 0 });
+              }}
+            />
+          </TitleFranchises>
         </>
+      ) : !prepared || !libraries ? (
+        <PageSpinner label="Loading series" />
       ) : (
         <>
           <div className="page-heading">
@@ -500,8 +521,7 @@ export function Television({
               onChange={(status) => applyFilters({ status: status as SeriesFilters["status"] })}
             />
             <LibraryFilter
-              api={api}
-              kinds={seriesKinds}
+              libraries={libraries}
               value={filters.library}
               onChange={(library) => applyFilters({ library })}
             />
@@ -610,7 +630,16 @@ export function Television({
               onMore={() => void run(() => model.moreSeries())}
             />
           )}
-          {!state.loading && state.series.length === 0 && (
+          {!state.loading && state.series.length === 0 && state.failed && (
+            <LoadFailed
+              retry={() =>
+                void run(async () => {
+                  await Promise.all([model.refresh(), model.loadFacets()]);
+                })
+              }
+            />
+          )}
+          {!state.loading && state.series.length === 0 && !state.failed && (
             <div className="empty-state">
               <h2>{filtered ? "No matching series" : "No series yet"}</h2>
               {filtered ? (
@@ -638,8 +667,15 @@ export function Television({
             </div>
           )}
           {admin && filesOpen && !review && (
-            <Modal title="Unmatched files" busy={state.loading} onClose={() => setFilesOpen(false)}>
-              {state.loading && <SectionSpinner label="Loading unmatched files" />}
+            <Modal
+              title="Unmatched files"
+              busy={state.loading}
+              steady
+              onClose={() => setFilesOpen(false)}
+            >
+              {state.loading && state.reviews.length === 0 && (
+                <SectionSpinner label="Loading unmatched files" />
+              )}
               {!state.loading && state.reviews.length === 0 && <p>No files need matching.</p>}
               <ul className="rows" aria-label="Unmatched files">
                 {state.reviews.map((entry) => (
@@ -665,6 +701,7 @@ export function Television({
                   disabled={state.loading}
                   onClick={() => void run(() => model.moreReviews())}
                 >
+                  {state.loading && <Spinner />}
                   More files
                 </button>
               )}

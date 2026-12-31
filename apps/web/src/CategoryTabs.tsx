@@ -15,7 +15,7 @@ export type LibraryManagement = {
 };
 
 export function useLibraries(api: Api, kinds?: readonly string[]) {
-  const [libraries, setLibraries] = useState<Library[]>([]);
+  const [libraries, setLibraries] = useState<Library[] | null>(null);
   useEffect(() => {
     let active = true;
     void allPages((query) => list_libraries(api, query))
@@ -23,7 +23,7 @@ export function useLibraries(api: Api, kinds?: readonly string[]) {
         if (active)
           setLibraries(kinds ? all.filter((library) => holdsAnyKind(library, kinds)) : all);
       })
-      .catch(() => undefined);
+      .catch(() => active && setLibraries([]));
     return () => {
       active = false;
     };
@@ -88,17 +88,14 @@ export function CategoryTabs({
 }
 
 export function LibraryFilter({
-  api,
-  kinds,
+  libraries,
   value,
   onChange,
 }: {
-  api: Api;
-  kinds: readonly string[];
+  libraries: readonly Library[];
   value: string;
   onChange: (library: string) => void;
 }) {
-  const libraries = useLibraries(api, kinds);
   if (libraries.length < 2 && !value) return null;
   return (
     <FilterSelect
@@ -126,7 +123,7 @@ export function ManageLibrariesButton({
   management: LibraryManagement;
   actions?: MenuAction[];
 }) {
-  const libraries = useLibraries(api, kinds);
+  const libraries = useLibraries(api, kinds) ?? [];
   const scoped = library ? libraries.filter((entry) => entry.id === library) : libraries;
   const context = useContextMenu("Manage libraries", () => [
     ...actions,

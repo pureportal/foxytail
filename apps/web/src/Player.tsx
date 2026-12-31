@@ -20,6 +20,7 @@ import {
   type Selection,
 } from "./playbackSession";
 import { message, type LyricsView, type SleepTimer, type WatchingCheck } from "@foxytail/features";
+import { useMediaMetadata } from "./useMediaMetadata";
 import { usePlaybackProgress } from "./usePlaybackProgress";
 import { MusicDock } from "./MusicDock";
 import { Spinner } from "./Spinner";
@@ -124,6 +125,7 @@ export function Player({
   );
   const [localSubtitle, setLocalSubtitle] = useState<{ name: string; url: string } | null>(null);
   const [ready, setReady] = useState(false);
+  useMediaMetadata(api, item, ready);
   const [nativeState, setNativeState] = useState<NativeSnapshot | null>(null);
   const [engine, setEngine] = useState<"native" | "html">(
     isWindows() && item.kind === "music" ? "native" : "html",
@@ -295,13 +297,6 @@ export function Player({
             if (!disposed) setSubtitleStatus("unavailable");
           });
       } else setSubtitleStatus(null);
-      if ("mediaSession" in navigator && !item.protected) {
-        navigator.mediaSession.metadata = new MediaMetadata({
-          title: item.title,
-          artist: String(item.metadata.artist ?? ""),
-          album: String(item.metadata.album ?? ""),
-        });
-      }
       try {
         if (adaptive) adaptive.trickPlay(playbackState.current.rate);
         else video.playbackRate = playbackState.current.rate;
@@ -313,9 +308,11 @@ export function Player({
           video.pause();
         } else if (error instanceof DOMException && error.name === "NotSupportedError") {
           return;
-        } else if (
-          !(error instanceof DOMException && error.name === "AbortError" && video.paused)
-        ) {
+        } else if (!(
+          error instanceof DOMException &&
+          error.name === "AbortError" &&
+          video.paused
+        )) {
           throw error;
         }
       }
@@ -341,7 +338,6 @@ export function Player({
       if (adaptivePlayer.current === adaptive) adaptivePlayer.current = null;
       if (adaptive) void adaptive.destroy();
       if (active) discardSession(playbackApi, active.sessionId);
-      if ("mediaSession" in navigator) navigator.mediaSession.metadata = null;
     };
   }, [api, item, fail, onSession, selection, file]);
   function currentPosition() {
@@ -796,6 +792,7 @@ export function Player({
   if (item.kind === "music")
     return (
       <MusicDock
+        api={api}
         element={element}
         item={item}
         session={session}
@@ -870,14 +867,14 @@ export function Player({
         />
       )}
       <div className="player-feedback">
-        {subtitleStatus && (
-          <p className="player-subtitle-status" role="status">
-            {subtitleStatus === "preparing"
-              ? "Preparing subtitles…"
-              : "This subtitle is unavailable."}
-          </p>
-        )}
         {item.protected && <button onClick={onHide}>Hide protected libraries</button>}
+        <p
+          className={subtitleStatus ? "player-subtitle-status" : "player-subtitle-status invisible"}
+          role="status"
+        >
+          {subtitleStatus === "preparing" && "Preparing subtitles…"}
+          {subtitleStatus === "unavailable" && "This subtitle is unavailable."}
+        </p>
         {failure && (
           <div className="player-error" role="alert">
             <p>{failure.text}</p>
@@ -893,7 +890,6 @@ export function Player({
           adaptive={adaptivePlayer}
           session={session}
           files={files}
-          source={source}
           ready={ready && !asking}
           switching={switching}
           preferences={preferences}

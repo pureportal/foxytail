@@ -28,18 +28,19 @@ import { TitleCast } from "./TitleCast";
 import { LibraryViewTabs } from "./franchises/LibraryViewTabs";
 import { TitleFranchises } from "./franchises/TitleFranchises";
 import { MetadataEditor } from "./MetadataEditor";
-import { CategoryTabs, LibraryFilter, ManageLibrariesButton } from "./CategoryTabs";
+import { CategoryTabs, LibraryFilter, ManageLibrariesButton, useLibraries } from "./CategoryTabs";
 import { ArtworkDialog } from "./ArtworkDialog";
 import { movieActions, type ArtworkTarget } from "./catalogActions";
 import { MediaPoster } from "./MediaPoster";
 import { MovieVersions } from "./MovieVersions";
 import { MovieMetadataLinks } from "./MovieMetadataLinks";
-import { MovieVersionRequest } from "./MovieVersionRequest";
+import { MovieVersionRequest, useMovieVersionSource } from "./MovieVersionRequest";
 import { useCatalogFocus } from "./useCatalogFocus";
 import { PageSpinner, SectionSpinner, Spinner } from "./Spinner";
 import { InfiniteScroll } from "./InfiniteScroll";
 import { AddCatalogTitle } from "./AddCatalogTitle";
 import { Icon } from "./Icon";
+import { LoadFailed } from "./LoadFailed";
 import { TitleStateButtons } from "./TitleStateButtons";
 import { RememberedLanguages } from "./RememberedLanguages";
 import { Modal } from "./Modal";
@@ -68,6 +69,7 @@ export function Movies({
   playbackOpen,
   manage,
   openFranchise,
+  playFranchise,
   openFranchises,
   openPerson,
 }: {
@@ -85,6 +87,7 @@ export function Movies({
   playbackOpen: boolean;
   manage: (page: string) => void;
   openFranchise: (id: string) => void;
+  playFranchise: (id: string) => void;
   openFranchises: () => void;
   openPerson: (name: string) => void;
 }) {
@@ -109,9 +112,11 @@ export function Movies({
   const [resolution, setResolution] = useState<number | null>(null);
   const playbackTrigger = useRef<HTMLElement | null>(null);
   const wasPlaying = useRef(false);
+  const [prepared, setPrepared] = useState(false);
+  const libraries = useLibraries(api, movieKinds);
   const disabled = state.loading || state.busy;
   useEffect(() => {
-    void run(() => model.loadFacets());
+    void run(() => model.loadFacets()).then(() => setPrepared(true));
   }, [model, run]);
   useEffect(() => {
     let disposed = false;
@@ -169,6 +174,7 @@ export function Movies({
   const filtered = Boolean(routeQuery) || activeFilterCount(filters) > 0;
   const selectedTitle = state.selected?.movie.title;
   const selectedMovie = state.selected?.movie.id ?? null;
+  const versionSource = useMovieVersionSource(api, admin ? selectedMovie : null, run);
   const reloadMovie = useCallback(() => {
     const current = model.getSnapshot().selected;
     if (current) void run(() => model.select(current.movie.id));
@@ -316,16 +322,13 @@ export function Movies({
               genres={genres}
               ending={{ duration: offlineVersion?.duration, resume: selectedEdition?.resume }}
             >
-              {state.selected.movie.watched && <span>Watched</span>}
+              <span className={state.selected.movie.watched ? undefined : "invisible"}>
+                Watched
+              </span>
             </TitleFacts>
             <TitleTagline details={details} />
             {overview && <p className="media-overview">{overview}</p>}
             <KeyCrew details={details} onPerson={openPerson} />
-            <RememberedLanguages
-              api={api}
-              title={{ kind: "movie", id: state.selected.movie.id }}
-              onError={(error) => void run(() => Promise.reject(error))}
-            />
             {state.selected.movie.availableCount === 0 && (
               <p className="media-availability">Not on disk</p>
             )}
@@ -356,7 +359,7 @@ export function Movies({
                   />
                 )}
                 <button
-                  className="primary button-with-icon"
+                  className="primary button-with-icon media-primary-action"
                   disabled={disabled || !selectedEdition?.availableCount}
                   onClick={() => void run(() => start())}
                 >
@@ -393,6 +396,11 @@ export function Movies({
                 <TrailerLink details={details} />
               </div>
             )}
+            <RememberedLanguages
+              api={api}
+              title={{ kind: "movie", id: state.selected.movie.id }}
+              onError={(error) => void run(() => Promise.reject(error))}
+            />
           </MediaHero>
           <TitleCast api={api} details={details} onPerson={openPerson} />
           <TitleFranchises
@@ -400,52 +408,69 @@ export function Movies({
             run={run}
             filter={{ movieId: state.selected.movie.id }}
             onOpen={openFranchise}
-          />
-          {state.versions.length > 0 && (
-            <section className="title-section" aria-labelledby="movie-versions">
-              <h2 id="movie-versions">{state.versions.length > 1 ? "Versions" : "File"}</h2>
-              {versions(state.versions)}
-              {admin && (
-                <MovieVersionRequest
-                  api={api}
-                  movie={state.selected.movie}
-                  resolutions={state.selected.editions.flatMap((item) => item.resolutions)}
-                  run={run}
+            onPlay={playFranchise}
+          >
+            {versionSource !== undefined && (
+              <>
+                {state.versions.length > 0 && (
+                  <section className="title-section" aria-labelledby="movie-versions">
+                    <h2 id="movie-versions">{state.versions.length > 1 ? "Versions" : "File"}</h2>
+                    {versions(state.versions)}
+                    {versionSource && (
+                      <MovieVersionRequest
+                        api={api}
+                        movie={state.selected.movie}
+                        source={versionSource}
+                        resolutions={state.selected.editions.flatMap((item) => item.resolutions)}
+                      />
+                    )}
+                    {state.versionCursor && (
+                      <button
+                        disabled={disabled}
+                        onClick={() => void run(() => model.more("versions"))}
+                      >
+                        More versions
+                      </button>
+                    )}
+                  </section>
+                )}
+                {state.selected.extraCount > 0 && (
+                  <section className="title-section" aria-labelledby="movie-extras">
+                    <h2 id="movie-extras">Extras</h2>
+                    {versions(state.extras)}
+                    {state.extraCursor && (
+                      <button
+                        disabled={disabled}
+                        onClick={() => void run(() => model.more("extras"))}
+                      >
+                        More extras
+                      </button>
+                    )}
+                  </section>
+                )}
+                <TitleAbout
+                  details={details}
+                  onBrowse={browseRelated}
+                  onPerson={openPerson}
+                  selectedTags={filters.tags}
+                  onTag={(tag) => {
+                    setQuery("");
+                    onRoute({
+                      detail: null,
+                      search: movieSearch("", {
+                        ...filters,
+                        tags: filterValues([...filters.tags, tag]),
+                      }),
+                    });
+                    window.scrollTo({ top: 0 });
+                  }}
                 />
-              )}
-              {state.versionCursor && (
-                <button disabled={disabled} onClick={() => void run(() => model.more("versions"))}>
-                  More versions
-                </button>
-              )}
-            </section>
-          )}
-          {state.selected.extraCount > 0 && (
-            <section className="title-section" aria-labelledby="movie-extras">
-              <h2 id="movie-extras">Extras</h2>
-              {versions(state.extras)}
-              {state.extraCursor && (
-                <button disabled={disabled} onClick={() => void run(() => model.more("extras"))}>
-                  More extras
-                </button>
-              )}
-            </section>
-          )}
-          <TitleAbout
-            details={details}
-            onBrowse={browseRelated}
-            onPerson={openPerson}
-            selectedTags={filters.tags}
-            onTag={(tag) => {
-              setQuery("");
-              onRoute({
-                detail: null,
-                search: movieSearch("", { ...filters, tags: filterValues([...filters.tags, tag]) }),
-              });
-              window.scrollTo({ top: 0 });
-            }}
-          />
+              </>
+            )}
+          </TitleFranchises>
         </>
+      ) : !prepared || !libraries ? (
+        <PageSpinner label="Loading movies" />
       ) : (
         <>
           <div className="page-heading">
@@ -561,8 +586,7 @@ export function Movies({
               onChange={(status) => applyFilters({ status: status as MovieFilters["status"] })}
             />
             <LibraryFilter
-              api={api}
-              kinds={movieKinds}
+              libraries={libraries}
               value={filters.library}
               onChange={(library) => applyFilters({ library })}
             />
@@ -652,7 +676,16 @@ export function Movies({
               ))}
             </ul>
           )}
-          {!state.loading && state.movies.length === 0 && (
+          {!state.loading && state.movies.length === 0 && state.failed && (
+            <LoadFailed
+              retry={() =>
+                void run(async () => {
+                  await Promise.all([model.refresh(), model.loadFacets()]);
+                })
+              }
+            />
+          )}
+          {!state.loading && state.movies.length === 0 && !state.failed && (
             <div className="empty-state">
               <h2>{filtered ? "No matching movies" : "No movies yet"}</h2>
               {filtered ? (
@@ -699,8 +732,15 @@ export function Movies({
             />
           )}
           {admin && filesOpen && !review && (
-            <Modal title="Review movie matches" busy={disabled} onClose={() => setFilesOpen(false)}>
-              {state.loading && <SectionSpinner label="Loading movie matches" />}
+            <Modal
+              title="Review movie matches"
+              busy={disabled}
+              steady
+              onClose={() => setFilesOpen(false)}
+            >
+              {state.loading && state.reviews.length === 0 && (
+                <SectionSpinner label="Loading movie matches" />
+              )}
               {!state.loading && state.reviews.length === 0 && <p>No files need matching.</p>}
               {state.reviews.length > 0 && (
                 <ul className="rows" aria-label="Movie match reviews">
@@ -728,6 +768,7 @@ export function Movies({
               )}
               {state.reviewCursor && (
                 <button disabled={disabled} onClick={() => void run(() => model.more("reviews"))}>
+                  {disabled && <Spinner />}
                   More reviews
                 </button>
               )}
@@ -786,17 +827,15 @@ export function Movies({
                     ))}
                   </select>
                 </label>
-                {!extra && (
-                  <label>
-                    Edition
-                    <input
-                      maxLength={120}
-                      value={edition}
-                      disabled={disabled}
-                      onChange={(event) => setEdition(event.target.value)}
-                    />
-                  </label>
-                )}
+                <label>
+                  Edition
+                  <input
+                    maxLength={120}
+                    value={extra ? "" : edition}
+                    disabled={disabled || extra !== ""}
+                    onChange={(event) => setEdition(event.target.value)}
+                  />
+                </label>
                 <button disabled={disabled || !movie}>Save movie match</button>
                 <button type="button" onClick={() => setReview(null)}>
                   Cancel match

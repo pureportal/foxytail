@@ -8,6 +8,8 @@ import {
   type Collections,
 } from "@foxytail/features";
 import { Icon } from "./Icon";
+import { InfiniteScroll } from "./InfiniteScroll";
+import { LoadFailed } from "./LoadFailed";
 import { MediaPoster } from "./MediaPoster";
 import { MediaGridSkeleton } from "./MediaGridSkeleton";
 import { TabIndicator } from "./TabIndicator";
@@ -105,7 +107,7 @@ export function Watchlist({
                 artwork={entry.choice.artwork}
                 icon={collectionChoiceIcon(entry.choice)}
                 unavailable={!entry.choice.available}
-                disabled={disabled}
+                disabled={state.busy}
                 onOpen={() => void run(() => open(entry.choice))}
                 actions={() =>
                   target
@@ -123,16 +125,22 @@ export function Watchlist({
           })}
         </ul>
       )}
-      {!disabled && !state.watchlist.length && (
+      {!disabled && !state.watchlist.length && state.failed && (
+        <LoadFailed retry={() => void run(() => model.refresh())} />
+      )}
+      {!disabled && !state.watchlist.length && !state.failed && (
         <div className="empty-state">
           <Icon name="watchlist" />
           <h2>{filtered ? "No matching titles" : "Your watchlist is empty"}</h2>
         </div>
       )}
       {state.watchlistCursor && (
-        <button disabled={disabled} onClick={() => void run(() => model.more("watchlist"))}>
-          More titles
-        </button>
+        <InfiniteScroll
+          cursor={state.watchlistCursor}
+          loading={disabled}
+          label="Loading more titles"
+          onMore={() => void run(() => model.more("watchlist"))}
+        />
       )}
     </>
   );

@@ -123,10 +123,12 @@ export function DownloadSettings({
       <div className="download-settings-status">
         <p className="download-settings-state" data-state={settings.state} role="status">
           {states[settings.state]}
-          {settings.publicAddress && settings.vpn !== "none" ? (
-            <span>VPN address {settings.publicAddress}</span>
-          ) : null}
-          {settings.message ? <span>{settings.message}</span> : null}
+          <span className="reserved-line">
+            {settings.message ||
+              (settings.publicAddress && settings.vpn !== "none"
+                ? `VPN address ${settings.publicAddress}`
+                : null)}
+          </span>
         </p>
         {settings.state === "failed" && (
           <button

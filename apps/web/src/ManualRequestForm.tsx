@@ -8,7 +8,9 @@ import {
   type ManualEpisodeNumbering,
   type ManualRequestExtent,
 } from "@foxytail/features";
+import { ErrorNotice } from "./ErrorNotice";
 import { LanguageChoices } from "./LanguageChoices";
+import { StableLabel } from "./StableLabel";
 
 export function ManualRequestForm({
   model,
@@ -155,10 +157,16 @@ export function ManualRequestForm({
             )}
           </>
         )}
-        {(state.error || state.scopeError) && <p role="alert">{state.error || state.scopeError}</p>}
-        <button className="primary" disabled={!state.canSubmit}>
-          {state.busy ? "Requesting…" : "Request"}
-        </button>
+        <div className="form-actions">
+          <button className="primary" disabled={!state.canSubmit}>
+            <StableLabel
+              value={state.busy ? "Requesting…" : "Request"}
+              options={["Request", "Requesting…"]}
+            />
+          </button>
+          {state.scopeError && <span role="alert">{state.scopeError}</span>}
+        </div>
+        {state.error && <ErrorNotice message={state.error} />}
       </form>
     </section>
   );

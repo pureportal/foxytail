@@ -1,5 +1,7 @@
 import { useLayoutEffect, useReducer, useRef, useState, type ReactNode } from "react";
 import { message } from "@foxytail/features";
+import { ErrorNotice } from "./ErrorNotice";
+import { FormStatus } from "./FormStatus";
 import { Spinner } from "./Spinner";
 
 export function ActionForm({
@@ -82,9 +84,9 @@ export function ActionForm({
             {busy && <Spinner />}
             {label}
           </button>
-          {saved && <span role="status">{success}</span>}
-          {error && <span role="alert">{error}</span>}
+          <FormStatus shown={saved}>{success}</FormStatus>
         </div>
+        {error && <ErrorNotice message={error} />}
       </fieldset>
     </form>
   );

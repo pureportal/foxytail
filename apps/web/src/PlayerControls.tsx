@@ -21,6 +21,7 @@ import { usePlayerGestures } from "./usePlayerGestures";
 import { usePlayerShortcuts } from "./usePlayerShortcuts";
 import { savePlaybackRate, type PlayerPreferences } from "./playerPreferences";
 import type { PointerFollow } from "./pointerFollow";
+import { useAmbientPlayer } from "./settings/ambient/useAmbientPlayer";
 
 const panelFocusable = "button, input, select, textarea, [tabindex='0']";
 type Panel = "tracks" | "lines" | "chapters" | "follow" | "settings" | "shortcuts" | null;
@@ -103,7 +104,6 @@ export function PlayerControls({
   adaptive,
   session,
   files,
-  source,
   ready,
   switching,
   preferences,
@@ -136,7 +136,6 @@ export function PlayerControls({
   adaptive: RefObject<shaka.Player | null>;
   session: PlaybackSession | null;
   files: FileTracks[];
-  source?: FileTracks;
   ready: boolean;
   switching: boolean;
   preferences: PlayerPreferences;
@@ -203,9 +202,11 @@ export function PlayerControls({
   const lastCaption = useRef<SubtitleChoice>(null);
   const skippedSegments = useRef(new Set<number>());
   const rateBeforeHold = useRef<number | null>(null);
-  const [knownDuration, setKnownDuration] = useState(session?.plan.duration ?? 0);
-  if (session && session.plan.duration !== knownDuration) setKnownDuration(session.plan.duration);
-  const duration = session?.plan.duration ?? knownDuration;
+  const ambient = useAmbientPlayer(onError);
+  const [current, setCurrent] = useState(session);
+  if (session && session !== current) setCurrent(session);
+  const source = current ? files.find((file) => file.fileId === current.fileId) : undefined;
+  const duration = current?.plan.duration ?? 0;
   const timeline = session?.plan.startPosition ?? 0;
   const position = seekingTo ?? state.position + timeline;
   const chapters = source?.chapters ?? [];
@@ -221,10 +222,10 @@ export function PlayerControls({
   ];
   const activeCaption = captionChoices.findIndex((choice) =>
     choice?.track
-      ? choice.track.index === session?.plan.subtitleTrack
+      ? choice.track.index === current?.plan.subtitleTrack
       : choice?.sidecar
-        ? choice.sidecar.id === session?.plan.subtitleFileId
-        : session?.plan.subtitleTrack == null && !session?.plan.subtitleFileId,
+        ? choice.sidecar.id === current?.plan.subtitleFileId
+        : current?.plan.subtitleTrack == null && !current?.plan.subtitleFileId,
   );
   useEffect(() => {
     const media = element.current;
@@ -270,7 +271,7 @@ export function PlayerControls({
   }, [restartOffer]);
   useEffect(() => {
     if (activeCaption > 0) lastCaption.current = captionChoices[activeCaption] ?? null;
-  }, [activeCaption, session?.sessionId]);
+  }, [activeCaption, current?.sessionId]);
   useEffect(() => {
     if (loop?.end != null && position >= loop.end) void onSeek(loop.start).catch(onError);
   }, [loop, position]);
@@ -347,7 +348,7 @@ export function PlayerControls({
     return true;
   };
   const subtitlesShown =
-    (activeCaption > 0 || Boolean(localSubtitle)) && !session?.plan.subtitleBurnIn;
+    (activeCaption > 0 || Boolean(localSubtitle)) && !current?.plan.subtitleBurnIn;
   const holdSpeed = (active: boolean) => {
     if (active) {
       if (!ready || element.current?.paused) return;
@@ -398,7 +399,7 @@ export function PlayerControls({
     },
     nextAudio: () => {
       if (audioTracks.length < 2) return;
-      const active = audioTracks.findIndex((track) => track.index === session?.plan.audioTrack);
+      const active = audioTracks.findIndex((track) => track.index === current?.plan.audioTrack);
       const next = audioTracks[(active + 1) % audioTracks.length];
       if (next) onAudio(next);
     },
@@ -428,7 +429,7 @@ export function PlayerControls({
       const media = element.current;
       if (media?.paused) {
         const frameRate =
-          source?.tracks.find((track) => track.index === session?.plan.videoTrack)?.frameRate || 24;
+          source?.tracks.find((track) => track.index === current?.plan.videoTrack)?.frameRate || 24;
         media.currentTime = Math.max(0, media.currentTime + direction / frameRate);
       }
     },
@@ -476,10 +477,10 @@ export function PlayerControls({
   const panelContents: Record<Exclude<Panel, null>, { title: string; content: ReactNode }> = {
     tracks: {
       title: "Audio and subtitles",
-      content: source && session && (
+      content: source && current && (
         <PlayerTrackMenu
           source={source}
-          session={session}
+          session={current}
           ready={ready && !switching}
           preferences={preferences}
           subtitleDelay={subtitleDelay}
@@ -529,17 +530,18 @@ export function PlayerControls({
     },
     settings: {
       title: "Settings",
-      content: source && session && (
+      content: source && current && (
         <PlayerSettingsMenu
           files={files}
           source={source}
-          session={session}
+          session={current}
           ready={ready && !switching}
           rate={state.rate}
           quality={quality}
           preferences={preferences}
           queued={Boolean(onNext)}
           sleepTimer={sleepTimer}
+          ambient={ambient}
           onRate={setRate}
           onQuality={onQuality}
           onVideo={onVideo}
@@ -551,7 +553,6 @@ export function PlayerControls({
             setPanel(null);
           }}
           onShortcuts={() => setPanel("shortcuts")}
-          onError={onError}
         />
       ),
     },
@@ -572,9 +573,9 @@ export function PlayerControls({
           {flash}
         </output>
       )}
-      {stats && session && (
+      {stats && current && (
         <PlayerStats
-          session={session}
+          session={current}
           source={source}
           measurements={{
             width: state.width,
@@ -591,6 +592,7 @@ export function PlayerControls({
         <div className="player-floating-actions">
           {restartOffer === "shown" && (
             <button
+              className="player-restart"
               onClick={() => {
                 setRestartOffer("over");
                 void onSeek(0).catch(onError);
@@ -712,8 +714,8 @@ export function PlayerControls({
             </span>
           )}
           <div className="player-tools">
-            {panelButton("tracks", "captions", "Audio and subtitles")}
             {chapters.length > 1 && panelButton("chapters", "chapters", "Chapters")}
+            {panelButton("tracks", "captions", "Audio and subtitles")}
             {follow && (
               <ControlButton
                 icon="pointer"

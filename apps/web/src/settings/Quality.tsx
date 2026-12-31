@@ -27,6 +27,7 @@ import {
 import { Icon } from "../Icon";
 import "./quality.css";
 import { PageSpinner } from "../Spinner";
+import { DraftStatus } from "../DraftStatus";
 
 function VersionRow({
   label,
@@ -326,12 +327,7 @@ export function QualitySettings({
         <button className="primary" disabled={busy || !dirty}>
           Save
         </button>
-        {dirty && (
-          <button type="button" disabled={busy} onClick={() => accept(stored)}>
-            Discard changes
-          </button>
-        )}
-        {saved && !dirty && <span role="status">Saved</span>}
+        <DraftStatus dirty={dirty} saved={saved} busy={busy} onDiscard={() => accept(stored)} />
       </div>
     </form>
   );

@@ -28,7 +28,7 @@ import { NotificationSettings } from "./Notifications";
 import { PlaybackSettings } from "./Playback";
 import { PlanSettings } from "./Plan";
 import { PlaybackCacheSettings } from "./PlaybackCache";
-import { ArtworkRefreshSettings } from "./ArtworkRefresh";
+
 import { DownloadSettings } from "./DownloadSettings";
 import { StorageSettings } from "./Storage";
 import { UserSettings } from "./Users";
@@ -104,12 +104,7 @@ export function SettingsPanel({
     case "Storage":
       return <StorageSettings api={api} run={run} refreshLibraries={refresh} />;
     case "Metadata":
-      return (
-        <>
-          <MetadataSettings api={api} run={run} />
-          <ArtworkRefreshSettings api={api} run={run} />
-        </>
-      );
+      return <MetadataSettings api={api} run={run} />;
     case "Downloader":
       return <DownloadSettings api={api} run={run} />;
     case "Indexers":

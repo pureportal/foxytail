@@ -81,11 +81,11 @@ export function DeviceSettings({
             !device.current && (
               <>
                 {device.settings && (
-                  <ActionDialog label="Settings" title={`${device.name} settings`}>
+                  <ActionDialog label="Settings" title={`${device.name} settings`} steady>
                     {() => <RemoteDeviceSettings api={api} device={device} />}
                   </ActionDialog>
                 )}
-                <ActionDialog label="Edit" title={`Edit ${device.name}`}>
+                <ActionDialog label="Edit" title={`Edit ${device.name}`} steady="compact">
                   {(close) => (
                     <DeviceConfiguration
                       api={api}
@@ -107,7 +107,7 @@ export function DeviceSettings({
       <section className="settings-list">
         <div className="section-heading">
           <h2 className="settings-page-title">Devices</h2>
-          <ActionDialog label="Pair device" icon="plus">
+          <ActionDialog label="Pair device" icon="plus" steady>
             {() => (
               <div aria-busy={approving}>
                 {identity.admin && (

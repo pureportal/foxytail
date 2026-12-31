@@ -110,6 +110,16 @@ export function ActivityStream({ stream, server }: { stream: ActiveStream; serve
           {record.duration ? ` / ${trackDuration(record.duration)}` : ""}
         </span>
       </div>
+      {facts.length > 0 && (
+        <dl className="activity-facts">
+          {facts.map((entry) => (
+            <div key={entry.label}>
+              <dt>{entry.label}</dt>
+              <dd>{entry.value}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
       {hints.length > 0 && (
         <ul className="activity-hints">
           {hints.map((hint) => (
@@ -120,16 +130,6 @@ export function ActivityStream({ stream, server }: { stream: ActiveStream; serve
             </li>
           ))}
         </ul>
-      )}
-      {facts.length > 0 && (
-        <dl className="activity-facts">
-          {facts.map((entry) => (
-            <div key={entry.label}>
-              <dt>{entry.label}</dt>
-              <dd>{entry.value}</dd>
-            </div>
-          ))}
-        </dl>
       )}
     </li>
   );

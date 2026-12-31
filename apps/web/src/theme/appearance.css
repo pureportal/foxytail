@@ -60,9 +60,15 @@
   color: var(--text);
   box-shadow: 0 1px 2px rgb(0 0 0 / 0.25);
 }
-.segmented button:disabled[aria-pressed="true"] {
-  opacity: 1;
+.appearance-label .appearance-custom {
+  min-height: 0;
+  margin-inline-start: 0.5rem;
+  padding: 0;
+  border: 0;
+  background: transparent;
   color: var(--color-accent);
+  font: inherit;
+  opacity: 1;
 }
 .theme-preset-grid {
   display: grid;
@@ -223,6 +229,16 @@
 }
 .theme-colors > button {
   justify-self: start;
+}
+.theme-colors > .form-actions {
+  flex-wrap: nowrap;
+  min-height: 2.75rem;
+}
+.theme-colors > .form-actions [role="alert"] {
+  line-height: 1.35;
+}
+.theme-colors > .form-actions > button {
+  flex: none;
 }
 .theme-color-grid {
   display: grid;
@@ -491,6 +507,9 @@
   }
 }
 @container (max-width: 30rem) {
+  .theme-colors > .form-actions {
+    min-height: 3.75rem;
+  }
   .appearance-options {
     grid-template-columns: minmax(0, 1fr);
   }

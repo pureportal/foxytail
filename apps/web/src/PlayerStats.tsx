@@ -89,12 +89,12 @@ export function PlayerStats({
         <dd>{source?.bitrate ? `${(source.bitrate / 1_000_000).toFixed(2)} Mbps` : "—"}</dd>
         <dt>Buffered ahead</dt>
         <dd>{measurements.buffered.toFixed(1)} s</dd>
-        {measurements.bandwidth > 0 && Number.isFinite(measurements.bandwidth) && (
-          <>
-            <dt>Estimated bandwidth</dt>
-            <dd>{(measurements.bandwidth / 1_000_000).toFixed(2)} Mbps</dd>
-          </>
-        )}
+        <dt>Estimated bandwidth</dt>
+        <dd>
+          {measurements.bandwidth > 0 && Number.isFinite(measurements.bandwidth)
+            ? `${(measurements.bandwidth / 1_000_000).toFixed(2)} Mbps`
+            : "—"}
+        </dd>
         <dt>Dropped frames</dt>
         <dd>
           {measurements.dropped} / {measurements.frames}

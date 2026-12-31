@@ -81,6 +81,9 @@
   justify-content: flex-end;
   gap: 0.5rem;
 }
+.movie-version-restart {
+  order: -1;
+}
 .movie-version-chapters {
   grid-column: 1 / -1;
   border-top: 1px solid var(--hairline);
@@ -131,5 +134,8 @@
   }
   .movie-version-actions {
     justify-content: flex-start;
+  }
+  .movie-version-restart {
+    order: 1;
   }
 }

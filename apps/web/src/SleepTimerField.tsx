@@ -19,9 +19,9 @@ export function SleepTimerField({ model }: { model: SleepTimer }) {
           ))}
         </select>
       </label>
-      {state.minutes > 0 && (
-        <output aria-label="Time until pause">{sleepTime(state.remaining_ms)}</output>
-      )}
+      <output aria-label={state.minutes > 0 ? "Time until pause" : undefined}>
+        {state.minutes > 0 && sleepTime(state.remaining_ms)}
+      </output>
     </div>
   );
 }

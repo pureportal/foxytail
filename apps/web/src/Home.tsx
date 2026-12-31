@@ -3,6 +3,7 @@ import {
   add_favorite,
   mark_watched,
   remove_favorite,
+  dismiss_continue_watching,
   save_watchlist_entry,
   type Api,
 } from "@foxytail/sdk";
@@ -18,6 +19,7 @@ import {
   requestGroupLabels,
   setTitleFavorite,
   setTitleWatched,
+  withoutContinueWatching,
   type HomeContent,
   type HomeRowContent,
   type StatefulTitle,
@@ -97,7 +99,6 @@ export function Home({
   openTitle,
   show,
   onEdit,
-  onError,
   assistant,
   voice,
   ask,
@@ -111,7 +112,6 @@ export function Home({
   openTitle: (target: TitleTarget) => void;
   show: (screen: Screen, detail?: string | null) => void;
   onEdit: (item: Item) => void;
-  onError: (error: unknown) => void;
   assistant: boolean;
   voice: boolean;
   ask: (question: string, spoken: boolean) => void;
@@ -244,6 +244,15 @@ export function Home({
     item.seriesId && item.episodeId
       ? playSeries(item.seriesId, { startEpisodeId: item.episodeId })
       : playItem(item);
+  const dismiss = (item: Item) =>
+    void run(async () => {
+      setContent((current) => current && withoutContinueWatching(current, item.id));
+      try {
+        await dismiss_continue_watching(api, { id: item.id });
+      } finally {
+        await changed();
+      }
+    });
   const homeRow = ({ row, items, books }: HomeRowContent, index: number) => {
     const key = homeRowKey(row);
     switch (row.kind) {
@@ -252,10 +261,11 @@ export function Home({
           <ContinueWatching
             key={key}
             api={api}
-            version={version}
+            items={items}
             leading={index === 0}
             onPlay={(item) => (item.seriesId ? playSeries(item.seriesId) : playItem(item))}
-            onError={onError}
+            onOpen={openTitle}
+            onDismiss={dismiss}
           />
         );
       case "reading":
@@ -334,7 +344,7 @@ export function Home({
   return (
     <div className="home">
       <h1 className="sr-only">Home</h1>
-      {(assistant || pendingRequests) && (
+      {content && (assistant || pendingRequests) && (
         <div className="home-bar">
           {assistant && (
             <div className="home-ask">

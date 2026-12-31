@@ -15,6 +15,7 @@ import {
 } from "@foxytail/features";
 import { Icon } from "../Icon";
 import { InfiniteScroll } from "../InfiniteScroll";
+import { StableLabel } from "../StableLabel";
 import { TabIndicator } from "../TabIndicator";
 import { Avatar, PlaylistCard, VideoGrid, YoutubeSkeleton, type OpenView } from "./YoutubeCards";
 
@@ -135,7 +136,10 @@ export function YoutubeChannel({
           onClick={() => void subscribe()}
         >
           <Icon name={page.subscribed ? "bellRing" : "bell"} />
-          {page.subscribed ? "Subscribed" : "Subscribe"}
+          <StableLabel
+            value={page.subscribed ? "Subscribed" : "Subscribe"}
+            options={["Subscribe", "Subscribed"]}
+          />
         </button>
       </header>
       <nav className="view-tabs" aria-label="Channel">

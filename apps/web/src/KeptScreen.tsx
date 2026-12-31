@@ -1,4 +1,5 @@
 import { Activity, useLayoutEffect, useRef, type ReactNode } from "react";
+import { LoadRetry } from "./LoadRetry";
 import { PageTransition } from "./Reveal";
 import { ScreenLoader } from "./ScreenLoader";
 
@@ -15,7 +16,9 @@ export function KeptScreen({ active, children }: { active: boolean; children: Re
   return (
     <Activity mode={active ? "visible" : "hidden"}>
       <PageTransition>
-        <ScreenLoader>{children}</ScreenLoader>
+        <ScreenLoader>
+          <LoadRetry>{children}</LoadRetry>
+        </ScreenLoader>
       </PageTransition>
     </Activity>
   );

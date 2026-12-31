@@ -1,6 +1,7 @@
 import { useId, useState } from "react";
 import { checkServer, type Api } from "@foxytail/sdk";
 import QRCode from "qrcode";
+import { StableLabel } from "../StableLabel";
 
 export function ConnectionSettings({
   api,
@@ -47,7 +48,10 @@ export function ConnectionSettings({
                     })
               }
             >
-              {visible ? "Hide QR" : "Show QR"}
+              <StableLabel
+                value={visible ? "Hide QR" : "Show QR"}
+                options={["Show QR", "Hide QR"]}
+              />
             </button>
           </>
         )}
@@ -66,15 +70,18 @@ export function ConnectionSettings({
             });
           }}
         >
-          {testing ? "Testing…" : "Test connection"}
+          <StableLabel
+            value={testing ? "Testing…" : "Test connection"}
+            options={["Test connection", "Testing…"]}
+          />
         </button>
+        <span role="status">{status}</span>
       </div>
       <div id={id} hidden={!visible}>
         {qr && (
           <img className="qr" src={qr} alt="Server address QR code" width="220" height="220" />
         )}
       </div>
-      {status && <p role="status">{status}</p>}
     </section>
   );
 }

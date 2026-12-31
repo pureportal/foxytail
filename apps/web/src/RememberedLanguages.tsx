@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useState } from "react";
+import { useEffect, useEffectEvent, useState, type ReactNode } from "react";
 import type { TitleLanguages } from "@foxytail/contracts";
 import { rememberedLanguages } from "@foxytail/features";
 import {
@@ -16,12 +16,14 @@ export function RememberedLanguages({
   api,
   title,
   onError,
+  children,
 }: {
   api: Api;
   title: { kind: "movie" | "series"; id: string };
   onError: (error: unknown) => void;
+  children?: ReactNode;
 }) {
-  const [languages, setLanguages] = useState<TitleLanguages | null>(null);
+  const [languages, setLanguages] = useState<TitleLanguages | null>();
   const failed = useEffectEvent(onError);
   useEffect(() => {
     let active = true;
@@ -29,9 +31,15 @@ export function RememberedLanguages({
       (title.kind === "movie"
         ? get_movie_languages(api, { id: title.id })
         : get_series_languages(api, { id: title.id })
-      ).then((loaded) => {
-        if (active) setLanguages(loaded);
-      }, failed);
+      ).then(
+        (loaded) => {
+          if (active) setLanguages(loaded);
+        },
+        (error) => {
+          if (active) setLanguages(null);
+          failed(error);
+        },
+      );
     void load();
     window.addEventListener(languageChoiceEvent, load);
     return () => {
@@ -40,7 +48,6 @@ export function RememberedLanguages({
     };
   }, [api, title.kind, title.id]);
   const summary = languages && rememberedLanguages(languages);
-  if (!summary) return null;
   async function forget() {
     await (title.kind === "movie"
       ? forget_movie_languages(api, { id: title.id })
@@ -48,17 +55,22 @@ export function RememberedLanguages({
     setLanguages(null);
   }
   return (
-    <p className="remembered-languages">
-      <span>{summary}</span>
-      <button
-        type="button"
-        className="icon-button"
-        aria-label="Forget language choice"
-        title="Forget language choice"
-        onClick={() => void forget().catch(onError)}
-      >
-        <Icon name="close" />
-      </button>
-    </p>
+    <div className="media-notes">
+      {summary && (
+        <p className="remembered-languages">
+          <span>{summary}</span>
+          <button
+            type="button"
+            className="icon-button"
+            aria-label="Forget language choice"
+            title="Forget language choice"
+            onClick={() => void forget().catch(onError)}
+          >
+            <Icon name="close" />
+          </button>
+        </p>
+      )}
+      {languages !== undefined && children}
+    </div>
   );
 }

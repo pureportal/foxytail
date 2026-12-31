@@ -51,16 +51,21 @@ export function MovieMetadataLinks({
 
   if (error)
     return (
-      <div>
+      <div className="metadata-links">
         <p role="alert">{error}</p>
         <button type="button" onClick={() => setAttempt((value) => value + 1)}>
           Retry
         </button>
       </div>
     );
-  if (!links) return <SectionSpinner label="Loading metadata links" />;
+  if (!links)
+    return (
+      <div className="metadata-links">
+        <SectionSpinner label="Loading metadata links" />
+      </div>
+    );
   return (
-    <section>
+    <section className="metadata-links">
       <h3>Metadata providers</h3>
       <div className="actions">
         {movieMetadataLinkUrls(links).map((link) => (

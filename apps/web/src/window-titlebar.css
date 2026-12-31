@@ -97,8 +97,20 @@
 .desktop-window .modal-heading:has(.window-titlebar) {
   padding: 0;
 }
-.desktop-window .modal-heading:has(.window-titlebar) .icon-button {
-  margin-inline-end: 0;
+.modal-heading > .window-titlebar {
+  height: auto;
+  background: none;
+}
+.modal-heading > .window-titlebar > .window-title {
+  min-height: 4.25rem;
+  padding-inline: var(--panel-padding) 1rem;
+}
+.modal-heading > .window-titlebar .icon-button {
+  width: var(--control-height);
+  height: var(--control-height);
+  margin-inline-end: calc(var(--panel-padding) - 0.5rem);
+  border-radius: var(--radius);
+  background: color-mix(in oklab, var(--text) 7%, transparent);
 }
 @media (min-width: 861px) {
   [data-navigation="sidebar"] .desktop-window .app-navigation {

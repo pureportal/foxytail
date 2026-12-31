@@ -1,12 +1,37 @@
-import { useLayoutEffect, useState } from "react";
+import { useLayoutEffect, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Icon } from "./Icon";
 
-export function ErrorNotice({ message, dismiss }: { message: string; dismiss?: () => void }) {
-  const [target, setTarget] = useState<Element | null>(null);
+let stack: HTMLElement | null = null;
+
+function noticeStack() {
+  if (!stack) {
+    stack = document.createElement("div");
+    stack.className = "notice-stack";
+    document.body.append(stack);
+  }
+  return stack;
+}
+
+function noticeHost() {
+  return [...document.querySelectorAll("dialog[open] .modal-feedback")].at(-1) ?? noticeStack();
+}
+
+export function ErrorNotice({
+  id,
+  message,
+  dismiss,
+  children,
+}: {
+  id?: string;
+  message: string;
+  dismiss?: () => void;
+  children?: ReactNode;
+}) {
+  const [host, setHost] = useState<Element | null>(null);
+  const [dismissed, setDismissed] = useState("");
   useLayoutEffect(() => {
-    const update = () =>
-      setTarget([...document.querySelectorAll("dialog[open] .modal-feedback")].at(-1) ?? null);
+    const update = () => setHost(noticeHost());
     update();
     const observer = new MutationObserver(update);
     observer.observe(document.body, {
@@ -17,16 +42,21 @@ export function ErrorNotice({ message, dismiss }: { message: string; dismiss?: (
     });
     return () => observer.disconnect();
   }, []);
+  if (!host || dismissed === message) return null;
   return createPortal(
-    <div role="alert" className={target ? "error" : "error floating-alert"}>
+    <div id={id} role="alert" className="error">
       <Icon name="warning" />
       <span>{message}</span>
-      {dismiss && (
-        <button className="icon-button" aria-label="Dismiss error" onClick={dismiss}>
-          <Icon name="close" />
-        </button>
-      )}
+      {children}
+      <button
+        type="button"
+        className="icon-button"
+        aria-label="Dismiss error"
+        onClick={dismiss ?? (() => setDismissed(message))}
+      >
+        <Icon name="close" />
+      </button>
     </div>,
-    target ?? document.body,
+    host,
   );
 }

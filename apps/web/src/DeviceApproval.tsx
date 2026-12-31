@@ -9,6 +9,7 @@ import {
 } from "@foxytail/sdk";
 import type { Identity, components } from "@foxytail/contracts";
 import { message } from "@foxytail/features";
+import { ErrorNotice } from "./ErrorNotice";
 import { Spinner } from "./Spinner";
 
 type Review = components["schemas"]["DeviceReview"];
@@ -170,11 +171,7 @@ export function DeviceApproval({
         </label>
         <button disabled={busy}>{operation === "review" && <Spinner />}Review device</button>
       </form>
-      {error && (
-        <p role="alert" className="form-error">
-          {error}
-        </p>
-      )}
+      {error && <ErrorNotice message={error} />}
       {pending && (
         <div className="device-consent">
           <h3>{pending.deviceName}</h3>
@@ -186,7 +183,12 @@ export function DeviceApproval({
                 Only {identity.profileName}
               </label>
               <label>
-                <input type="radio" checked={shared} onChange={() => setShared(true)} />
+                <input
+                  type="radio"
+                  checked={shared}
+                  disabled={accounts.length === 0}
+                  onChange={() => setShared(true)}
+                />
                 Shared
               </label>
             </fieldset>

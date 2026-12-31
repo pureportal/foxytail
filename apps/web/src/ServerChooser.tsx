@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { serverConnection, type SavedServer, type ServerConnection } from "@foxytail/sdk";
 import { message, ServerDiscovery } from "@foxytail/features";
+import { ErrorNotice } from "./ErrorNotice";
 import { invoke, isWindows } from "./native";
 import { Icon } from "./Icon";
 import { Spinner } from "./Spinner";
+import { StableLabel } from "./StableLabel";
 import "./server-chooser.css";
 
 interface Props {
@@ -196,7 +198,7 @@ export function ServerChooser({
           />
         </label>
         {nameError && (
-          <p id="server-name-error" role="alert">
+          <p id="server-name-error" role="alert" className="field-error">
             {nameError}
           </p>
         )}
@@ -295,67 +297,6 @@ export function ServerChooser({
                 </ul>
               </div>
             )}
-            {isWindows() && (
-              <div className="server-chooser-section">
-                <div className="server-chooser-heading">
-                  <h2>On this network</h2>
-                  {discovered.searching && (
-                    <button type="button" onClick={() => void discovery.cancel()}>
-                      Cancel search
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    className="button-with-icon"
-                    disabled={pending !== null || discoveryBusy}
-                    onClick={() => void discovery.search()}
-                  >
-                    {discoveryBusy ? <Spinner /> : <Icon name="search" />}
-                    {discovered.cancelling
-                      ? "Stopping…"
-                      : discovered.searching
-                        ? "Searching…"
-                        : "Find servers"}
-                  </button>
-                </div>
-                {discovered.error && (
-                  <p role="alert" className="form-error">
-                    {discovered.error}
-                  </p>
-                )}
-                {discovered.complete && discovered.servers.length === 0 && (
-                  <p role="status" className="server-chooser-empty">
-                    No servers found.
-                  </p>
-                )}
-                {discovered.servers.length > 0 && (
-                  <ul className="server-tiles" aria-label="Discovered servers">
-                    {discovered.servers.map((server) => (
-                      <li key={server.origin} className="server-tile">
-                        <button
-                          className="server-tile-main"
-                          disabled={pending !== null}
-                          aria-pressed={hint?.origin === server.origin}
-                          onClick={() => {
-                            setAddress(server.origin);
-                            setHint({ origin: server.origin, serverId: server.server_id });
-                            setError("");
-                            setHttpCorrection("");
-                            connectButton.current?.focus();
-                          }}
-                        >
-                          <ServerTileBody
-                            name={server.name}
-                            origin={server.origin}
-                            connecting={false}
-                          />
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </div>
-            )}
             <form
               className="server-chooser-section server-chooser-address"
               aria-busy={pending !== null}
@@ -388,15 +329,15 @@ export function ServerChooser({
                 <button
                   ref={connectButton}
                   className="primary"
+                  aria-label={pending === "connect" && !connectingSaved ? "Connecting…" : undefined}
                   disabled={pending !== null || discoveryBusy}
                 >
                   {pending === "connect" && !connectingSaved && <Spinner />}
-                  {pending === "connect" && !connectingSaved ? "Connecting…" : "Connect"}
+                  Connect
                 </button>
               </div>
               {error && (
-                <div className="form-error" id="connection-error" role="alert">
-                  <p>{error}</p>
+                <ErrorNotice id="connection-error" message={error}>
                   {httpCorrection && (
                     <button
                       type="button"
@@ -408,7 +349,7 @@ export function ServerChooser({
                       Use HTTP
                     </button>
                   )}
-                </div>
+                </ErrorNotice>
               )}
               {onCancel && (
                 <button type="button" disabled={pending !== null} onClick={onCancel}>
@@ -427,6 +368,65 @@ export function ServerChooser({
             <Icon name="offline" />
             Play offline
           </button>
+        )}
+        {!savedAddressesDamaged && isWindows() && (
+          <div className="server-chooser-section">
+            <div className="server-chooser-heading">
+              <h2>On this network</h2>
+              <button
+                type="button"
+                className="button-with-icon"
+                disabled={pending !== null || discovered.cancelling}
+                onClick={() =>
+                  void (discovered.searching ? discovery.cancel() : discovery.search())
+                }
+              >
+                {discoveryBusy ? <Spinner /> : <Icon name="search" />}
+                <StableLabel
+                  value={
+                    discovered.cancelling
+                      ? "Stopping…"
+                      : discovered.searching
+                        ? "Cancel search"
+                        : "Find servers"
+                  }
+                  options={["Find servers", "Cancel search", "Stopping…"]}
+                />
+              </button>
+            </div>
+            {discovered.error && <ErrorNotice message={discovered.error} />}
+            {discovered.complete && discovered.servers.length === 0 && (
+              <p role="status" className="server-chooser-empty">
+                No servers found.
+              </p>
+            )}
+            {discovered.servers.length > 0 && (
+              <ul className="server-tiles" aria-label="Discovered servers">
+                {discovered.servers.map((server) => (
+                  <li key={server.origin} className="server-tile">
+                    <button
+                      className="server-tile-main"
+                      disabled={pending !== null}
+                      aria-pressed={hint?.origin === server.origin}
+                      onClick={() => {
+                        setAddress(server.origin);
+                        setHint({ origin: server.origin, serverId: server.server_id });
+                        setError("");
+                        setHttpCorrection("");
+                        connectButton.current?.focus();
+                      }}
+                    >
+                      <ServerTileBody
+                        name={server.name}
+                        origin={server.origin}
+                        connecting={false}
+                      />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
         )}
       </section>
     </main>

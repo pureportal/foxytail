@@ -194,8 +194,7 @@
   border-top: 1px solid var(--hairline);
   background: var(--surface);
 }
-.metadata-form-actions p {
-  margin: 0 auto 0 0;
+.metadata-form-actions .form-status {
   color: var(--muted);
 }
 .metadata-provider-tab,
@@ -230,4 +229,7 @@
 .metadata-history th {
   color: var(--muted);
   font-weight: 600;
+}
+.metadata-links {
+  min-block-size: 20rem;
 }

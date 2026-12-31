@@ -68,7 +68,10 @@ export function MultiValueFilter({
           <SearchField label={`Search ${label.toLowerCase()}`} value={query} onChange={setQuery} />
         </form>
       )}
-      <div className="filter-choices filter-choices-scroll">
+      <div
+        className="filter-choices filter-choices-scroll"
+        data-searchable={all.length > searchThreshold || undefined}
+      >
         {choices.map((value) => (
           <label key={value} className="filter-choice">
             <input

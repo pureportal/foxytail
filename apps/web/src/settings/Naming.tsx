@@ -7,6 +7,9 @@ import {
 } from "@foxytail/sdk";
 import type { NamingPreview, NamingScheme, NamingSettings as Settings } from "@foxytail/contracts";
 import { message, namingKindLabels, namingProblemText, withNamingToken } from "@foxytail/features";
+import { ErrorNotice } from "../ErrorNotice";
+import { FormStatus } from "../FormStatus";
+import { PageSpinner } from "../Spinner";
 import "./naming.css";
 
 type Field = "folder" | "file";
@@ -94,7 +97,8 @@ export function NamingSettings({
       }
     });
   }
-  const tokens = settings?.tokens.filter((token) => kind !== "movie" || !token.episodic) ?? [];
+  if (!settings) return <PageSpinner label="Loading naming settings" />;
+  const tokens = settings.tokens.filter((token) => kind !== "movie" || !token.episodic);
   return (
     <section className="settings-section" aria-label="Folder and file names">
       <div className="section-heading">
@@ -109,7 +113,7 @@ export function NamingSettings({
             onClick={() => {
               setKind(value);
               setPreview(null);
-              adopt(settings?.schemes.find((entry) => entry.kind === value));
+              adopt(settings.schemes.find((entry) => entry.kind === value));
             }}
           >
             {label}
@@ -169,27 +173,18 @@ export function NamingSettings({
             </button>
           ))}
         </div>
-        <p className="naming-hint">
-          Text inside &lt; &gt; disappears when a token in it has no value. Use / in the file name
-          to add a subfolder.
-        </p>
-        {issue && (
-          <p className="naming-problem" role="alert">
-            {namingProblemText[issue.code]?.(issue.detail) ?? issue.code}
+        <div className="naming-notes">
+          <p className="naming-hint" data-shown={!issue || undefined}>
+            Text inside &lt; &gt; disappears when a token in it has no value. Use / in the file name
+            to add a subfolder.
           </p>
-        )}
-        {problem && (
-          <p className="naming-problem" role="alert">
-            {problem}
-          </p>
-        )}
-        {preview && preview.samples.length > 0 && (
-          <ul className="naming-preview" aria-label="Preview">
-            {preview.samples.map((sample) => (
-              <li key={sample.path}>{sample.path}</li>
-            ))}
-          </ul>
-        )}
+          {issue && (
+            <p className="naming-problem" data-shown role="alert">
+              {namingProblemText[issue.code]?.(issue.detail) ?? issue.code}
+            </p>
+          )}
+        </div>
+        {problem && <ErrorNotice message={problem} />}
         <div className="naming-actions">
           <button className="primary" disabled={busy || !dirty || Boolean(issue)}>
             Save names
@@ -205,8 +200,15 @@ export function NamingSettings({
           >
             Use Foxytail default
           </button>
-          {saved && <span role="status">Saved</span>}
+          <FormStatus shown={saved}>Saved</FormStatus>
         </div>
+        {preview && preview.samples.length > 0 && (
+          <ul className="naming-preview" aria-label="Preview">
+            {preview.samples.map((sample) => (
+              <li key={sample.path}>{sample.path}</li>
+            ))}
+          </ul>
+        )}
       </form>
     </section>
   );

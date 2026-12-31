@@ -83,6 +83,8 @@ export function PlayerTrackMenu({
   const plan = session.plan;
   const captionsOn = !localSubtitle && (plan.subtitleTrack != null || Boolean(plan.subtitleFileId));
   const canShift = (captionsOn || Boolean(localSubtitle)) && !plan.subtitleBurnIn;
+  const shiftable =
+    canShift || [...subtitles, ...source.sidecars].some((track) => track.selectable);
   return (
     <div className="player-track-menu">
       {audio.length > 1 && (
@@ -160,39 +162,6 @@ export function PlayerTrackMenu({
           <Icon name="plus" />
           Load subtitle file
         </button>
-        {canShift && (
-          <div className="player-delay" role="group" aria-label="Subtitle delay">
-            <span>Delay</span>
-            <button
-              className="player-icon-button"
-              aria-label="Show subtitles earlier"
-              onClick={() => onSubtitleDelay(subtitleDelay - 100)}
-            >
-              −
-            </button>
-            <output aria-label="Subtitle delay value">
-              {subtitleDelay > 0 ? "+" : ""}
-              {(subtitleDelay / 1000).toFixed(1)} s
-            </output>
-            <button
-              className="player-icon-button"
-              aria-label="Show subtitles later"
-              onClick={() => onSubtitleDelay(subtitleDelay + 100)}
-            >
-              +
-            </button>
-            {subtitleDelay !== 0 && (
-              <button className="player-text-button" onClick={() => onSubtitleDelay(0)}>
-                Reset
-              </button>
-            )}
-          </div>
-        )}
-        {canShift && (
-          <button className="player-text-button player-style-toggle" onClick={onShowLines}>
-            Subtitle lines
-          </button>
-        )}
         <button
           className="player-text-button player-style-toggle"
           aria-expanded={styling}
@@ -202,6 +171,42 @@ export function PlayerTrackMenu({
           <Icon name={styling ? "chevronUp" : "chevronDown"} />
         </button>
         {styling && <SubtitleAppearance preferences={preferences} onChange={onPreferences} />}
+        {shiftable && (
+          <div className={canShift ? "player-timing" : "player-timing invisible"}>
+            <button className="player-text-button player-style-toggle" onClick={onShowLines}>
+              Subtitle lines
+            </button>
+            <div className="player-delay" role="group" aria-label="Subtitle delay">
+              <span>Delay</span>
+              <button
+                className={
+                  subtitleDelay === 0 ? "player-text-button invisible" : "player-text-button"
+                }
+                onClick={() => onSubtitleDelay(0)}
+              >
+                Reset
+              </button>
+              <button
+                className="player-icon-button"
+                aria-label="Show subtitles earlier"
+                onClick={() => onSubtitleDelay(subtitleDelay - 100)}
+              >
+                −
+              </button>
+              <output aria-label={canShift ? "Subtitle delay value" : undefined}>
+                {subtitleDelay > 0 ? "+" : ""}
+                {(subtitleDelay / 1000).toFixed(1)} s
+              </output>
+              <button
+                className="player-icon-button"
+                aria-label="Show subtitles later"
+                onClick={() => onSubtitleDelay(subtitleDelay + 100)}
+              >
+                +
+              </button>
+            </div>
+          </div>
+        )}
       </fieldset>
     </div>
   );

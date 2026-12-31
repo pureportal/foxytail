@@ -1,11 +1,12 @@
 import type { ReactNode } from "react";
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence } from "motion/react";
+import * as m from "motion/react-m";
 
 export function Reveal({ show = true, children }: { show?: boolean; children: ReactNode }) {
   return (
     <AnimatePresence initial={false}>
       {show && (
-        <motion.div
+        <m.div
           className="reveal"
           style={{ overflow: "clip" }}
           initial={{ height: 0, opacity: 0, y: 8 }}
@@ -14,7 +15,7 @@ export function Reveal({ show = true, children }: { show?: boolean; children: Re
           transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
         >
           {children}
-        </motion.div>
+        </m.div>
       )}
     </AnimatePresence>
   );

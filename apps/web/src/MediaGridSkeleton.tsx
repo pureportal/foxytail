@@ -1,3 +1,5 @@
+import { LoadFailed } from "./LoadFailed";
+import { useFailedLoad } from "./LoadRetry";
 import "./media-catalog.css";
 
 export function MediaGridSkeleton({
@@ -7,6 +9,8 @@ export function MediaGridSkeleton({
   count?: number;
   square?: boolean;
 }) {
+  const retry = useFailedLoad();
+  if (retry) return <LoadFailed retry={retry} />;
   return (
     <ul className="media-grid media-skeleton" aria-hidden="true">
       {Array.from({ length: count }, (_, index) => (

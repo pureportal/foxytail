@@ -22,8 +22,9 @@ export function PairingAdministrationPanel({
   const model = useMemo(() => new PairingAdministration(api), [api]);
   const state = useSyncExternalStore(model.subscribe, model.getSnapshot);
   const [draft, setDraft] = useState<PairingPolicyDraft | null>(null);
+  const [settled, setSettled] = useState(false);
   useEffect(() => {
-    void run(() => model.refresh());
+    void run(() => model.refresh()).finally(() => setSettled(true));
     return () => model.clear();
   }, [model, run]);
   useEffect(() => {
@@ -44,12 +45,13 @@ export function PairingAdministrationPanel({
     return () => onBusyChange?.(false);
   }, [onBusyChange, state.saving]);
   const busy = state.loading || state.saving;
+  const ready = settled && (state.policy ? draft !== null : !state.loading);
   const selected = draft?.approvers.mode === "selected" ? draft.approvers.accountIds : [];
   return (
     <section className="pairing-settings">
       <h2>Device pairing</h2>
-      {state.loading && <SectionSpinner label="Loading pairing settings" />}
-      {draft && state.policy && (
+      {!ready && <SectionSpinner label="Loading pairing settings" />}
+      {ready && draft && state.policy && (
         <form
           onSubmit={(event) => {
             event.preventDefault();
@@ -126,22 +128,25 @@ export function PairingAdministrationPanel({
               !pairingPolicyChanged(state.policy, draft)
             }
           >
-            {state.saving ? <Spinner label="Saving pairing settings" /> : "Save pairing settings"}
+            {state.saving && <Spinner />}
+            Save pairing settings
           </button>
         </form>
       )}
-      <div className="row">
-        <button disabled={busy} onClick={() => void run(() => model.refresh())}>
-          Refresh pairing settings
-        </button>
-        <button
-          disabled={busy || state.historyLoading}
-          aria-expanded={state.historyVisible}
-          onClick={() => void run(() => model.showHistory(!state.historyVisible))}
-        >
-          {state.historyVisible ? "Hide pairing history" : "Pairing history"}
-        </button>
-      </div>
+      {ready && (
+        <div className="row">
+          <button disabled={busy} onClick={() => void run(() => model.refresh())}>
+            Refresh pairing settings
+          </button>
+          <button
+            disabled={busy || state.historyLoading}
+            aria-expanded={state.historyVisible}
+            onClick={() => void run(() => model.showHistory(!state.historyVisible))}
+          >
+            {state.historyVisible ? "Hide pairing history" : "Pairing history"}
+          </button>
+        </div>
+      )}
       {state.historyVisible && (
         <>
           <button
@@ -187,12 +192,15 @@ export function PairingAdministrationPanel({
             </div>
           )}
           {!state.historyLoading && !state.history.length && <p>No pairing activity.</p>}
-          {state.historyLoading && <SectionSpinner label="Loading pairing history" />}
+          {state.historyLoading && !state.history.length && (
+            <SectionSpinner label="Loading pairing history" />
+          )}
           {state.nextCursor !== null && (
             <button
               disabled={state.historyLoading || busy}
               onClick={() => void run(() => model.loadHistory(true))}
             >
+              {state.historyLoading && <Spinner />}
               More pairing activity
             </button>
           )}

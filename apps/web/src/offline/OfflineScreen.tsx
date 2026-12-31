@@ -16,6 +16,7 @@ import { useContextMenu, type MenuAction } from "../ContextMenu";
 import { Icon, type IconName } from "../Icon";
 import { Modal } from "../Modal";
 import { useConfirm } from "../Confirmation";
+import { ErrorNotice } from "../ErrorNotice";
 import { useOfflineSnapshot } from "./OfflineContext";
 import { OfflineSettingsFields } from "./OfflineSettingsFields";
 import { useDeviceSettings } from "../deviceSettings";
@@ -81,7 +82,7 @@ function Settings({
   const { settings } = useOfflineSnapshot(library);
   const sync = useDeviceSettings();
   return (
-    <Modal title="Download settings" onClose={onClose}>
+    <Modal title="Download settings" steady="compact" onClose={onClose}>
       <form className="offline-settings" onSubmit={(event) => event.preventDefault()}>
         <OfflineSettingsFields
           settings={settings}
@@ -273,7 +274,7 @@ export function OfflineScreen({
           </div>
         )}
       </div>
-      {(snapshot.error || syncError) && <p className="form-error">{snapshot.error || syncError}</p>}
+      {(snapshot.error || syncError) && <ErrorNotice message={snapshot.error || syncError} />}
       <div className="offline-storage">
         <span>
           <strong>{formatBytes(used) ?? "0 MB"}</strong> used

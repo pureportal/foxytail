@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Icon } from "../Icon";
-import { SectionSpinner } from "../Spinner";
+import { Spinner } from "../Spinner";
 import type { ReaderSelection } from "./engine";
 import {
   translationLanguages,
@@ -85,7 +85,12 @@ function Translation({ answer }: { answer: AssistanceAnswer }) {
 }
 
 function Answer({ result }: { result: AssistanceResult }) {
-  if (result.state === "loading") return <SectionSpinner label="Thinking" />;
+  if (result.state === "loading")
+    return (
+      <div className="section-loading">
+        <Spinner label="Thinking" large />
+      </div>
+    );
   if (result.state === "failed")
     return (
       <p className="reader-answer-error" role="alert">

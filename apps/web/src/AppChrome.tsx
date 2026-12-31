@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { motion } from "motion/react";
+import * as m from "motion/react-m";
 import { Brand } from "./Brand";
 import { Icon } from "./Icon";
 import "./app-chrome.css";
@@ -103,7 +103,7 @@ export function AppChrome({
       }}
     >
       {screen === name && (
-        <motion.span
+        <m.span
           layoutId="navigation-active"
           className="navigation-active"
           transition={{ type: "spring", stiffness: 520, damping: 42 }}

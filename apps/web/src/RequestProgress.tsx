@@ -58,8 +58,15 @@ export function RequestProgressView({ request }: { request: MediaRequest }) {
           ))}
         </ol>
       )}
-      {progress.tone === "active" && <TransferFacts facts={requestTransfer(request.download)} />}
-      {progress.detail && <p className="request-progress-detail">{progress.detail}</p>}
+      {!closed && progress.tone !== "done" && (
+        <div className="request-progress-note">
+          {progress.tone === "active" ? (
+            <TransferFacts facts={requestTransfer(request.download)} />
+          ) : (
+            progress.detail && <p className="request-progress-detail">{progress.detail}</p>
+          )}
+        </div>
+      )}
       {note && (
         <p className="request-assistant-note">
           <Icon name="sparkles" />

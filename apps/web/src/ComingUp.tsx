@@ -3,13 +3,16 @@ import type { Api } from "@foxytail/sdk";
 import {
   loadComingUp,
   message,
+  seriesDiscoverTarget,
   setSeriesFollowed,
   upcomingDays,
   upcomingEpisodeLabel,
   type ComingUp as Content,
+  type DiscoverTarget,
   type TitleTarget,
 } from "@foxytail/features";
-import type { FollowedSeries } from "@foxytail/contracts";
+import type { FollowedSeries, UpcomingEpisode } from "@foxytail/contracts";
+import { useContextMenu } from "./ContextMenu";
 import { DiscoverImageView } from "./DiscoverPoster";
 import { Icon } from "./Icon";
 import { SectionSpinner } from "./Spinner";
@@ -24,15 +27,56 @@ function Poster({ api, file }: { api: Api; file: string | null | undefined }) {
   );
 }
 
+function FollowedEntry({
+  api,
+  series,
+  busy,
+  onOpen,
+  onUnfollow,
+}: {
+  api: Api;
+  series: FollowedSeries;
+  busy: boolean;
+  onOpen: () => void;
+  onUnfollow: () => void;
+}) {
+  const context = useContextMenu(`${series.title} actions`, () => [
+    { label: "Details", icon: "info", onSelect: onOpen },
+    { label: "Unfollow", icon: "bell", disabled: busy, onSelect: onUnfollow },
+  ]);
+  return (
+    <li>
+      <button type="button" className="coming-up-entry" onClick={onOpen} {...context.triggerProps}>
+        <Poster api={api} file={series.poster} />
+        <span className="coming-up-copy">
+          <strong>{series.title}</strong>
+          {series.error && <span className="coming-up-problem">{message(series.error)}</span>}
+        </span>
+      </button>
+      <button
+        type="button"
+        aria-label={`Unfollow ${series.title}`}
+        disabled={busy}
+        onClick={onUnfollow}
+      >
+        Unfollow
+      </button>
+      {context.menu}
+    </li>
+  );
+}
+
 export function ComingUp({
   api,
   run,
   openTitle,
+  openDiscovered,
   discover,
 }: {
   api: Api;
   run: (work: () => Promise<void>) => Promise<void>;
   openTitle: (target: TitleTarget) => void;
+  openDiscovered: (target: DiscoverTarget) => void;
   discover: () => void;
 }) {
   const [content, setContent] = useState<Content | null>(null);
@@ -48,8 +92,10 @@ export function ComingUp({
       await load();
     }).finally(() => setUnfollowing(null));
   };
-  const open = (series: string | null | undefined) =>
-    series ? () => openTitle({ type: "series", id: series }) : undefined;
+  const open = (series: FollowedSeries | UpcomingEpisode) => {
+    if (series.seriesId) openTitle({ type: "series", id: series.seriesId });
+    else openDiscovered(seriesDiscoverTarget(series));
+  };
   return (
     <section className="coming-up-page" aria-labelledby="coming-up-title">
       <div className="page-heading">
@@ -77,12 +123,7 @@ export function ComingUp({
               <ul className="coming-up-list">
                 {day.episodes.map((episode) => (
                   <li key={episode.id}>
-                    <button
-                      type="button"
-                      className="coming-up-entry"
-                      disabled={!episode.seriesId}
-                      onClick={open(episode.seriesId)}
-                    >
+                    <button type="button" className="coming-up-entry" onClick={() => open(episode)}>
                       <Poster api={api} file={episode.poster} />
                       <span className="coming-up-copy">
                         <strong>{episode.title}</strong>
@@ -98,30 +139,14 @@ export function ComingUp({
             <h2 id="following-title">Following</h2>
             <ul className="coming-up-list">
               {content.followed.map((series) => (
-                <li key={series.tmdbId}>
-                  <button
-                    type="button"
-                    className="coming-up-entry"
-                    disabled={!series.seriesId}
-                    onClick={open(series.seriesId)}
-                  >
-                    <Poster api={api} file={series.poster} />
-                    <span className="coming-up-copy">
-                      <strong>{series.title}</strong>
-                      {series.error && (
-                        <span className="coming-up-problem">{message(series.error)}</span>
-                      )}
-                    </span>
-                  </button>
-                  <button
-                    type="button"
-                    aria-label={`Unfollow ${series.title}`}
-                    disabled={unfollowing !== null}
-                    onClick={() => unfollow(series)}
-                  >
-                    Unfollow
-                  </button>
-                </li>
+                <FollowedEntry
+                  key={series.tmdbId}
+                  api={api}
+                  series={series}
+                  busy={unfollowing !== null}
+                  onOpen={() => open(series)}
+                  onUnfollow={() => unfollow(series)}
+                />
               ))}
             </ul>
           </section>

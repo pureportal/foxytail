@@ -1,5 +1,8 @@
 import { useEffect, useRef, useState } from "react";
+import { ErrorNotice } from "./ErrorNotice";
 import { Modal } from "./Modal";
+import { StableLabel } from "./StableLabel";
+import { SectionSpinner } from "./Spinner";
 import { get_metadata_policy, update_metadata_policy, type Api } from "@foxytail/sdk";
 import type { Library } from "@foxytail/contracts";
 import {
@@ -75,13 +78,15 @@ export function MetadataPolicy({
   return (
     <Modal
       title="Metadata sources"
+      steady
       closeLabel="Close metadata sources"
       onClose={onClose}
       busy={busy}
       dirty={policy !== null && original.current !== JSON.stringify(policy)}
     >
       <p className="muted">{library.name}</p>
-      {error && <p role="alert">{error}</p>}
+      {error && <ErrorNotice message={error} />}
+      {!policy && !error && <SectionSpinner label="Loading metadata sources" />}
       {policy && (
         <form
           onSubmit={(event) => {
@@ -148,7 +153,10 @@ export function MetadataPolicy({
             ))}
           </fieldset>
           <button className="primary" disabled={busy}>
-            {busy ? "Saving…" : "Save metadata sources"}
+            <StableLabel
+              value={busy ? "Saving…" : "Save metadata sources"}
+              options={["Save metadata sources", "Saving…"]}
+            />
           </button>
         </form>
       )}

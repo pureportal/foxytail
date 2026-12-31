@@ -20,6 +20,7 @@ export function AutoRequestButton({
   target,
   label,
   rule,
+  loading,
   run,
   onSaved,
 }: {
@@ -27,6 +28,7 @@ export function AutoRequestButton({
   target: AutoRequestTarget;
   label: string;
   rule: AutoRequestRule | null;
+  loading: boolean;
   run: (work: () => Promise<void>) => Promise<void>;
   onSaved: (rules: AutoRequestRule[]) => void;
 }) {
@@ -49,7 +51,7 @@ export function AutoRequestButton({
     <>
       <button
         type="button"
-        className="discover-auto-request"
+        className={`discover-auto-request${loading ? " invisible" : ""}`}
         aria-pressed={enabled}
         aria-haspopup="dialog"
         onClick={() => {

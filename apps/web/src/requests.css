@@ -68,9 +68,13 @@
 }
 .request-episodes {
   display: grid;
+  align-content: start;
   justify-items: start;
   gap: 0.5rem;
+  block-size: 20rem;
   margin-top: 0.5rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 .request-season {
   width: 100%;
@@ -274,6 +278,9 @@
   padding-inline: 1rem;
   font-size: 0.8125rem;
 }
+.request-card-actions > :is([data-media], .button-with-icon) {
+  min-width: 7rem;
+}
 .request-card-actions:empty {
   display: none;
 }
@@ -401,6 +408,26 @@
 .request-card[data-closed] {
   opacity: 0.55;
 }
+button.request-card-poster {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+}
+.request-title {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: start;
+}
+.request-title:hover:enabled {
+  background: none;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
 .request-card-poster {
   display: block;
   aspect-ratio: 2 / 3;
@@ -517,6 +544,9 @@
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
+.request-progress-note {
+  min-block-size: 1.25rem;
+}
 .request-progress-detail {
   margin: 0;
   color: var(--muted);
@@ -627,13 +657,17 @@
   background: color-mix(in oklab, var(--danger) 75%, var(--surface));
 }
 .download-activity {
+  position: sticky;
+  bottom: var(--floating-bottom);
+  z-index: 5;
   display: grid;
   gap: 0.75rem;
-  margin-bottom: 1rem;
+  margin-top: 1rem;
   padding: 0.875rem;
   border: 1px solid var(--accent-border);
   border-radius: var(--radius-xl);
   background: linear-gradient(120deg, var(--accent-tint), transparent 65%), var(--surface);
+  box-shadow: var(--shadow-3);
 }
 .download-activity[data-blocked] {
   border-color: color-mix(in oklab, var(--warning) 40%, transparent);
@@ -854,6 +888,11 @@
 .release-review form > button {
   justify-self: start;
 }
+.release-operation {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
 .release-review details {
   min-width: 0;
   margin: 0;
@@ -933,6 +972,9 @@
 .request-searches {
   display: grid;
   gap: 1.25rem;
+}
+.request-searches > .section-loading ~ * {
+  visibility: hidden;
 }
 .request-searches-summary {
   --tone: var(--color-accent);

@@ -8,7 +8,7 @@ import {
   type YoutubeView,
 } from "@foxytail/features";
 import { Icon } from "../Icon";
-import { MediaGridSkeleton } from "../MediaGridSkeleton";
+import { PageSpinner } from "../Spinner";
 import { TabIndicator } from "../TabIndicator";
 import { Avatar } from "./YoutubeCards";
 import { YoutubeChannel } from "./YoutubeChannel";
@@ -111,7 +111,7 @@ export function YouTube({
   }, [viewQuery]);
   const open = useCallback((next: YoutubeView) => onRoute(youtubeRoute(next), false), [onRoute]);
   const replace = useCallback((next: YoutubeView) => onRoute(youtubeRoute(next), true), [onRoute]);
-  if (!account) return <MediaGridSkeleton count={8} />;
+  if (!account) return <PageSpinner label="Loading YouTube" />;
   if (!account.configured)
     return (
       <section className="media-catalog" aria-label="YouTube">

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import type { Api } from "@foxytail/sdk";
 import { Dictation } from "@foxytail/features";
 import { Icon } from "../Icon";
@@ -57,6 +57,7 @@ export function AskComposer({
   initial?: string;
   onAsk: (question: string, spoken: boolean) => void;
 }) {
+  const inputId = useId();
   const [question, setQuestion] = useState(initial);
   const { dictation, state, error, button } = useDictation(api, (text) => {
     setQuestion("");
@@ -76,11 +77,11 @@ export function AskComposer({
       }}
     >
       <Icon name="sparkles" />
-      <label className="sr-only" htmlFor="ask-question">
+      <label className="sr-only" htmlFor={inputId}>
         {label}
       </label>
       <input
-        id="ask-question"
+        id={inputId}
         value={question}
         maxLength={500}
         placeholder={phase === "listening" ? "Listening…" : placeholder}

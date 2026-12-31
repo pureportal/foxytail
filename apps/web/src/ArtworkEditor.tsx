@@ -12,6 +12,8 @@ import {
 } from "@foxytail/features";
 import { ArtworkPicker } from "./artwork/ArtworkPicker";
 import { Icon } from "./Icon";
+import { StableLabel } from "./StableLabel";
+import { SectionSpinner } from "./Spinner";
 import "./artwork-editor.css";
 
 export function ArtworkEditor({
@@ -116,29 +118,6 @@ export function ArtworkEditor({
       )}
       {state.selection && (
         <div className="artwork-source">
-          {state.selection.artwork && state.selection.refreshedAt && (
-            <div className="artwork-refreshed">
-              <span className="muted">{artworkRefreshedLabel(state.selection.refreshedAt)}</span>
-              {state.selection.refreshes && (
-                <button
-                  type="button"
-                  className="button-with-icon"
-                  disabled={disabled}
-                  onClick={() =>
-                    void run(async () => {
-                      if (await model.refresh()) {
-                        const selection = model.getSnapshot().selection;
-                        if (selection) await onChange(selection.artwork ?? null);
-                      }
-                    })
-                  }
-                >
-                  <Icon name="refresh" />
-                  {state.saving ? "Updating…" : "Update artwork"}
-                </button>
-              )}
-            </div>
-          )}
           <label>
             Artwork source
             <select
@@ -334,16 +313,45 @@ export function ArtworkEditor({
             </>
           ) : mode === "custom" ? null : (
             <button disabled={disabled} onClick={() => void apply()}>
-              {mode === "local"
-                ? scanning
-                  ? "Scanning artwork…"
-                  : "Use local artwork"
-                : "Hide artwork"}
+              {mode === "local" ? (
+                <StableLabel
+                  value={scanning ? "Scanning artwork…" : "Use local artwork"}
+                  options={["Use local artwork", "Scanning artwork…"]}
+                />
+              ) : (
+                "Hide artwork"
+              )}
             </button>
+          )}
+          {state.selection.artwork && state.selection.refreshedAt && (
+            <div className="artwork-refreshed">
+              <span className="muted">{artworkRefreshedLabel(state.selection.refreshedAt)}</span>
+              {state.selection.refreshes && (
+                <button
+                  type="button"
+                  className="button-with-icon"
+                  disabled={disabled}
+                  onClick={() =>
+                    void run(async () => {
+                      if (await model.refresh()) {
+                        const selection = model.getSnapshot().selection;
+                        if (selection) await onChange(selection.artwork ?? null);
+                      }
+                    })
+                  }
+                >
+                  <Icon name="refresh" />
+                  <StableLabel
+                    value={state.saving ? "Updating…" : "Update artwork"}
+                    options={["Update artwork", "Updating…"]}
+                  />
+                </button>
+              )}
+            </div>
           )}
         </div>
       )}
-      {state.loading && <p role="status">Loading artwork…</p>}
+      {state.loading && !state.selection && <SectionSpinner label="Loading artwork" />}
       {state.running && (
         <button
           disabled={state.cancelling}
@@ -355,7 +363,10 @@ export function ArtworkEditor({
             })
           }
         >
-          {state.cancelling ? "Cancelling…" : "Cancel artwork"}
+          <StableLabel
+            value={state.cancelling ? "Cancelling…" : "Cancel artwork"}
+            options={["Cancel artwork", "Cancelling…"]}
+          />
         </button>
       )}
       {state.searching && (
@@ -363,7 +374,10 @@ export function ArtworkEditor({
           disabled={state.cancellingSearch}
           onClick={() => void run(() => model.cancelSearch())}
         >
-          {state.cancellingSearch ? "Cancelling…" : "Cancel artwork search"}
+          <StableLabel
+            value={state.cancellingSearch ? "Cancelling…" : "Cancel artwork search"}
+            options={["Cancel artwork search", "Cancelling…"]}
+          />
         </button>
       )}
     </section>

@@ -78,7 +78,8 @@ function EpisodeRow({
     Number.isFinite(duration) && duration > 0 ? Math.max(1, Math.round(duration / 60)) : null;
   const position = item?.position ?? 0;
   const resume = !episode.watched && position > 0;
-  const playable = !loading && episode.available && item?.available !== false && Boolean(item);
+  const available = episode.available && item !== undefined && item.available !== false;
+  const playable = !loading && available;
   const start = () => {
     if (!item) return;
     if (version) play(item);
@@ -138,9 +139,7 @@ function EpisodeRow({
         </span>
       </button>
       <span className="episode-actions">
-        {item && playable && !item.protected && (
-          <DownloadButton items={[item.id]} title={title} compact />
-        )}
+        {available && !item.protected && <DownloadButton items={[item.id]} title={title} compact />}
         <button
           className="episode-watched icon-button"
           aria-label={episode.watched ? "Mark unwatched" : "Mark watched"}

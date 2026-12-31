@@ -315,6 +315,26 @@ export function Reader({
           <strong>{book.title}</strong>
           <span>{location?.chapter ?? subtitle}</span>
         </div>
+        {assistant.reading && (
+          <button
+            type="button"
+            className="reader-icon"
+            aria-label="AI"
+            aria-pressed={panel === "assistant"}
+            onClick={(event) => togglePanel("assistant", event.currentTarget)}
+          >
+            <Icon name="sparkles" />
+          </button>
+        )}
+        <button
+          type="button"
+          className={contents.length > 0 ? "reader-icon" : "reader-icon invisible"}
+          aria-label={file.reader === "pages" ? "Pages" : "Contents"}
+          aria-pressed={panel === "contents"}
+          onClick={(event) => togglePanel("contents", event.currentTarget)}
+        >
+          <Icon name="contents" />
+        </button>
         {editions.length > 1 && file.language && (
           <select
             className="reader-language"
@@ -328,28 +348,6 @@ export function Reader({
               </option>
             ))}
           </select>
-        )}
-        {contents.length > 0 && (
-          <button
-            type="button"
-            className="reader-icon"
-            aria-label={file.reader === "pages" ? "Pages" : "Contents"}
-            aria-pressed={panel === "contents"}
-            onClick={(event) => togglePanel("contents", event.currentTarget)}
-          >
-            <Icon name="contents" />
-          </button>
-        )}
-        {assistant.reading && (
-          <button
-            type="button"
-            className="reader-icon"
-            aria-label="AI"
-            aria-pressed={panel === "assistant"}
-            onClick={(event) => togglePanel("assistant", event.currentTarget)}
-          >
-            <Icon name="sparkles" />
-          </button>
         )}
         <button
           type="button"
@@ -449,10 +447,10 @@ export function Reader({
             setScrub(null);
           }}
         />
-        <span className="reader-percent">
-          {Math.round(fraction * 100)}%
-          {minutesLeft !== null && ` · ${readingTimeLeft(minutesLeft)}`}
+        <span className="reader-time-left">
+          {minutesLeft !== null && readingTimeLeft(minutesLeft)}
         </span>
+        <span className="reader-percent">{Math.round(fraction * 100)}%</span>
       </footer>
       {panel === "contents" && (
         <ReaderContents

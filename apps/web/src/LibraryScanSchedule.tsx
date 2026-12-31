@@ -2,7 +2,10 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { get_scan_schedule, update_scan_schedule, type Api } from "@foxytail/sdk";
 import type { Library, ScanSchedule } from "@foxytail/contracts";
 import { message } from "@foxytail/features";
+import { ErrorNotice } from "./ErrorNotice";
+import { FormStatus } from "./FormStatus";
 import { Modal } from "./Modal";
+import { StableLabel } from "./StableLabel";
 
 export function LibraryScanSchedule({
   api,
@@ -48,7 +51,7 @@ export function LibraryScanSchedule({
       dirty={schedule !== null && Number(minutes) * 60 !== schedule.intervalSeconds}
     >
       <p className="muted">{library.name}</p>
-      {error && <p role="alert">{error}</p>}
+      {error && <ErrorNotice message={error} />}
       <form
         aria-label="Scan schedule"
         onChange={() => setSaved(false)}
@@ -91,15 +94,18 @@ export function LibraryScanSchedule({
             onChange={(event) => setMinutes(event.target.value)}
           />
         </label>
-        <button className="primary" disabled={!schedule || busy}>
-          {busy ? "Saving…" : "Save scan schedule"}
-        </button>
-        {saved && <p role="status">Scan schedule saved.</p>}
-        {schedule && (
-          <time dateTime={schedule.nextScanAt}>
-            Next scan: {new Date(schedule.nextScanAt).toLocaleString()}
-          </time>
-        )}
+        <div className="form-actions">
+          <button className="primary" disabled={!schedule || busy}>
+            <StableLabel
+              value={busy ? "Saving…" : "Save scan schedule"}
+              options={["Save scan schedule", "Saving…"]}
+            />
+          </button>
+          <FormStatus shown={saved}>Scan schedule saved.</FormStatus>
+        </div>
+        <time className="reserved-line" dateTime={schedule?.nextScanAt}>
+          {schedule && `Next scan: ${new Date(schedule.nextScanAt).toLocaleString()}`}
+        </time>
       </form>
     </Modal>
   );

@@ -9,6 +9,7 @@ import {
   providerReferencePattern,
 } from "@foxytail/features";
 import type { Integration, Item } from "@foxytail/contracts";
+import { StableLabel } from "./StableLabel";
 
 export function MetadataProvider({
   api,
@@ -102,7 +103,12 @@ export function MetadataProvider({
               pattern={metadataLocalePattern}
             />
           </label>
-          <button>{state.running ? "Refreshing…" : "Refresh metadata"}</button>
+          <button>
+            <StableLabel
+              value={state.running ? "Refreshing…" : "Refresh metadata"}
+              options={["Refresh metadata", "Refreshing…"]}
+            />
+          </button>
         </fieldset>
         {state.running && (
           <button
@@ -114,7 +120,10 @@ export function MetadataProvider({
               });
             }}
           >
-            {state.cancelling ? "Cancelling…" : "Cancel refresh"}
+            <StableLabel
+              value={state.cancelling ? "Cancelling…" : "Cancel refresh"}
+              options={["Cancel refresh", "Cancelling…"]}
+            />
           </button>
         )}
       </form>

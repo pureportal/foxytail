@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 import { get_notification_choices, update_notification_choices, type Api } from "@foxytail/sdk";
 import type { Identity, NotificationChoices } from "@foxytail/contracts";
 import { notificationChoicesFor } from "@foxytail/features";
-import { SectionSpinner } from "../Spinner";
 import {
   browserPushState,
   browserPushSupported,
@@ -26,14 +25,13 @@ function Choices({ api, identity, run }: { api: Api; identity: Identity; run: Ru
       current = false;
     };
   }, [api, run]);
-  if (!choices) return <SectionSpinner label="Loading" />;
-  const change = (next: NotificationChoices) => {
+  const change = (previous: NotificationChoices, next: NotificationChoices) => {
     setChoices(next);
     void run(async () => {
       try {
         setChoices(await update_notification_choices(api, next));
       } catch (error) {
-        setChoices(choices);
+        setChoices(previous);
         throw error;
       }
     });
@@ -42,8 +40,11 @@ function Choices({ api, identity, run }: { api: Api; identity: Identity; run: Ru
     <label key={choice} className="playback-settings-toggle">
       <input
         type="checkbox"
-        checked={choices[choice]}
-        onChange={(event) => change({ ...choices, [choice]: event.target.checked })}
+        checked={choices?.[choice] ?? false}
+        disabled={!choices}
+        onChange={(event) =>
+          choices && change(choices, { ...choices, [choice]: event.target.checked })
+        }
       />
       {label}
     </label>
@@ -75,7 +76,9 @@ function BrowserNotifications({ api, identity, run }: { api: Api; identity: Iden
         />
         Show notifications
       </label>
-      {state === "blocked" && <p>Allow notifications for this site in your browser’s settings.</p>}
+      <p className="reserved-line">
+        {state === "blocked" && "Allow notifications for this site in your browser’s settings."}
+      </p>
     </section>
   );
 }

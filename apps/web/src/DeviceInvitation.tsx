@@ -3,7 +3,9 @@ import type { Api } from "@foxytail/sdk";
 import type { Identity } from "@foxytail/contracts";
 import { DeviceInvitations, deviceInvitationStatusLabels, message } from "@foxytail/features";
 import QRCode from "qrcode";
+import { ErrorNotice } from "./ErrorNotice";
 import { Spinner } from "./Spinner";
+import { StableLabel } from "./StableLabel";
 
 export function DeviceInvitation({
   api,
@@ -99,7 +101,17 @@ export function DeviceInvitation({
               </time>
             )}
           </div>
-          {image && uri && <img className="qr" src={image} alt="Device invitation QR code" />}
+          {image && uri ? (
+            <img
+              className="qr"
+              src={image}
+              alt="Device invitation QR code"
+              width={220}
+              height={220}
+            />
+          ) : (
+            <span className="qr" data-empty={!uri || undefined} />
+          )}
           {uri && (
             <button
               disabled={state.busy}
@@ -117,10 +129,13 @@ export function DeviceInvitation({
                 );
               }}
             >
-              {copied ? "Invitation copied" : "Copy invitation"}
+              <StableLabel
+                value={copied ? "Invitation copied" : "Copy invitation"}
+                options={["Copy invitation", "Invitation copied"]}
+              />
             </button>
           )}
-          {imageError && <p role="alert">{imageError}</p>}
+          {imageError && <ErrorNotice message={imageError} />}
           {terminal ? (
             <button onClick={() => model.clear()}>Close invitation</button>
           ) : (
@@ -131,14 +146,13 @@ export function DeviceInvitation({
         </>
       )}
       {state.error !== null && (
-        <div className="form-error" role="alert">
-          <p>{message(state.error)}</p>
+        <ErrorNotice message={message(state.error)}>
           {state.invitation && (
-            <button disabled={state.busy} onClick={() => void model.refresh()}>
+            <button type="button" disabled={state.busy} onClick={() => void model.refresh()}>
               Retry invitation
             </button>
           )}
-        </div>
+        </ErrorNotice>
       )}
     </div>
   );

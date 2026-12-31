@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "reac
 import type { Api } from "@foxytail/sdk";
 import type { Identity, Notification } from "@foxytail/contracts";
 import { NotificationInbox, message, requestAge, unreadNotifications } from "@foxytail/features";
+import { ErrorNotice } from "../ErrorNotice";
 import { DiscoverImageView } from "../DiscoverPoster";
 import { Icon } from "../Icon";
 import { Modal } from "../Modal";
@@ -29,8 +30,8 @@ function Inbox({
     inbox.open().then(setUnread, (error) => setProblem(message(error)));
   }, [inbox]);
   return (
-    <Modal title="Notifications" className="notifications-modal" onClose={onClose}>
-      {problem && <p role="alert">{problem}</p>}
+    <Modal title="Notifications" className="notifications-modal" steady onClose={onClose}>
+      {problem && <ErrorNotice message={problem} />}
       {entries === null && !problem && <SectionSpinner label="Loading" />}
       {entries?.length === 0 && <p className="notifications-empty">No notifications</p>}
       {entries && entries.length > 0 && (

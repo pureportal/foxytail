@@ -9,6 +9,7 @@ import {
   movedHomeRow,
   saveHomeRows,
 } from "@foxytail/features";
+import { ErrorNotice } from "./ErrorNotice";
 import { Icon } from "./Icon";
 import { Modal } from "./Modal";
 import { SectionSpinner } from "./Spinner";
@@ -57,6 +58,7 @@ export function HomeEditor({
     <Modal
       title="Edit Home"
       className="home-editor-modal"
+      steady
       busy={busy}
       dirty={saved !== null && rows !== saved}
       onClose={onClose}
@@ -117,7 +119,7 @@ export function HomeEditor({
           </div>
         </form>
       )}
-      {problem && <p role="alert">{problem}</p>}
+      {problem && <ErrorNotice message={problem} />}
     </Modal>
   );
 }

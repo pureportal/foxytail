@@ -34,10 +34,19 @@
   padding: 0;
   list-style: none;
 }
+.activity-now {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  align-content: start;
+  height: 24rem;
+}
 .activity-streams {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr));
+  align-content: start;
   gap: 0.75rem;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
 }
 .activity-stream {
   display: grid;

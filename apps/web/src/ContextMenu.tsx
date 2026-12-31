@@ -226,7 +226,8 @@ export function useContextMenu(label: string, actions: () => MenuAction[]) {
   const menu = anchor ? (
     <ContextMenuPopup label={label} actions={actions()} anchor={anchor} onClose={close} />
   ) : null;
-  return { triggerProps, openFrom, menu };
+  const { onKeyDown, onKeyUp, onBlur, ...pressProps } = triggerProps;
+  return { triggerProps, keyProps: { onKeyDown, onKeyUp, onBlur }, pressProps, openFrom, menu };
 }
 
 export function MoreButton({

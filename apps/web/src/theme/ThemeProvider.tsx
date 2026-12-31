@@ -20,15 +20,20 @@ import {
 } from "@foxytail/design";
 import { appearanceSaver, loadAppearance, message } from "@foxytail/features";
 import type { Api } from "@foxytail/sdk";
-import { MotionConfig } from "motion/react";
+import { LazyMotion, MotionConfig } from "motion/react";
+
+const loadMotionFeatures = () => import("./motionFeatures").then((features) => features.default);
+
+const settledProfileKey = `${themeStorageKey}.profile`;
 
 const serifStack = '"Iowan Old Style", "Palatino Linotype", Georgia, "Times New Roman", serif';
 
 type ThemeContextValue = {
   theme: Theme;
   error: string;
+  settledProfile: string | null;
   update: (theme: Theme) => boolean;
-  attach: (api: Api) => () => void;
+  attach: (api: Api, profile: string) => () => void;
 };
 const ThemeContext = createContext<ThemeContextValue | null>(null);
 
@@ -83,6 +88,9 @@ export function applyTheme(root: HTMLElement, theme: Theme) {
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const [theme, setTheme] = useState(cachedTheme);
+  const [settledProfile, setSettledProfile] = useState(() =>
+    localStorage.getItem(settledProfileKey),
+  );
   const [error, setError] = useState("");
   const saver = useRef<ReturnType<typeof appearanceSaver> | null>(null);
   useLayoutEffect(() => {
@@ -97,7 +105,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     window.addEventListener("storage", changed);
     return () => window.removeEventListener("storage", changed);
   }, []);
-  const attach = useCallback((api: Api) => {
+  const attach = useCallback((api: Api, profile: string) => {
     let active = true;
     const current = appearanceSaver(api, (failure) => {
       if (active) setError(message(failure));
@@ -108,11 +116,15 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
         if (!active) return;
         const next = saved ?? defaultTheme;
         cache(next);
+        localStorage.setItem(settledProfileKey, profile);
         setTheme(next);
         setError("");
       })
       .catch((failure: unknown) => {
         if (active) setError(message(failure));
+      })
+      .finally(() => {
+        if (active) setSettledProfile(profile);
       });
     return () => {
       active = false;
@@ -140,9 +152,9 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     }
   }, []);
   return (
-    <ThemeContext value={{ theme, error, update, attach }}>
+    <ThemeContext value={{ theme, error, settledProfile, update, attach }}>
       <MotionConfig reducedMotion={theme.layout.motion === "reduced" ? "always" : "user"}>
-        {children}
+        <LazyMotion features={loadMotionFeatures}>{children}</LazyMotion>
       </MotionConfig>
     </ThemeContext>
   );
@@ -155,9 +167,10 @@ export function useTheme() {
 }
 
 export function useProfileAppearance(api: Api | null, profile: string | null) {
-  const { attach } = useTheme();
+  const { attach, settledProfile } = useTheme();
   useEffect(() => {
     if (!api || !profile) return;
-    return attach(api);
+    return attach(api, profile);
   }, [api, profile, attach]);
+  return profile === null || settledProfile === profile;
 }

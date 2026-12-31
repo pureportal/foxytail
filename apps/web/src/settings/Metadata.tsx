@@ -14,6 +14,7 @@ import { ActionDialog } from "../ActionDialog";
 import { ActionForm } from "../ActionForm";
 import { Modal } from "../Modal";
 import { useAdvanced } from "./advanced";
+import { ArtworkRefreshSettings } from "./ArtworkRefresh";
 import { IntegrationCard } from "./IntegrationCard";
 
 function ContactField({ defaultValue }: { defaultValue?: string | null }) {
@@ -155,11 +156,9 @@ function UnconfiguredProvider({
           Enabled
         </label>
       </div>
-      {advanced && (
-        <div className="integration-card-actions">
-          <ProviderEdit api={api} provider={provider} refresh={refresh} />
-        </div>
-      )}
+      <div className="integration-card-actions">
+        {advanced && <ProviderEdit api={api} provider={provider} refresh={refresh} />}
+      </div>
       {asking && (
         <Modal title={`Enable ${provider.name}`} onClose={() => setAsking(false)}>
           <ActionForm
@@ -208,56 +207,60 @@ export function MetadataSettings({
 }) {
   const advanced = useAdvanced();
   const [integrations, setIntegrations] = useState<Integration[] | null>(null);
+  const [settled, setSettled] = useState(false);
   const refresh = useCallback(async () => {
     const integrations = await allPages((query) => list_integrations(api, query));
     setIntegrations(metadataIntegrations(integrations));
   }, [api]);
   useEffect(() => {
-    void run(refresh);
+    void run(refresh).finally(() => setSettled(true));
   }, [run, refresh]);
   return (
-    <section className="settings-list" aria-busy={!integrations}>
-      <h2 className="settings-page-title">Metadata providers</h2>
-      {integrations && (
-        <ul className="integration-list">
-          {metadataProviders.map((provider) => {
-            const configured = integrations.filter(
-              (integration) => integration.kind === provider.kind,
-            );
-            return configured.length ? (
-              configured.map((integration) => (
-                <IntegrationCard
-                  key={integration.id}
+    <>
+      <section className="settings-list" aria-busy={!integrations}>
+        <h2 className="settings-page-title">Metadata providers</h2>
+        {integrations && (
+          <ul className="integration-list">
+            {metadataProviders.map((provider) => {
+              const configured = integrations.filter(
+                (integration) => integration.kind === provider.kind,
+              );
+              return configured.length ? (
+                configured.map((integration) => (
+                  <IntegrationCard
+                    key={integration.id}
+                    api={api}
+                    integration={integration}
+                    run={run}
+                    refresh={refresh}
+                    detail={provider.detail}
+                    removable={false}
+                    actions={
+                      (advanced || provider.keyUrl) && (
+                        <ProviderEdit
+                          api={api}
+                          provider={provider}
+                          integration={integration}
+                          refresh={refresh}
+                        />
+                      )
+                    }
+                  />
+                ))
+              ) : (
+                <UnconfiguredProvider
+                  key={provider.kind}
                   api={api}
-                  integration={integration}
+                  provider={provider}
                   run={run}
                   refresh={refresh}
-                  detail={provider.detail}
-                  removable={false}
-                  actions={
-                    (advanced || provider.keyUrl) && (
-                      <ProviderEdit
-                        api={api}
-                        provider={provider}
-                        integration={integration}
-                        refresh={refresh}
-                      />
-                    )
-                  }
                 />
-              ))
-            ) : (
-              <UnconfiguredProvider
-                key={provider.kind}
-                api={api}
-                provider={provider}
-                run={run}
-                refresh={refresh}
-              />
-            );
-          })}
-        </ul>
-      )}
-    </section>
+              );
+            })}
+          </ul>
+        )}
+      </section>
+      {settled && <ArtworkRefreshSettings api={api} run={run} />}
+    </>
   );
 }

@@ -90,6 +90,7 @@
 }
 .offline-group-heading .actions {
   align-items: center;
+  justify-content: flex-end;
   flex-wrap: nowrap;
 }
 .offline-artwork {
@@ -139,6 +140,7 @@
   color: var(--muted);
 }
 .offline-entry-copy {
+  position: relative;
   display: grid;
   gap: 0.25rem;
   min-width: 0;
@@ -160,14 +162,17 @@
 .offline-entry[data-outdated] .offline-entry-status {
   color: var(--color-accent);
 }
+.offline-entry-copy > progress {
+  position: absolute;
+  inset: calc(100% + 0.125rem) auto auto 0;
+  height: 3px;
+  margin: 0;
+}
 .offline-entry-progress {
   max-width: 24rem;
-  margin-top: 0.25rem;
 }
 .offline-entry-watched {
   width: min(100%, 10rem);
-  height: 3px;
-  margin-top: 0.25rem;
 }
 .offline-entry-watched::-webkit-progress-value {
   background: var(--muted);
@@ -175,7 +180,9 @@
 .offline-entry-actions {
   display: flex;
   align-items: center;
+  justify-content: flex-end;
   gap: 0.25rem;
+  min-width: calc(2 * var(--control-height) + 0.25rem);
 }
 .offline-footer {
   justify-content: flex-end;

@@ -2,18 +2,23 @@ import { useCallback, useEffect, useState } from "react";
 import type { Api } from "@foxytail/sdk";
 import type { FranchiseDetail, FranchiseSummary, Identity } from "@foxytail/contracts";
 import {
+  franchiseContinues,
   franchiseCountLabel,
   franchiseProgress,
   franchisesWith,
   loadFranchise,
   loadFranchises,
+  type DiscoverTarget,
   type FranchiseMedia,
   type TitleTarget,
 } from "@foxytail/features";
+import { MoreButton, useContextMenu, type MenuAction } from "../ContextMenu";
 import { DiscoverImageView } from "../DiscoverPoster";
+import { useRequestedTitles } from "../discover/useDiscoverActions";
 import { Icon } from "../Icon";
 import { TabIndicator } from "../TabIndicator";
 import { MediaGridSkeleton } from "../MediaGridSkeleton";
+import { PageSpinner } from "../Spinner";
 import { useCatalogFocus } from "../useCatalogFocus";
 import { FranchisePage } from "./FranchisePage";
 import { LibraryViewTabs } from "./LibraryViewTabs";
@@ -27,15 +32,28 @@ export function FranchiseCard({
   franchise,
   disabled,
   onOpen,
+  onPlay,
 }: {
   api: Api;
   franchise: FranchiseSummary;
   disabled: boolean;
   onOpen: () => void;
+  onPlay: () => void;
 }) {
+  const context = useContextMenu(`${franchise.name} actions`, () => {
+    const actions: (MenuAction | false)[] = [
+      franchiseContinues(franchise) && {
+        label: franchise.started ? "Continue" : "Play",
+        icon: "play",
+        onSelect: onPlay,
+      },
+      { label: "Details", icon: "info", onSelect: onOpen },
+    ];
+    return actions.filter((action) => action !== false);
+  });
   return (
     <li className="franchise-card" data-media-id={franchise.id}>
-      <button type="button" disabled={disabled} onClick={onOpen}>
+      <button type="button" disabled={disabled} onClick={onOpen} {...context.triggerProps}>
         <span className="franchise-card-art" aria-hidden="true">
           <Icon name="franchises" />
           <DiscoverImageView api={api} file={franchise.backdrop ?? franchise.poster} size="w500" />
@@ -48,6 +66,8 @@ export function FranchiseCard({
           <span>{franchiseCountLabel(franchise)}</span>
         </span>
       </button>
+      <MoreButton label={`More for ${franchise.name}`} onOpen={context.openFrom} />
+      {context.menu}
     </li>
   );
 }
@@ -62,10 +82,9 @@ export function Franchises({
   back,
   onLibrary,
   openTitle,
-  playMovie,
-  playSeries,
-  openRequests,
-  openSettings,
+  playTitle,
+  playFranchise,
+  openDiscovered,
 }: {
   api: Api;
   identity: Identity;
@@ -76,10 +95,9 @@ export function Franchises({
   back: ReturnTo;
   onLibrary: () => void;
   openTitle: (target: TitleTarget) => void;
-  playMovie: (id: string) => Promise<void>;
-  playSeries: (id: string) => Promise<void>;
-  openRequests: () => void;
-  openSettings: () => void;
+  playTitle: (target: TitleTarget) => Promise<void>;
+  playFranchise: (id: string) => void;
+  openDiscovered: (target: DiscoverTarget) => void;
 }) {
   const [list, setList] = useState<FranchiseSummary[] | null>(null);
   const [detail, setDetail] = useState<FranchiseDetail | null>(null);
@@ -102,9 +120,10 @@ export function Franchises({
       }),
     [api, run],
   );
+  const requested = useRequestedTitles();
   useEffect(() => {
     void reload(selected);
-  }, [reload, selected]);
+  }, [reload, selected, requested]);
   const relevant = list ? franchisesWith(list, media) : null;
   const inProgress = (relevant ?? []).filter(
     (franchise) => franchise.started && franchise.watchedCount < franchise.partCount,
@@ -113,7 +132,7 @@ export function Franchises({
   return (
     <section className="media-catalog franchises" aria-label="Franchises" aria-busy={busy}>
       {selected ? (
-        detail?.franchise.id === selected && (
+        detail?.franchise.id === selected ? (
           <FranchisePage
             api={api}
             identity={identity}
@@ -124,12 +143,12 @@ export function Franchises({
             back={back}
             onOpenFranchise={onOpen}
             openTitle={openTitle}
-            playMovie={playMovie}
-            playSeries={playSeries}
-            openRequests={openRequests}
-            openSettings={openSettings}
+            playTitle={playTitle}
+            openDiscovered={openDiscovered}
             onRequested={() => void reload(selected)}
           />
+        ) : (
+          busy && <PageSpinner label="Loading franchise" />
         )
       ) : (
         <>
@@ -170,6 +189,7 @@ export function Franchises({
                   franchise={franchise}
                   disabled={busy}
                   onOpen={() => onOpen(franchise.id)}
+                  onPlay={() => playFranchise(franchise.id)}
                 />
               ))}
             </ul>

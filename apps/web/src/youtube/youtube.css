@@ -546,6 +546,10 @@
   border-radius: 0;
   background: transparent;
 }
+.yt-rating button > span {
+  min-inline-size: 4ch;
+  font-variant-numeric: tabular-nums;
+}
 .yt-rating button + button {
   border-inline-start: 1px solid var(--hairline);
 }
@@ -777,8 +781,14 @@
 .yt-device-qr {
   width: 10rem;
   height: 10rem;
+  overflow: hidden;
   border-radius: var(--radius);
   background: #fff;
+}
+.yt-device-qr img {
+  display: block;
+  width: 100%;
+  height: 100%;
 }
 .yt-waiting {
   display: inline-flex;
@@ -799,6 +809,9 @@
 @media (max-width: 1100px) {
   .yt-watch {
     grid-template-columns: minmax(0, 1fr);
+  }
+  .yt-watch:has(.yt-player-loading) .yt-watch-side {
+    visibility: hidden;
   }
 }
 @media (max-width: 600px) {

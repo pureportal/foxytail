@@ -108,11 +108,9 @@ export function AssistantFeatures({
               aria-label="Speech model download"
             />
           )}
-          {speechLabel && (
-            <span className="assistant-feature-detail" role="status">
-              {speechLabel}
-            </span>
-          )}
+          <span className="assistant-feature-detail reserved-line" role="status">
+            {speechLabel}
+          </span>
         </Feature>
       </ul>
     </section>

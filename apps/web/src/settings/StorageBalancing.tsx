@@ -7,6 +7,7 @@ import {
   weekdays,
   type BalanceDraft,
 } from "@foxytail/features";
+import { DraftStatus } from "../DraftStatus";
 import { Advanced } from "./advanced";
 
 const browserTimezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -166,12 +167,12 @@ export function StorageBalancing({
         <button className="primary" disabled={!dirty || !input || busy}>
           Save balancing
         </button>
-        {dirty && (
-          <button type="button" disabled={busy} onClick={() => setDraft(saved)}>
-            Discard changes
-          </button>
-        )}
-        {confirmed && !dirty && <span role="status">Saved</span>}
+        <DraftStatus
+          dirty={dirty}
+          saved={confirmed}
+          busy={busy}
+          onDiscard={() => setDraft(saved)}
+        />
       </div>
     </form>
   );

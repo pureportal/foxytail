@@ -1,18 +1,16 @@
-import { useCallback, useEffect, useRef, useState } from "react";
 import type { Api } from "@foxytail/sdk";
-import { dismiss_continue_watching } from "@foxytail/sdk";
 import type { Item } from "@foxytail/contracts";
 import {
-  cachedContinueWatching,
   homeRowLabels,
-  loadContinueWatching,
+  itemTitle,
   seriesEpisode,
+  titleTargetLabels,
+  type TitleTarget,
 } from "@foxytail/features";
 import { ArtworkImage } from "./ArtworkImage";
+import type { MenuAction } from "./ContextMenu";
 import { Icon } from "./Icon";
 import { PlayCard } from "./PlayCard";
-
-const refreshDelay = 150;
 
 function started(item: Item) {
   return (item.position ?? 0) > 0;
@@ -50,51 +48,39 @@ function FeaturedTitle({ api, item, onPlay }: { api: Api; item: Item; onPlay: ()
 
 export function ContinueWatching({
   api,
-  version,
+  items,
   leading,
   onPlay,
-  onError,
+  onOpen,
+  onDismiss,
 }: {
   api: Api;
-  version: unknown;
+  items: Item[];
   leading: boolean;
   onPlay: (item: Item) => void;
-  onError: (error: unknown) => void;
+  onOpen: (target: TitleTarget) => void;
+  onDismiss: (item: Item) => void;
 }) {
-  const [items, setItems] = useState<Item[]>(() => cachedContinueWatching(api));
-  const generation = useRef(0);
-  const reload = useCallback(() => {
-    const requested = ++generation.current;
-    return loadContinueWatching(api).then(
-      (result) => {
-        if (requested === generation.current) setItems(result);
+  const actions = (item: Item): MenuAction[] => {
+    const target = itemTitle(item);
+    return [
+      ...(target
+        ? [
+            {
+              label: titleTargetLabels[target.type],
+              icon: "info" as const,
+              onSelect: () => onOpen(target),
+            },
+          ]
+        : []),
+      "separator",
+      {
+        label: "Remove from Continue watching",
+        icon: "close",
+        onSelect: () => onDismiss(item),
       },
-      (error) => {
-        if (requested === generation.current) onError(error);
-      },
-    );
-  }, [api, onError]);
-  useEffect(() => {
-    const timer = setTimeout(() => void reload(), refreshDelay);
-    return () => {
-      clearTimeout(timer);
-      generation.current++;
-    };
-  }, [reload, version]);
-  async function dismiss(item: Item) {
-    const previous = items;
-    generation.current++;
-    setItems(items.filter((entry) => entry.id !== item.id));
-    try {
-      await dismiss_continue_watching(api, { id: item.id });
-    } catch (error) {
-      setItems(previous);
-      onError(error);
-      return;
-    }
-    await reload();
-  }
-  if (items.length === 0) return null;
+    ];
+  };
   const featured = leading ? items.find((item) => item.artwork?.backdropFingerprint) : undefined;
   return (
     <>
@@ -110,16 +96,10 @@ export function ContinueWatching({
               playLabel={started(item) ? "Resume" : "Play next"}
               episodePrefix={started(item) ? "" : "Next: "}
               onPlay={() => onPlay(item)}
-              actions={[
-                {
-                  label: "Remove from Continue watching",
-                  icon: "close",
-                  onSelect: () => void dismiss(item),
-                },
-              ]}
+              actions={actions(item)}
               onDismiss={{
                 label: `Remove ${seriesEpisode(item).series ?? item.title} from Continue watching`,
-                dismiss: () => void dismiss(item),
+                dismiss: () => onDismiss(item),
               }}
             />
           ))}

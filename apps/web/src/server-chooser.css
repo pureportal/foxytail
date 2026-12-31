@@ -86,7 +86,9 @@
   border-color: var(--color-accent);
   background: var(--accent-soft);
 }
-.server-tile-main > svg {
+.server-tile-main > :is(svg, .spinner) {
+  width: 1.25rem;
+  height: 1.25rem;
   color: var(--muted);
 }
 .server-tile-icon {

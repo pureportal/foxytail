@@ -14,10 +14,12 @@ import {
   import_library_catalog,
 } from "@foxytail/sdk";
 import type { Library, SearchHit, SearchProvider } from "@foxytail/contracts";
+import { ErrorNotice } from "./ErrorNotice";
 import { Modal } from "./Modal";
 import { Disclosure } from "./Disclosure";
-import { Spinner } from "./Spinner";
+import { SectionSpinner, Spinner } from "./Spinner";
 import { Icon } from "./Icon";
+import { StableLabel } from "./StableLabel";
 import "./catalog-import.css";
 
 export function AddCatalogTitle({
@@ -171,15 +173,20 @@ function CatalogImportDialog({
     }
   }
   return (
-    <Modal title="Add title" onClose={onClose} busy={busy} initialFocus={input}>
+    <Modal
+      title="Add title"
+      className="catalog-import-modal"
+      steady
+      onClose={onClose}
+      busy={busy}
+      initialFocus={input}
+    >
       {libraries.length > 0 && providers.length > 0 && (
         <p>Add a title to your catalog without downloading media.</p>
       )}
-      {error && <p role="alert">{error}</p>}
+      {error && <ErrorNotice message={error} />}
       {loading ? (
-        <p role="status">
-          <Spinner /> Loading…
-        </p>
+        <SectionSpinner label="Loading…" />
       ) : !libraries.length ? (
         !error && <p>Add a {kind === "movie" ? "movie" : "series"} library in Settings first.</p>
       ) : !providers.length ? (
@@ -259,23 +266,23 @@ function CatalogImportDialog({
                 </label>
               )}
             </Disclosure>
-            <button className="primary" disabled={busy || saved || !query.trim()}>
-              {state.searching ? (
-                <>
-                  <Spinner /> Searching…
-                </>
-              ) : (
-                "Search titles"
-              )}
-            </button>
-            {state.searching && (
+            <div className="stable-slot">
+              <button
+                className="primary"
+                data-shown={!state.searching || undefined}
+                disabled={busy || saved || !query.trim()}
+              >
+                Search titles
+              </button>
               <button
                 type="button"
+                data-shown={state.searching || undefined}
                 onClick={() => void search.cancel().catch((error) => setError(message(error)))}
               >
+                <Spinner />
                 Cancel search
               </button>
-            )}
+            </div>
           </form>
           {state.page && (
             <>
@@ -294,13 +301,11 @@ function CatalogImportDialog({
                       aria-label={`Add ${hit.title}`}
                       onClick={() => void add(hit)}
                     >
-                      {adding === hit.reference.id ? (
-                        <>
-                          <Spinner /> Adding…
-                        </>
-                      ) : (
-                        "Add title"
-                      )}
+                      {adding === hit.reference.id && <Spinner />}
+                      <StableLabel
+                        value={adding === hit.reference.id ? "Adding…" : "Add title"}
+                        options={["Add title", "Adding…"]}
+                      />
                     </button>
                   </li>
                 ))}
@@ -319,7 +324,7 @@ function CatalogImportDialog({
       )}
       <div className="modal-actions">
         <button disabled={busy} onClick={onClose}>
-          {saved ? "Done" : "Cancel"}
+          <StableLabel value={saved ? "Done" : "Cancel"} options={["Cancel", "Done"]} />
         </button>
       </div>
     </Modal>

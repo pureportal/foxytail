@@ -27,6 +27,7 @@ import { BookCover } from "./books/BookCover";
 import { BookCard } from "./books/BookCard";
 import { BookDetail } from "./books/BookDetail";
 import { Icon } from "./Icon";
+import { LoadFailed } from "./LoadFailed";
 import { ReadingShelf } from "./books/ReadingShelf";
 import { bookFilters, bookSearch, readerFile, searchQuery, type ReturnTo } from "./routes";
 import "./books/books.css";
@@ -103,9 +104,13 @@ export function Books({
   const [query, setQuery] = useState(routeQuery);
   const loaded = useRef<string | null>(null);
   const shelf = useRef<BookCategory | "" | null>(null);
+  const [faceted, setFaceted] = useState(false);
+  const [shelved, setShelved] = useState(false);
   const disabled = state.loading || state.busy;
   useEffect(() => {
-    void run(() => model.loadFacets(filters.category, filters.library));
+    void run(() => model.loadFacets(filters.category, filters.library)).then(() =>
+      setFaceted(true),
+    );
   }, [model, run, filters.category, filters.library]);
   useEffect(() => {
     if (route.detail) {
@@ -114,7 +119,7 @@ export function Books({
     }
     if (shelf.current === filters.category) return;
     shelf.current = filters.category;
-    void run(() => model.loadReading(filters.category));
+    void run(() => model.loadReading(filters.category)).then(() => setShelved(true));
   }, [model, run, filters.category, route.detail]);
   useEffect(() => {
     let disposed = false;
@@ -140,6 +145,7 @@ export function Books({
         if (!disposed) {
           loaded.current = listKey;
           shelf.current = filters.category;
+          setShelved(true);
           onRoute({ detail: null, search: route.search }, true);
         }
         throw error;
@@ -264,6 +270,8 @@ export function Books({
             </Suspense>
           )}
         </>
+      ) : !faceted || !shelved ? (
+        <PageSpinner label="Loading books" />
       ) : (
         <>
           <div className="page-heading">
@@ -312,9 +320,6 @@ export function Books({
               </div>
             )}
           </div>
-          {!filtered && state.reading.length > 0 && (
-            <ReadingShelf api={api} books={state.reading} onOpen={open} actions={actions} />
-          )}
           <TitleFilters
             label="Books"
             searchLabel="Search books"
@@ -437,6 +442,9 @@ export function Books({
               onChange={(status) => applyFilters({ status: status as BookFilters["status"] })}
             />
           </TitleFilters>
+          {!filtered && state.reading.length > 0 && (
+            <ReadingShelf api={api} books={state.reading} onOpen={open} actions={actions} />
+          )}
           {state.loading && (
             <p role="status" className="sr-only">
               Loading books
@@ -470,7 +478,20 @@ export function Books({
               ))}
             </ul>
           )}
-          {!state.loading && empty && (
+          {!state.loading && empty && state.failed && (
+            <LoadFailed
+              retry={() =>
+                void run(async () => {
+                  await Promise.all([
+                    model.refresh(),
+                    model.loadFacets(filters.category, filters.library),
+                    model.loadReading(filters.category),
+                  ]);
+                })
+              }
+            />
+          )}
+          {!state.loading && empty && !state.failed && (
             <div className="empty-state">
               <h2>
                 {filtered ? "No matching books" : showSeries ? "No series yet" : "No books yet"}

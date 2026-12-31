@@ -9,6 +9,7 @@ import {
 } from "@foxytail/sdk";
 import type { Identity, Device, Library, components } from "@foxytail/contracts";
 import { Icon } from "./Icon";
+import { LoadRetry } from "./LoadRetry";
 import { useMediaQuery } from "./useMediaQuery";
 import { AdvancedSettingsProvider, useAdvancedPreference } from "./settings/advanced";
 import { SettingsNav } from "./settings/SettingsNav";
@@ -152,22 +153,24 @@ export function Settings({
                   {waiting ? (
                     <PageSpinner label="Loading settings" />
                   ) : (
-                    <SettingsPanel
-                      page={name}
-                      visible={name === page}
-                      api={api}
-                      identity={identity}
-                      run={run}
-                      onIdentity={onIdentity}
-                      changeServer={changeServer}
-                      signOut={signOut}
-                      devices={devices}
-                      libraries={libraries}
-                      accounts={accounts}
-                      publicUrl={publicUrl}
-                      refresh={refresh}
-                      onBusy={setBusy}
-                    />
+                    <LoadRetry>
+                      <SettingsPanel
+                        page={name}
+                        visible={name === page}
+                        api={api}
+                        identity={identity}
+                        run={run}
+                        onIdentity={onIdentity}
+                        changeServer={changeServer}
+                        signOut={signOut}
+                        devices={devices}
+                        libraries={libraries}
+                        accounts={accounts}
+                        publicUrl={publicUrl}
+                        refresh={refresh}
+                        onBusy={setBusy}
+                      />
+                    </LoadRetry>
                   )}
                 </div>
               );

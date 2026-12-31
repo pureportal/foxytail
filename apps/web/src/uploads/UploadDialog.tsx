@@ -89,7 +89,7 @@ function TitlePicker({
       clearTimeout(timer);
     };
   }, [api, kind, text]);
-  const items = text && found?.query === text ? found.items : null;
+  const items = text ? (found?.items ?? null) : null;
   return (
     <div className="upload-step">
       <input
@@ -103,7 +103,7 @@ function TitlePicker({
       {text && !items && <p className="upload-status">Searching…</p>}
       {items?.length === 0 && <p className="upload-status">No matches</p>}
       {items && items.length > 0 && (
-        <ul className="upload-results" aria-label="Matches">
+        <ul className="upload-results" aria-label="Matches" aria-busy={found?.query !== text}>
           {items.map((item) => (
             <li key={`${item.entity}:${item.id}`}>
               <button type="button" onClick={() => choose(item)}>
@@ -221,7 +221,7 @@ function UploadFlow({ api, identity, close }: { api: Api; identity: Identity; cl
 
 export function UploadButton({ api, identity }: { api: Api; identity: Identity }) {
   return (
-    <ActionDialog label="Upload" icon="upload" iconOnly>
+    <ActionDialog label="Upload" icon="upload" iconOnly steady>
       {(close) => <UploadFlow api={api} identity={identity} close={close} />}
     </ActionDialog>
   );

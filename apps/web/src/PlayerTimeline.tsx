@@ -63,45 +63,48 @@ export function PlayerTimeline({
   const frame = usePlayerPreview(disabled ? null : previewUrl, preview, duration);
   return (
     <div className="player-timeline">
-      {goingToTime ? (
-        <form
-          className="player-goto"
-          onSubmit={(event) => {
-            event.preventDefault();
-            const target = parseTimestamp(new FormData(event.currentTarget).get("time") as string);
-            if (target === null) {
-              setInvalidTime(true);
-              return;
-            }
-            commit(Math.min(target, duration));
-            onGoToTime(false);
-          }}
-        >
-          <input
-            name="time"
-            aria-label="Go to time"
-            aria-invalid={invalidTime || undefined}
-            placeholder="1:23:45"
-            autoComplete="off"
-            enterKeyHint="go"
-            autoFocus
-            onChange={() => setInvalidTime(false)}
-            onBlur={() => {
-              setInvalidTime(false);
-              onGoToTime(false);
-            }}
-          />
-        </form>
-      ) : (
+      <div className="player-position">
         <button
-          className="player-time"
+          className={goingToTime ? "player-time invisible" : "player-time"}
           aria-label="Go to time"
           disabled={disabled}
           onClick={() => onGoToTime(true)}
         >
           {chapterTime(shown)}
         </button>
-      )}
+        {goingToTime && (
+          <form
+            className="player-goto"
+            onSubmit={(event) => {
+              event.preventDefault();
+              const target = parseTimestamp(
+                new FormData(event.currentTarget).get("time") as string,
+              );
+              if (target === null) {
+                setInvalidTime(true);
+                return;
+              }
+              commit(Math.min(target, duration));
+              onGoToTime(false);
+            }}
+          >
+            <input
+              name="time"
+              aria-label="Go to time"
+              aria-invalid={invalidTime || undefined}
+              placeholder="1:23:45"
+              autoComplete="off"
+              enterKeyHint="go"
+              autoFocus
+              onChange={() => setInvalidTime(false)}
+              onBlur={() => {
+                setInvalidTime(false);
+                onGoToTime(false);
+              }}
+            />
+          </form>
+        )}
+      </div>
       <div
         ref={scrubber}
         className="player-scrubber"

@@ -174,18 +174,10 @@ export function BookDetail({
           </ul>
         )}
         {!book.available && <p className="media-availability">Not on disk</p>}
-        {percent !== null && percent > 0 && percent < 100 && (
-          <div className="book-reading-progress">
-            <span className="book-progress-track" aria-hidden="true">
-              <span style={{ inlineSize: `${percent}%` }} />
-            </span>
-            <span>{percent}% read</span>
-          </div>
-        )}
         <div className="media-playback">
           {file && (
             <button
-              className="primary button-with-icon"
+              className="primary button-with-icon media-primary-action"
               disabled={busy}
               onClick={() => onRead(file.id)}
             >
@@ -247,6 +239,16 @@ export function BookDetail({
             onFavorite={onFavorite}
             onWatched={onFinished}
           />
+        </div>
+        <div className="media-notes">
+          {percent !== null && percent > 0 && percent < 100 && (
+            <div className="book-reading-progress">
+              <span className="book-progress-track" aria-hidden="true">
+                <span style={{ inlineSize: `${percent}%` }} />
+              </span>
+              <span>{percent}% read</span>
+            </div>
+          )}
         </div>
       </MediaHero>
       {detail.volumes.length > 1 && (

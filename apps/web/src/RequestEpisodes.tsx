@@ -113,9 +113,11 @@ export function RequestEpisodes({
           />
         ))
       )}
-      <button disabled={loading} onClick={() => setAttempt((value) => value + 1)}>
-        Refresh episodes
-      </button>
+      {(!loading || seasons.length > 0) && (
+        <button disabled={loading} onClick={() => setAttempt((value) => value + 1)}>
+          Refresh episodes
+        </button>
+      )}
     </section>
   );
 }

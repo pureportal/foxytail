@@ -108,10 +108,10 @@ function Slot({
           <Icon name="upload" />
           Upload
         </button>
-        {onRemove && shown && (
+        {onRemove && (
           <button
             type="button"
-            className="icon-button"
+            className={shown ? "icon-button" : "icon-button invisible"}
             aria-label={`Remove ${label.toLowerCase()}`}
             disabled={disabled}
             onClick={onRemove}

@@ -22,6 +22,7 @@ import {
   metadataSources,
   type MetadataDraft,
 } from "@foxytail/features";
+import { ErrorNotice } from "./ErrorNotice";
 import { Modal } from "./Modal";
 import { SectionSpinner } from "./Spinner";
 import { TabIndicator } from "./TabIndicator";
@@ -29,6 +30,8 @@ import { ArtworkImage } from "./ArtworkImage";
 import { MetadataProvider } from "./MetadataProvider";
 import { ArtworkEditor } from "./ArtworkEditor";
 import { FieldControl, FieldFrame } from "./metadata/MetadataFields";
+import { StableLabel } from "./StableLabel";
+import { FormStatus } from "./FormStatus";
 import "./metadata-editor.css";
 
 type Record = components["schemas"]["MetadataRecord"];
@@ -160,6 +163,7 @@ export function MetadataEditor({
     <Modal
       className="metadata-editor"
       title="Edit metadata"
+      steady
       closeLabel="Close metadata"
       onClose={onClose}
       busy={busy}
@@ -189,7 +193,7 @@ export function MetadataEditor({
           </button>
         ))}
       </nav>
-      {error && <p role="alert">{error}</p>}
+      {error && <ErrorNotice message={error} />}
       {tab === "details" &&
         (!record || !draft ? (
           !error && <SectionSpinner label="Loading metadata" />
@@ -242,7 +246,7 @@ export function MetadataEditor({
               ))}
             </fieldset>
             <div className="metadata-form-actions">
-              {saved && !changed && <p role="status">Metadata saved.</p>}
+              <FormStatus shown={saved && !changed}>Metadata saved.</FormStatus>
               {changed && (
                 <button
                   type="button"
@@ -256,7 +260,10 @@ export function MetadataEditor({
                 </button>
               )}
               <button className="primary" disabled={busy}>
-                {busy ? "Saving…" : "Save metadata"}
+                <StableLabel
+                  value={busy ? "Saving…" : "Save metadata"}
+                  options={["Save metadata", "Saving…"]}
+                />
               </button>
             </div>
           </form>

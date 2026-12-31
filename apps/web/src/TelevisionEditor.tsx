@@ -348,6 +348,24 @@ export function TelevisionEditor({
           >
             Cancel
           </button>
+          {draft.kind === "order" && draft.id && (
+            <button
+              type="button"
+              disabled={state.loading}
+              onClick={() =>
+                void run(async () => {
+                  if (
+                    !(await confirm(`${draft.value.name} will be removed.`, "Delete episode order"))
+                  )
+                    return;
+                  await model.deleteOrder(draft.id!);
+                  setDraft(null);
+                })
+              }
+            >
+              Delete order
+            </button>
+          )}
           {(draft.kind === "expected" || draft.id) && (
             <>
               <button
@@ -410,24 +428,6 @@ export function TelevisionEditor({
                 </button>
               )}
             </>
-          )}
-          {draft.kind === "order" && draft.id && (
-            <button
-              type="button"
-              disabled={state.loading}
-              onClick={() =>
-                void run(async () => {
-                  if (
-                    !(await confirm(`${draft.value.name} will be removed.`, "Delete episode order"))
-                  )
-                    return;
-                  await model.deleteOrder(draft.id!);
-                  setDraft(null);
-                })
-              }
-            >
-              Delete order
-            </button>
           )}
         </form>
       )}

@@ -1,15 +1,14 @@
 import { useEffect, useState } from "react";
 import { serverConnection, type ServerConnection } from "@foxytail/sdk";
 import QRCode from "qrcode";
+import { ErrorNotice } from "./ErrorNotice";
 import { Brand } from "./Brand";
-import { SectionSpinner } from "./Spinner";
+import { StableLabel } from "./StableLabel";
 
 export function InvitationLink() {
   const [connection] = useState<ServerConnection | null>(() => {
-    const value = window.location.href;
-    window.history.replaceState(null, "", "/pair");
     try {
-      const connection = serverConnection(value, true);
+      const connection = serverConnection(window.location.href, true);
       return connection.invitation ? connection : null;
     } catch {
       return null;
@@ -22,6 +21,7 @@ export function InvitationLink() {
   const url = invitation
     ? `${connection.origin}/pair#server_id=${invitation.serverId}&invitation=${invitation.code}`
     : "";
+  useEffect(() => window.history.replaceState(null, "", "/pair"), []);
   useEffect(() => {
     if (!url) return;
     let active = true;
@@ -47,9 +47,15 @@ export function InvitationLink() {
             <p className="server-address">{connection.origin}</p>
             <p>Scan in Foxytail or paste the invitation into its server field.</p>
             {image ? (
-              <img className="qr" src={image} alt="Device invitation QR code" />
+              <img
+                className="qr"
+                src={image}
+                alt="Device invitation QR code"
+                width={220}
+                height={220}
+              />
             ) : (
-              !error && <SectionSpinner label="Creating QR code" />
+              <span className="qr" />
             )}
             <button
               className="primary"
@@ -63,9 +69,12 @@ export function InvitationLink() {
                 );
               }}
             >
-              {copied ? "Invitation copied" : "Copy invitation"}
+              <StableLabel
+                value={copied ? "Invitation copied" : "Copy invitation"}
+                options={["Copy invitation", "Invitation copied"]}
+              />
             </button>
-            {error && <p role="alert">{error}</p>}
+            {error && <ErrorNotice message={error} />}
           </>
         ) : (
           <p role="alert">Invitation is missing or invalid. Ask for a new invitation.</p>

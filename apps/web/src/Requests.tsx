@@ -12,6 +12,7 @@ import {
   requestSortLabels,
   type RequestGroup,
   type RequestSort,
+  type DiscoverTarget,
   type TitleTarget,
 } from "@foxytail/features";
 import { allPages, get_request_quota, list_requests, type Api } from "@foxytail/sdk";
@@ -19,6 +20,8 @@ import type { Identity, MediaRequest, Item, RequestQuotaUsage } from "@foxytail/
 import { RequestComposer } from "./RequestComposer";
 import { ActionDialog } from "./ActionDialog";
 import { Icon } from "./Icon";
+import { LoadFailed } from "./LoadFailed";
+import { useFailedLoad } from "./LoadRetry";
 import { FilterToggle, TitleFilters } from "./TitleFilters";
 import { DownloadActivityBar } from "./RequestProgress";
 import { RequestCard } from "./RequestCard";
@@ -27,6 +30,8 @@ import "./requests.css";
 const groups = Object.keys(requestGroupLabels) as RequestGroup[];
 
 function RequestListSkeleton() {
+  const retry = useFailedLoad();
+  if (retry) return <LoadFailed retry={retry} />;
   return (
     <div className="request-skeleton">
       <p role="status" className="sr-only">
@@ -56,6 +61,7 @@ export function Requests({
   run,
   play,
   openTitle,
+  openDiscovered,
   discover,
 }: {
   api: Api;
@@ -63,6 +69,7 @@ export function Requests({
   run: (work: () => Promise<void>) => Promise<void>;
   play: (item: Item) => void;
   openTitle: (target: TitleTarget) => void;
+  openDiscovered: (target: DiscoverTarget) => void;
   discover?: () => void;
 }) {
   const [requests, setRequests] = useState<MediaRequest[]>([]);
@@ -160,7 +167,7 @@ export function Requests({
       <div className="requests-heading">
         <h1>Requests</h1>
         <div className="actions">
-          <ActionDialog label="Request a title" icon="plus" primary>
+          <ActionDialog label="Request a title" icon="plus" primary steady>
             {(close) => (
               <RequestComposer
                 api={api}
@@ -186,18 +193,6 @@ export function Requests({
         </div>
       </div>
       {requestQuotaMessage(quota) && <p role="status">{requestQuotaMessage(quota)}</p>}
-      <DownloadActivityBar
-        api={api}
-        requests={requests}
-        reveal={(request) => {
-          showEverything();
-          requestAnimationFrame(() =>
-            document
-              .querySelector(`[data-request-id="${request.id}"]`)
-              ?.scrollIntoView({ behavior: "smooth", block: "center" }),
-          );
-        }}
-      />
       {requests.length > 0 && (
         <TitleFilters
           label="Requests"
@@ -272,9 +267,22 @@ export function Requests({
             refresh={refresh}
             play={play}
             openTitle={openTitle}
+            openDiscovered={openDiscovered}
           />
         ))}
       </ul>
+      <DownloadActivityBar
+        api={api}
+        requests={requests}
+        reveal={(request) => {
+          showEverything();
+          requestAnimationFrame(() =>
+            document
+              .querySelector(`[data-request-id="${request.id}"]`)
+              ?.scrollIntoView({ behavior: "smooth", block: "center" }),
+          );
+        }}
+      />
     </section>
   );
 }

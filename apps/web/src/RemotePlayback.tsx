@@ -2,6 +2,7 @@ import { useMemo, useState, useSyncExternalStore } from "react";
 import type { RemoteCommand, RemoteReceiver } from "@foxytail/contracts";
 import type { Api } from "@foxytail/sdk";
 import { RemoteControl, message } from "@foxytail/features";
+import { ErrorNotice } from "./ErrorNotice";
 import { Icon } from "./Icon";
 import { Modal } from "./Modal";
 import { RemoteControls } from "./RemoteControls";
@@ -49,24 +50,9 @@ function RemotePanel({ api, target, choose, onContinue, close }: Props & { close
     void control.send(receiver.id, command).catch(setSendError);
   };
   return (
-    <Modal title={active?.playback ? active.name : "Play on"} onClose={close}>
+    <Modal title={active?.playback ? active.name : "Play on"} steady="compact" onClose={close}>
       <div className="remote-picker">
-        {problem !== null && (
-          <div className="form-error" role="alert">
-            {message(problem)}
-          </div>
-        )}
-        {active?.playback && (
-          <RemoteControls
-            receiver={active}
-            readAt={readAt}
-            send={(command) => send(active, command)}
-            onContinue={() => {
-              close();
-              onContinue(active);
-            }}
-          />
-        )}
+        {problem !== null && <ErrorNotice message={message(problem)} />}
         <ul className="remote-receivers">
           <li>
             <button aria-pressed={!target} onClick={() => pick(null)}>
@@ -92,6 +78,17 @@ function RemotePanel({ api, target, choose, onContinue, close }: Props & { close
           <SectionSpinner label="Finding TVs" />
         ) : (
           receivers.length === 0 && <p className="remote-empty">No TVs available</p>
+        )}
+        {active?.playback && (
+          <RemoteControls
+            receiver={active}
+            readAt={readAt}
+            send={(command) => send(active, command)}
+            onContinue={() => {
+              close();
+              onContinue(active);
+            }}
+          />
         )}
       </div>
     </Modal>

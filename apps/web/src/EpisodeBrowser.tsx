@@ -10,6 +10,7 @@ import { EpisodeList } from "./EpisodeList";
 import { DownloadButton } from "./offline/DownloadButton";
 import { InfiniteScroll } from "./InfiniteScroll";
 import { Spinner } from "./Spinner";
+import { StableLabel } from "./StableLabel";
 import "./episode-browser.css";
 
 export function EpisodeBrowser({
@@ -74,7 +75,12 @@ export function EpisodeBrowser({
               disabled={loading}
               onClick={() => onSeasonWatched(selected.number, !selected.watched)}
             >
-              {selectedLabels.watched}
+              <StableLabel
+                value={selectedLabels.watched}
+                options={[true, false].map(
+                  (watched) => seasonLabels({ number: selected.number, watched }).watched,
+                )}
+              />
             </button>
           )}
           <label className="episode-order">
