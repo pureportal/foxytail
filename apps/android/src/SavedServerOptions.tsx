@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { View } from "react-native";
 import type { SavedServer } from "@foxytail/sdk";
-import { Button, Field, useStyles } from "./controls";
+import { ActionRow, Button, Field, useStyles } from "./controls";
 import { ThemedModal } from "./ThemedModal";
 
 export function SavedServerOptions({
@@ -37,7 +37,7 @@ export function SavedServerOptions({
             editable={!busy}
             autoFocus
           />
-          <View style={styles.row}>
+          <ActionRow>
             <Button
               primary
               title="Save name"
@@ -50,7 +50,7 @@ export function SavedServerOptions({
               }
             />
             <Button title="Cancel" disabled={busy} action={close} />
-          </View>
+          </ActionRow>
         </View>
       ) : editing === "address" ? (
         <View style={styles.form}>
@@ -63,7 +63,7 @@ export function SavedServerOptions({
             editable={!busy}
             autoFocus
           />
-          <View style={styles.row}>
+          <ActionRow>
             <Button
               primary
               title="Connect at new address"
@@ -74,7 +74,7 @@ export function SavedServerOptions({
               }}
             />
             <Button title="Cancel" disabled={busy} action={close} />
-          </View>
+          </ActionRow>
         </View>
       ) : (
         <View style={{ gap: 4 }}>

@@ -6,6 +6,7 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
+  TVFocusGuideView,
   TextInput,
   View,
   Platform,
@@ -505,20 +506,22 @@ export function ActionRow({ children }: { children: ReactNode }) {
   const styles = useStyles();
   if (!Platform.isTV) return <View style={styles.actions}>{children}</View>;
   return (
-    <ScrollView
-      horizontal
-      showsHorizontalScrollIndicator={false}
-      style={{ flexGrow: 0, marginHorizontal: -rowRingInset }}
-      contentContainerStyle={{
-        flexDirection: "row",
-        alignItems: "center",
-        minHeight: styles.actions.minHeight + 8,
-        paddingVertical: 4,
-        paddingHorizontal: rowRingInset,
-      }}
-    >
-      {children}
-    </ScrollView>
+    <TVFocusGuideView autoFocus>
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        style={{ flexGrow: 0, marginHorizontal: -rowRingInset }}
+        contentContainerStyle={{
+          flexDirection: "row",
+          alignItems: "center",
+          minHeight: styles.actions.minHeight + 8,
+          paddingVertical: 4,
+          paddingHorizontal: rowRingInset,
+        }}
+      >
+        {children}
+      </ScrollView>
+    </TVFocusGuideView>
   );
 }
 

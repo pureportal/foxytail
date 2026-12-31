@@ -12,7 +12,7 @@ import {
   type AmbientGuide,
   type AmbientSegment,
 } from "@foxytail/features";
-import { Button, useStyles } from "../../controls";
+import { ActionRow, Button, useStyles } from "../../controls";
 import { Stepper } from "../../Stepper";
 import { ThemedModal } from "../../ThemedModal";
 import { StripPicture } from "./StripPicture";
@@ -88,7 +88,7 @@ export function StripGuide({
           />
         )}
       </View>
-      <View style={styles.row}>
+      <ActionRow>
         {step.kind === "corner" && <Button title="Next" primary action={placeCorner} />}
         {step.kind === "check" && (
           <Button
@@ -99,7 +99,7 @@ export function StripGuide({
           />
         )}
         <Button title={step.kind === "start" ? "Cancel" : "Back"} action={back} />
-      </View>
+      </ActionRow>
     </ThemedModal>
   );
 }
