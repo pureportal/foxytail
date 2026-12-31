@@ -58,6 +58,24 @@ class AmbientMixerTest {
     }
 
     @Test
+    fun thePictureOnTheLedsSetsTheLevel() {
+        val mixer = AmbientMixer(target())
+        mixer.aim(halves(0xFFFFFF, 0xFFFFFF), bounds, 0, 40)
+        assertEquals(40L, mixer.nextDue)
+        assertEquals(0f, mixer.level)
+        mixer.step(40, 0.012f, config(0f))
+        assertEquals(255f, mixer.level)
+    }
+
+    @Test
+    fun paintingEndsWithTheNewestPicture() {
+        val mixer = AmbientMixer(target())
+        mixer.aim(halves(0xFFFFFF, 0xFFFFFF), bounds, 0, 40)
+        mixer.paint(emptyList())
+        assertEquals(255, mixer.step(20, 0.012f, config(0f)).levels().min())
+    }
+
+    @Test
     fun paintingLightsOnlyTheGivenLeds() {
         val mixer = AmbientMixer(target())
         assertEquals(listOf(0, 0, 0, 255, 0, 0), mixer.paint(listOf(AmbientRunOfLeds(1, 9, 0xFF0000))).levels())

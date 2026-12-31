@@ -144,6 +144,20 @@ fn a_delay_holds_colors_back() {
 }
 
 #[test]
+fn the_level_follows_the_shown_picture() {
+    let (target, config) = setup();
+    let mut mixer = Mixer::new(&target);
+    let delay = Duration::from_millis(40);
+    mixer.aim(&target, Some(&frame(255)), &ContentBounds::default(), delay);
+    assert!(mixer.held().is_some());
+    assert_eq!(mixer.level(), 0.);
+    mixer.paint(&[]);
+    assert!(mixer.held().is_none());
+    assert_eq!(mixer.level(), 255.);
+    assert!(mixer.step(TICK, &config)[0] >= 240);
+}
+
+#[test]
 fn painted_runs_stop_at_the_last_led() {
     let (mut target, _) = setup();
     target.zones = vec![0.; 12];

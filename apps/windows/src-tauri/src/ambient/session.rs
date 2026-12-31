@@ -7,7 +7,7 @@ use super::{
     output::Output,
 };
 use std::{
-    collections::HashMap,
+    collections::{HashMap, VecDeque},
     net::UdpSocket,
     sync::{Arc, Mutex},
     time::{Duration, Instant},
@@ -17,13 +17,13 @@ use windows::Win32::{
     UI::WindowsAndMessaging::{GetWindowRect, IsIconic, IsWindowVisible},
 };
 
-const GLIDE: Duration = Duration::from_millis(4);
 const PATIENCE: Duration = Duration::from_millis(100);
 const IDLE: Duration = Duration::from_millis(250);
 const REOPEN: Duration = Duration::from_secs(2);
 const RELEASE: Duration = Duration::from_secs(3);
 
 struct Picture {
+    due: Instant,
     acquired: Instant,
     age: Duration,
     capture: Duration,
@@ -39,7 +39,7 @@ pub struct Session<'a> {
     capture: Option<Capture>,
     reopen_at: Instant,
     bounds: ContentBounds,
-    waiting: Option<Picture>,
+    waiting: VecDeque<Picture>,
     lit: bool,
     last_active: Instant,
 }
@@ -56,7 +56,7 @@ impl<'a> Session<'a> {
             capture: None,
             reopen_at: now,
             bounds: ContentBounds::default(),
-            waiting: None,
+            waiting: VecDeque::new(),
             lit: false,
             last_active: now,
         }
@@ -66,17 +66,18 @@ impl<'a> Session<'a> {
         self.config = None;
         self.outputs.clear();
         self.capture = None;
-        self.waiting = None;
+        self.waiting.clear();
         self.lit = false;
     }
 
     pub fn advance(&mut self, config: &Arc<EngineConfig>, paint: Option<&Paint>) -> Duration {
         self.adopt(config);
-        if !config.enabled || paint.is_some() {
+        let looked = if !config.enabled || paint.is_some() {
             self.darken(config);
-        } else if let Some(picture) = self.look(config) {
-            self.waiting = Some(picture);
-        }
+            false
+        } else {
+            self.look(config)
+        };
         let dark = self.outputs.iter().all(|output| output.mixer.dark());
         let idle = !self.lit && paint.is_none() && dark;
         if !idle {
@@ -88,6 +89,9 @@ impl<'a> Session<'a> {
             return IDLE;
         }
         self.send(config, paint);
+        if looked {
+            return Duration::ZERO;
+        }
         if self.outputs.iter().all(Output::resting) && !self.lit {
             return PATIENCE;
         }
@@ -100,10 +104,8 @@ impl<'a> Session<'a> {
             return;
         };
         let now = Instant::now();
-        let mut held = false;
-        for (output, target) in self.outputs.iter_mut().zip(&config.targets) {
+        for (index, (output, target)) in self.outputs.iter_mut().zip(&config.targets).enumerate() {
             if output.due > now {
-                held = true;
                 continue;
             }
             let runs = paint.map(|paint| {
@@ -113,15 +115,20 @@ impl<'a> Session<'a> {
                     &[]
                 }
             });
-            if output.render(&self.socket, target, config, runs) {
+            let sent = output.render(&self.socket, target, config, runs);
+            if index == 0 {
+                monitor.seen(output.mixer.level());
+            }
+            if sent {
                 monitor.sent(&target.id, output.mixer.colors());
             }
         }
-        if held {
-            return;
-        }
-        if let Some(picture) = self.waiting.take() {
-            let handled = picture.acquired.elapsed();
+        let rendered = self.outputs.iter().map(|output| output.rendered_at).min();
+        while let Some(picture) = self
+            .waiting
+            .pop_front_if(|picture| rendered.is_some_and(|rendered| rendered >= picture.due))
+        {
+            let handled = picture.acquired.elapsed().saturating_sub(config.delay);
             monitor.timed(Timing {
                 capture: picture.capture,
                 colors: handled.saturating_sub(picture.capture),
@@ -165,7 +172,7 @@ impl<'a> Session<'a> {
         self.lit = false;
     }
 
-    fn look(&mut self, config: &EngineConfig) -> Option<Picture> {
+    fn look(&mut self, config: &EngineConfig) -> bool {
         let area = if config.screen {
             None
         } else {
@@ -173,7 +180,7 @@ impl<'a> Session<'a> {
                 Some(area) => Some(area),
                 None => {
                     self.darken(config);
-                    return None;
+                    return false;
                 }
             }
         };
@@ -181,14 +188,10 @@ impl<'a> Session<'a> {
             ((area.left + area.right) / 2, (area.top + area.bottom) / 2)
         });
         self.open(point);
+        let wait = self.patience();
         let Some(capture) = &mut self.capture else {
             self.darken(config);
-            return None;
-        };
-        let wait = if self.outputs.iter().all(Output::resting) {
-            PATIENCE
-        } else {
-            GLIDE
+            return false;
         };
         match capture.update(area.unwrap_or(capture.bounds), wait) {
             Ok(Update::Fresh {
@@ -197,29 +200,45 @@ impl<'a> Session<'a> {
                 missed,
             }) => {
                 let capture = acquired.elapsed();
+                let due = Instant::now() + config.delay;
                 self.aim(config);
-                Some(Picture {
+                self.waiting.retain(|picture| picture.due <= due);
+                self.waiting.push_back(Picture {
+                    due,
                     acquired,
                     age,
                     capture,
                     missed,
-                })
+                });
+                true
             }
             Ok(Update::Unchanged) => {
                 if !self.lit {
                     self.aim(config);
                 }
-                None
+                true
             }
             Ok(Update::Outside) => {
                 self.darken(config);
-                None
+                false
             }
             Err(_) => {
                 self.capture = None;
-                None
+                false
             }
         }
+    }
+
+    fn patience(&self) -> Duration {
+        if self.outputs.iter().all(Output::resting) {
+            return PATIENCE;
+        }
+        let now = Instant::now();
+        self.outputs
+            .iter()
+            .map(|output| output.due.saturating_duration_since(now))
+            .min()
+            .unwrap_or(PATIENCE)
     }
 
     fn aim(&mut self, config: &EngineConfig) {
@@ -237,22 +256,18 @@ impl<'a> Session<'a> {
             self.bounds.reset();
         }
         for (output, target) in self.outputs.iter_mut().zip(&config.targets) {
-            output
-                .mixer
-                .aim(target, Some(frame), &self.bounds, config.delay);
+            output.aim(target, Some(frame), &self.bounds, config.delay);
         }
         self.lit = true;
-        if let (Some(output), Ok(mut monitor)) = (self.outputs.first(), self.monitor.lock()) {
-            monitor.seen(output.mixer.level());
-        }
     }
 
     fn darken(&mut self, config: &EngineConfig) {
         if !std::mem::take(&mut self.lit) {
             return;
         }
+        self.waiting.clear();
         for (output, target) in self.outputs.iter_mut().zip(&config.targets) {
-            output.mixer.aim(target, None, &self.bounds, Duration::ZERO);
+            output.aim(target, None, &self.bounds, Duration::ZERO);
         }
     }
 

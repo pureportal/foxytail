@@ -76,7 +76,7 @@ internal object AmbientMonitor {
         val total = milliseconds(at - minOf(frame.shownAt, at))
         if (history.size == HISTORY) history.removeFirst()
         history.addLast(total)
-        timings.addLast(Timing(at, milliseconds(at - frame.readAt).coerceAtMost(total), total))
+        timings.addLast(Timing(at, milliseconds(at - frame.readAt).coerceIn(0f, total), total))
     }
 
     @Synchronized

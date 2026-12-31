@@ -9,6 +9,7 @@ import java.net.DatagramSocket
 
 internal class AmbientSession(context: Context) {
     private class Paint(val controller: String, val runs: List<AmbientRunOfLeds>, val until: Long)
+    private class Waiting(val frame: AmbientFrame, val due: Long)
 
     private val thread = HandlerThread("ambient", Process.THREAD_PRIORITY_URGENT_DISPLAY).also { it.start() }
     private val handler = Handler(thread.looper)
@@ -22,7 +23,7 @@ internal class AmbientSession(context: Context) {
     private var outputs: List<AmbientOutput> = emptyList()
     private var paint: Paint? = null
     private var frame: AmbientFrame? = null
-    private var waiting: AmbientFrame? = null
+    private val waiting = ArrayDeque<Waiting>()
     private var litAt = 0L
 
     fun update(next: AmbientConfig) {
@@ -67,19 +68,25 @@ internal class AmbientSession(context: Context) {
     private fun receive(captured: AmbientFrame?) {
         val current = config?.takeIf { source != null } ?: return
         frame = captured
-        waiting = captured
-        aim(current)
+        val due = aim(current)
+        waiting.removeAll { captured == null || it.due > due }
+        if (captured != null) waiting.addLast(Waiting(captured, due))
         schedule()
     }
 
-    private fun aim(current: AmbientConfig) {
+    private fun aim(current: AmbientConfig): Long {
         val captured = frame
         val now = SystemClock.uptimeMillis()
         if (!current.blackBars) bounds.reset() else if (captured != null) bounds.update(captured, now)
-        val early = if (captured == null) 0 else (captured.shownAt - System.nanoTime()) / NANOSECONDS - TRAVEL_MS
-        val due = if (captured == null) now else now + early.coerceIn(0, MAX_EARLY_MS) + current.delay
-        outputs.forEach { it.mixer.aim(captured, bounds, now, due) }
-        if (AmbientMonitor.watching) outputs.firstOrNull()?.let { AmbientMonitor.seen(it.mixer.level) }
+        val shown = if (captured == null) 0 else (captured.shownAt - System.nanoTime()) / NANOSECONDS
+        var latest = now
+        for (output in outputs) {
+            val lead = (shown - TRAVEL_MS - output.refresh).coerceIn(0, MAX_EARLY_MS)
+            val due = if (captured == null) now else now + lead + current.delay
+            output.aim(captured, bounds, now, due)
+            latest = maxOf(latest, due)
+        }
+        return latest
     }
 
     private fun schedule() {
@@ -107,20 +114,19 @@ internal class AmbientSession(context: Context) {
     }
 
     private fun send(out: DatagramSocket, now: Long, current: AmbientConfig, painting: Paint?) {
-        var held = false
         for (output in outputs) {
-            if (output.due > now) {
-                held = true
-                continue
-            }
+            if (output.due > now) continue
             val runs = painting?.let { if (it.controller == output.target.id) it.runs else emptyList() }
             val sent = output.render(out, now, current, runs)
-            if (sent && AmbientMonitor.watching)
-                AmbientMonitor.sent(output.target.id, output.mixer, System.nanoTime())
+            if (!AmbientMonitor.watching) continue
+            if (output === outputs.first()) AmbientMonitor.seen(output.mixer.level)
+            if (sent) AmbientMonitor.sent(output.target.id, output.mixer, System.nanoTime())
         }
-        if (held) return
-        if (AmbientMonitor.watching) waiting?.let { AmbientMonitor.timed(it, System.nanoTime()) }
-        waiting = null
+        val sentAt = System.nanoTime() - current.delay * NANOSECONDS
+        while (waiting.isNotEmpty() && outputs.all { it.renderedAt >= waiting.first().due }) {
+            val picture = waiting.removeFirst().frame
+            if (AmbientMonitor.watching) AmbientMonitor.timed(picture, sentAt)
+        }
     }
 
     private companion object {

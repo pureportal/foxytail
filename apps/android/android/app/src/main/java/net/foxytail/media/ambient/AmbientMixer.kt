@@ -24,7 +24,9 @@ internal class AmbientMixer(private val target: AmbientTarget) {
 
     val settled get() = delayed.isEmpty() && smoothed.indices.all { abs(smoothed[it] - goal[it]) < SETTLED }
 
-    val level get() = (delayed.lastOrNull()?.colors ?: goal).average().toFloat()
+    val nextDue get() = delayed.firstOrNull()?.due
+
+    val level get() = goal.average().toFloat()
 
     fun copyColors(into: IntArray?): IntArray {
         val colors = into?.takeIf { it.size == target.ledCount } ?: IntArray(target.ledCount)
@@ -71,6 +73,9 @@ internal class AmbientMixer(private val target: AmbientTarget) {
     }
 
     fun paint(runs: List<AmbientRunOfLeds>): ByteArray {
+        delayed.lastOrNull()?.colors?.copyInto(goal)
+        spare.addAll(delayed)
+        delayed.clear()
         smoothed.fill(0f)
         for (run in runs)
             for (led in run.start.coerceAtLeast(0) until minOf(run.start + run.count, target.ledCount)) {

@@ -85,9 +85,12 @@ impl Mixer {
                 .all(|(smoothed, goal)| (smoothed - goal).abs() < SETTLED)
     }
 
+    pub fn held(&self) -> Option<Instant> {
+        self.delayed.front().map(|(due, _)| *due)
+    }
+
     pub fn level(&self) -> f32 {
-        let newest = self.delayed.back().map_or(&self.goal, |(_, goal)| goal);
-        newest.iter().sum::<f32>() / newest.len().max(1) as f32
+        self.goal.iter().sum::<f32>() / self.goal.len().max(1) as f32
     }
 
     pub fn colors(&self) -> impl Iterator<Item = u8> + '_ {
@@ -151,6 +154,10 @@ impl Mixer {
     }
 
     pub fn paint(&mut self, runs: &[Run]) -> &[u8] {
+        if let Some((_, newest)) = self.delayed.pop_back() {
+            self.goal = newest;
+            self.delayed.clear();
+        }
         self.smoothed.fill(0.);
         for run in runs {
             let end = (run.start + run.count).min(self.smoothed.len() / 3);

@@ -173,7 +173,7 @@ impl Capture {
         let mut resource: Option<IDXGIResource> = None;
         match unsafe {
             self.duplication.AcquireNextFrame(
-                wait.as_millis() as u32,
+                wait.as_micros().div_ceil(1000) as u32,
                 &mut information,
                 &mut resource,
             )

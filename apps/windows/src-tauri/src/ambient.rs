@@ -6,6 +6,7 @@ mod engine;
 mod mixer;
 mod monitor;
 mod output;
+mod pace;
 mod power;
 mod session;
 mod wled;
