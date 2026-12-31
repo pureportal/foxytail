@@ -75,22 +75,22 @@
     "licenses:notices": "node ../pureportal-kit/licensing/licenses.mjs notices"
   },
   "devDependencies": {
-    "@axe-core/playwright": "4.14.0",
-    "@playwright/test": "1.64.1",
-    "@pureportal/catalog": "0.34.1",
-    "@pureportal/conformance": "0.34.1",
-    "@pureportal/evals": "0.34.1",
-    "@pureportal/parity": "0.34.1",
-    "@types/node": "24.19.2",
+    "@axe-core/playwright": "4.14.1",
+    "@playwright/test": "1.66.1",
+    "@pureportal/catalog": "0.37.0",
+    "@pureportal/conformance": "0.37.0",
+    "@pureportal/evals": "0.37.0",
+    "@pureportal/parity": "0.37.0",
+    "@types/node": "24.19.5",
     "@types/pg": "8.23.1",
-    "dotenv": "18.0.9",
-    "oxfmt": "0.75.0",
-    "oxlint": "1.90.0",
+    "dotenv": "18.0.10",
+    "oxfmt": "0.85.0",
+    "oxlint": "1.100.0",
     "pg": "8.23.1",
-    "typescript": "7.0.2"
+    "typescript": "7.1.2"
   },
   "engines": {
     "node": ">=24.14.1 <25"
   },
-  "packageManager": "pnpm@11.25.0"
+  "packageManager": "pnpm@12.31.0"
 }

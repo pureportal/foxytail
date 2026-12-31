@@ -1,5 +1,8 @@
+use keyring_core::{CredentialStore, Entry, Error};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
+use std::sync::Arc;
+
 const MAX_CREDENTIAL_BYTES: usize = 4096;
 const INVALID_CREDENTIAL: &str = "Invalid device credential";
 
@@ -89,7 +92,7 @@ fn validate_credential(server_id: &str, token: &str) -> Result<(), String> {
     Ok(())
 }
 
-fn credential_entry(server_id: &str, origin: &str) -> Result<(keyring::Entry, String), String> {
+fn credential_entry(server_id: &str, origin: &str) -> Result<(Entry, String), String> {
     if !is_canonical_uuid(server_id) {
         return Err("Invalid server identity".into());
     }
@@ -107,13 +110,18 @@ fn credential_entry(server_id: &str, origin: &str) -> Result<(keyring::Entry, St
         return Err("Invalid server origin".into());
     }
     let origin = url.origin().ascii_serialization();
-    let address = Sha256::digest(origin.as_bytes());
-    let entry = keyring::Entry::new("Foxytail", &format!("{server_id}:{address:x}"))
+    let address: String = Sha256::digest(origin.as_bytes())
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect();
+    let store: Arc<CredentialStore> =
+        windows_native_keyring_store::Store::new().map_err(|_| "Credential store unavailable")?;
+    let entry = Entry::new_in_store(&store, "Foxytail", &format!("{server_id}:{address}"))
         .map_err(|_| "Credential store unavailable")?;
     Ok((entry, origin))
 }
 
-fn store_credential(entry: &keyring::Entry, origin: String, token: String) -> Result<(), String> {
+fn store_credential(entry: &Entry, origin: String, token: String) -> Result<(), String> {
     entry
         .set_password(
             &serde_json::to_string(&Credential { origin, token })
@@ -123,13 +131,13 @@ fn store_credential(entry: &keyring::Entry, origin: String, token: String) -> Re
 }
 
 fn stored_credential(
-    entry: &keyring::Entry,
+    entry: &Entry,
     server_id: &str,
     origin: &str,
 ) -> Result<Option<String>, String> {
     let saved = match entry.get_password() {
         Ok(value) => value,
-        Err(keyring::Error::NoEntry) => return Ok(None),
+        Err(Error::NoEntry) => return Ok(None),
         Err(_) => return Err("Credential could not be read".into()),
     };
     let saved: Credential = serde_json::from_str(&saved).map_err(|_| INVALID_CREDENTIAL)?;
@@ -178,7 +186,7 @@ pub fn forget_credential(server_id: String, origin: String) -> Result<(), String
     let _operation = credential_store_lock()?;
     let (entry, _) = credential_entry(&server_id, &origin)?;
     match entry.delete_credential() {
-        Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
+        Ok(()) | Err(Error::NoEntry) => Ok(()),
         Err(_) => Err("Credential could not be removed".into()),
     }
 }

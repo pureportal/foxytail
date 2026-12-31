@@ -14,7 +14,7 @@ anyhow = "1"
 foxytail-downloader = { path = "../downloader" }
 axum = { version = "0.8.9", features = ["macros"] }
 base64 = "0.22"
-chacha20poly1305 = "0.10"
+chacha20poly1305 = "0.11"
 chrono = { version = "0.4", features = ["serde"] }
 clap = { version = "4", features = ["derive", "env"] }
 dotenvy = "0.15"
@@ -26,29 +26,29 @@ hex = "0.4"
 httpdate = "1"
 libc = "0.2"
 mime_guess = "2"
-notify = { version = "=8.2.0", default-features = false }
+notify = { version = "=9.0.1", default-features = false }
 percent-encoding = "2"
 async-trait = "0.1"
-pureportal-api = { git = "https://github.com/pureportal/pureportal-kit", rev = "c0f935b0a699e60d025cf43c47550aded15cdff3" }
-pureportal-auth = { git = "https://github.com/pureportal/pureportal-kit", rev = "c0f935b0a699e60d025cf43c47550aded15cdff3" }
-pureportal-ai = { git = "https://github.com/pureportal/pureportal-kit", rev = "c0f935b0a699e60d025cf43c47550aded15cdff3", features = ["axum"] }
-pureportal-billing = { git = "https://github.com/pureportal/pureportal-kit", rev = "c0f935b0a699e60d025cf43c47550aded15cdff3" }
-rand = "0.8"
-redis = { version = "0.32", features = ["tokio-comp", "connection-manager"] }
-reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json", "multipart"] }
+pureportal-api = { git = "https://github.com/pureportal/pureportal-kit", rev = "333d35322e072d12509ddab5a93285c1e870e37a" }
+pureportal-auth = { git = "https://github.com/pureportal/pureportal-kit", rev = "333d35322e072d12509ddab5a93285c1e870e37a" }
+pureportal-ai = { git = "https://github.com/pureportal/pureportal-kit", rev = "333d35322e072d12509ddab5a93285c1e870e37a", features = ["axum"] }
+pureportal-billing = { git = "https://github.com/pureportal/pureportal-kit", rev = "333d35322e072d12509ddab5a93285c1e870e37a" }
+rand = "0.10"
+redis = { version = "1.8", features = ["tokio-comp", "connection-manager"] }
+reqwest = { version = "0.13.6", default-features = false, features = ["rustls", "form", "json", "multipart", "query"] }
 ring = "0.17"
-roxmltree = "0.21.1"
+roxmltree = "0.21.3"
 serde = { version = "1", features = ["derive"] }
 regex = "1"
 serde_json = "1"
-sha2 = "0.10"
-sherpa-onnx = "=2.0.1"
+sha2 = "0.11"
+sherpa-onnx = "=2.0.4"
 sqlx = { version = "=0.9.0", features = ["runtime-tokio", "tls-rustls-ring", "postgres", "uuid", "chrono", "time", "json", "migrate"] }
 tar = { version = "0.4", default-features = false }
 time = "0.3"
 tokio = { version = "1", features = ["full"] }
 tokio-util = { version = "0.7", features = ["io"] }
-tower-http = { version = "0.6", features = ["fs", "cors", "set-header", "limit", "compression-gzip", "compression-br"] }
+tower-http = { version = "0.7", features = ["fs", "cors", "set-header", "limit", "compression-gzip", "compression-br"] }
 tracing = "0.1"
 tracing-log = "0.2"
 tracing-subscriber = { version = "0.3", features = ["env-filter", "json"] }
@@ -56,14 +56,14 @@ url = { version = "2", features = ["serde"] }
 utoipa = { version = "6.0.0", features = ["uuid", "chrono", "url"] }
 utoipa-axum = "0.3"
 uuid = { version = "1", features = ["v4", "serde"] }
-walkdir = "2"
+walkdir = "3"
 zip = { version = "9", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 
 [target.'cfg(windows)'.dependencies]
-windows-sys = { version = "=0.61.2", features = ["Win32_Foundation", "Win32_Storage_FileSystem"] }
+windows-sys = { version = "=0.101.0", features = ["Win32_Foundation", "Win32_Storage_FileSystem"] }
 
 [dev-dependencies]
-ed25519-dalek = "2"
+ed25519-dalek = "3"
 log = "0.4"
 tempfile = "3"
 tower = { version = "0.5", features = ["util"] }

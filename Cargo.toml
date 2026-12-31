@@ -8,7 +8,7 @@ sqlx-postgres = { path = "vendor/sqlx-postgres" }
 
 [workspace.package]
 edition = "2024"
-rust-version = "1.99"
+rust-version = "1.101"
 
 [profile.release]
 lto = "thin"
@@ -20,6 +20,12 @@ debug = "line-tables-only"
 
 [profile.dev.package."*"]
 debug = false
+
+[profile.dev.package.argon2]
+opt-level = 3
+
+[profile.dev.package.blake2]
+opt-level = 3
 
 [profile.dev.package.sha2]
 opt-level = 3

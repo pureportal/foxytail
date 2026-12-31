@@ -322,7 +322,7 @@ mod tests {
             .unwrap();
         assert_eq!(
             first_file.fingerprint,
-            format!("{:x}", Sha256::digest(first.as_bytes()))
+            hex::encode(Sha256::digest(first.as_bytes()))
         );
     }
 

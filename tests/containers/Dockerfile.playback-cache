@@ -1,9 +1,9 @@
-FROM rust:1.99.0-bookworm AS ffmpeg-test
+FROM rust:1.101.0-bookworm AS ffmpeg-test
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl build-essential pkg-config nasm libx264-dev libopenh264-dev libzimg-dev libva-dev libdrm-dev libvpl-dev && rm -rf /var/lib/apt/lists/*
 COPY scripts/build-test-ffmpeg.sh /build-test-ffmpeg.sh
 RUN bash /build-test-ffmpeg.sh /opt/ffmpeg-test
 
-FROM rust:1.99.0-bookworm AS tests
+FROM rust:1.101.0-bookworm AS tests
 RUN apt-get update && apt-get install -y --no-install-recommends libx264-164 libopenh264-7 libzimg2 libva2 libva-drm2 libva-x11-2 libvpl2 libdrm2 && rm -rf /var/lib/apt/lists/*
 COPY --from=ffmpeg-test /opt/ffmpeg-test /opt/ffmpeg-test
 WORKDIR /build

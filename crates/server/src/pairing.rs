@@ -10,7 +10,7 @@ use axum::{
 };
 use chrono::{DateTime, Utc};
 use pureportal_api::cursor::Page;
-use rand::Rng;
+use rand::RngExt;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use sqlx::PgConnection;
@@ -54,9 +54,9 @@ pub struct DeviceReview {
 }
 
 fn generate_user_code() -> String {
-    let mut random = rand::thread_rng();
+    let mut random = rand::rng();
     (0..USER_CODE_LENGTH)
-        .map(|_| char::from(USER_CODE_ALPHABET[random.gen_range(0..USER_CODE_ALPHABET.len())]))
+        .map(|_| char::from(USER_CODE_ALPHABET[random.random_range(0..USER_CODE_ALPHABET.len())]))
         .collect()
 }
 

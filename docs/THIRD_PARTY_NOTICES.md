@@ -4,33 +4,33 @@ Foxytail's Apache-2.0 license applies to its authored source. It does not replac
 
 ## LAN discovery
 
-The server announcer and Windows discovery client use `mdns-sd` 0.21.6 under Apache-2.0 or MIT, `if-addrs` 0.15.0 under MIT or BSD-3-Clause, `socket-pktinfo` 0.4.1 under MIT, `flume` 0.12.0 under Apache-2.0 or MIT and `spin` 0.9.9 under MIT. Their exact upstream [MIT notices](../licenses/discovery/) are included in the server image and Windows resources. Android uses the platform's Network Service Discovery API.
+The server announcer and Windows discovery client use `mdns-sd` 0.23.1 under Apache-2.0 or MIT, `if-addrs` 0.15.0 and 0.16.0 under MIT or BSD-3-Clause, `socket-pktinfo` 0.4.3 under MIT, `flume` 0.12.0 under Apache-2.0 or MIT and `spin` 0.9.9 under MIT. Their exact upstream [MIT notices](../licenses/discovery/) are included in the server image and Windows resources. Android uses the platform's Network Service Discovery API.
 
 ## Android safe areas
 
-`react-native-safe-area-context` 5.10.1 is Copyright (c) 2019 Th3rd Wave and distributed under the [MIT license](licenses/react-native-safe-area-context-LICENSE.txt). The license is bundled in Android APK assets.
+`react-native-safe-area-context` 5.11.1 is Copyright (c) 2019 Th3rd Wave and distributed under the [MIT license](licenses/react-native-safe-area-context-LICENSE.txt). The license is bundled in Android APK assets.
 
 ## React Native TV
 
-React Native TV 0.87.1-1 and its virtualized list package use the [MIT license](licenses/react-native-tvos-LICENSE.txt), Copyright (c) Meta Platforms, Inc. and affiliates. The license is bundled in Android APK assets. A [pinned list-layout patch](../patches/@react-native-tvos__virtualized-lists@0.87.1-1.patch) applies the list's layout to its TV focus wrapper and retains the inner scroll inversion transform.
+React Native TV 0.89.0-0 and its virtualized list package use the [MIT license](licenses/react-native-tvos-LICENSE.txt), Copyright (c) Meta Platforms, Inc. and affiliates. The license is bundled in Android APK assets.
 
 ## Inter typeface
 
 Android and Android TV bundle the Inter 4.1 typeface, Copyright (c) 2016 The Inter Project Authors, under the [SIL Open Font License 1.1](licenses/inter-OFL.txt). The bundled weights are subset to Latin, Greek and Cyrillic. The license is bundled in Android APK assets.
 
-The web and Windows clients bundle Inter through `@fontsource-variable/inter` 5.3.0 under the same SIL Open Font License 1.1.
+The web and Windows clients bundle Inter through `@fontsource-variable/inter` 6.0.1 under the same SIL Open Font License 1.1.
 
 ## Windows activation links
 
-The Windows client uses `tauri-plugin-opener` 2.7.2 under [MIT](../apps/windows/src-tauri/licenses/tauri-plugin-opener-2.7.2-LICENSE_MIT.txt) or [Apache-2.0](../apps/windows/src-tauri/licenses/tauri-plugin-opener-2.7.2-LICENSE_APACHE-2.0.txt), and its `open` 5.4.4 dependency under [MIT](../apps/windows/src-tauri/licenses/open-5.4.4-LICENSE.md.txt). These exact upstream notices are included in Windows installer resources. The application's activation command validates its HTTPS route and public device code before calling the [Rust opener API](https://v2.tauri.app/plugin/opener/).
+The Windows client uses `tauri-plugin-opener` 2.7.3 under [MIT](../apps/windows/src-tauri/licenses/tauri-plugin-opener-2.7.3-LICENSE_MIT.txt) or [Apache-2.0](../apps/windows/src-tauri/licenses/tauri-plugin-opener-2.7.3-LICENSE_APACHE-2.0.txt), and its `open` 5.4.5 dependency under [MIT](../apps/windows/src-tauri/licenses/open-5.4.5-LICENSE.md.txt). These exact upstream notices are included in Windows installer resources. The application's activation command validates its HTTPS route and public device code before calling the [Rust opener API](https://v2.tauri.app/plugin/opener/).
 
 ## Native QR codes
 
-Android and Android TV use ZXing core 3.5.4 under its [upstream license](licenses/zxing-LICENSE.txt) and [notice](licenses/zxing-NOTICE.txt). The phone camera uses AndroidX CameraX 1.6.2 under [Apache-2.0](licenses/camerax-APACHE.txt). These license files are bundled in APK assets. CameraX dependencies and the scanner activity are restricted to the phone flavor.
+Android and Android TV use ZXing core 3.6.0 under its [upstream license](licenses/zxing-LICENSE.txt) and [notice](licenses/zxing-NOTICE.txt). The phone camera uses AndroidX CameraX 1.7.0 under [Apache-2.0](licenses/camerax-APACHE.txt). These license files are bundled in APK assets. CameraX dependencies and the scanner activity are restricted to the phone flavor.
 
 ## Filesystem notifications
 
-The server uses `notify` 8.2.0 under [CC0](licenses/notify-CC0.txt). Its `notify-types` 2.1.0 dependency is dual-licensed under [MIT](licenses/notify-types-MIT.txt) and [Apache-2.0](licenses/notify-types-APACHE.txt). These notices are included in the server image.
+The server uses `notify` 9.0.1 under [CC0](licenses/notify-CC0.txt). Its `notify-types` 2.3.1 dependency is dual-licensed under [MIT](licenses/notify-types-MIT.txt) and [Apache-2.0](licenses/notify-types-APACHE.txt). These notices are included in the server image.
 
 ## PostgreSQL driver
 
@@ -38,7 +38,7 @@ The server uses SQLx 0.9.0 with a [vendored PostgreSQL driver patch](../vendor/s
 
 ## Voice input
 
-The server links sherpa-onnx 2.0.1 under [Apache-2.0](licenses/sherpa-onnx-APACHE.txt) through its prebuilt static libraries. They also contain ONNX Runtime (MIT), kaldi-native-fbank, kaldi-decoder, OpenFst and SentencePiece (Apache-2.0), KissFFT (BSD-3-Clause) and utf8proc (MIT). The sherpa-onnx notice is included in the server image.
+The server links sherpa-onnx 2.0.4 under [Apache-2.0](licenses/sherpa-onnx-APACHE.txt) through its prebuilt static libraries. They also contain ONNX Runtime (MIT), kaldi-native-fbank, kaldi-decoder, OpenFst and SentencePiece (Apache-2.0), KissFFT (BSD-3-Clause) and utf8proc (MIT). The sherpa-onnx notice is included in the server image.
 
 The speech model is not bundled. When an administrator turns on voice input, the server downloads the int8 export of NVIDIA's [Parakeet TDT 0.6B v3](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3), pinned by revision and SHA-256, from [k2-fsa's sherpa-onnx conversion](https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8). The model is licensed under [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/); the conversion quantizes its weights to int8. Recordings are transcribed on the server and are not stored. A spoken recommendation request is sent to the AI provider as transcribed text, like a typed one.
 
@@ -65,11 +65,11 @@ Their license texts and the exact source archives are installed under `/usr/shar
 
 The server, worker and Windows client use crates with the following licenses, in addition to the many crates licensed under MIT and/or Apache-2.0:
 
-- BSD-3-Clause: `boringtun` 0.7.1 (WireGuard VPN), `curve25519-dalek` 4.1.3, `x25519-dalek` 2.0.1, `subtle` 2.6.1, `redis` 0.32.7 and `sha1_smol` 1.0.1.
+- BSD-3-Clause: `boringtun` 0.7.1 (WireGuard VPN), `curve25519-dalek` 4.1.4 and 5.1.1, `x25519-dalek` 2.0.1, `subtle` 2.6.1, `redis` 1.8.6 and `sha1_smol` 1.0.1.
 - Unicode-3.0: the ICU4X crates (`icu_*`, `zerovec`, `yoke`, `tinystr` and related) used for URL and text normalization.
-- ISC: `ring` 0.17.14 (also Apache-2.0), `rustls-webpki` 0.103.15, `untrusted` 0.9.0 and `inotify` 0.11.5.
-- CDLA-Permissive-2.0: `webpki-roots` 1.0.9, which contains Mozilla's root certificate data.
-- MPL-2.0, Windows client only: `cssparser` 0.37.0, `cssparser-macros` 0.7.1, `selectors` 0.38.0, `dtoa-short` 0.3.5 and `option-ext` 0.2.0. They are used unmodified, and their source is available from crates.io.
+- ISC: `ring` 0.17.14 (also Apache-2.0), `rustls-webpki` 0.103.17, `untrusted` 0.9.0 and `inotify` 0.11.5.
+- CDLA-Permissive-2.0: `webpki-roots` 1.0.12, which contains Mozilla's root certificate data.
+- MPL-2.0, Windows client only: `cssparser` 0.38.0, `cssparser-macros` 0.7.1, `selectors` 0.41.0, `dtoa-short` 0.3.5 and `option-ext` 0.2.0. They are used unmodified, and their source is available from crates.io.
 
 `Cargo.lock` and `apps/windows/src-tauri/Cargo.lock` pin the exact versions. Each crate's license text is published with its source on crates.io.
 

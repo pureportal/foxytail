@@ -7,7 +7,7 @@ use axum::{
 };
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
-use std::path::PathBuf;
+use std::{io::Read, path::PathBuf};
 use tokio::sync::OnceCell;
 
 const fn number(value: &str) -> u32 {
@@ -77,13 +77,9 @@ impl AndroidPackages {
         };
         let sha256 = checksum
             .get_or_try_init(|| async {
-                tokio::task::spawn_blocking(move || {
-                    let mut digest = Sha256::new();
-                    std::io::copy(&mut std::fs::File::open(package)?, &mut digest)?;
-                    Ok::<_, std::io::Error>(hex::encode(digest.finalize()))
-                })
-                .await
-                .map_err(std::io::Error::other)?
+                tokio::task::spawn_blocking(move || checksum_of(&package))
+                    .await
+                    .map_err(std::io::Error::other)?
             })
             .await?;
         Ok(Some(AndroidUpdate {
@@ -96,6 +92,18 @@ impl AndroidPackages {
                 variant.name()
             ),
         }))
+    }
+}
+
+fn checksum_of(package: &std::path::Path) -> std::io::Result<String> {
+    let mut file = std::fs::File::open(package)?;
+    let mut digest = Sha256::new();
+    let mut chunk = vec![0; 256 * 1024];
+    loop {
+        match file.read(&mut chunk)? {
+            0 => return Ok(hex::encode(digest.finalize())),
+            length => digest.update(&chunk[..length]),
+        }
     }
 }
 

@@ -233,7 +233,7 @@ pub(crate) async fn document(root: &Path, path: &Path) -> Result<Option<NfoDocum
     Ok(Some(NfoDocument {
         root,
         payload,
-        fingerprint: format!("{:x}", Sha256::digest(&bytes)),
+        fingerprint: hex::encode(Sha256::digest(&bytes)),
         bytes: bytes.len(),
     }))
 }

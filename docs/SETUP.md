@@ -4,7 +4,7 @@ Foxytail is under implementation. Read [implementation status](IMPLEMENTATION_ST
 
 ## Local builds
 
-Install Rust 1.99.0, Node 24.14.1, pnpm 11.25.0, PostgreSQL, Redis, and an independently licensed FFmpeg 9.0.2/ffprobe build. Windows requires the Visual Studio C++ build tools. Android uses Java 21, Android SDK 37, NDK 27.1.12297006, and Gradle 9.4.1 through the committed wrapper.
+Install Rust 1.101.0, Node 24.24.0, pnpm 12.31.0, PostgreSQL, Redis, and an independently licensed FFmpeg 9.0.2/ffprobe build. Windows requires the Visual Studio C++ build tools. Android uses Java 21, Android SDK 37, NDK 28.2.13676358, and Gradle 9.4.1 through the committed wrapper.
 
 Library inputs must be individual media files. Playlist and manifest formats, including concat, HLS and DASH, are rejected even when renamed with a media extension. Local SRT and WebVTT captions remain supported. Replacing an indexed file with an unsupported input makes its playback unavailable; scanning a restored file preserves its catalog identity, favorites and history.
 
@@ -256,7 +256,7 @@ In **Settings → Libraries → Scan schedule**, enable automatic scans and choo
 
 An unavailable root retains its catalog. The worker rechecks roots and enabled schedules every five seconds and reattaches when a root returns. Disabling stops new scheduled and filesystem-triggered jobs; an already queued scan can finish. Protected library schedules can be configured only while unlocked. Only one worker per database schema owns the watches. Events and watcher failures never log file paths or library names.
 
-Native filesystem events can be absent on network mounts and WSL Windows mounts, and host watch limits can prevent registration. Periodic scans still run at the selected interval. Linux watches do not follow symbolic links; scan reads retain the existing storage checks. Tune Linux inotify limits for the library's directory count when registration fails. Registration and event recovery are verified separately from physical NAS/mount behavior. See the [notification library's documented limitations](https://docs.rs/notify/8.2.0/notify/#known-problems).
+Native filesystem events can be absent on network mounts and WSL Windows mounts, and host watch limits can prevent registration. Periodic scans still run at the selected interval. Linux watches do not follow symbolic links; scan reads retain the existing storage checks. Tune Linux inotify limits for the library's directory count when registration fails. Registration and event recovery are verified separately from physical NAS/mount behavior. See the [notification library's documented limitations](https://docs.rs/notify/9.0.1/notify/#known-problems).
 
 ## Movies
 

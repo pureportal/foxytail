@@ -10,9 +10,9 @@
     "breaking": "pureportal-api-style breaking ../../openapi/foxytail.openapi.json --consumer ../contracts/src/generated.ts"
   },
   "devDependencies": {
-    "@pureportal/api-style": "0.34.1",
+    "@pureportal/api-style": "0.37.0",
     "openapi-typescript": "7.13.0",
-    "oxfmt": "0.75.0",
+    "oxfmt": "0.85.0",
     "typescript": "5.9.3"
   }
 }

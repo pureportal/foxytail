@@ -191,7 +191,7 @@ pub async fn navigate(
     let identity = auth::authenticate(&state, &headers).await?;
     let mut tx = state.db.begin().await?;
     let (identity, mut queue) = current(&mut tx, &identity, input.revision).await?;
-    let item_id = apply(&mut queue, &input.action, &mut rand::thread_rng())?;
+    let item_id = apply(&mut queue, &input.action, &mut rand::rng())?;
     let queue = save(&mut tx, &identity, &queue).await?;
     tx.commit().await?;
     Ok(Json(NavigationResult { queue, item_id }))

@@ -1,7 +1,6 @@
 #![allow(dead_code)]
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
 use media_server::{AppState, auth, auth::identity_provider::SESSION_COOKIE, security};
-use rand::RngCore;
 use reqwest::{RequestBuilder, header};
 use sha2::{Digest, Sha256};
 use uuid::Uuid;
@@ -54,9 +53,7 @@ pub async fn sign_in(state: &AppState, account: Uuid) -> Browser {
 }
 
 pub async fn sign_in_minutes_ago(state: &AppState, account: Uuid, minutes: i32) -> Browser {
-    let mut secret = [0u8; 32];
-    rand::thread_rng().fill_bytes(&mut secret);
-    let token = URL_SAFE_NO_PAD.encode(secret);
+    let token = URL_SAFE_NO_PAD.encode(rand::random::<[u8; 32]>());
     sqlx::query("INSERT INTO auth_sessions(id_hash,user_id,idle_expires_at,expires_at,auth_time,amr,acr) VALUES($1,$2,now()+interval '30 days',now()+interval '90 days',now()-make_interval(mins=>$3),ARRAY['pwd'],$4)")
         .bind(URL_SAFE_NO_PAD.encode(Sha256::digest(token.as_bytes())))
         .bind(account)
