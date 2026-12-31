@@ -1,355 +1,215 @@
-import { useEffect, useState, useSyncExternalStore } from "react";
-import type { Playlist, SmartPlaylistRules } from "@foxytail/contracts";
-import { newPlaylistRules, playlistRulesReady, type Playlists } from "@foxytail/features";
-import { PlaylistRulesEditor } from "./PlaylistRulesEditor";
-import { useConfirm } from "./Confirmation";
-import "./playlist-editor.css";
+import { useEffect, useSyncExternalStore } from "react";
+import type { PlaylistSummary } from "@foxytail/contracts";
+import type { MusicQueue, Playlists } from "@foxytail/features";
 import { ActionDialog } from "./ActionDialog";
-import { Modal } from "./Modal";
+import { useConfirm } from "./Confirmation";
+import { useContextMenu } from "./ContextMenu";
 import { Icon } from "./Icon";
+import { InfiniteScroll } from "./InfiniteScroll";
+import { LoadFailed } from "./LoadFailed";
+import { PlaylistDetail } from "./PlaylistDetail";
+import { PlaylistForm } from "./PlaylistForm";
 import { UpgradeButton } from "./plan/UpgradeButton";
+import { SearchField } from "./SearchField";
+import { SectionSpinner } from "./Spinner";
+import type { MusicDetail, ReturnTo } from "./routes";
+import { useCatalogFocus } from "./useCatalogFocus";
+import { useDetailScroll } from "./useDetailScroll";
+import "./playlists.css";
 
-type Props = {
-  model: Playlists;
-  run: (work: () => Promise<void>) => Promise<void>;
-  mayLeave: () => Promise<boolean>;
-  play: (items: string[], position?: number) => Promise<void>;
-  queueBusy: boolean;
-  addTracks: () => void;
-  smartLocked: boolean;
-};
-
-function PlaylistForm({
-  model,
-  run,
-  smartLocked,
-  selected,
-  close,
-}: Pick<Props, "model" | "run" | "smartLocked"> & { selected?: Playlist; close: () => void }) {
-  const state = useSyncExternalStore(model.subscribe, model.getSnapshot);
-  const [name, setName] = useState(selected?.name ?? "");
-  const [smart, setSmart] = useState(selected?.kind === "smart");
-  const [rules, setRules] = useState<SmartPlaylistRules>(selected?.rules ?? newPlaylistRules());
-  const upgrade = smart && smartLocked;
-  const dirty =
-    name !== (selected?.name ?? "") ||
-    smart !== (selected?.kind === "smart") ||
-    (smart && JSON.stringify(rules) !== JSON.stringify(selected?.rules ?? newPlaylistRules()));
-  useEffect(() => {
-    if (smart && !smartLocked) void run(() => model.loadLibraries());
-  }, [model, run, smart, smartLocked]);
+function PlaylistCard({
+  playlist,
+  disabled,
+  onOpen,
+  onPlay,
+  onDelete,
+}: {
+  playlist: PlaylistSummary;
+  disabled: boolean;
+  onOpen: () => void;
+  onPlay: () => void;
+  onDelete: () => void;
+}) {
+  const context = useContextMenu(`${playlist.name} actions`, () => [
+    { label: "Play", icon: "play", onSelect: onPlay },
+    { label: "Open", icon: "music", onSelect: onOpen },
+    "separator",
+    { label: "Delete playlist", icon: "trash", danger: true, onSelect: onDelete },
+  ]);
   return (
-    <form
-      className="playlist-form"
-      aria-label={selected ? "Edit playlist" : "Create playlist"}
-      data-unsaved={dirty || undefined}
-      aria-busy={state.busy}
-      onSubmit={(event) => {
-        event.preventDefault();
-        void run(async () => {
-          if (selected) await model.saveRules(name, rules);
-          else {
-            await model.create(name, smart ? rules : undefined);
-            setName("");
-          }
-          close();
-        });
-      }}
-    >
-      <fieldset disabled={state.busy}>
-        <label>
-          Playlist name
-          <input
-            required
-            maxLength={120}
-            value={name}
-            onChange={(event) => setName(event.target.value)}
-          />
-        </label>
-        {!selected && (
-          <label>
-            Type
-            <select
-              value={smart ? "smart" : "manual"}
-              onChange={(event) => setSmart(event.target.value === "smart")}
-            >
-              <option value="manual">Manual</option>
-              <option value="smart">Smart</option>
-            </select>
-          </label>
-        )}
-      </fieldset>
-      {upgrade ? (
-        <UpgradeButton className="primary" />
-      ) : (
-        <>
-          {smart && (
-            <PlaylistRulesEditor
-              value={rules}
-              change={setRules}
-              libraries={state.libraries}
-              librariesLoaded={state.librariesLoaded}
-              librariesLoading={state.librariesLoading}
-              refreshLibraries={() => void run(() => model.loadLibraries())}
-              disabled={state.busy}
-            />
-          )}
-          <button
-            className="primary"
-            disabled={state.busy || !name.trim() || (smart && !playlistRulesReady(rules))}
-          >
-            {selected ? "Save playlist" : "Create playlist"}
-          </button>
-        </>
-      )}
-    </form>
+    <li data-media-id={playlist.id}>
+      <button disabled={disabled} onClick={onOpen} {...context.triggerProps}>
+        <Icon name="music" />
+        <strong>{playlist.name}</strong>
+      </button>
+      {context.menu}
+    </li>
   );
 }
 
-function SelectedPlaylist({
-  selected,
+export function MusicPlaylists({
   model,
+  queue,
   run,
   mayLeave,
   play,
-  queueBusy,
+  detail,
+  onPlaylist,
+  back,
   addTracks,
+  openAlbum,
   smartLocked,
-}: Props & { selected: Playlist }) {
+}: {
+  model: Playlists;
+  queue: MusicQueue;
+  run: (work: () => Promise<void>) => Promise<void>;
+  mayLeave: () => Promise<boolean>;
+  play: (items: string[], position?: number) => Promise<void>;
+  detail: MusicDetail | null;
+  onPlaylist: (id: string) => void;
+  back: ReturnTo;
+  addTracks: () => void;
+  openAlbum: (release: string) => void;
+  smartLocked: boolean;
+}) {
   const confirm = useConfirm();
-  const { busy, loading } = useSyncExternalStore(model.subscribe, model.getSnapshot);
-  const [editing, setEditing] = useState(false);
-  const [page, setPage] = useState(0);
-  const currentPage = Math.min(page, Math.max(0, Math.ceil(selected.items.length / 50) - 1));
-  const offset = currentPage * 50;
-  return (
-    <div className="playlist-detail">
-      <div className="section-heading">
-        <h3>{selected.name}</h3>
-        <div className="actions">
-          {selected.kind === "manual" && <button onClick={addTracks}>Add tracks</button>}
-          {selected.kind === "smart" && (
-            <button
-              disabled={busy || loading}
-              onClick={() => {
-                void run(async () => {
-                  if (!editing || (await mayLeave())) setEditing(!editing);
-                });
-              }}
-            >
-              {editing ? "Cancel editing" : "Edit rules"}
-            </button>
-          )}
-          <button
-            className="icon-button"
-            aria-label="Reload playlist"
-            disabled={busy || loading}
-            onClick={() =>
-              void run(async () => {
-                if (await mayLeave()) await model.select(selected.id);
-              })
-            }
-          >
-            <Icon name="refresh" />
-          </button>
-          <button
-            disabled={busy || loading || !selected.items.length || selected.hasMore || queueBusy}
-            onClick={() => void run(() => play(selected.items.map((track) => track.id)))}
-          >
-            Play playlist
-          </button>
-          <button
-            disabled={busy || loading}
-            onClick={() => {
-              void run(async () => {
-                if (
-                  await confirm(
-                    `${selected.name} will be removed. Your music files will be kept.`,
-                    "Delete playlist",
-                  )
-                )
-                  await model.delete();
-              });
-            }}
-          >
-            Delete playlist
-          </button>
-        </div>
-      </div>
-      {editing && (
-        <Modal title="Edit playlist" onClose={() => setEditing(false)} busy={busy}>
-          <PlaylistForm
-            key={selected.revision}
-            model={model}
-            run={run}
-            smartLocked={smartLocked}
+  const state = useSyncExternalStore(model.subscribe, model.getSnapshot);
+  const opened = detail?.kind === "playlist" ? detail.id : null;
+  const browsingAlbum = detail?.kind === "album";
+  const keepScroll = useDetailScroll(opened);
+  const { list } = useCatalogFocus(opened ?? undefined);
+  useEffect(() => {
+    if (!browsingAlbum && model.getSnapshot().selectedId !== (opened ?? ""))
+      void run(() => model.select(opened ?? ""));
+  }, [model, run, opened, browsingAlbum]);
+  const { playlistSearch, playlistQuery } = state;
+  useEffect(() => {
+    if (playlistSearch.trim() === playlistQuery) return;
+    const timer = setTimeout(() => void run(() => model.searchPlaylists()), 300);
+    return () => clearTimeout(timer);
+  }, [playlistSearch, playlistQuery, model, run]);
+  if (opened) {
+    const selected = state.selected?.id === opened ? state.selected : null;
+    return (
+      <section aria-label="Playlists" className="music-playlists">
+        <button className="media-back button-with-icon" disabled={state.busy} onClick={back.action}>
+          <Icon name="back" />
+          {back.label}
+        </button>
+        {state.loading && !selected && <SectionSpinner label="Loading playlist" />}
+        {state.failed && !state.loading && !selected && (
+          <LoadFailed retry={() => void run(() => model.select(opened))} />
+        )}
+        {selected && (
+          <PlaylistDetail
+            key={selected.id}
             selected={selected}
-            close={() => setEditing(false)}
+            model={model}
+            queue={queue}
+            run={run}
+            mayLeave={mayLeave}
+            play={play}
+            onDeleted={back.action}
+            addTracks={addTracks}
+            openAlbum={openAlbum}
+            smartLocked={smartLocked}
           />
-        </Modal>
-      )}
-      {selected.hasMore && <p role="status">Add rules to reduce this playlist to 10,000 tracks.</p>}
-      {!selected.items.length && <p role="status">No tracks</p>}
-      <ul className="rows" aria-label="Playlist tracks">
-        {selected.items.slice(offset, offset + 50).map((track, index) => (
-          <li key={track.id}>
-            <span>{track.title}</span>
-            <button
-              disabled={queueBusy || selected.hasMore}
-              aria-label={`Play ${track.title}`}
-              onClick={() =>
-                void run(() =>
-                  play(
-                    selected.items.map((item) => item.id),
-                    offset + index,
-                  ),
-                )
-              }
-            >
-              Play
-            </button>
-            {selected.kind === "manual" && (
-              <button
-                disabled={busy || loading}
-                onClick={() => void run(() => model.remove(track.id))}
-              >
-                Remove from playlist
-              </button>
-            )}
-          </li>
-        ))}
-      </ul>
-      {selected.items.length > 50 && (
-        <nav className="actions" aria-label="Playlist pages">
-          <button disabled={currentPage === 0} onClick={() => setPage(currentPage - 1)}>
-            Previous tracks
-          </button>
-          <output>
-            {offset + 1}–{Math.min(offset + 50, selected.items.length)} of {selected.items.length}
-          </output>
-          <button
-            disabled={offset + 50 >= selected.items.length}
-            onClick={() => setPage(currentPage + 1)}
-          >
-            Next tracks
-          </button>
-        </nav>
-      )}
-    </div>
-  );
-}
-
-export function MusicPlaylists(props: Props) {
-  const state = useSyncExternalStore(props.model.subscribe, props.model.getSnapshot);
+        )}
+      </section>
+    );
+  }
+  const remove = (playlist: PlaylistSummary) =>
+    void run(async () => {
+      if (
+        await confirm(
+          `${playlist.name} will be removed. Your music files will be kept.`,
+          "Delete playlist",
+        )
+      )
+        await model.delete(playlist);
+    });
   return (
     <section aria-label="Playlists" className="music-playlists">
       <div className="section-heading">
         <h2>Playlists</h2>
-        <ActionDialog label="Create playlist" icon="plus" primary disabled={state.busy}>
+        <ActionDialog label="Create playlist" icon="plus" primary steady disabled={state.busy}>
           {(close) => (
             <PlaylistForm
-              model={props.model}
-              run={props.run}
-              smartLocked={props.smartLocked}
-              close={close}
+              model={model}
+              run={run}
+              smartLocked={smartLocked}
+              close={() => {
+                close();
+                const { selectedId } = model.getSnapshot();
+                if (selectedId) onPlaylist(selectedId);
+              }}
             />
           )}
         </ActionDialog>
       </div>
-      {(state.playlistNextCursor || state.playlistHasPrevious || state.playlistQuery) && (
-        <>
-          <form
-            className="actions"
-            role="search"
-            aria-label="Playlists"
-            onSubmit={(event) => {
-              event.preventDefault();
-              void props.run(() => props.model.searchPlaylists());
-            }}
-          >
-            <label>
-              Playlist search
-              <input
-                type="search"
-                maxLength={200}
-                value={state.playlistSearch}
-                onChange={(event) => props.model.setPlaylistSearch(event.target.value)}
-                disabled={state.busy}
-              />
-            </label>
-            <button disabled={state.busy || state.playlistLoading}>Search playlists</button>
-          </form>
-          <nav className="actions" aria-label="Saved playlists">
-            <button
-              disabled={state.busy || state.playlistLoading || !state.playlistHasPrevious}
-              onClick={() => void props.run(() => props.model.previousPlaylists())}
-            >
-              Previous playlists
-            </button>
-            <button
-              disabled={state.busy || state.playlistLoading || !state.playlistNextCursor}
-              onClick={() => void props.run(() => props.model.nextPlaylists())}
-            >
-              Next playlists
-            </button>
-          </nav>
-        </>
-      )}
-      {state.selectedId ? (
-        <button
-          className="media-back button-with-icon"
-          disabled={state.busy}
-          onClick={() =>
-            void props.run(async () => {
-              if (await props.mayLeave()) await props.model.select("");
-            })
-          }
+      {state.playlistSearchable && (
+        <form
+          className="actions"
+          role="search"
+          aria-label="Playlists"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void run(() => model.searchPlaylists());
+          }}
         >
-          <Icon name="back" />
-          Back to playlists
-        </button>
-      ) : (
-        <ul className="playlist-list">
-          {state.playlists.map((playlist) => (
+          <SearchField
+            label="Playlist search"
+            value={state.playlistSearch}
+            onChange={(value) => model.setPlaylistSearch(value)}
+          />
+        </form>
+      )}
+      <ul ref={list} className="playlist-list">
+        {state.playlists.map((playlist) =>
+          smartLocked && playlist.kind === "smart" ? (
             <li key={playlist.id}>
-              {props.smartLocked && playlist.kind === "smart" ? (
-                <>
-                  <span>
-                    <Icon name="music" />
-                    <strong>{playlist.name}</strong>
-                  </span>
-                  <UpgradeButton />
-                </>
-              ) : (
-                <button
-                  disabled={state.busy || state.playlistLoading}
-                  onClick={() => void props.run(() => props.model.select(playlist.id))}
-                >
-                  <Icon name="music" />
-                  <strong>{playlist.name}</strong>
-                </button>
-              )}
+              <span>
+                <Icon name="music" />
+                <strong>{playlist.name}</strong>
+              </span>
+              <UpgradeButton />
             </li>
-          ))}
-        </ul>
+          ) : (
+            <PlaylistCard
+              key={playlist.id}
+              playlist={playlist}
+              disabled={state.busy}
+              onOpen={() => {
+                keepScroll();
+                onPlaylist(playlist.id);
+              }}
+              onPlay={() => void run(async () => play(await model.trackIds(playlist.id)))}
+              onDelete={() => remove(playlist)}
+            />
+          ),
+        )}
+      </ul>
+      {state.playlistNextCursor && (
+        <InfiniteScroll
+          cursor={state.playlistNextCursor}
+          loading={state.busy || state.playlistLoading}
+          label="Loading more playlists"
+          onMore={() => void run(() => model.morePlaylists())}
+        />
       )}
-      {state.playlistLoading && <p role="status">Loading playlists</p>}
-      {!state.playlistLoading && !state.playlists.length && state.playlistQuery && (
-        <p role="status">No playlists</p>
-      )}
-      {!state.selectedId &&
-        !state.playlistLoading &&
-        !state.playlists.length &&
-        !state.playlistQuery && (
+      {!state.playlists.length &&
+        (state.playlistLoading ? (
+          <SectionSpinner label="Loading playlists" />
+        ) : state.playlistFailed ? (
+          <LoadFailed retry={() => void run(() => model.refresh())} />
+        ) : state.playlistQuery ? (
+          <p role="status">No playlists</p>
+        ) : (
           <div className="empty-state">
             <Icon name="music" />
             <h2>No playlists yet</h2>
           </div>
-        )}
-      {state.loading && <p role="status">Loading playlist</p>}
-      {state.selected && (
-        <SelectedPlaylist key={state.selected.id} {...props} selected={state.selected} />
-      )}
+        ))}
     </section>
   );
 }

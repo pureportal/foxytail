@@ -6,6 +6,7 @@ import {
   createAccount,
   switchAccount,
   enterCredentials,
+  scrollToEnd,
 } from "./fixtures";
 import type { Identity, PlaylistPage } from "@foxytail/contracts";
 import pg from "pg";
@@ -52,7 +53,7 @@ async function withPlaylists(identity: Identity, count: number, work: () => Prom
   }
 }
 
-test("playlist browsing bounds options, preserves selection and searches literal names on mobile", async ({
+test("playlists load while scrolling, keep their place and search literal names on mobile", async ({
   page,
 }) => {
   const identity = await signIn(page);
@@ -67,33 +68,36 @@ test("playlist browsing bounds options, preserves selection and searches literal
     const entries = panel.locator(".playlist-list").getByRole("button");
     await expect(search).toBeVisible();
     await search.fill("Browse");
-    await panel.getByRole("button", { name: "Search playlists", exact: true }).click();
     await expect(entries).toHaveCount(50);
     await panel.getByRole("button", { name: "Browse 0000", exact: true }).click();
     await expect(panel.getByRole("heading", { name: "Browse 0000", exact: true })).toBeVisible();
-    await panel.getByRole("button", { name: "Next playlists", exact: true }).click();
-    await expect(
-      panel.getByRole("button", { name: "Previous playlists", exact: true }),
-    ).toBeEnabled();
-    await expect(panel.getByRole("heading", { name: "Browse 0000", exact: true })).toBeVisible();
     await panel.getByRole("button", { name: "Back to playlists", exact: true }).click();
-    await expect(panel.getByRole("button", { name: "Browse 0050", exact: true })).toBeVisible();
-    await expect(entries).toHaveCount(50);
-    await panel.getByRole("button", { name: "Previous playlists", exact: true }).click();
-    await expect(entries).toHaveCount(50);
-    await expect(panel.getByRole("button", { name: "Browse 0050", exact: true })).toHaveCount(0);
+    await expect(panel.getByRole("button", { name: "Browse 0000", exact: true })).toBeVisible();
+    await scrollToEnd(page);
+    const further = panel.getByRole("button", { name: "Browse 0070", exact: true });
+    await further.scrollIntoViewIfNeeded();
+    const position = await page.evaluate(() => Math.round(window.scrollY));
+    expect(position).toBeGreaterThan(300);
+    await further.click();
+    await expect(panel.getByRole("heading", { name: "Browse 0070", exact: true })).toBeVisible();
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
+    await panel.getByRole("button", { name: "Back to playlists", exact: true }).click();
+    await expect(further).toBeFocused();
+    expect(await page.evaluate(() => Math.round(window.scrollY))).toBe(position);
+    await further.click();
+    await expect(panel.getByRole("heading", { name: "Browse 0070", exact: true })).toBeVisible();
+    await page.goBack();
+    await expect(further).toBeFocused();
+    expect(await page.evaluate(() => Math.round(window.scrollY))).toBe(position);
     await page.setViewportSize({ width: 390, height: 844 });
     await search.fill("%_\\");
-    await panel.getByRole("button", { name: "Search playlists", exact: true }).click();
     await expect(entries).toHaveCount(1);
     await expect(panel.getByRole("button", { name: "Literal %_\\ α", exact: true })).toHaveCount(1);
-    await expect(panel.getByRole("button", { name: "Next playlists", exact: true })).toBeDisabled();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
       true,
     );
     await page.screenshot({ path: "test-results/playlist-browsing-mobile.png", fullPage: true });
     await search.fill("No matching playlist");
-    await panel.getByRole("button", { name: "Search playlists", exact: true }).click();
     await expect(panel.getByRole("status")).toHaveText("No playlists");
     await expect(entries).toHaveCount(0);
     await panel.getByRole("button", { name: "Create playlist", exact: true }).click();
@@ -137,7 +141,7 @@ test("a delayed playlist page cannot restore names after an account switch", asy
       .getByRole("button", { name: "Playlists", exact: true })
       .click();
     const panel = page.getByRole("region", { name: "Playlists", exact: true });
-    await expect(panel.getByRole("button", { name: "Next playlists", exact: true })).toBeEnabled();
+    await expect(panel.locator(".playlist-list").getByRole("button")).toHaveCount(50);
     let release!: () => void;
     let received!: () => void;
     const held = new Promise<void>((resolve) => {
@@ -157,7 +161,7 @@ test("a delayed playlist page cannot restore names after an account switch", asy
       await route.fulfill({ response });
     });
     try {
-      await panel.getByRole("button", { name: "Next playlists", exact: true }).click();
+      await scrollToEnd(page);
       await pending;
       await switchAccount(page, child);
       expect(((await (await page.request.get("/api/v1/me")).json()) as Identity).accountId).toBe(

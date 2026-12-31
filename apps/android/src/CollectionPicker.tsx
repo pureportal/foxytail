@@ -1,5 +1,5 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { ScrollView } from "react-native";
+import { ScrollView, View } from "react-native";
 import type { Api } from "@foxytail/sdk";
 import type { ChoiceKind } from "@foxytail/contracts";
 import {
@@ -9,7 +9,7 @@ import {
   watchlistTarget,
   type Collections,
 } from "@foxytail/features";
-import { Button, Loading, SearchField } from "./controls";
+import { Button, LoadFailed, Loading, SearchField } from "./controls";
 import { MediaPoster, usePosterWidth } from "./MediaPoster";
 import { Tabs } from "./PageHeading";
 import { Text } from "./ThemedText";
@@ -45,15 +45,15 @@ export function CollectionPicker({
   const kind = kinds.includes(state.choiceKind) ? state.choiceKind : kinds[0]!;
   useEffect(() => {
     const current = model.getSnapshot();
-    if (query === current.query && kind === current.choiceKind) return;
+    if (current.choicesRequested && query === current.query && kind === current.choiceKind) return;
     const timer = setTimeout(
       () => void run(() => model.search(query, kind)),
-      kind === current.choiceKind ? 400 : 0,
+      current.choicesRequested && kind === current.choiceKind ? 400 : 0,
     );
     return () => clearTimeout(timer);
   }, [query, kind, model, run]);
   return (
-    <ThemedModal title={watchlist ? "Add titles" : "Add items"} close={close} size="wide">
+    <ThemedModal title={watchlist ? "Add titles" : "Add items"} close={close} size="wide" steady>
       {kinds.length > 1 && (
         <Tabs
           options={kinds.map((value) => [value, kindLabels[value]] as const)}
@@ -71,7 +71,7 @@ export function CollectionPicker({
         onSubmitEditing={() => void run(() => model.search(query, kind))}
       />
       <ScrollView
-        style={{ flexGrow: 0, flexShrink: 1 }}
+        style={{ flex: 1 }}
         contentContainerStyle={{ flexDirection: "row", flexWrap: "wrap" }}
       >
         {state.choices.map((choice) => {
@@ -109,16 +109,25 @@ export function CollectionPicker({
             />
           );
         })}
+        <View style={{ width: "100%" }}>
+          {(state.loading || !state.choicesRequested) && !state.choices.length && (
+            <Loading label="Loading titles" />
+          )}
+          {!disabled && state.choicesRequested && !state.choices.length && state.failed && (
+            <LoadFailed retry={() => void run(() => model.search(query, kind))} />
+          )}
+          {!disabled && state.choicesRequested && !state.choices.length && !state.failed && (
+            <Text>No matching titles</Text>
+          )}
+          {state.choiceCursor && (
+            <Button
+              title="More titles"
+              disabled={disabled}
+              action={() => void run(() => model.more("choices"))}
+            />
+          )}
+        </View>
       </ScrollView>
-      {state.loading && !state.choices.length && <Loading label="Loading titles" />}
-      {!disabled && !state.choices.length && <Text>No matching titles</Text>}
-      {state.choiceCursor && (
-        <Button
-          title="More titles"
-          disabled={disabled}
-          action={() => void run(() => model.more("choices"))}
-        />
-      )}
     </ThemedModal>
   );
 }

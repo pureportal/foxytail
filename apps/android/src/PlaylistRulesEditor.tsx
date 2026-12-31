@@ -5,6 +5,8 @@ import { playlistCondition, playlistCreditRoles, playlistRuleFields } from "@fox
 import { Button, Field, useStyles } from "./controls";
 import { Choice } from "./Choice";
 
+const buttonEdge = { marginHorizontal: -4 };
+
 export function PlaylistRulesEditor({
   value,
   change,
@@ -33,30 +35,48 @@ export function PlaylistRulesEditor({
   }
   return (
     <View style={styles.form}>
-      <Text accessibilityRole="header" style={styles.text}>
+      <Text accessibilityRole="header" style={styles.label}>
         Rules
       </Text>
-      <Choice
-        label="Match"
-        options={[
-          { id: "all", label: "All rules" },
-          { id: "any", label: "Any rule" },
-        ]}
-        value={value.mode}
-        change={(mode) => change({ ...value, mode: mode as SmartPlaylistRules["mode"] })}
-        disabled={disabled}
-      />
+      <View style={buttonEdge}>
+        <Choice
+          label="Match"
+          options={[
+            { id: "all", label: "All rules" },
+            { id: "any", label: "Any rule" },
+          ]}
+          value={value.mode}
+          change={(mode) => change({ ...value, mode: mode as SmartPlaylistRules["mode"] })}
+          disabled={disabled}
+        />
+      </View>
       {value.conditions.map((condition, index) => (
-        <View style={styles.item} key={index}>
-          <Choice
-            label={`Rule ${index + 1}`}
-            options={playlistRuleFields}
-            value={condition.field}
-            change={(field) =>
-              update(index, playlistCondition(field as PlaylistCondition["field"]))
-            }
-            disabled={disabled}
-          />
+        <View style={[styles.item, styles.form]} key={index}>
+          <View style={[buttonEdge, { flexDirection: "row", alignItems: "center" }]}>
+            <View style={{ flex: 1 }}>
+              <Choice
+                label={`Rule ${index + 1}`}
+                options={playlistRuleFields}
+                value={condition.field}
+                change={(field) =>
+                  update(index, playlistCondition(field as PlaylistCondition["field"]))
+                }
+                disabled={disabled}
+              />
+            </View>
+            <Button
+              destructive
+              icon="trash"
+              label={`Remove rule ${index + 1}`}
+              disabled={disabled || value.conditions.length === 1}
+              action={() =>
+                change({
+                  ...value,
+                  conditions: value.conditions.filter((_, position) => position !== index),
+                })
+              }
+            />
+          </View>
           {(condition.field === "title" ||
             condition.field === "artist" ||
             condition.field === "album") && (
@@ -70,65 +90,71 @@ export function PlaylistRulesEditor({
             />
           )}
           {condition.field === "artist" && (
-            <Choice
-              label="Credit role"
-              options={playlistCreditRoles}
-              value={condition.role ?? ""}
-              change={(role) =>
-                update(index, { ...condition, role: (role as typeof condition.role) || null })
-              }
-              disabled={disabled}
-            />
-          )}
-          {condition.field === "library" && (
-            <Choice
-              label="Library"
-              options={libraries.map((library) => ({ id: library.id, label: library.name }))}
-              value={condition.id}
-              change={(id) => update(index, { ...condition, id })}
-              disabled={disabled || !librariesLoaded}
-            />
-          )}
-          {condition.field === "year" && (
-            <View style={styles.row}>
-              <Field
-                label="From year"
-                accessibilityLabel={`Rule ${index + 1} from year`}
-                value={condition.from == null ? "" : String(condition.from)}
-                maxLength={4}
-                keyboardType="number-pad"
-                editable={!disabled}
-                onChangeText={(from) =>
-                  update(index, { ...condition, from: from === "" ? null : Number(from) })
+            <View style={buttonEdge}>
+              <Choice
+                label="Credit role"
+                options={playlistCreditRoles}
+                value={condition.role ?? ""}
+                change={(role) =>
+                  update(index, { ...condition, role: (role as typeof condition.role) || null })
                 }
-              />
-              <Field
-                label="To year"
-                accessibilityLabel={`Rule ${index + 1} to year`}
-                value={condition.to == null ? "" : String(condition.to)}
-                maxLength={4}
-                keyboardType="number-pad"
-                editable={!disabled}
-                onChangeText={(to) =>
-                  update(index, { ...condition, to: to === "" ? null : Number(to) })
-                }
+                disabled={disabled}
               />
             </View>
           )}
-          <Button
-            destructive
-            title="Remove rule"
-            label={`Remove rule ${index + 1}`}
-            disabled={disabled || value.conditions.length === 1}
-            action={() =>
-              change({
-                ...value,
-                conditions: value.conditions.filter((_, position) => position !== index),
-              })
-            }
-          />
+          {condition.field === "library" && (
+            <View style={buttonEdge}>
+              <Choice
+                label="Library"
+                options={libraries.map((library) => ({ id: library.id, label: library.name }))}
+                value={condition.id}
+                change={(id) => update(index, { ...condition, id })}
+                disabled={disabled || !librariesLoaded}
+              />
+            </View>
+          )}
+          {condition.field === "year" && (
+            <View style={{ flexDirection: "row", gap: 12 }}>
+              <View style={{ flex: 1 }}>
+                <Field
+                  label="From year"
+                  accessibilityLabel={`Rule ${index + 1} from year`}
+                  value={condition.from == null ? "" : String(condition.from)}
+                  maxLength={4}
+                  keyboardType="number-pad"
+                  editable={!disabled}
+                  onChangeText={(from) =>
+                    update(index, { ...condition, from: from === "" ? null : Number(from) })
+                  }
+                />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Field
+                  label="To year"
+                  accessibilityLabel={`Rule ${index + 1} to year`}
+                  value={condition.to == null ? "" : String(condition.to)}
+                  maxLength={4}
+                  keyboardType="number-pad"
+                  editable={!disabled}
+                  onChangeText={(to) =>
+                    update(index, { ...condition, to: to === "" ? null : Number(to) })
+                  }
+                />
+              </View>
+            </View>
+          )}
         </View>
       ))}
+      <View style={buttonEdge}>
+        <Button
+          icon="plus"
+          title="Add rule"
+          disabled={disabled || value.conditions.length === 16}
+          action={() =>
+            change({ ...value, conditions: [...value.conditions, playlistCondition("title")] })
+          }
+        />
+      </View>
       {value.conditions.some((condition) => condition.field === "library") && (
         <View>
           {librariesLoading && !librariesLoaded && (
@@ -137,20 +163,13 @@ export function PlaylistRulesEditor({
           {librariesLoaded && libraries.length === 0 && (
             <Text style={styles.text}>No music libraries</Text>
           )}
-          <Button
-            title="Refresh libraries"
-            disabled={disabled || librariesLoading}
-            action={refreshLibraries}
-          />
+          {!librariesLoaded && !librariesLoading && (
+            <View style={buttonEdge}>
+              <Button title="Load libraries" disabled={disabled} action={refreshLibraries} />
+            </View>
+          )}
         </View>
       )}
-      <Button
-        title="Add rule"
-        disabled={disabled || value.conditions.length === 16}
-        action={() =>
-          change({ ...value, conditions: [...value.conditions, playlistCondition("title")] })
-        }
-      />
     </View>
   );
 }

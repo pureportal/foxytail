@@ -8,6 +8,7 @@ import {
   type Collections,
   collectionChoiceIcon,
 } from "@foxytail/features";
+import { LoadFailed } from "./LoadFailed";
 import { MediaGridSkeleton } from "./MediaGridSkeleton";
 import { MediaPoster } from "./MediaPoster";
 import { SearchField } from "./SearchField";
@@ -106,10 +107,10 @@ export function CollectionPicker({
   const kind = kinds.includes(state.choiceKind) ? state.choiceKind : kinds[0]!;
   useEffect(() => {
     const current = model.getSnapshot();
-    if (query === current.query && kind === current.choiceKind) return;
+    if (current.choicesRequested && query === current.query && kind === current.choiceKind) return;
     const timer = setTimeout(
       () => void run(() => model.search(query, kind)),
-      kind === current.choiceKind ? 300 : 0,
+      current.choicesRequested && kind === current.choiceKind ? 300 : 0,
     );
     return () => clearTimeout(timer);
   }, [query, kind, model, run]);
@@ -140,7 +141,7 @@ export function CollectionPicker({
       >
         <SearchField label="Search titles" value={query} onChange={setQuery} />
       </form>
-      {state.loading && !state.choices.length ? (
+      {(state.loading || !state.choicesRequested) && !state.choices.length ? (
         <MediaGridSkeleton count={10} square={kind === "music"} />
       ) : (
         <ul className="media-grid" aria-label="Library choices">
@@ -179,7 +180,10 @@ export function CollectionPicker({
           })}
         </ul>
       )}
-      {!disabled && !state.choices.length && (
+      {!disabled && state.choicesRequested && !state.choices.length && state.failed && (
+        <LoadFailed retry={() => void run(() => model.search(query, kind))} />
+      )}
+      {!disabled && state.choicesRequested && !state.choices.length && !state.failed && (
         <div className="empty-state">
           <h2>No matching titles</h2>
         </div>

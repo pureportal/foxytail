@@ -46,11 +46,11 @@ test("local timed lyrics follow real audio, seek, queue transitions and reload w
     const file = path.join(root, "track.lrc");
     await writeFile(file, "[00:99]Broken");
     await pane.getByRole("button", { name: "Refresh lyrics", exact: true }).click();
-    await expect(pane.getByRole("alert")).toContainText("UTF-8");
+    await expect(page.getByRole("alert")).toContainText("UTF-8");
     await expect(pane.getByText("No lyrics.", { exact: true })).toHaveCount(0);
     await writeFile(file, "[00:00]Revised verse");
     await pane.getByRole("button", { name: "Refresh lyrics", exact: true }).click();
-    await expect(pane.getByRole("alert")).toHaveCount(0);
+    await expect(page.getByRole("alert")).toHaveCount(0);
     await expect(pane.locator('[aria-current="true"]')).toHaveText("Revised verse");
     await writeFile(
       file,

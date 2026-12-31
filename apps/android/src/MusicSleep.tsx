@@ -1,11 +1,16 @@
-import { Text } from "./ThemedText";
 import { useState } from "react";
-import { ScrollView, View } from "react-native";
+import { ScrollView, StyleSheet, View } from "react-native";
+import { Text } from "./ThemedText";
 import { sleepMinutes, sleepTime } from "@foxytail/features";
-import { Button, useStyles } from "./controls";
+import { Button, IconButton, useStyles } from "./controls";
 import Media from "./specs/NativeMedia";
 import { ThemedModal } from "./ThemedModal";
 import type { MusicSnapshot } from "./playbackSnapshot";
+
+const layout = StyleSheet.create({
+  remaining: { position: "absolute", top: "78%", left: -12, right: -12, alignItems: "center" },
+  time: { fontSize: 10, lineHeight: 12, fontVariant: ["tabular-nums"] },
+});
 
 export function MusicSleep({
   playback,
@@ -30,12 +35,30 @@ export function MusicSleep({
       setBusy(false);
     }
   };
+  const remaining = playback?.sleep.minutes ? sleepTime(playback.sleep.remaining_ms) : null;
   return (
-    <View>
-      <Button title="Sleep timer" disabled={!playback} action={() => setVisible(true)} />
-      {!!playback?.sleep.minutes && (
-        <Text style={styles.text}>Pauses in {sleepTime(playback.sleep.remaining_ms)}</Text>
-      )}
+    <>
+      <View>
+        <IconButton
+          icon="clock"
+          label={remaining ? `Sleep timer, ${remaining} left` : "Sleep timer"}
+          active={remaining !== null}
+          disabled={!playback}
+          action={() => setVisible(true)}
+        />
+        {remaining && (
+          <View
+            pointerEvents="none"
+            accessibilityElementsHidden
+            importantForAccessibility="no-hide-descendants"
+            style={layout.remaining}
+          >
+            <Text numberOfLines={1} style={[styles.muted, layout.time]}>
+              {remaining}
+            </Text>
+          </View>
+        )}
+      </View>
       {visible && playback && (
         <ThemedModal title="Sleep timer" close={() => setVisible(false)}>
           <ScrollView style={{ flexGrow: 0 }}>
@@ -52,6 +75,6 @@ export function MusicSleep({
           </ScrollView>
         </ThemedModal>
       )}
-    </View>
+    </>
   );
 }

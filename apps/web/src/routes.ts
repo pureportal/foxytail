@@ -293,6 +293,17 @@ export function readerFile(search: string) {
   return /^[0-9a-f-]{36}$/i.test(file) ? file : null;
 }
 
+export type MusicDetail = { kind: "album" | "playlist"; id: string };
+
+export function musicDetail(detail: string | null): MusicDetail | null {
+  const [, kind, id] = /^(album|playlist)-(.+)$/.exec(detail ?? "") ?? [];
+  return kind && id ? { kind: kind as MusicDetail["kind"], id } : null;
+}
+
+export function musicDetailPath({ kind, id }: MusicDetail) {
+  return `${kind}-${id}`;
+}
+
 export type Navigate = (route: Route, options?: { replace?: boolean; restart?: boolean }) => void;
 
 export type Pane = {

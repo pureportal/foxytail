@@ -1,6 +1,18 @@
 .collections-page {
   max-width: 76rem;
 }
+@media (min-width: 601px) {
+  .collections-page > .page-heading > .actions {
+    flex: 1;
+    justify-content: flex-end;
+  }
+}
+@media (max-width: 600px) {
+  .collections-page .collection-library {
+    order: 1;
+    margin-left: auto;
+  }
+}
 .collection-library {
   flex: 0 1 auto;
   min-width: 0;

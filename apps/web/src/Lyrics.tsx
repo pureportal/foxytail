@@ -1,8 +1,10 @@
 import { memo, useEffect, useRef, useSyncExternalStore } from "react";
 import type { LyricLine } from "@foxytail/contracts";
 import { LyricsView, activeLyrics, type LyricsSession } from "@foxytail/features";
+import { ErrorNotice } from "./ErrorNotice";
 import { Reveal } from "./Reveal";
 import { Spinner } from "./Spinner";
+import { StableLabel } from "./StableLabel";
 
 const Line = memo(function Line({
   line,
@@ -61,7 +63,10 @@ export function Lyrics({
           else void model.show();
         }}
       >
-        {state.visible ? "Hide lyrics" : "Lyrics"}
+        <StableLabel
+          value={state.visible ? "Hide lyrics" : "Lyrics"}
+          options={["Lyrics", "Hide lyrics"]}
+        />
       </button>
       <Reveal show={state.visible && Boolean(source)}>
         <section aria-label="Lyrics" aria-busy={state.loading}>
@@ -69,17 +74,17 @@ export function Lyrics({
             {state.loading && <Spinner />}
             Refresh lyrics
           </button>
-          {state.error && <p role="alert">{state.error}</p>}
-          {state.lyrics && (
-            <div className="lyrics" ref={view}>
+          {state.error && <ErrorNotice message={state.error} />}
+          <div className="lyrics" ref={view}>
+            {state.lyrics && (
               <ol>
                 {state.lyrics.lines.map((line, index) => (
                   <Line key={index} line={line} index={index} active={selected.has(index)} />
                 ))}
               </ol>
-            </div>
-          )}
-          {state.loaded && !state.lyrics && <p>No lyrics.</p>}
+            )}
+            {state.loaded && !state.lyrics && <p>No lyrics.</p>}
+          </div>
         </section>
       </Reveal>
     </>

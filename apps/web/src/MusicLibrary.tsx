@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useState, useSyncExternalStore } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { MusicCredit, MusicEntityKind, MusicRelease, MusicTrack } from "@foxytail/contracts";
 import type { Api } from "@foxytail/sdk";
 import {
@@ -14,13 +14,19 @@ import {
   type MusicQueue,
 } from "@foxytail/features";
 import { ArtworkImage } from "./ArtworkImage";
+import { useAddToPlaylist } from "./AddToPlaylist";
 import { MusicMetadataEditor } from "./MusicMetadataEditor";
 import { MediaHero } from "./MediaHero";
 import { Icon } from "./Icon";
+import { InfiniteScroll } from "./InfiniteScroll";
+import { LoadFailed } from "./LoadFailed";
 import { MoreButton, useContextMenu, type MenuAction } from "./ContextMenu";
-import { Spinner } from "./Spinner";
+import { SectionSpinner, Spinner } from "./Spinner";
 import { MediaGridSkeleton } from "./MediaGridSkeleton";
 import { DownloadButton } from "./offline/DownloadButton";
+import { useCatalogFocus } from "./useCatalogFocus";
+import { useDetailScroll } from "./useDetailScroll";
+import type { ReturnTo } from "./routes";
 import "./title-filters.css";
 
 function CreditLinks({
@@ -88,7 +94,9 @@ function AlbumTrack({
   disabled,
   onArtist,
   onPlay,
+  onPlayNext,
   onQueue,
+  onAddToPlaylist,
 }: {
   track: MusicTrack;
   number: string;
@@ -96,11 +104,15 @@ function AlbumTrack({
   disabled: boolean;
   onArtist: (id: string) => void;
   onPlay: () => void;
+  onPlayNext: () => void;
   onQueue: () => void;
+  onAddToPlaylist: () => void;
 }) {
   const context = useContextMenu(`${track.item.title} actions`, () => [
     { label: "Play", icon: "play", onSelect: onPlay },
+    { label: "Play next", icon: "skipForward", onSelect: onPlayNext },
     { label: "Add to queue", icon: "plus", onSelect: onQueue },
+    { label: "Add to playlist", icon: "music", onSelect: onAddToPlaylist },
   ]);
   return (
     <li className="album-track">
@@ -130,24 +142,21 @@ function AlbumCard({
   api,
   release,
   showArtists,
-  disabled,
   onOpen,
   actions,
 }: {
   api: Api;
   release: MusicRelease;
   showArtists: boolean;
-  disabled: boolean;
   onOpen: () => void;
   actions: () => MenuAction[];
 }) {
   const artists = showArtists ? creditNames(releaseCredits(release.artists)) : "";
   const context = useContextMenu(`${release.title} actions`, actions);
   return (
-    <article className="album-card-item">
+    <article className="album-card-item" data-media-id={release.id}>
       <button
         className="album-card"
-        disabled={disabled}
         aria-label={`Open ${release.title}`}
         onClick={onOpen}
         {...context.triggerProps}
@@ -176,7 +185,9 @@ export function MusicLibrary({
   run,
   play,
   queue,
-  initialRelease,
+  album,
+  onAlbum,
+  back,
 }: {
   api: Api;
   admin: boolean;
@@ -184,26 +195,42 @@ export function MusicLibrary({
   run: (work: () => Promise<void>) => Promise<void>;
   play: (items: string[], position?: number) => Promise<void>;
   queue: MusicQueue;
-  initialRelease?: string | null;
+  album: string | null;
+  onAlbum: (id: string | null) => void;
+  back: ReturnTo;
 }) {
+  const addToPlaylist = useAddToPlaylist();
   const state = useSyncExternalStore(model.subscribe, model.getSnapshot);
   const [editor, setEditor] = useState<{ kind: MusicEntityKind; id: string } | null>(null);
-  const selected = state.selected?.release ?? null;
+  const selected = state.selected?.release.id === album ? state.selected.release : null;
+  const keepScroll = useDetailScroll(album);
+  const { list } = useCatalogFocus<HTMLDivElement>(album ?? undefined);
   const albumCredits = selected ? releaseCredits(selected.artists) : [];
   const albumArtists = creditNames(albumCredits);
-  const browse = (change: Partial<MusicBrowse>) => void run(() => model.browse(change));
-  const openArtist = (id: string) => void run(() => model.openArtist(id));
+  const browse = (change: Partial<MusicBrowse>) => {
+    if (album) onAlbum(null);
+    void run(() => model.browse(change));
+  };
+  const openArtist = (id: string) => {
+    if (album) onAlbum(null);
+    void run(() => model.openArtist(id));
+  };
+  const loaded = useRef<Library | null>(null);
+  const openAlbum = useCallback(
+    async (id: string | null) => {
+      if (loaded.current !== model) {
+        await model.refresh();
+        loaded.current = model;
+      }
+      if (id) await model.selectRelease(id);
+      else if (model.getSnapshot().selected) model.closeRelease();
+    },
+    [model],
+  );
   useEffect(() => {
-    let disposed = false;
-    void run(async () => {
-      await model.refresh();
-      if (!disposed && initialRelease) await model.selectRelease(initialRelease);
-    });
-    return () => {
-      disposed = true;
-      model.clear();
-    };
-  }, [model, run, initialRelease]);
+    const shown = model.getSnapshot().selected?.release.id ?? null;
+    if (loaded.current !== model || shown !== album) void run(() => openAlbum(album));
+  }, [model, run, openAlbum, album]);
   const filters = [
     state.label
       ? { key: "label", label: state.label, icon: "disk" as const, clear: { label: "" } }
@@ -220,12 +247,25 @@ export function MusicLibrary({
       onSelect: () => void run(async () => play(await model.releaseItems(release.id))),
     },
     {
+      label: "Play next",
+      icon: "skipForward",
+      onSelect: () =>
+        void run(async () => {
+          await queue.enqueueNext(await model.releaseItems(release.id));
+        }),
+    },
+    {
       label: "Add to queue",
       icon: "plus",
       onSelect: () =>
         void run(async () => {
           await queue.enqueue(await model.releaseItems(release.id));
         }),
+    },
+    {
+      label: "Add to playlist",
+      icon: "music",
+      onSelect: () => void run(async () => addToPlaylist(await model.releaseItems(release.id))),
     },
     ...(admin
       ? [
@@ -249,13 +289,13 @@ export function MusicLibrary({
           onArtworkChange={async (artwork) => model.updateArtwork(editor.kind, editor.id, artwork)}
         />
       )}
-      {selected && (
+      {album && (
         <div className="music-library-tools">
-          <button className="media-back button-with-icon" onClick={() => model.closeRelease()}>
+          <button className="media-back button-with-icon" onClick={back.action}>
             <Icon name="back" />
-            Back to albums
+            {back.label}
           </button>
-          {admin && (
+          {admin && selected && (
             <button
               className="button-with-icon"
               onClick={() => setEditor({ kind: "release", id: selected.id })}
@@ -370,11 +410,17 @@ export function MusicLibrary({
                     await play(ids, position);
                   })
                 }
+                onPlayNext={() =>
+                  void run(async () => {
+                    await queue.enqueueNext([track.item.id]);
+                  })
+                }
                 onQueue={() =>
                   void run(async () => {
                     await queue.enqueue([track.item.id]);
                   })
                 }
+                onAddToPlaylist={() => addToPlaylist([track.item.id])}
               />
             ))}
           </ol>
@@ -403,8 +449,7 @@ export function MusicLibrary({
                     api={api}
                     release={release}
                     showArtists={false}
-                    disabled={state.loading}
-                    onOpen={() => void run(() => model.selectRelease(release.id))}
+                    onOpen={() => onAlbum(release.id)}
                     actions={() => albumActions(release)}
                   />
                 ))}
@@ -412,6 +457,12 @@ export function MusicLibrary({
             </section>
           )}
         </>
+      ) : album ? (
+        state.failed && !state.loading ? (
+          <LoadFailed retry={() => void run(() => openAlbum(album))} />
+        ) : (
+          <SectionSpinner label="Loading album" />
+        )
       ) : (
         <>
           <div className="section-heading music-section-heading">
@@ -426,8 +477,12 @@ export function MusicLibrary({
             </button>
           </div>
           <div className="artist-choices">
-            {state.artist && (
-              <button disabled={state.loading} onClick={() => browse({ artist: null })}>
+            {(state.artists.length > 0 || state.artist) && (
+              <button
+                aria-pressed={!state.artist}
+                disabled={state.loading}
+                onClick={() => browse({ artist: null })}
+              >
                 All artists
               </button>
             )}
@@ -498,7 +553,10 @@ export function MusicLibrary({
               ))}
             </div>
           )}
-          {!state.loading && !state.releases.length && (
+          {!state.loading && !state.releases.length && state.failed && (
+            <LoadFailed retry={() => void run(() => model.refresh())} />
+          )}
+          {!state.loading && !state.releases.length && !state.failed && (
             <div className="empty-state">
               <Icon name="music" />
               <h2>
@@ -509,23 +567,28 @@ export function MusicLibrary({
             </div>
           )}
           {state.loading && !state.releases.length && <MediaGridSkeleton square />}
-          <div className="album-grid">
+          <div ref={list} className="album-grid">
             {state.releases.map((release) => (
               <AlbumCard
                 key={release.id}
                 api={api}
                 release={release}
                 showArtists={!state.artist}
-                disabled={state.loading}
-                onOpen={() => void run(() => model.selectRelease(release.id))}
+                onOpen={() => {
+                  keepScroll();
+                  onAlbum(release.id);
+                }}
                 actions={() => albumActions(release)}
               />
             ))}
           </div>
           {state.releaseCursor && (
-            <button disabled={state.loading} onClick={() => void run(() => model.moreReleases())}>
-              More albums
-            </button>
+            <InfiniteScroll
+              cursor={state.releaseCursor}
+              loading={state.loading}
+              label="Loading more albums"
+              onMore={() => void run(() => model.moreReleases())}
+            />
           )}
         </>
       )}

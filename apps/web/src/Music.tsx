@@ -1,12 +1,14 @@
-import { useEffect, useMemo, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import type { Api } from "@foxytail/sdk";
 import { MusicLibrary as Library, MusicQueue, Playlists, planFeatures } from "@foxytail/features";
+import { AddToPlaylistProvider } from "./AddToPlaylist";
 import { useLocked } from "./plan/usePlan";
 import { MusicLibrary } from "./MusicLibrary";
 import { MusicPlaylists } from "./MusicPlaylists";
 import { MusicQueueView } from "./MusicQueueView";
 import { MusicTracks } from "./MusicTracks";
 import "./music.css";
+import type { MusicDetail, ReturnTo } from "./routes";
 import { TabIndicator } from "./TabIndicator";
 import { useBrowsingChoice } from "./useBrowsingPreferences";
 
@@ -20,7 +22,9 @@ export function Music({
   queue,
   resume,
   clear,
-  initialRelease,
+  detail,
+  onDetail,
+  back,
 }: {
   api: Api;
   admin: boolean;
@@ -30,20 +34,30 @@ export function Music({
   queue: MusicQueue;
   resume: () => Promise<void>;
   clear: () => Promise<void>;
-  initialRelease?: string | null;
+  detail: MusicDetail | null;
+  onDetail: (detail: MusicDetail | null) => void;
+  back: ReturnTo;
 }) {
   const model = useMemo(() => new Playlists(api), [api]);
   const library = useMemo(() => new Library(api), [api]);
   const [view, setView] = useBrowsingChoice(api, "music-view", views, "Albums");
-  const queueState = useSyncExternalStore(queue.subscribe, queue.getSnapshot);
   const smartLocked = useLocked(api, planFeatures.smartPlaylists);
+  const loaded = useRef<Playlists | null>(null);
   useEffect(() => {
-    void run(() => model.refresh());
-    return () => model.clear();
+    if (loaded.current === model) return;
+    void run(async () => {
+      await model.refresh();
+      loaded.current = model;
+    });
   }, [run, model]);
+  const shown = useRef<MusicDetail | null>(null);
   useEffect(() => {
-    if (initialRelease) setView("Albums");
-  }, [initialRelease]);
+    const changed = detail ?? shown.current;
+    if (changed && detail?.id !== shown.current?.id)
+      setView(changed.kind === "album" ? "Albums" : "Playlists");
+    shown.current = detail;
+  }, [detail?.id]);
+  const openAlbum = (id: string) => onDetail({ kind: "album", id });
   return (
     <div className="music-workspace">
       <div className="page-heading">
@@ -61,44 +75,56 @@ export function Music({
           ))}
         </nav>
       </div>
-      <div hidden={view !== "Albums"}>
-        <MusicLibrary
-          api={api}
-          admin={admin}
-          model={library}
-          run={run}
-          play={play}
-          queue={queue}
-          initialRelease={initialRelease}
-        />
-      </div>
-      <div hidden={view !== "Playlists"}>
-        <MusicPlaylists
-          model={model}
-          run={run}
-          mayLeave={mayLeave}
-          play={play}
-          queueBusy={queueState.busy}
-          addTracks={() => setView("Tracks")}
-          smartLocked={smartLocked}
-        />
-      </div>
-      <div hidden={view !== "Tracks"}>
-        <MusicTracks
-          model={model}
-          queue={queue}
-          run={run}
-          play={play}
-          choosePlaylist={() => setView("Playlists")}
-          openAlbum={(release) => {
-            setView("Albums");
-            void run(() => library.selectRelease(release));
-          }}
-        />
-      </div>
-      <div hidden={view !== "Queue"}>
-        <MusicQueueView queue={queue} run={run} resume={resume} clear={clear} />
-      </div>
+      <AddToPlaylistProvider model={model} run={run}>
+        <div hidden={view !== "Albums"}>
+          <MusicLibrary
+            api={api}
+            admin={admin}
+            model={library}
+            run={run}
+            play={play}
+            queue={queue}
+            album={detail?.kind === "album" ? detail.id : null}
+            onAlbum={(id) => onDetail(id ? { kind: "album", id } : null)}
+            back={back}
+          />
+        </div>
+        <div hidden={view !== "Playlists"}>
+          <MusicPlaylists
+            model={model}
+            run={run}
+            mayLeave={mayLeave}
+            play={play}
+            queue={queue}
+            detail={detail}
+            onPlaylist={(id) => onDetail({ kind: "playlist", id })}
+            back={back}
+            openAlbum={openAlbum}
+            addTracks={() => setView("Tracks")}
+            smartLocked={smartLocked}
+          />
+        </div>
+        <div hidden={view !== "Tracks"}>
+          <MusicTracks
+            model={model}
+            queue={queue}
+            run={run}
+            play={play}
+            choosePlaylist={() => setView("Playlists")}
+            openAlbum={openAlbum}
+          />
+        </div>
+        {view === "Queue" && (
+          <MusicQueueView
+            api={api}
+            queue={queue}
+            run={run}
+            resume={resume}
+            clear={clear}
+            openAlbum={openAlbum}
+          />
+        )}
+      </AddToPlaylistProvider>
     </div>
   );
 }

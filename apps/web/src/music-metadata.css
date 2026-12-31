@@ -1,8 +1,5 @@
 .music-metadata-editor {
   --modal-width: min(36rem, calc(100vw - 2rem));
-  max-height: calc(100dvh - 2rem);
-  overflow: auto;
-  padding: 0;
 }
 .music-metadata-heading {
   display: flex;

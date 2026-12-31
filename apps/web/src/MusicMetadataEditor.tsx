@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { ErrorNotice } from "./ErrorNotice";
 import { Modal } from "./Modal";
 import type { MusicEntityKind } from "@foxytail/contracts";
 import type { Api } from "@foxytail/sdk";
@@ -6,6 +7,8 @@ import { MusicMetadata, musicMetadataFields, message } from "@foxytail/features"
 import "./metadata-editor.css";
 import "./music-metadata.css";
 import { ArtworkEditor } from "./ArtworkEditor";
+import { StableLabel } from "./StableLabel";
+import { SectionSpinner } from "./Spinner";
 import type { ArtworkRef } from "@foxytail/contracts";
 
 export function MusicMetadataEditor({
@@ -56,6 +59,7 @@ export function MusicMetadataEditor({
       onClose={close}
       busy={state.saving}
       dirty={dirty}
+      steady
       className="metadata-editor music-metadata-editor"
     >
       <form
@@ -65,7 +69,7 @@ export function MusicMetadataEditor({
           void run(() => changed(() => model.save()));
         }}
       >
-        {error && <p role="alert">{error}</p>}
+        {error && <ErrorNotice message={error} />}
         {state.record ? (
           musicMetadataFields[kind].map(({ key, label, required }) => (
             <div key={key} className="music-metadata-field">
@@ -89,7 +93,7 @@ export function MusicMetadataEditor({
                   />
                 </label>
                 {!!model.fieldError(key) && (
-                  <p id={`music-${kind}-${key}-error`} role="alert">
+                  <p id={`music-${kind}-${key}-error`} role="alert" className="field-error">
                     {model.fieldError(key)}
                   </p>
                 )}
@@ -107,42 +111,49 @@ export function MusicMetadataEditor({
             </div>
           ))
         ) : state.loading ? (
-          <p role="status">Loading…</p>
+          <SectionSpinner label="Loading" />
         ) : (
           <button type="button" onClick={() => void run(() => model.load())}>
             Retry
           </button>
         )}
-        {state.conflict && (
-          <button type="button" disabled={busy} onClick={() => void run(() => model.load())}>
-            Discard edits and reload
-          </button>
+        {state.record && (
+          <div className="row">
+            <button className="primary" type="submit" disabled={!model.ready()}>
+              <StableLabel
+                value={state.saving ? "Saving…" : "Save"}
+                options={["Save", "Saving…"]}
+              />
+            </button>
+            <button
+              type="button"
+              disabled={busy || state.historyLoading}
+              onClick={() => {
+                setHistoryOpen(!historyOpen);
+                if (!historyOpen) void run(() => model.history());
+              }}
+            >
+              History
+            </button>
+            {state.conflict && (
+              <button type="button" disabled={busy} onClick={() => void run(() => model.load())}>
+                Discard edits and reload
+              </button>
+            )}
+          </div>
         )}
-        <div className="row">
-          <button className="primary" type="submit" disabled={!model.ready()}>
-            {state.saving ? "Saving…" : "Save"}
-          </button>
-          <button
-            type="button"
-            disabled={busy || state.historyLoading || !state.record}
-            onClick={() => {
-              setHistoryOpen(!historyOpen);
-              if (!historyOpen) void run(() => model.history());
-            }}
-          >
-            History
-          </button>
-        </div>
       </form>
-      <ArtworkEditor
-        api={api}
-        kind={kind}
-        id={id}
-        title={state.draft[kind === "artist" ? "name" : "title"] ?? ""}
-        run={run}
-        square
-        onChange={onArtworkChange}
-      />
+      {state.record && (
+        <ArtworkEditor
+          api={api}
+          kind={kind}
+          id={id}
+          title={state.draft[kind === "artist" ? "name" : "title"] ?? ""}
+          run={run}
+          square
+          onChange={onArtworkChange}
+        />
+      )}
       {historyOpen && (
         <section aria-label="Edit history">
           {state.historyLoading ? (

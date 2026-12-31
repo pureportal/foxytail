@@ -43,7 +43,7 @@ test("artist and album edits retain drafts, survive scanning and restore current
       ).status(),
     ).toBe(200);
     await editor.getByRole("button", { name: "Save", exact: true }).click();
-    await expect(editor.getByRole("alert")).toHaveText(
+    await expect(page.getByRole("alert")).toHaveText(
       "This entry changed. Reload it before saving.",
     );
     await expect(editor.getByLabel("Name", { exact: true })).toHaveValue("Unfinished artist");

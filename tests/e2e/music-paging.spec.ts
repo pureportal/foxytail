@@ -1,4 +1,4 @@
-import { expect, test, nowPlaying, openScreen, enterCredentials } from "./fixtures";
+import { expect, test, nowPlaying, openScreen, enterCredentials, scrollToEnd } from "./fixtures";
 import { createMusicCatalog, removeMusicCatalog } from "../fixtures/music-catalog";
 
 test("music tracks reach later catalog pages, join playlists and play actual audio", async ({
@@ -37,11 +37,10 @@ test("music tracks reach later catalog pages, join playlists and play actual aud
     await expect(page.getByRole("heading", { name: "Window Track 054", exact: true })).toHaveCount(
       0,
     );
-    await page.getByRole("button", { name: "More tracks", exact: true }).click();
+    await scrollToEnd(page);
     await expect(
       page.getByRole("heading", { name: "Window Track 054", exact: true }),
     ).toBeVisible();
-    await expect(page.getByRole("button", { name: "More tracks", exact: true })).toHaveCount(0);
     await navigation.getByRole("button", { name: "Playlists", exact: true }).click();
     const panel = page.getByRole("region", { name: "Playlists", exact: true });
     await panel.getByRole("button", { name: "Create playlist", exact: true }).click();
@@ -55,11 +54,10 @@ test("music tracks reach later catalog pages, join playlists and play actual aud
     await form.getByRole("button", { name: "Create playlist", exact: true }).click();
     playlistId = ((await (await creation).json()) as { id: string }).id;
     await panel.getByRole("button", { name: "Add tracks", exact: true }).click();
-    await page.getByRole("button", { name: "More tracks", exact: true }).click();
+    await scrollToEnd(page);
     await expect(
       page.getByRole("heading", { name: "Window Track 054", exact: true }),
     ).toBeVisible();
-    await expect(page.getByRole("button", { name: "More tracks", exact: true })).toHaveCount(0);
     const row = page
       .locator("li")
       .filter({ has: page.getByRole("heading", { name: "Window Track 054", exact: true }) });
@@ -80,6 +78,29 @@ test("music tracks reach later catalog pages, join playlists and play actual aud
       .toBeGreaterThan(0);
     await player.getByRole("button", { name: "Close player", exact: true }).click();
     await expect(player).toHaveCount(0);
+    await navigation.getByRole("button", { name: "Albums", exact: true }).click();
+    await scrollToEnd(page);
+    const album = page.getByRole("button", { name: "Open Window Album 054", exact: true });
+    await album.scrollIntoViewIfNeeded();
+    const position = await page.evaluate(() => Math.round(window.scrollY));
+    expect(position).toBeGreaterThan(300);
+    await album.click();
+    await expect(
+      page.getByRole("heading", { name: "Window Album 054", exact: true, level: 2 }),
+    ).toBeVisible();
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
+    await page.getByRole("button", { name: "Back to albums", exact: true }).click();
+    await expect(album).toBeFocused();
+    expect(await page.evaluate(() => Math.round(window.scrollY))).toBe(position);
+    await album.click();
+    await page.reload();
+    await expect(
+      page.getByRole("heading", { name: "Window Album 054", exact: true, level: 2 }),
+    ).toBeVisible();
+    await page.goBack();
+    await expect(
+      page.getByRole("button", { name: "Open Window Album 000", exact: true }),
+    ).toBeVisible();
     await expect(page.getByRole("alert")).toHaveCount(0);
   } finally {
     await removeMusicCatalog(schema, fixture.libraryId, playlistId ? [playlistId] : []);

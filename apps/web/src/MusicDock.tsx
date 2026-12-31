@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
 import type { FileTracks, Item, PlaybackSession } from "@foxytail/contracts";
 import { chapterTime, type LyricsView, type SleepTimer } from "@foxytail/features";
+import type { Api } from "@foxytail/sdk";
+import { ArtworkImage } from "./ArtworkImage";
 import { Icon } from "./Icon";
 import { Lyrics } from "./Lyrics";
 import { SleepTimerField } from "./SleepTimerField";
@@ -12,6 +14,7 @@ import "./music-dock.css";
 const dockExpandedKey = "foxytail.dock.expanded";
 
 export function MusicDock({
+  api,
   element,
   item,
   session,
@@ -34,6 +37,7 @@ export function MusicDock({
   onNext,
   onPrevious,
 }: {
+  api: Api;
   element: RefObject<HTMLMediaElement | null>;
   item: Item;
   session: PlaybackSession | null;
@@ -128,12 +132,19 @@ export function MusicDock({
         onError={(event) => onMediaFailed(event.currentTarget)}
       />
       <div className="now-playing-title">
-        <h2>{item.title}</h2>
-        {(artist || album) && <p>{[artist, album].filter(Boolean).join(" · ")}</p>}
+        {item.artwork && <ArtworkImage api={api} artwork={item.artwork} square />}
+        <div>
+          <h2>{item.title}</h2>
+          {(artist || album) && <p>{[artist, album].filter(Boolean).join(" · ")}</p>}
+        </div>
       </div>
       <div className="now-playing-transport">
         {onPrevious && (
-          <button className="player-icon-button" aria-label="Previous track" onClick={onPrevious}>
+          <button
+            className="player-icon-button now-playing-previous"
+            aria-label="Previous track"
+            onClick={onPrevious}
+          >
             <Icon name="skipBack" />
           </button>
         )}
@@ -217,9 +228,9 @@ export function MusicDock({
       <div className="now-playing-extras">
         {lyrics && <Lyrics model={lyrics} source={ready ? session : null} position={position} />}
         {sleepTimer && <SleepTimerField model={sleepTimer} />}
-        {session && (
-          <details className="now-playing-details">
-            <summary>Playback details</summary>
+        <details className={session ? "now-playing-details" : "now-playing-details invisible"}>
+          <summary>Playback details</summary>
+          {session && (
             <dl>
               <dt>Player</dt>
               <dd>{native ? "Native" : "Browser"}</dd>
@@ -252,8 +263,8 @@ export function MusicDock({
                 </>
               )}
             </dl>
-          </details>
-        )}
+          )}
+        </details>
         {item.protected && <button onClick={onHide}>Hide protected libraries</button>}
       </div>
       {error && (

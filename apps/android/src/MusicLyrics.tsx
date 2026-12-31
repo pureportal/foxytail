@@ -1,3 +1,4 @@
+import { ErrorNotice, NoticeHost } from "./Notices";
 import { Text } from "./ThemedText";
 import { useTheme } from "./ThemeProvider";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
@@ -8,7 +9,7 @@ import type { LyricLine } from "@foxytail/contracts";
 import { LyricsView, activeLyrics, message } from "@foxytail/features";
 import Media from "./specs/NativeMedia";
 import { musicPlaybackSnapshot, type MusicSnapshot } from "./playbackSnapshot";
-import { Button, useStyles } from "./controls";
+import { Button, IconButton, useStyles } from "./controls";
 import { MusicSleep } from "./MusicSleep";
 
 export function MusicLyrics({
@@ -95,59 +96,58 @@ export function MusicLyrics({
   }, [current, state.visible]);
   return (
     <>
-      {snapshotError && (
-        <Text accessibilityRole="alert" style={styles.text}>
-          {snapshotError}
-        </Text>
-      )}
+      {snapshotError && <ErrorNotice message={snapshotError} />}
+      <IconButton
+        icon="lyrics"
+        label="Lyrics"
+        disabled={!active}
+        action={() => void model.show()}
+      />
       <MusicSleep
         key={playback?.id ?? "stopped"}
         playback={playback}
         run={run}
         refresh={() => refreshPlayback.current()}
       />
-      <Button title="Lyrics" disabled={!active} action={() => void model.show()} />
       <Modal visible={state.visible} onRequestClose={() => model.hide()}>
         <SafeAreaProvider>
           <SafeAreaView style={layout.page}>
-            <View style={styles.row}>
-              <Button title="Close lyrics" action={() => model.hide()} />
-              <Button
-                title="Refresh lyrics"
-                disabled={state.loading}
-                action={() => void model.show()}
+            <NoticeHost>
+              <View style={styles.row}>
+                <Button title="Close lyrics" action={() => model.hide()} />
+                <Button
+                  title="Refresh lyrics"
+                  disabled={state.loading}
+                  action={() => void model.show()}
+                />
+              </View>
+              {state.error && <ErrorNotice message={state.error} />}
+              {state.loaded && !state.lyrics && <Text style={styles.text}>No lyrics.</Text>}
+              <FlatList
+                removeClippedSubviews={!Platform.isTV}
+                ref={list}
+                accessibilityLabel="Lyrics"
+                accessibilityState={{ busy: state.loading }}
+                data={state.lyrics?.lines ?? []}
+                extraData={current}
+                keyExtractor={(_, index) => String(index)}
+                initialNumToRender={30}
+                onScrollToIndexFailed={(failure) =>
+                  list.current?.scrollToOffset({
+                    offset: failure.averageItemLength * failure.index,
+                    animated: false,
+                  })
+                }
+                renderItem={({ item, index }) => (
+                  <Text
+                    accessibilityState={{ selected: selected.has(index) }}
+                    style={[styles.text, layout.line, selected.has(index) && layout.current]}
+                  >
+                    {item.text || "\u00a0"}
+                  </Text>
+                )}
               />
-            </View>
-            {state.error && (
-              <Text accessibilityRole="alert" style={styles.text}>
-                {state.error}
-              </Text>
-            )}
-            {state.loaded && !state.lyrics && <Text style={styles.text}>No lyrics.</Text>}
-            <FlatList
-              removeClippedSubviews={!Platform.isTV}
-              ref={list}
-              accessibilityLabel="Lyrics"
-              accessibilityState={{ busy: state.loading }}
-              data={state.lyrics?.lines ?? []}
-              extraData={current}
-              keyExtractor={(_, index) => String(index)}
-              initialNumToRender={30}
-              onScrollToIndexFailed={(failure) =>
-                list.current?.scrollToOffset({
-                  offset: failure.averageItemLength * failure.index,
-                  animated: false,
-                })
-              }
-              renderItem={({ item, index }) => (
-                <Text
-                  accessibilityState={{ selected: selected.has(index) }}
-                  style={[styles.text, layout.line, selected.has(index) && layout.current]}
-                >
-                  {item.text || "\u00a0"}
-                </Text>
-              )}
-            />
+            </NoticeHost>
           </SafeAreaView>
         </SafeAreaProvider>
       </Modal>
@@ -161,7 +161,7 @@ function useMusicLyricsStyles() {
       StyleSheet.create({
         page: { flex: 1, backgroundColor: theme.colors.background, padding: 16 },
         line: { lineHeight: 30, paddingVertical: 10 },
-        current: { color: theme.colors.accent, fontWeight: "700" },
+        current: { color: theme.colors.accent },
       }),
     [theme],
   );

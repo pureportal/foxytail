@@ -50,6 +50,7 @@ test("large smart matches keep rows bounded and require narrowing before playbac
         `WITH created AS (INSERT INTO "${schema}".items(id,library_id,kind,title,sort_title) SELECT gen_random_uuid(),$1,'music','Window '||lpad(n::text,5,'0'),'Window '||lpad(n::text,5,'0') FROM generate_series(0,10000) n RETURNING id,title) INSERT INTO "${schema}".media_files(id,item_id,path,size,file_revision,fingerprint,probe) SELECT gen_random_uuid(),id,$2||'/'||split_part(title,' ',2)||'.seed',1,repeat('a',64),repeat('a',64),'{}'::jsonb FROM created`,
         [library.id, seeds],
       );
+      await db.query(`ANALYZE "${schema}".items, "${schema}".media_files`);
     } finally {
       await db.end();
     }
@@ -96,7 +97,9 @@ test("large smart matches keep rows bounded and require narrowing before playbac
       await expect(
         panel.getByRole("button", { name: "Play playlist", exact: true }),
       ).toBeDisabled();
-      await expect(rows.getByRole("button").first()).toBeDisabled();
+      await expect(
+        rows.getByRole("button", { name: "Play Window 00000", exact: true }),
+      ).toBeDisabled();
       await panel.getByRole("button", { name: "Next tracks", exact: true }).click();
       await expect(rows.getByText("Window 00050", { exact: true })).toBeVisible();
       await expect(rows.getByRole("listitem")).toHaveCount(50);

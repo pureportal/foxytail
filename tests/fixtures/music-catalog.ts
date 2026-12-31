@@ -23,16 +23,17 @@ export async function createMusicCatalog(schema: string, api: FixtureApi, count:
     roots: [{ folder: root }],
   });
   try {
-    let scanned = false;
-    for (let attempt = 0; attempt < 120; attempt++) {
-      const libraries = (await api<{ items: Library[] }>("/api/v1/libraries?limit=100")).items;
-      if (libraries.find((entry) => entry.id === library.id)?.count === count) {
-        scanned = true;
-        break;
-      }
+    let scanned = 0;
+    let secondsWithoutProgress = 0;
+    while (scanned !== count) {
+      if (secondsWithoutProgress === 120)
+        throw new Error(`Music catalog scan stopped at ${scanned} of ${count} tracks`);
       await new Promise((resolve) => setTimeout(resolve, 1000));
+      const libraries = (await api<{ items: Library[] }>("/api/v1/libraries?limit=100")).items;
+      const found = libraries.find((entry) => entry.id === library.id)?.count ?? 0;
+      secondsWithoutProgress = found === scanned ? secondsWithoutProgress + 1 : 0;
+      scanned = found;
     }
-    if (!scanned) throw new Error("Music catalog fixture was not scanned");
     const items: Item[] = [];
     const seen = new Set<string>();
     let cursor: string | null = null;

@@ -73,8 +73,8 @@
   justify-content: space-between;
 }
 
-.music-playlists h3 {
-  margin: 0;
+.music-playlists .section-heading h2 {
+  min-width: 0;
   overflow-wrap: anywhere;
 }
 
@@ -82,9 +82,9 @@
   margin: 0;
 }
 
-.music-playlists .rows span {
-  min-width: 0;
-  overflow-wrap: anywhere;
+.playlist-page {
+  font-variant-numeric: tabular-nums;
+  text-align: center;
 }
 
 .playlist-list {
@@ -115,4 +115,39 @@
   .playlist-form > button.primary {
     justify-self: stretch;
   }
+}
+
+.modal .playlist-picker-name {
+  display: flex;
+  gap: 0.75rem;
+}
+
+.playlist-picker-name input {
+  flex: 1;
+  min-width: 0;
+}
+
+.playlist-picker-list {
+  height: 18rem;
+  margin: 1rem 0 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.playlist-picker-list button {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  min-height: 3rem;
+  border-color: transparent;
+  background: transparent;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+.playlist-picker-list .app-icon {
+  flex: none;
+  color: var(--color-accent);
 }

@@ -14,42 +14,46 @@ import {
   type MusicQueue,
 } from "@foxytail/features";
 import type { MusicTrack } from "@foxytail/contracts";
-import { pageScroll, Button, Chip, ChipRow, IconButton, useStyles, Loading } from "./controls";
+import {
+  pageScroll,
+  Button,
+  Chip,
+  ChipRow,
+  IconButton,
+  useStyles,
+  LoadFailed,
+  Loading,
+} from "./controls";
 import { EmptyCatalog } from "./EmptyCatalog";
 import { textStyles } from "./typography";
 import { DownloadAction } from "./offline/DownloadAction";
 import type { Api } from "@foxytail/sdk";
-import {
-  MediaHero,
-  MediaPoster,
-  usePosterColumns,
-  usePosterWidth,
-  type PosterAction,
-} from "./MediaPoster";
+import { MediaHero, MediaPoster, usePosterColumns, usePosterWidth } from "./MediaPoster";
+import type { MenuEntry } from "./ActionMenu";
+import { useAddToPlaylist } from "./AddToPlaylist";
+import { MusicTrackRow } from "./MusicTrackRow";
+import Media from "./specs/NativeMedia";
 import { KeptScreen } from "./KeptScreen";
 import { MusicMetadataEditor } from "./MusicMetadataEditor";
+import { trackEntries } from "./trackEntries";
 import { useBack, type ReturnTo } from "./useBack";
+import { useEndlessList } from "./useEndlessList";
 import { usePullToRefresh } from "./usePullToRefresh";
+import { gridWindow } from "./gridWindow";
 
 const creditRoles = ["composer", "performer", "conductor", "producer"] as const;
 
-function TrackCredits({ track, albumArtists }: { track: MusicTrack; albumArtists: string }) {
-  const styles = useStyles();
-  const performers = track.credits.filter((credit) => credit.role === "artist");
-  const featured = performers.length > 0 && creditNames(performers) !== albumArtists;
-  return (
-    <>
-      {featured && <Text style={styles.muted}>{creditNames(performers)}</Text>}
-      {creditRoles.map((role) => {
-        const credits = track.credits.filter((credit) => credit.role === role);
-        return credits.length > 0 ? (
-          <Text key={role} style={styles.muted}>
-            {musicRoleLabels[role]}: {creditNames(credits)}
-          </Text>
-        ) : null;
-      })}
-    </>
-  );
+function creditLine(track: MusicTrack, albumArtists: string) {
+  const performers = creditNames(track.credits.filter((credit) => credit.role === "artist"));
+  return [
+    performers === albumArtists ? "" : performers,
+    ...creditRoles.map((role) => {
+      const names = creditNames(track.credits.filter((credit) => credit.role === role));
+      return names && `${musicRoleLabels[role]}: ${names}`;
+    }),
+  ]
+    .filter(Boolean)
+    .join(" · ");
 }
 
 export function MusicLibrary({
@@ -70,25 +74,56 @@ export function MusicLibrary({
   returnTo?: ReturnTo & { release: string };
 }) {
   const styles = useStyles();
-  const grid = usePosterColumns("square");
+  const addToPlaylist = useAddToPlaylist();
+  const columns = usePosterColumns("square");
   const shelfWidth = usePosterWidth("square");
   const state = useSyncExternalStore(model.subscribe, model.getSnapshot);
-  const albumActions = (release: string): PosterAction[] => [
+  const enqueue = (work: () => Promise<unknown>) =>
+    void run(async () => {
+      await work();
+      await Media.syncMusicQueue();
+    });
+  const albumActions = (release: string): MenuEntry[] => [
     {
       title: "Play album",
+      icon: "play",
       action: () =>
         void run(async () => {
           await play(await model.releaseItems(release));
         }),
     },
     {
+      title: "Play next",
+      icon: "skipForward",
+      action: () => enqueue(async () => queue.enqueueNext(await model.releaseItems(release))),
+    },
+    {
       title: "Add to queue",
-      action: () =>
-        void run(async () => {
-          await queue.enqueue(await model.releaseItems(release));
-        }),
+      icon: "plus",
+      action: () => enqueue(async () => queue.enqueue(await model.releaseItems(release))),
+    },
+    {
+      title: "Add to playlist",
+      icon: "music",
+      action: () => void run(async () => addToPlaylist(await model.releaseItems(release))),
     },
   ];
+  const playTrack = (track: MusicTrack) =>
+    void run(async () => {
+      const items = await model.albumItems();
+      const position = items.indexOf(track.item.id);
+      if (position < 0) throw new Error("This track is unavailable.");
+      await play(items, position);
+    });
+  const trackActions = (track: MusicTrack): MenuEntry[] =>
+    trackEntries({
+      track: track.item,
+      queue,
+      run,
+      play: () => playTrack(track),
+      addToPlaylist,
+      openAlbum: null,
+    });
   const back =
     returnTo && state.selected?.release.id === returnTo.release
       ? returnTo
@@ -108,18 +143,39 @@ export function MusicLibrary({
   const selected = state.selected?.release;
   const albumCredits = selected ? releaseCredits(selected.artists) : [];
   const pullRefresh = usePullToRefresh(run, () => model.refresh());
+  const endlessAlbums = useEndlessList(
+    Boolean(state.releaseCursor) && !selected,
+    state.loading,
+    () => void run(() => model.moreReleases()),
+  );
+  const endlessTracks = useEndlessList(
+    Boolean(state.trackCursor),
+    state.loading,
+    () => void run(() => model.moreTracks()),
+  );
   const album = state.selected && selected && (
     <>
       <FlatList
         removeClippedSubviews={!Platform.isTV}
         {...pageScroll}
         key={state.selected.release.id}
+        {...endlessTracks}
         accessibilityLabel="Album tracks"
         data={state.tracks}
         keyExtractor={(track) => track.item.id}
         ListHeaderComponent={
           <View style={styles.form}>
-            <Button title={back.label} action={back.action} />
+            <View style={styles.row}>
+              <Button icon="back" title={back.label} action={back.action} />
+              {admin && (
+                <Button
+                  icon="edit"
+                  title="Edit"
+                  label="Edit album"
+                  action={() => setEditor(selected.id)}
+                />
+              )}
+            </View>
             <MediaHero
               api={api}
               artwork={selected.artwork}
@@ -177,6 +233,7 @@ export function MusicLibrary({
                 <Button
                   primary
                   preferredFocus
+                  icon="play"
                   title="Play album"
                   disabled={state.loading}
                   action={() => void run(async () => play(await model.albumItems()))}
@@ -191,40 +248,25 @@ export function MusicLibrary({
                 />
               </View>
             </MediaHero>
-            {admin && (
-              <Button title="Edit album" action={() => setEditor(state.selected!.release.id)} />
-            )}
           </View>
         }
         renderItem={({ item: track }) => (
-          <View style={styles.item}>
-            {track.discNumber != null && state.selected!.discs.length > 1 && (
-              <Text style={styles.text}>Disc {track.discNumber}</Text>
-            )}
-            <Text style={styles.text}>
-              {track.positionLabel ? `${track.positionLabel} · ` : ""}
-              {track.item.title}
-              {trackDuration(trackSeconds(track.item))
-                ? ` · ${trackDuration(trackSeconds(track.item))}`
-                : ""}
-            </Text>
-            <TrackCredits track={track} albumArtists={creditNames(albumCredits)} />
-            <Button
-              title="Play track"
-              disabled={state.loading}
-              action={() => void run(() => play([track.item.id]))}
-            />
-          </View>
+          <MusicTrackRow
+            title={track.item.title}
+            number={`${
+              track.discNumber != null && state.selected!.discs.length > 1
+                ? `${track.discNumber}.`
+                : ""
+            }${track.number ?? track.positionLabel ?? ""}`}
+            detail={creditLine(track, creditNames(albumCredits))}
+            duration={trackDuration(trackSeconds(track.item))}
+            disabled={state.loading}
+            play={() => playTrack(track)}
+            entries={() => trackActions(track)}
+          />
         )}
         ListFooterComponent={
           <View style={styles.form}>
-            {state.trackCursor && (
-              <Button
-                title="More album tracks"
-                disabled={state.loading}
-                action={() => void run(() => model.moreTracks())}
-              />
-            )}
             {state.related.length > 0 && albumCredits[0] && (
               <>
                 <Text accessibilityRole="header" style={styles.heading}>
@@ -268,10 +310,10 @@ export function MusicLibrary({
       removeClippedSubviews={!Platform.isTV}
       {...pageScroll}
       refreshControl={pullRefresh}
-      key={`albums-${grid.columns}`}
-      numColumns={grid.columns}
-      onLayout={grid.onLayout}
-      {...grid.window}
+      key={`albums-${columns}`}
+      numColumns={columns}
+      {...gridWindow}
+      {...endlessAlbums}
       accessibilityLabel="Albums"
       data={state.releases}
       keyExtractor={(release) => release.id}
@@ -288,6 +330,22 @@ export function MusicLibrary({
               action={() => void run(() => model.refresh())}
             />
           </View>
+          {state.genres.length > 0 && (
+            <ChipRow>
+              {state.genres.map((genre) => {
+                const pressed = genre.name.toLowerCase() === state.genre.toLowerCase();
+                return (
+                  <Chip
+                    key={genre.name}
+                    title={genre.name}
+                    selected={pressed}
+                    disabled={state.loading}
+                    action={() => browse({ genre: pressed ? "" : genre.name })}
+                  />
+                );
+              })}
+            </ChipRow>
+          )}
           {(state.artist || state.genre || state.label || state.year !== null) && (
             <View style={styles.row}>
               {[
@@ -314,22 +372,6 @@ export function MusicLibrary({
                 ))}
             </View>
           )}
-          {state.genres.length > 0 && (
-            <ChipRow>
-              {state.genres.map((genre) => {
-                const pressed = genre.name.toLowerCase() === state.genre.toLowerCase();
-                return (
-                  <Chip
-                    key={genre.name}
-                    title={genre.name}
-                    selected={pressed}
-                    disabled={state.loading}
-                    action={() => browse({ genre: pressed ? "" : genre.name })}
-                  />
-                );
-              })}
-            </ChipRow>
-          )}
         </View>
       }
       renderItem={({ item: release }) => (
@@ -349,7 +391,7 @@ export function MusicLibrary({
           }
           shape="square"
           accessibilityLabel="Open album"
-          columns={grid.columns}
+          columns={columns}
           open={() => void run(() => model.selectRelease(release.id))}
           actions={() => albumActions(release.id)}
         />
@@ -357,6 +399,8 @@ export function MusicLibrary({
       ListEmptyComponent={
         state.loading ? (
           <Loading label="Loading music" />
+        ) : state.failed ? (
+          <LoadFailed retry={() => void run(() => model.refresh())} />
         ) : (
           <EmptyCatalog
             title={
@@ -366,15 +410,6 @@ export function MusicLibrary({
             }
           />
         )
-      }
-      ListFooterComponent={
-        state.releaseCursor ? (
-          <Button
-            title="More albums"
-            disabled={state.loading}
-            action={() => void run(() => model.moreReleases())}
-          />
-        ) : undefined
       }
     />
   );

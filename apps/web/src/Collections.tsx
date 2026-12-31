@@ -12,6 +12,7 @@ import {
   Collections as Model,
   collectionChoiceKinds,
   collectionChoiceLabel,
+  collectionHue,
   watchlistTarget,
   collectionChoiceIcon,
 } from "@foxytail/features";
@@ -20,20 +21,19 @@ import { ActionDialog } from "./ActionDialog";
 import { CollectionForm, CollectionPicker } from "./CollectionForms";
 import { useContextMenu } from "./ContextMenu";
 import { Icon } from "./Icon";
+import { InfiniteScroll } from "./InfiniteScroll";
+import { LoadFailed } from "./LoadFailed";
 import { Modal } from "./Modal";
 import { MediaPoster } from "./MediaPoster";
-import { SectionSpinner } from "./Spinner";
+import { PageSpinner, SectionSpinner } from "./Spinner";
+import { StableLabel } from "./StableLabel";
 import "./collections.css";
 import { TabIndicator } from "./TabIndicator";
 import { Watchlist } from "./Watchlist";
+import type { ReturnTo } from "./routes";
 import { useBrowsingChoice } from "./useBrowsingPreferences";
-
-function coverHue(name: string) {
-  return Array.from(name).reduce(
-    (hash, character) => (hash * 31 + character.charCodeAt(0)) % 360,
-    7,
-  );
-}
+import { useCatalogFocus } from "./useCatalogFocus";
+import { useDetailScroll } from "./useDetailScroll";
 
 function CollectionCard({
   collection,
@@ -55,11 +55,11 @@ function CollectionCard({
     { label: "Delete collection", icon: "trash", danger: true, onSelect: onDelete },
   ]);
   return (
-    <li>
+    <li data-media-id={collection.id}>
       <button disabled={disabled} onClick={onOpen} {...context.triggerProps}>
         <span
           className="collection-cover"
-          style={{ "--cover-hue": coverHue(collection.name) } as CSSProperties}
+          style={{ "--cover-hue": collectionHue(collection.name) } as CSSProperties}
         >
           <Icon name="collections" />
         </span>
@@ -78,13 +78,15 @@ export function Collections({
   run,
   open,
   opened,
-  onList,
+  onDetail,
+  back,
 }: {
   api: Api;
   run: (work: () => Promise<void>) => Promise<void>;
   open: (choice: CollectionChoice) => Promise<void>;
   opened: string | null;
-  onList: () => void;
+  onDetail: (detail: string | null, replace?: boolean) => void;
+  back: ReturnTo;
 }) {
   const confirm = useConfirm();
   const model = useMemo(() => new Model(api), [api]);
@@ -99,25 +101,46 @@ export function Collections({
   const mode = opened ? (linked ? "collections" : "watchlist") : chosenMode;
   const showList = (next: typeof mode) => {
     setMode(next);
-    if (opened) onList();
+    if (opened) onDetail(null, true);
   };
   const [editing, setEditing] = useState(false);
   const [renaming, setRenaming] = useState<Collection | null>(null);
   const disabled = state.busy || state.loading;
   const loadedModel = useRef<Model | null>(null);
+  const returning = useRef(false);
   useEffect(() => {
-    const returning = loadedModel.current === model;
+    returning.current = loadedModel.current === model;
+  }, [model]);
+  useEffect(() => {
+    const reload = returning.current;
+    const first = loadedModel.current !== model;
+    returning.current = false;
     loadedModel.current = model;
+    if (!reload) setEditing(false);
+    let disposed = false;
     void run(async () => {
-      await (returning ? model.reloadWatchlist() : model.refresh());
-      if (linked) await model.select(linked);
+      if (first) await model.refresh();
+      else if (reload) await model.reloadWatchlist();
+      if (disposed || (!linked && !model.getSnapshot().selected)) return;
+      try {
+        await model.select(linked ?? "");
+      } catch (error) {
+        if (!disposed) onDetail(null, true);
+        throw error;
+      }
     });
+    return () => {
+      disposed = true;
+    };
   }, [model, run, linked]);
-  const selected = mode === "collections" ? state.selected : null;
+  const selected = linked && state.selected?.id === linked ? state.selected : null;
+  const keepScroll = useDetailScroll(linked);
+  const { list } = useCatalogFocus(linked ?? undefined);
   const entries = state.entries;
   const kinds: ChoiceKind[] = selected
     ? collectionChoiceKinds(state.libraries.find((library) => library.id === selected.libraryId))
     : ["movie", "series"];
+  if (linked && !selected) return <PageSpinner label="Loading collection" />;
   return (
     <section className="collections-page" aria-label="Saved library" aria-busy={state.loading}>
       {selected && (
@@ -125,13 +148,12 @@ export function Collections({
           className="media-back button-with-icon"
           disabled={disabled}
           onClick={() => {
-            setEditing(false);
-            showList("collections");
-            void run(() => model.select(""));
+            setMode("collections");
+            back.action();
           }}
         >
           <Icon name="back" />
-          Back to collections
+          {back.label}
         </button>
       )}
       <div className="page-heading">
@@ -187,6 +209,7 @@ export function Collections({
               label={selected ? "Add items" : "Add titles"}
               icon="plus"
               primary
+              steady
               disabled={disabled || !kinds.length}
               className="collection-picker-modal"
             >
@@ -200,16 +223,26 @@ export function Collections({
                 />
               )}
             </ActionDialog>
-          ) : state.libraries.length > 0 ? (
+          ) : (
             <ActionDialog
               label="Create collection"
               icon="plus"
               primary
               disabled={disabled || !state.libraries.length}
             >
-              {(close) => <CollectionForm model={model} run={run} close={close} />}
+              {(close) => (
+                <CollectionForm
+                  model={model}
+                  run={run}
+                  close={() => {
+                    close();
+                    const created = model.getSnapshot().selected;
+                    if (created) onDetail(created.id);
+                  }}
+                />
+              )}
             </ActionDialog>
-          ) : null}
+          )}
           {selected && (
             <button
               className="button-with-icon"
@@ -217,7 +250,7 @@ export function Collections({
               onClick={() => setEditing(!editing)}
             >
               <Icon name={editing ? "check" : "edit"} />
-              {editing ? "Done" : "Edit"}
+              <StableLabel value={editing ? "Done" : "Edit"} options={["Edit", "Done"]} />
             </button>
           )}
         </div>
@@ -241,8 +274,8 @@ export function Collections({
                   )
                 ) {
                   await model.delete();
-                  setEditing(false);
-                  showList("collections");
+                  setMode("collections");
+                  back.action();
                 }
               })
             }
@@ -253,13 +286,16 @@ export function Collections({
       )}
       {!selected && mode === "collections" ? (
         <>
-          <ul className="collection-grid" aria-label="Collections">
+          <ul ref={list} className="collection-grid" aria-label="Collections">
             {state.collections.map((collection) => (
               <CollectionCard
                 key={collection.id}
                 collection={collection}
-                disabled={disabled}
-                onOpen={() => void run(() => model.select(collection.id))}
+                disabled={state.busy}
+                onOpen={() => {
+                  keepScroll();
+                  onDetail(collection.id);
+                }}
                 onRename={() => setRenaming(collection)}
                 onDelete={() =>
                   void run(async () => {
@@ -275,16 +311,22 @@ export function Collections({
               />
             ))}
           </ul>
-          {!disabled && !state.collections.length && (
+          {!disabled && !state.collections.length && state.failed && (
+            <LoadFailed retry={() => void run(() => model.refresh())} />
+          )}
+          {!disabled && !state.collections.length && !state.failed && (
             <div className="empty-state">
               <Icon name="collections" />
               <h2>{state.libraries.length ? "No collections yet" : "No libraries available"}</h2>
             </div>
           )}
           {state.collectionCursor && (
-            <button disabled={disabled} onClick={() => void run(() => model.more("collections"))}>
-              More collections
-            </button>
+            <InfiniteScroll
+              cursor={state.collectionCursor}
+              loading={disabled}
+              label="Loading more collections"
+              onMore={() => void run(() => model.more("collections"))}
+            />
           )}
         </>
       ) : !selected ? (
@@ -306,7 +348,7 @@ export function Collections({
                   square={collectionChoiceIcon(entry.choice) === "music"}
                   unavailable={!entry.choice.available}
                   disabled={
-                    disabled || (entry.choice.target.type === "item" && !entry.choice.available)
+                    state.busy || (entry.choice.target.type === "item" && !entry.choice.available)
                   }
                   onOpen={() => void run(() => open(entry.choice))}
                   actions={
@@ -391,9 +433,12 @@ export function Collections({
             </div>
           )}
           {state.entryCursor && (
-            <button disabled={disabled} onClick={() => void run(() => model.more("entries"))}>
-              More items
-            </button>
+            <InfiniteScroll
+              cursor={state.entryCursor}
+              loading={disabled}
+              label="Loading more titles"
+              onMore={() => void run(() => model.more("entries"))}
+            />
           )}
         </>
       )}
@@ -407,9 +452,13 @@ export function Collections({
           />
         </Modal>
       )}
-      {state.loading && (mode === "collections" || state.watchlist.length > 0) && (
-        <SectionSpinner label="Loading saved items" />
-      )}
+      {state.loading &&
+        !linked &&
+        (mode === "collections"
+          ? !state.collectionCursor
+          : state.watchlist.length > 0 && !state.watchlistCursor) && (
+          <SectionSpinner label="Loading saved items" />
+        )}
     </section>
   );
 }

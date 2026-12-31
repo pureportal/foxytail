@@ -2,19 +2,33 @@ import { useEffect, useState, type ReactNode } from "react";
 import { AppState, Platform, Pressable, View } from "react-native";
 import { themeMetrics } from "@foxytail/design";
 import type { Item } from "@foxytail/contracts";
-import { get_item, type Api } from "@foxytail/sdk";
+import { ApiError, get_item, type Api } from "@foxytail/sdk";
 import { trackDuration } from "@foxytail/features";
+import { ArtworkImage, artworkFill } from "./ArtworkImage";
 import { IconButton } from "./controls";
-import { musicPlaybackSnapshot, type MusicSnapshot, type VideoSnapshot } from "./playbackSnapshot";
+import { Icon } from "./Icon";
+import {
+  musicFailure,
+  musicPlaybackSnapshot,
+  type MusicSnapshot,
+  type VideoSnapshot,
+} from "./playbackSnapshot";
 import { usePalette } from "./palette";
 import Media from "./specs/NativeMedia";
 import { Text } from "./ThemedText";
 import { useTheme } from "./ThemeProvider";
 import { textStyles } from "./typography";
 
+type Run = (work: () => Promise<void>) => Promise<void>;
+
 const MUSIC_POLL_MS = 1000;
 
-function useMusicPlayback() {
+async function endFailedMusic(id: string, code: string) {
+  await Promise.allSettled([Media.stopPlayback(id)]);
+  throw new ApiError(code, 0);
+}
+
+function useMusicPlayback(run: Run) {
   const [music, setMusic] = useState<MusicSnapshot | null>(null);
   const [refresh, setRefresh] = useState<() => void>(() => () => {});
   useEffect(() => {
@@ -25,7 +39,10 @@ function useMusicPlayback() {
       polling = true;
       void Media.musicPlaybackSnapshot()
         .then((text) => {
-          if (!disposed) setMusic(musicPlaybackSnapshot(text));
+          if (disposed) return;
+          setMusic(musicPlaybackSnapshot(text));
+          const failure = musicFailure(text);
+          if (failure) void run(() => endFailedMusic(failure.id, failure.code));
         })
         .catch(() => {
           if (!disposed) setMusic(null);
@@ -43,15 +60,17 @@ function useMusicPlayback() {
       clearInterval(timer);
       subscription.remove();
     };
-  }, []);
+  }, [run]);
   return { music, refresh, forget: () => setMusic(null) };
 }
 
 function useTrack(api: Api, id: string | null) {
   const [track, setTrack] = useState<Item | null>(null);
   useEffect(() => {
-    setTrack(null);
-    if (!id) return;
+    if (!id) {
+      setTrack(null);
+      return;
+    }
     let active = true;
     get_item(api, { id })
       .then((item) => {
@@ -80,6 +99,7 @@ function Progress({ position, duration }: { position: number; duration: number |
 function Bar({
   title,
   detail,
+  cover,
   open,
   openLabel,
   children,
@@ -88,6 +108,7 @@ function Bar({
 }: {
   title: string;
   detail: string;
+  cover?: ReactNode;
   open: () => void;
   openLabel: string;
   children: ReactNode;
@@ -103,6 +124,7 @@ function Bar({
       accessibilityLabel="Now playing"
       style={{
         overflow: "hidden",
+        marginBottom: Platform.isTV ? 12 : 0,
         borderRadius: metrics.panelRadius,
         borderWidth: 1,
         borderColor: palette.hairlineStrong,
@@ -128,7 +150,9 @@ function Bar({
             flex: 1,
             minWidth: 0,
             minHeight: 44,
-            justifyContent: "center",
+            flexDirection: "row",
+            alignItems: "center",
+            gap: 12,
             paddingHorizontal: 8,
             borderRadius: metrics.radius,
             backgroundColor: focused || pressed ? palette.surfaceHover : "transparent",
@@ -137,14 +161,18 @@ function Bar({
             outlineWidth: focused ? 2 : 0,
           })}
         >
-          <Text numberOfLines={1} style={[textStyles.label, { color: palette.text }]}>
-            {title}
-          </Text>
-          {!!detail && (
-            <Text numberOfLines={1} style={[textStyles.small, { color: palette.muted }]}>
+          {cover}
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text numberOfLines={1} style={[textStyles.label, { color: palette.text }]}>
+              {title}
+            </Text>
+            <Text
+              numberOfLines={1}
+              style={[textStyles.small, { color: palette.muted, fontVariant: ["tabular-nums"] }]}
+            >
               {detail}
             </Text>
-          )}
+          </View>
         </Pressable>
         {children}
       </View>
@@ -161,10 +189,11 @@ export function NowPlaying({
 }: {
   api: Api;
   video: VideoSnapshot | null;
-  run: (work: () => Promise<void>) => Promise<void>;
+  run: Run;
   openMusic: () => void;
 }) {
-  const { music, refresh, forget } = useMusicPlayback();
+  const palette = usePalette();
+  const { music, refresh, forget } = useMusicPlayback(run);
   const track = useTrack(api, music?.source.item_id ?? null);
   if (video) {
     const { playback } = video;
@@ -206,6 +235,22 @@ export function NowPlaying({
     <Bar
       title={track?.title ?? "Music"}
       detail={[artist, album].filter(Boolean).join(" · ")}
+      cover={
+        <View
+          style={{
+            width: 36,
+            height: 36,
+            borderRadius: 6,
+            overflow: "hidden",
+            alignItems: "center",
+            justifyContent: "center",
+            backgroundColor: palette.raised,
+          }}
+        >
+          <Icon name="music" size={18} color={palette.muted} />
+          {track?.artwork && <ArtworkImage api={api} artwork={track.artwork} style={artworkFill} />}
+        </View>
+      }
       open={openMusic}
       openLabel={`Open queue${track ? ` for ${track.title}` : ""}`}
       position={playback.position}

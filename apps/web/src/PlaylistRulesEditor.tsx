@@ -93,22 +93,37 @@ export function PlaylistRulesEditor({
             </label>
           )}
           {condition.field === "library" && (
-            <label>
-              Library
-              <select
-                required
-                disabled={!librariesLoaded}
-                value={condition.id}
-                onChange={(event) => update(index, { ...condition, id: event.target.value })}
-              >
-                <option value="">Choose library</option>
-                {libraries.map((library) => (
-                  <option key={library.id} value={library.id}>
-                    {library.name}
+            <div className="stable-slot">
+              <label data-shown={librariesLoaded || librariesLoading || undefined}>
+                Library
+                <select
+                  required
+                  disabled={!librariesLoaded}
+                  value={condition.id}
+                  onChange={(event) => update(index, { ...condition, id: event.target.value })}
+                >
+                  <option value="">
+                    {librariesLoading
+                      ? "Loading libraries"
+                      : libraries.length
+                        ? "Choose library"
+                        : "No music libraries"}
                   </option>
-                ))}
-              </select>
-            </label>
+                  {libraries.map((library) => (
+                    <option key={library.id} value={library.id}>
+                      {library.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <button
+                type="button"
+                data-shown={(!librariesLoaded && !librariesLoading) || undefined}
+                onClick={refreshLibraries}
+              >
+                Load libraries
+              </button>
+            </div>
           )}
           {condition.field === "year" && (
             <>
@@ -159,15 +174,7 @@ export function PlaylistRulesEditor({
           </button>
         </fieldset>
       ))}
-      {value.conditions.some((condition) => condition.field === "library") && (
-        <div>
-          {librariesLoading && !librariesLoaded && <p role="status">Loading libraries</p>}
-          {librariesLoaded && libraries.length === 0 && <p role="status">No music libraries</p>}
-          <button type="button" disabled={librariesLoading} onClick={refreshLibraries}>
-            Refresh libraries
-          </button>
-        </div>
-      )}
+
       <button
         type="button"
         disabled={value.conditions.length === 16}

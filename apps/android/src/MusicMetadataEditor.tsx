@@ -1,12 +1,12 @@
+import { ErrorNotice } from "./Notices";
 import { Text } from "./ThemedText";
-import { useTheme } from "./ThemeProvider";
+import { ThemedModal } from "./ThemedModal";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
-import { Keyboard, Modal, Platform, ScrollView, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { Keyboard, Platform, ScrollView, View } from "react-native";
 import type { ArtworkRef, MusicEntityKind } from "@foxytail/contracts";
 import type { Api } from "@foxytail/sdk";
 import { MusicMetadata, musicMetadataFields, message } from "@foxytail/features";
-import { Button, Field, useStyles } from "./controls";
+import { Button, Field, Loading, useStyles } from "./controls";
 import { ArtworkPanel } from "./artwork/ArtworkPanel";
 
 export function MusicMetadataEditor({
@@ -25,7 +25,6 @@ export function MusicMetadataEditor({
   onArtworkChange: (artwork: ArtworkRef | null) => Promise<void>;
 }) {
   const styles = useStyles();
-  const { theme } = useTheme();
   const model = useMemo(() => new MusicMetadata(api, kind, id), [api, kind, id]);
   const state = useSyncExternalStore(model.subscribe, model.getSnapshot);
   const [error, setError] = useState("");
@@ -52,147 +51,139 @@ export function MusicMetadataEditor({
   };
   const busy = state.loading || state.saving;
   return (
-    <Modal
-      visible
-      animationType="none"
-      onRequestClose={() => {
+    <ThemedModal
+      title={kind === "artist" ? "Edit artist" : "Edit album"}
+      size="full"
+      closeDisabled={state.saving}
+      close={() => {
         if (!state.saving) close();
       }}
     >
-      <SafeAreaView style={{ flex: 1, backgroundColor: theme.colors.background, padding: 16 }}>
-        <ScrollView
-          contentContainerStyle={styles.form}
-          keyboardShouldPersistTaps="handled"
-          removeClippedSubviews={false}
-        >
-          <Text accessibilityRole="header" style={styles.heading}>
-            {kind === "artist" ? "Edit artist" : "Edit album"}
-          </Text>
-          <Button title="Close" disabled={state.saving} action={close} />
-          {!!error && (
-            <Text accessibilityRole="alert" style={styles.error}>
-              {error}
-            </Text>
-          )}
-          {state.record ? (
-            musicMetadataFields[kind].map(({ key, label }) => (
-              <View key={key}>
-                <Field
-                  label={label}
-                  value={state.draft[key] ?? ""}
-                  editable={!busy}
-                  maxLength={300}
-                  keyboardType={key === "year" ? "number-pad" : "default"}
-                  onChangeText={(value) => model.set(key, value)}
-                />
-                {!!model.fieldError(key) && (
-                  <Text accessibilityRole="alert" style={styles.error}>
-                    {model.fieldError(key)}
-                  </Text>
-                )}
-                {state.custom.includes(key) && (
+      <ScrollView
+        contentContainerStyle={styles.form}
+        keyboardShouldPersistTaps="handled"
+        removeClippedSubviews={false}
+      >
+        {!!error && <ErrorNotice message={error} dismiss={() => setError("")} />}
+        {!state.record &&
+          (state.loading ? (
+            <Loading />
+          ) : (
+            <Button title="Retry" action={() => void run(() => model.load())} />
+          ))}
+        {state.record && (
+          <>
+            {musicMetadataFields[kind].map(({ key, label }) => (
+              <Field
+                key={key}
+                label={label}
+                error={model.fieldError(key)}
+                action={
                   <Button
                     title="Use source"
                     label={`Use source ${label.toLowerCase()}`}
+                    hidden={!state.custom.includes(key)}
                     disabled={busy}
                     action={() => model.reset(key)}
                   />
-                )}
-              </View>
-            ))
-          ) : state.loading ? (
-            <Text style={styles.text}>Loading…</Text>
-          ) : (
-            <Button title="Retry" action={() => void run(() => model.load())} />
-          )}
-          {state.conflict && (
-            <Button
-              title="Discard edits and reload"
-              disabled={busy}
-              action={() => void run(() => model.load())}
-            />
-          )}
-          <Button
-            title={state.saving ? "Saving…" : "Save"}
-            disabled={!model.ready()}
-            action={() => void run(() => changed(() => model.save()))}
-          />
-          <Button
-            title="History"
-            disabled={busy || !state.record}
-            busy={state.historyLoading}
-            action={() => {
-              setHistoryOpen(!historyOpen);
-              if (!historyOpen) void run(() => model.history());
-            }}
-          />
-          {state.record && (
-            <>
-              <Text accessibilityRole="header" style={styles.section}>
-                Artwork
-              </Text>
-              <ArtworkPanel
-                api={api}
-                kind={kind}
-                id={id}
-                title={state.draft[kind === "artist" ? "name" : "title"] ?? ""}
-                square
-                run={run}
-                onChange={onArtworkChange}
+                }
+                value={state.draft[key] ?? ""}
+                editable={!busy}
+                maxLength={300}
+                keyboardType={key === "year" ? "number-pad" : "default"}
+                onChangeText={(value) => model.set(key, value)}
               />
-            </>
-          )}
-          {historyOpen && (
-            <View>
-              {state.historyLoading ? (
-                <Text style={styles.text}>Loading…</Text>
-              ) : state.history.length ? (
-                state.history.map((entry) => (
-                  <View
-                    key={entry.id}
-                    focusable={Platform.isTV}
-                    accessibilityLabel={new Date(entry.changedAt).toLocaleString()}
-                    onFocus={() => setFocusedHistory(entry.id)}
-                    onBlur={() => setFocusedHistory(null)}
-                    style={[
-                      styles.item,
-                      Platform.isTV && { borderWidth: 2, borderColor: "transparent" },
-                      focusedHistory === entry.id && styles.focused,
-                    ]}
-                  >
-                    <Text style={styles.text}>{new Date(entry.changedAt).toLocaleString()}</Text>
-                    {musicMetadataFields[kind]
-                      .filter(
-                        ({ key }) => entry.previous.overrides[key] !== entry.next.overrides[key],
-                      )
-                      .map(({ key, label }) => (
-                        <Text key={key} style={styles.text}>
-                          {label}: {String(entry.previous.fields[key] ?? "—")} →{" "}
-                          {String(entry.next.fields[key] ?? "—")}
-                        </Text>
-                      ))}
-                    <Button
-                      title="Undo edit"
-                      label={`Undo edit ${entry.id}`}
-                      disabled={busy || state.conflict || model.dirty()}
-                      action={() => void run(() => changed(() => model.restore(entry.id)))}
-                    />
-                  </View>
-                ))
-              ) : (
-                <Text style={styles.text}>No edits</Text>
-              )}
-              {!!state.historyCursor && (
-                <Button
-                  title="Older edits"
-                  disabled={busy || state.historyLoading}
-                  action={() => void run(() => model.history(true))}
-                />
-              )}
-            </View>
-          )}
-        </ScrollView>
-      </SafeAreaView>
-    </Modal>
+            ))}
+            {state.conflict ? (
+              <Button
+                title="Discard edits and reload"
+                disabled={busy}
+                action={() => void run(() => model.load())}
+              />
+            ) : (
+              <Button
+                title="Save"
+                busy={state.saving}
+                disabled={!model.ready()}
+                action={() => void run(() => changed(() => model.save()))}
+              />
+            )}
+            <Button
+              title="History"
+              disabled={busy}
+              busy={state.historyLoading}
+              action={() => {
+                setHistoryOpen(!historyOpen);
+                if (!historyOpen) void run(() => model.history());
+              }}
+            />
+            <Text accessibilityRole="header" style={styles.section}>
+              Artwork
+            </Text>
+            <ArtworkPanel
+              api={api}
+              kind={kind}
+              id={id}
+              title={state.draft[kind === "artist" ? "name" : "title"] ?? ""}
+              square
+              run={run}
+              onChange={onArtworkChange}
+            />
+          </>
+        )}
+        {historyOpen && (
+          <View>
+            {state.historyLoading ? (
+              <Text style={styles.text}>Loading…</Text>
+            ) : state.history.length ? (
+              state.history.map((entry) => (
+                <View
+                  key={entry.id}
+                  focusable={Platform.isTV}
+                  accessibilityLabel={new Date(entry.changedAt).toLocaleString()}
+                  onFocus={() => setFocusedHistory(entry.id)}
+                  onBlur={() => setFocusedHistory(null)}
+                  style={[
+                    styles.item,
+                    Platform.isTV && {
+                      borderWidth: 2,
+                      borderColor: "transparent",
+                    },
+                    focusedHistory === entry.id && styles.focused,
+                  ]}
+                >
+                  <Text style={styles.text}>{new Date(entry.changedAt).toLocaleString()}</Text>
+                  {musicMetadataFields[kind]
+                    .filter(
+                      ({ key }) => entry.previous.overrides[key] !== entry.next.overrides[key],
+                    )
+                    .map(({ key, label }) => (
+                      <Text key={key} style={styles.text}>
+                        {label}: {String(entry.previous.fields[key] ?? "—")} →{" "}
+                        {String(entry.next.fields[key] ?? "—")}
+                      </Text>
+                    ))}
+                  <Button
+                    title="Undo edit"
+                    label={`Undo edit ${entry.id}`}
+                    disabled={busy || state.conflict || model.dirty()}
+                    action={() => void run(() => changed(() => model.restore(entry.id)))}
+                  />
+                </View>
+              ))
+            ) : (
+              <Text style={styles.text}>No edits</Text>
+            )}
+            {!!state.historyCursor && (
+              <Button
+                title="Older edits"
+                disabled={busy || state.historyLoading}
+                action={() => void run(() => model.history(true))}
+              />
+            )}
+          </View>
+        )}
+      </ScrollView>
+    </ThemedModal>
   );
 }

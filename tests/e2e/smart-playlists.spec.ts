@@ -72,9 +72,12 @@ test("smart rules persist, follow favorites, play real audio and require deletio
     await expect(panel.getByRole("heading", { name: "Evening rules", exact: true })).toBeVisible();
     const tracks = panel.getByRole("list", { name: "Playlist tracks", exact: true });
     await expect(tracks.getByRole("listitem")).toHaveCount(2);
+    await tracks.getByRole("button", { name: "More for Synthetic Track", exact: true }).click();
+    await expect(page.getByRole("menuitem", { name: "Go to album", exact: true })).toBeVisible();
     await expect(
-      panel.getByRole("button", { name: "Remove from playlist", exact: true }),
+      page.getByRole("menuitem", { name: "Remove from playlist", exact: true }),
     ).toHaveCount(0);
+    await page.keyboard.press("Escape");
     const saved: Playlist = await (await page.request.get(`/api/v1/playlists/${id}`)).json();
     expect(saved.kind).toBe("smart");
     expect(saved.rules?.conditions).toHaveLength(4);

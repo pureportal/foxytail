@@ -148,7 +148,8 @@ test("collections edit ordered entries, resume actual playback, and persist watc
     expect(collection.name).toBe("Night");
     const openNight = saved.getByRole("button", { name: "Night 2 items", exact: true });
     await page.reload();
-    await openScreen(page, "Collections");
+    await expect(entries.getByRole("listitem")).toHaveCount(2);
+    await page.goBack();
     await openNight.click();
     await expect(entries.getByRole("listitem").first()).toContainText("Collection Beta");
     await entries

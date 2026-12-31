@@ -1,10 +1,16 @@
+import { ErrorNotice } from "./Notices";
 import { Text } from "./ThemedText";
-import { useEffect, useState, useSyncExternalStore } from "react";
-import { AppState, ScrollView, View } from "react-native";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { AppState, FlatList, Platform, View } from "react-native";
+import type { Item } from "@foxytail/contracts";
 import { ApiError, type Api } from "@foxytail/sdk";
-import { message, type MusicQueue } from "@foxytail/features";
-import { Button, useStyles } from "./controls";
+import { message, MusicQueueTracks, trackByline, type MusicQueue } from "@foxytail/features";
+import type { MenuEntry } from "./ActionMenu";
+import { useAddToPlaylist } from "./AddToPlaylist";
+import { Button, IconButton, pageScroll, useStyles } from "./controls";
+import { EmptyCatalog } from "./EmptyCatalog";
 import { MusicLyrics } from "./MusicLyrics";
+import { MusicTrackRow } from "./MusicTrackRow";
 import { nativePlaybackId } from "./playbackSnapshot";
 import Media from "./specs/NativeMedia";
 
@@ -13,15 +19,26 @@ export function MusicQueueControls({
   run,
   play,
   queue,
+  openAlbum,
+  onCleared,
 }: {
   api: Api;
   run: (work: () => Promise<void>) => Promise<void>;
   play: (items?: string[], position?: number) => Promise<void>;
   queue: MusicQueue;
+  openAlbum: (release: string) => void;
+  onCleared: () => void;
 }) {
   const styles = useStyles();
+  const addToPlaylist = useAddToPlaylist();
   const state = useSyncExternalStore(queue.subscribe, queue.getSnapshot);
+  const listing = useMemo(() => new MusicQueueTracks(api, queue), [api, queue]);
+  const listed = useSyncExternalStore(listing.subscribe, listing.getSnapshot);
   const [error, setError] = useState("");
+  const { revision, position: current } = state.queue;
+  useEffect(() => {
+    void run(() => listing.refresh());
+  }, [listing, run, revision, current]);
   useEffect(() => {
     let disposed = false;
     let querying = false;
@@ -62,67 +79,115 @@ export function MusicQueueControls({
     await work();
     await Media.syncMusicQueue();
   }
-  return (
-    <ScrollView contentContainerStyle={styles.form}>
-      {!!error && (
-        <Text accessibilityRole="alert" style={styles.text}>
-          {error}
-        </Text>
-      )}
-      <MusicLyrics api={api} run={run} />
-      {!!state.queue.items.length && (
-        <Text style={styles.text}>
-          {state.queue.position + 1} / {state.queue.items.length}
-        </Text>
-      )}
-      <View style={styles.row}>
+  const playAt = (position: number) =>
+    void run(async () => {
+      if (position !== current) await queue.select(position);
+      await play();
+    });
+  const entries = (track: Item, position: number): MenuEntry[] => [
+    { title: "Play", icon: "play", action: () => playAt(position) },
+    ...(position > current + 1
+      ? [
+          {
+            title: "Play next",
+            icon: "skipForward" as const,
+            action: () => void run(() => changeQueue(() => queue.playNext(position))),
+          },
+        ]
+      : []),
+    { title: "Add to playlist", icon: "music", action: () => addToPlaylist([track.id]) },
+    ...(track.releaseId
+      ? [
+          {
+            title: "Go to album",
+            icon: "library" as const,
+            action: () => openAlbum(track.releaseId!),
+          },
+        ]
+      : []),
+    {
+      title: "Remove from queue",
+      icon: "close",
+      disabled: position === current,
+      action: () => void run(() => changeQueue(() => queue.remove(position))),
+    },
+  ];
+  const locked = state.busy || !state.loaded;
+  const { repeatMode, shuffle, items } = state.queue;
+  const nextRepeatMode = repeatMode === "off" ? "all" : repeatMode === "all" ? "one" : "off";
+  const controls = (
+    <View style={{ paddingBottom: 12 }}>
+      <View style={[styles.row, { gap: 4 }]}>
         <Button
-          title="Play queue"
-          disabled={state.busy || !state.queue.items.length}
+          primary
+          icon="play"
+          title="Play"
+          label="Play queue"
+          disabled={locked}
           action={() => void run(() => play())}
         />
-        <Button
-          destructive
-          title="Clear queue"
-          disabled={state.busy || !state.queue.items.length}
+        <IconButton
+          icon="shuffle"
+          label={shuffle ? "Shuffle on" : "Shuffle off"}
+          active={shuffle}
+          disabled={locked}
+          action={() => void run(() => changeQueue(() => queue.setShuffle(!shuffle)))}
+        />
+        <IconButton
+          icon={repeatMode === "one" ? "repeatOne" : "repeat"}
+          label={`Repeat ${repeatMode}`}
+          active={repeatMode !== "off"}
+          disabled={locked}
+          action={() => void run(() => changeQueue(() => queue.setRepeat(nextRepeatMode)))}
+        />
+        <IconButton
+          icon="trash"
+          label="Clear queue"
+          disabled={locked}
           action={() =>
             void run(async () => {
               await stopMusic();
               await queue.clear();
+              onCleared();
             })
           }
         />
-        <Button
-          title="Refresh queue"
-          disabled={state.busy}
-          action={() =>
-            void run(async () => {
-              await queue.restore();
-              setError("");
-            })
-          }
-        />
-        <Button title="Stop music" action={() => void run(stopMusic)} />
+        <MusicLyrics api={api} run={run} />
       </View>
-      <View style={styles.row}>
-        {(["off", "all", "one"] as const).map((mode) => (
-          <Button
-            key={mode}
-            title={`Repeat ${mode}`}
-            selected={state.queue.repeatMode === mode}
-            disabled={state.busy || !state.loaded}
-            action={() => void run(() => changeQueue(() => queue.setRepeat(mode)))}
+      <Text style={styles.muted}>
+        {current + 1} / {items.length}
+      </Text>
+    </View>
+  );
+  return (
+    <FlatList
+      removeClippedSubviews={!Platform.isTV}
+      {...pageScroll}
+      accessibilityLabel="Queued tracks"
+      data={listed.tracks}
+      keyExtractor={(track, index) => `${listed.start + index}:${track.id}`}
+      ListHeaderComponent={
+        <>
+          {!!error && <ErrorNotice message={error} />}
+          {items.length > 0 && controls}
+          {state.loaded && items.length === 0 && <EmptyCatalog title="Your queue is empty" />}
+        </>
+      }
+      onEndReached={() => void run(() => listing.more())}
+      onEndReachedThreshold={1}
+      renderItem={({ item: track, index }) => {
+        const position = listed.start + index;
+        return (
+          <MusicTrackRow
+            title={track.title}
+            detail={trackByline(track)}
+            playing={position === current}
+            disabled={state.busy}
+            play={() => playAt(position)}
+            entries={() => entries(track, position)}
           />
-        ))}
-        <Button
-          title="Shuffle"
-          selected={state.queue.shuffle}
-          disabled={state.busy || !state.loaded}
-          action={() =>
-            void run(() => changeQueue(() => queue.setShuffle(!queue.getSnapshot().queue.shuffle)))
-          }
-        />
-      </View>
-    </ScrollView>
+        );
+      }}
+    />
   );
 }
