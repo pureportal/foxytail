@@ -68,7 +68,7 @@ test("storage balancing shows disks, saves its schedule and rejects stale edits"
         reply.request().method() === "PUT",
     );
   let saved = saving();
-  await form.getByRole("button", { name: "Save balancing", exact: true }).click();
+  await form.getByRole("button", { name: "Save", exact: true }).click();
   expect((await saved).status()).toBe(200);
   await expect(form.getByRole("status")).toHaveText("Saved");
   await expect(panel.getByText(/^Next run /)).toBeVisible();
@@ -97,7 +97,7 @@ test("storage balancing shows disks, saves its schedule and rejects stale edits"
   expect(changed.status()).toBe(200);
   await form.getByLabel("Automatic balancing").uncheck();
   saved = saving();
-  await form.getByRole("button", { name: "Save balancing", exact: true }).click();
+  await form.getByRole("button", { name: "Save", exact: true }).click();
   expect((await saved).status()).toBe(409);
   await expect(
     page.getByText("Balancing settings changed. Reload them before saving."),
@@ -109,7 +109,7 @@ test("storage balancing shows disks, saves its schedule and rejects stale edits"
   await expect(form.getByLabel("Duration (hours)")).toHaveValue("3");
   await form.getByLabel("Automatic balancing").uncheck();
   saved = saving();
-  await form.getByRole("button", { name: "Save balancing", exact: true }).click();
+  await form.getByRole("button", { name: "Save", exact: true }).click();
   expect((await saved).status()).toBe(200);
   await expect(panel.getByText(/^Next run /)).toHaveCount(0);
   await expect(form.getByLabel("Start")).toHaveCount(0);

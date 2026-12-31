@@ -125,9 +125,7 @@ export async function providerMetadataWorkflow(page: Page) {
     await page.getByRole("button", { name: "Settings", exact: true }).click();
     await page.getByRole("switch", { name: "Advanced settings", exact: true }).check();
     await page.getByRole("tab", { name: "Libraries", exact: true }).click();
-    const libraries = page
-      .locator("section")
-      .filter({ has: page.getByRole("heading", { name: "Libraries", exact: true }) });
+    const libraries = page.getByRole("tabpanel", { name: "Libraries", exact: true });
     const logo = page.getByRole("img", { name: "TMDB", exact: true });
     await page.getByRole("tab", { name: "About", exact: true }).click();
     await expect(logo).toBeVisible();

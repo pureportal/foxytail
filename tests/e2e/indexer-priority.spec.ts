@@ -52,10 +52,7 @@ test("indexers can be reordered and new ones start last", async ({ page }) => {
     expect(await order()).toEqual(created);
     await openScreen(page, "Settings");
     await openSettingsPage(page, "Indexers");
-    const list = page
-      .locator("section")
-      .filter({ has: page.getByRole("heading", { name: "Indexers", exact: true }) })
-      .getByRole("list");
+    const list = page.getByRole("list", { name: "Indexers", exact: true });
     const names = list.getByRole("heading", { level: 3 });
     await expect(names).toHaveText([...earlier, `${prefix}-Treasure`, `${prefix}-Finder`]);
     await expect(

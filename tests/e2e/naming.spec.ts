@@ -33,10 +33,8 @@ test("naming templates preview live, explain mistakes and fall back to the defau
   await expect(preview).toContainText(
     "Alien (1979) [tmdbid=348] [imdbid=tt0078748] - Bluray-4K - Extended HDR - x265 TrueHD Atmos-GRP.mkv",
   );
-  await expect(panel.getByRole("button", { name: "Save names", exact: true })).toBeDisabled();
-  await expect(
-    panel.getByRole("button", { name: "Use Foxytail default", exact: true }),
-  ).toBeDisabled();
+  await expect(panel.getByRole("button", { name: "Save", exact: true })).toBeDisabled();
+  await expect(panel.getByRole("button", { name: "Use default", exact: true })).toBeDisabled();
 
   await panel
     .getByRole("group", { name: "Library type" })
@@ -46,7 +44,7 @@ test("naming templates preview live, explain mistakes and fall back to the defau
   const file = panel.getByLabel("File", { exact: true });
   await file.fill("{title} {nope}");
   await expect(panel.getByRole("alert")).toHaveText("{nope} is not available here.");
-  await expect(panel.getByRole("button", { name: "Save names", exact: true })).toBeDisabled();
+  await expect(panel.getByRole("button", { name: "Save", exact: true })).toBeDisabled();
   await file.fill("{title}");
   await expect(panel.getByRole("alert")).toContainText("{episodes}");
   await file.fill("Season {season:00}/{title} S{season:00}E{episode:00}");
@@ -58,14 +56,14 @@ test("naming templates preview live, explain mistakes and fall back to the defau
     .click();
   await expect(file).toHaveValue(/\{group\}/);
   await page.screenshot({ path: testInfo.outputPath("naming.png"), fullPage: true });
-  await panel.getByRole("button", { name: "Save names", exact: true }).click();
+  await panel.getByRole("button", { name: "Save", exact: true }).click();
   await expect(panel.getByRole("status")).toHaveText("Saved");
   let settings = await (await page.request.get("/api/v1/settings/naming")).json();
   expect(
     settings.schemes.find((scheme: { kind: string }) => scheme.kind === "series").customized,
   ).toBe(true);
-  await panel.getByRole("button", { name: "Use Foxytail default", exact: true }).click();
-  await panel.getByRole("button", { name: "Save names", exact: true }).click();
+  await panel.getByRole("button", { name: "Use default", exact: true }).click();
+  await panel.getByRole("button", { name: "Save", exact: true }).click();
   await expect(panel.getByRole("status")).toHaveText("Saved");
   settings = await (await page.request.get("/api/v1/settings/naming")).json();
   expect(

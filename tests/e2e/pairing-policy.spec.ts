@@ -74,7 +74,7 @@ test("disabling enrollment needs consent, cancels pending codes and preserves es
   const identity = await settings(page);
   const challenge = await start(request, "Pending policy television");
   const toggle = page.getByLabel("Allow new devices", { exact: true });
-  const save = page.getByRole("button", { name: "Save pairing settings", exact: true });
+  const save = page.getByRole("button", { name: "Save", exact: true });
   await toggle.uncheck();
   await save.click();
   await respondToConfirmation(page, false);
@@ -96,9 +96,7 @@ test("disabling enrollment needs consent, cancels pending codes and preserves es
   expect((await page.request.get("/api/v1/me")).status()).toBe(200);
   const history = page.getByRole("button", { name: "Pairing history", exact: true });
   await history.click();
-  const rows = page
-    .locator(".pairing-history tbody tr")
-    .filter({ hasText: "Pending policy television" });
+  const rows = page.locator(".pairing-history li").filter({ hasText: "Pending policy television" });
   await expect(rows).toHaveCount(2);
   await expect(rows.filter({ hasText: "Cancelled" })).toHaveCount(1);
   await expect(page.locator(".pairing-history")).not.toContainText(challenge.deviceCode);
@@ -124,7 +122,7 @@ test("selected approvers persist and stale settings recover without overwriting 
   page,
 }) => {
   const identity = await settings(page);
-  const save = page.getByRole("button", { name: "Save pairing settings", exact: true });
+  const save = page.getByRole("button", { name: "Save", exact: true });
   await page.getByRole("radio", { name: "Selected accounts", exact: true }).check();
   await expect(save).toBeDisabled();
   await page.getByRole("checkbox", { name: "e2e-admin", exact: true }).check();
@@ -146,9 +144,9 @@ test("selected approvers persist and stale settings recover without overwriting 
   await page.getByRole("radio", { name: "All accounts", exact: true }).check();
   await save.click();
   await expect(page.getByRole("alert")).toContainText(
-    "Pairing settings changed. Refresh them before saving.",
+    "Pairing settings changed elsewhere. Discard your changes and reload them.",
   );
-  await page.getByRole("button", { name: "Refresh pairing settings", exact: true }).click();
+  await page.getByRole("button", { name: "Discard changes", exact: true }).click();
   await expect(page.getByLabel("Allow new devices", { exact: true })).not.toBeChecked();
   await expect(page.getByRole("radio", { name: "Selected accounts", exact: true })).toBeChecked();
   await expect(save).toBeDisabled();

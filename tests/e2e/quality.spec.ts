@@ -36,10 +36,7 @@ test("quality settings choose versions per category and rank release features", 
       panel.getByRole("combobox", { name: "Movies lowest quality", exact: true }),
     ).toHaveValue("720");
 
-    await panel
-      .getByRole("radiogroup", { name: "AV1", exact: true })
-      .getByRole("radio", { name: "Yes", exact: true })
-      .check();
+    await panel.getByRole("switch", { name: "AV1", exact: true }).check();
     const hdrHandle = panel.getByRole("button", { name: /^Move HDR,/ });
     await hdrHandle.focus();
     await page.keyboard.press("ArrowUp");
@@ -60,10 +57,7 @@ test("quality settings choose versions per category and rank release features", 
     const ranked = await order();
     await page.screenshot({ path: testInfo.outputPath("quality.png"), fullPage: true });
 
-    await panel
-      .getByRole("radiogroup", { name: "Upgrade movies and series", exact: true })
-      .getByRole("radio", { name: "Yes", exact: true })
-      .check();
+    await panel.getByRole("switch", { name: "Upgrade movies and series", exact: true }).check();
     await panel.getByRole("button", { name: "Save", exact: true }).click();
     await expect(panel.getByRole("status")).toHaveText("Saved");
     const saved = await (await page.request.get("/api/v1/settings/wanted")).json();
@@ -89,9 +83,7 @@ test("quality settings choose versions per category and rank release features", 
     await page.reload();
     await expect.poll(order).toEqual(ranked);
     await expect(
-      page
-        .getByRole("radiogroup", { name: "Upgrade movies and series", exact: true })
-        .getByRole("radio", { name: "Yes", exact: true }),
+      page.getByRole("switch", { name: "Upgrade movies and series", exact: true }),
     ).toBeChecked();
     await expect(
       page.getByRole("combobox", { name: "Series wanted quality", exact: true }),

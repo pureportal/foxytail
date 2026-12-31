@@ -27,7 +27,7 @@ test("adds a library from a folder chosen in the picker", async ({ page }) => {
   await folders.getByRole("button", { name: "Media", exact: true }).click();
   await expect(folder).toHaveValue(`${parent}/Media`);
   await expect(folders.getByText("No subfolders", { exact: true })).toBeVisible();
-  await folders.getByRole("button", { name: "..", exact: true }).click();
+  await folders.getByRole("button", { name: "Up one level", exact: true }).click();
   await expect(folder).toHaveValue(parent);
   await folders.getByRole("button", { name: "Media", exact: true }).click();
   const created = page.waitForResponse(

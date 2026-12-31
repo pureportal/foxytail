@@ -44,9 +44,7 @@ test("integration checks queue, cancel, recover and keep each row's result separ
     }
     await openScreen(page, "Settings");
     await openSettingsPage(page, "Indexers");
-    const settings = page
-      .locator("section")
-      .filter({ has: page.getByRole("heading", { name: "Indexers", exact: true }) });
+    const settings = page.getByRole("list", { name: "Indexers", exact: true });
     const first = settings
       .locator("li")
       .filter({ has: page.getByText(`${name}-first`, { exact: true }) });
@@ -64,7 +62,7 @@ test("integration checks queue, cancel, recover and keep each row's result separ
     const started = await accepted;
     expect(started.status()).toBe(202);
     const { id } = await started.json();
-    await expect(first.getByRole("button", { name: "Testing…", exact: true })).toBeDisabled();
+    await expect(first.getByRole("status")).toHaveText("Testing…");
     await expect(
       second.getByRole("button", { name: "Test connection", exact: true }),
     ).toBeEnabled();
@@ -90,12 +88,12 @@ test("integration checks queue, cancel, recover and keep each row's result separ
       await (await page.request.get(`/api/v1/jobs/${capabilities}`)).json();
     await expect.poll(async () => (await result()).status, { timeout: 30000 }).toBe("completed");
     expect((await result()).result.capabilities.maxLimit).toBe(100);
-    await first.getByRole("switch", { name: "Enabled", exact: true }).uncheck();
+    await first.getByRole("switch", { name: `${name}-first`, exact: true }).uncheck();
     await expect(first.getByRole("button", { name: "Test connection", exact: true })).toHaveCount(
       0,
     );
     await expect(first.getByRole("status")).toHaveCount(0);
-    await first.getByRole("switch", { name: "Enabled", exact: true }).check();
+    await first.getByRole("switch", { name: `${name}-first`, exact: true }).check();
     await expect(first.getByRole("button", { name: "Test connection", exact: true })).toBeEnabled();
     await first.getByRole("button", { name: "Test connection", exact: true }).click();
     await expect(first.getByRole("status")).toHaveText("Connected", { timeout: 30000 });

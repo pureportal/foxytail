@@ -83,13 +83,11 @@ test("a file dropped on a movie page is uploaded and filed as another version", 
     await page.dispatchEvent("body", "drop", { dataTransfer: transfer });
     await expect(page.getByText("Add to Upload Target", { exact: true })).toBeHidden();
     const tray = page.getByRole("complementary", { name: "Uploads", exact: true });
-    const approval = page.getByRole("dialog", { name: "Upload", exact: true });
-    await approval.getByRole("button", { name: "Continue", exact: true }).click();
     const stepUp = page.getByRole("dialog", { name: "Confirm your identity", exact: true });
     await stepUp.getByLabel("Password", { exact: true }).fill(process.env.E2E_ADMIN_PASSWORD!);
     await expect(tray).toHaveCount(0);
     await stepUp.getByRole("button", { name: "Verify", exact: true }).click();
-    await expect(approval).toHaveCount(0);
+    await expect(stepUp).toHaveCount(0);
     await expect(tray.getByText("Upload.Target.2024.WEB-DL.mp4", { exact: true })).toBeVisible();
     await expect(tray.getByRole("status")).toHaveText("Added", { timeout: 90000 });
     const versions = await database.query(

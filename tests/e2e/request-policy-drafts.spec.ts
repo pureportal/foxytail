@@ -32,7 +32,7 @@ async function openPolicy(page: Page) {
   return { identity, profile, panel, picker };
 }
 
-test("invalid request policy drafts survive canceled navigation, reloads and policy reloads", async ({
+test("invalid request policy drafts survive canceled navigation and reloads until they are discarded", async ({
   page,
 }) => {
   const { panel } = await openPolicy(page);
@@ -40,7 +40,7 @@ test("invalid request policy drafts survive canceled navigation, reloads and pol
   await unlimited.uncheck();
   const limit = panel.getByLabel("Requests per 24 hours", { exact: true });
   await expect(limit).toHaveValue("");
-  await expect(panel.getByRole("button", { name: "Save policy", exact: true })).toBeDisabled();
+  await expect(panel.getByRole("button", { name: "Save", exact: true })).toBeDisabled();
   const library = page
     .getByRole("navigation", { name: "Main", exact: true })
     .getByRole("button", { name: "Home", exact: true });
@@ -69,13 +69,7 @@ test("invalid request policy drafts survive canceled navigation, reloads and pol
   ]);
   await expect(limit).toHaveValue("");
   await limit.fill("7");
-  const reload = panel.getByRole("button", { name: "Reload policy", exact: true });
-  await reload.click();
-  await confirmation.getByRole("button", { name: "Cancel", exact: true }).click();
-  await expect(reload).toBeFocused();
-  await expect(limit).toHaveValue("7");
-  await reload.click();
-  await confirmation.getByRole("button", { name: "Discard changes", exact: true }).click();
+  await panel.getByRole("button", { name: "Discard changes", exact: true }).click();
   await expect(unlimited).toBeChecked();
   await library.click();
   await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
@@ -155,12 +149,14 @@ test("request policy saves prevent duplicate writes and keep the target fixed un
     await request.fulfill({ response });
   });
   try {
-    const submit = panel.getByRole("button", { name: "Save policy", exact: true });
+    const submit = panel.getByRole("button", { name: "Save", exact: true });
     await submit.click();
     await responseReady;
     await expect(submit).toBeDisabled();
     await expect(picker).toBeDisabled();
-    await expect(panel.getByRole("button", { name: "Reload policy", exact: true })).toBeDisabled();
+    await expect(
+      panel.getByRole("button", { name: "Discard changes", exact: true }),
+    ).toBeDisabled();
     await panel
       .getByRole("form", { name: "Request policy", exact: true })
       .evaluate((form: HTMLFormElement) => {
@@ -168,7 +164,7 @@ test("request policy saves prevent duplicate writes and keep the target fixed un
         form.requestSubmit();
       });
     release();
-    await expect(panel.getByRole("status")).toHaveText("Policy saved.");
+    await expect(panel.getByRole("status")).toHaveText("Saved");
     await expect(picker).toBeEnabled();
     await expect(submit).toBeDisabled();
     expect(writes).toBe(1);

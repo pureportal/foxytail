@@ -131,8 +131,6 @@ test("Windows reports its device settings and applies changes made by an adminis
       });
 
     await openScreen(client, "Settings");
-    await client.getByLabel("PIN", { exact: true }).fill(pin);
-    await client.getByRole("button", { name: "Continue", exact: true }).click();
     await client.getByRole("tab", { name: "Playback", exact: true }).click();
     const playback = client.getByRole("tabpanel", { name: "Playback", exact: true });
     await expect(playback.getByRole("combobox", { name: "Keep behind", exact: true })).toHaveValue(
@@ -175,7 +173,7 @@ test("a shared Windows device opens its settings only after an administrator app
     await openScreen(client, "Settings");
     await expect(client.getByRole("tab")).toHaveCount(0);
     await client.getByLabel("PIN", { exact: true }).fill(pin);
-    await client.getByRole("button", { name: "Continue", exact: true }).click();
+    await client.getByRole("button", { name: "Unlock", exact: true }).click();
     await expect(client.getByRole("tab")).toHaveText(["Playback", "Ambient light"]);
     await expect(
       client

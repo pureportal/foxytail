@@ -94,12 +94,15 @@ test("metadata providers turn on with their switch", async ({ page }) => {
     await openSettingsPage(page, "Metadata");
     const card = (name: string) =>
       page.getByRole("listitem").filter({ has: page.getByRole("heading", { name, exact: true }) });
-    const anilist = card("AniList").getByRole("switch", { name: "Enabled", exact: true });
+    const anilist = card("AniList").getByRole("switch", { name: "AniList", exact: true });
     await expect(anilist).not.toBeChecked();
     await anilist.check();
     await expect(card("AniList").getByRole("button", { name: "Test connection" })).toBeVisible();
     await expect(anilist).toBeChecked();
-    const musicbrainz = card("MusicBrainz").getByRole("switch", { name: "Enabled", exact: true });
+    const musicbrainz = card("MusicBrainz").getByRole("switch", {
+      name: "MusicBrainz",
+      exact: true,
+    });
     await musicbrainz.click();
     const dialog = page.getByRole("dialog", { name: "Enable MusicBrainz", exact: true });
     await dialog.getByRole("button", { name: "Close", exact: true }).click();

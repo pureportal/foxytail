@@ -32,7 +32,7 @@ test("an account's saved auto-approval policy advances its requests to monitorin
   await openSettingsPage(page, "Requests");
   const panel = page.getByRole("region", { name: "Request policy", exact: true });
   await panel.getByRole("combobox", { name: "Account", exact: true }).selectOption(profile.id);
-  const automatic = panel.getByRole("checkbox", { name: "Auto-approve requests", exact: true });
+  const automatic = panel.getByRole("switch", { name: "Auto-approve requests", exact: true });
   await expect(automatic).not.toBeChecked();
   await automatic.check();
   const route = `/api/v1/profiles/${profile.id}/request-policy`;
@@ -40,11 +40,12 @@ test("an account's saved auto-approval policy advances its requests to monitorin
     (response) =>
       new URL(response.url()).pathname === route && response.request().method() === "PUT",
   );
-  await panel.getByRole("button", { name: "Save policy", exact: true }).click();
+  await panel.getByRole("button", { name: "Save", exact: true }).click();
   expect((await saved).status()).toBe(200);
-  await panel.getByRole("button", { name: "Reload policy", exact: true }).click();
+  await page.reload();
+  await panel.getByRole("combobox", { name: "Account", exact: true }).selectOption(profile.id);
   await expect(automatic).toBeChecked();
-  await expect(panel.getByRole("button", { name: "Save policy", exact: true })).toBeDisabled();
+  await expect(panel.getByRole("button", { name: "Save", exact: true })).toBeDisabled();
   const policy: RequestPolicy = await (await page.request.get(route)).json();
   expect(policy.autoApprove).toBe(true);
   expect(policy.dailyLimit).toBeNull();

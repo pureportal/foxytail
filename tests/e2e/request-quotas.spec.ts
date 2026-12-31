@@ -49,18 +49,18 @@ test("an unlocked administrator sets another account's protected limit without v
   const panel = page.getByRole("region", { name: "Request policy", exact: true });
   const picker = panel.getByRole("combobox", { name: "Account", exact: true });
   await picker.selectOption(target);
-  await panel.getByRole("checkbox", { name: "Protected requests", exact: true }).check();
+  await panel.getByRole("switch", { name: "Protected requests", exact: true }).check();
   await expect(picker).toBeEnabled();
   await expect(picker).toHaveValue(target);
-  await expect(panel.getByRole("checkbox", { name: "Unlimited", exact: true })).toBeChecked();
-  await panel.getByRole("checkbox", { name: "Unlimited", exact: true }).uncheck();
+  await expect(panel.getByRole("switch", { name: "Unlimited", exact: true })).toBeChecked();
+  await panel.getByRole("switch", { name: "Unlimited", exact: true }).uncheck();
   await panel.getByRole("spinbutton", { name: "Requests per 24 hours", exact: true }).fill("1");
   const route = `/api/v1/profiles/${target}/request-policy`;
   const saved = page.waitForResponse(
     (response) =>
       new URL(response.url()).pathname === route && response.request().method() === "PUT",
   );
-  await panel.getByRole("button", { name: "Save policy", exact: true }).click();
+  await panel.getByRole("button", { name: "Save", exact: true }).click();
   expect((await saved).status()).toBe(200);
   const policy: RequestPolicy = await (await page.request.get(`${route}?protected=true`)).json();
   expect(policy).toEqual({
@@ -71,10 +71,10 @@ test("an unlocked administrator sets another account's protected limit without v
     revision: 2,
   });
   expect(((await (await page.request.get(route)).json()) as RequestPolicy).dailyLimit).toBeNull();
-  await panel.getByRole("checkbox", { name: "Protected requests", exact: true }).uncheck();
+  await panel.getByRole("switch", { name: "Protected requests", exact: true }).uncheck();
   await expect(picker).toHaveValue(target);
-  await expect(panel.getByRole("checkbox", { name: "Unlimited", exact: true })).toBeChecked();
-  await panel.getByRole("checkbox", { name: "Protected requests", exact: true }).check();
+  await expect(panel.getByRole("switch", { name: "Unlimited", exact: true })).toBeChecked();
+  await panel.getByRole("switch", { name: "Protected requests", exact: true }).check();
   await expect(
     panel.getByRole("spinbutton", { name: "Requests per 24 hours", exact: true }),
   ).toHaveValue("1");
@@ -83,10 +83,10 @@ test("an unlocked administrator sets another account's protected limit without v
   await page.getByRole("button", { name: "Hide protected libraries", exact: true }).click();
   await openScreen(page, "Settings");
   await openSettingsPage(page, "Requests");
-  await expect(
-    panel.getByRole("checkbox", { name: "Protected requests", exact: true }),
-  ).toHaveCount(0);
-  await expect(panel.getByRole("checkbox", { name: "Unlimited", exact: true })).toBeChecked();
+  await expect(panel.getByRole("switch", { name: "Protected requests", exact: true })).toHaveCount(
+    0,
+  );
+  await expect(panel.getByRole("switch", { name: "Unlimited", exact: true })).toBeChecked();
   expect((await page.request.get(`${route}?protected=true`)).status()).toBe(404);
 });
 
@@ -117,15 +117,15 @@ test("a limited account enforces its saved request limit and cannot create a byp
   await openSettingsPage(page, "Requests");
   const panel = page.getByRole("region", { name: "Request policy", exact: true });
   await panel.getByRole("combobox", { name: "Account", exact: true }).selectOption(child.id);
-  await expect(panel.getByRole("checkbox", { name: "Unlimited", exact: true })).toBeChecked();
-  await panel.getByRole("checkbox", { name: "Unlimited", exact: true }).uncheck();
+  await expect(panel.getByRole("switch", { name: "Unlimited", exact: true })).toBeChecked();
+  await panel.getByRole("switch", { name: "Unlimited", exact: true }).uncheck();
   await panel.getByRole("spinbutton", { name: "Requests per 24 hours", exact: true }).fill("2");
   const saved = page.waitForResponse(
     (response) =>
       response.url().includes(`/profiles/${child.id}/request-policy`) &&
       response.request().method() === "PUT",
   );
-  await panel.getByRole("button", { name: "Save policy", exact: true }).click();
+  await panel.getByRole("button", { name: "Save", exact: true }).click();
   expect((await saved).status()).toBe(200);
   await switchAccount(page, limited);
   await openScreen(page, "Requests");
@@ -184,12 +184,12 @@ test("quota conflicts preserve the draft and reload the accepted revision on mob
   await openScreen(page, "Settings");
   await openSettingsPage(page, "Requests");
   const panel = page.getByRole("region", { name: "Request policy", exact: true });
-  const unlimited = panel.getByRole("checkbox", { name: "Unlimited", exact: true });
+  const unlimited = panel.getByRole("switch", { name: "Unlimited", exact: true });
   await expect(unlimited).toBeChecked();
   await unlimited.uncheck();
   const limit = panel.getByRole("spinbutton", { name: "Requests per 24 hours", exact: true });
   await limit.fill("3");
-  const autoApprove = panel.getByRole("checkbox", { name: "Auto-approve requests", exact: true });
+  const autoApprove = panel.getByRole("switch", { name: "Auto-approve requests", exact: true });
   await autoApprove.check();
   const route = `/api/v1/profiles/${identity.profileId}/request-policy`;
   const current: RequestPolicy = await (await page.request.get(route)).json();
@@ -198,29 +198,20 @@ test("quota conflicts preserve the draft and reload the accepted revision on mob
     data: { revision: current.revision, autoApprove: false, dailyLimit: 4 },
   });
   expect(changed.status()).toBe(200);
-  await panel.getByRole("button", { name: "Save policy", exact: true }).click();
+  await panel.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByRole("alert")).toContainText("The request policy changed");
   await expect(limit).toHaveValue("3");
   await expect(autoApprove).toBeChecked();
-  await panel.getByRole("button", { name: "Reload policy", exact: true }).click();
-  await page
-    .getByRole("dialog", { name: "Discard changes", exact: true })
-    .getByRole("button", { name: "Discard changes", exact: true })
-    .click();
+  await panel.getByRole("button", { name: "Discard changes", exact: true }).click();
   await expect(limit).toHaveValue("4");
   await expect(autoApprove).not.toBeChecked();
-  await expect(panel.getByRole("button", { name: "Save policy", exact: true })).toBeDisabled();
-  expect(
-    await panel
-      .getByRole("button", { name: "Save policy", exact: true })
-      .evaluate((button) => Number(getComputedStyle(button).opacity)),
-  ).toBeLessThan(1);
+  await expect(panel.getByRole("button", { name: "Save", exact: true })).toBeDisabled();
   await unlimited.check();
   const saved = page.waitForResponse(
     (response) =>
       new URL(response.url()).pathname === route && response.request().method() === "PUT",
   );
-  await panel.getByRole("button", { name: "Save policy", exact: true }).click();
+  await panel.getByRole("button", { name: "Save", exact: true }).click();
   expect((await saved).status()).toBe(200);
   expect(((await (await page.request.get(route)).json()) as RequestPolicy).dailyLimit).toBeNull();
   await expect(limit).toHaveCount(0);
@@ -273,15 +264,15 @@ test("quota account pages find other accounts and keep the selected limit outsid
     await panel.getByRole("button", { name: "Next accounts", exact: true }).click();
     await chooser.selectOption({ label: "quota-directory-0050@example.test / Directory 0050" });
     const selected = await chooser.inputValue();
-    await expect(panel.getByRole("checkbox", { name: "Unlimited", exact: true })).toBeChecked();
-    await panel.getByRole("checkbox", { name: "Unlimited", exact: true }).uncheck();
+    await expect(panel.getByRole("switch", { name: "Unlimited", exact: true })).toBeChecked();
+    await panel.getByRole("switch", { name: "Unlimited", exact: true }).uncheck();
     await panel.getByRole("spinbutton", { name: "Requests per 24 hours", exact: true }).fill("3");
     const saved = page.waitForResponse(
       (response) =>
         new URL(response.url()).pathname === `/api/v1/profiles/${selected}/request-policy` &&
         response.request().method() === "PUT",
     );
-    await panel.getByRole("button", { name: "Save policy", exact: true }).click();
+    await panel.getByRole("button", { name: "Save", exact: true }).click();
     expect((await saved).status()).toBe(200);
     const policy: RequestPolicy = await (
       await page.request.get(`/api/v1/profiles/${selected}/request-policy`)

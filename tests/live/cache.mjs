@@ -40,15 +40,13 @@ await withLiveSession(async ({ db, api, request, token, origin, session }) => {
     const saved = page.waitForResponse(
       (response) => response.url().endsWith(route) && response.request().method() === "PUT",
     );
-    await page.getByRole("button", { name: "Save cache settings", exact: true }).click();
+    await page.getByRole("button", { name: "Save", exact: true }).click();
     assert.equal((await saved).status(), 200);
     const current = await api(route);
     revision = current.policy.revision;
     assert.equal(current.policy.retention_seconds, nextHours * 3600);
     assert.equal((await request(route, original.policy, "PUT")).status, 409);
-    await expect(
-      page.getByRole("button", { name: "Save cache settings", exact: true }),
-    ).toBeDisabled();
+    await expect(page.getByRole("button", { name: "Save", exact: true })).toBeDisabled();
     await page.screenshot({
       path: "test-results/real-playback/cache-settings.png",
       fullPage: true,

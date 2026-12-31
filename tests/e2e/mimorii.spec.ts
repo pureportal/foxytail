@@ -53,11 +53,11 @@ test("Mimorii enrollment defaults to hosted service and supports disconnect", as
   await page.getByLabel("Movies", { exact: true }).check();
   await page.getByLabel("Series", { exact: true }).check();
   await page.getByLabel("Send reports", { exact: true }).check();
-  await page.getByRole("button", { name: "Save reporting settings" }).click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByText("Connected", { exact: true })).toBeVisible();
   expect(policy).toEqual({ enabled: true, reportProblems: false, metrics: ["movies", "series"] });
   await page.getByLabel("Send reports", { exact: true }).uncheck();
-  await page.getByRole("button", { name: "Save reporting settings" }).click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByText("Reporting paused", { exact: true })).toBeVisible();
   await expect(page.getByLabel("Enrollment code", { exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Disconnect Mimorii", exact: true }).click();

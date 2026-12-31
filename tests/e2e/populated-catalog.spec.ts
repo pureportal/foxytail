@@ -76,7 +76,7 @@ test.describe.serial("Live TMDB catalog", () => {
     const tmdbCard = page
       .getByRole("listitem")
       .filter({ has: page.getByRole("heading", { name: "TMDB", exact: true }) });
-    await expect(tmdbCard.getByRole("switch", { name: "Enabled", exact: true })).toBeChecked();
+    await expect(tmdbCard.getByRole("switch", { name: "TMDB", exact: true })).toBeChecked();
     await expect(tmdbCard.getByRole("button", { name: "Edit", exact: true })).toHaveCount(0);
     await expect(tmdbCard.getByRole("button", { name: "Remove TMDB", exact: true })).toHaveCount(0);
     await page

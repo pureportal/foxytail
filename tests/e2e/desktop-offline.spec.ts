@@ -239,15 +239,6 @@ test("desktop downloads a movie, manages it and plays it while the server is unr
       .toBeGreaterThan(0);
 
     await openScreen(client, "Settings");
-    const approval = client.getByRole("button", { name: "Continue", exact: true });
-    const settings = client
-      .getByRole("tab", { name: "Account", exact: true })
-      .or(client.getByRole("button", { name: "All settings", exact: true }));
-    await expect(approval.or(settings).first()).toBeVisible();
-    if (await approval.isVisible()) {
-      await client.getByLabel("PIN", { exact: true }).fill(pin);
-      await approval.click();
-    }
     await changeServer(client);
     await client.route(`${connection.origin}/**`, (route) => route.abort("internetdisconnected"));
     await client.getByRole("button", { name: "Play offline", exact: true }).click();
