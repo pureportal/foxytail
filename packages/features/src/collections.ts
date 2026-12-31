@@ -41,6 +41,7 @@ type State = {
   selected: Collection | null;
   entries: CollectionEntry[];
   choices: CollectionChoice[];
+  choicesRequested: boolean;
   watchlist: WatchlistPage["items"];
   collectionCursor: string | null;
   entryCursor: string | null;
@@ -51,6 +52,7 @@ type State = {
   choiceKind: ChoiceKind;
   busy: boolean;
   loading: boolean;
+  failed: boolean;
 };
 const empty = (): State => ({
   libraries: [],
@@ -59,6 +61,7 @@ const empty = (): State => ({
   selected: null,
   entries: [],
   choices: [],
+  choicesRequested: false,
   watchlist: [],
   collectionCursor: null,
   entryCursor: null,
@@ -69,6 +72,7 @@ const empty = (): State => ({
   choiceKind: "movie",
   busy: false,
   loading: false,
+  failed: false,
 });
 export function collectionTargetKey(target: CollectionTarget) {
   return `${target.type}:${target.id}`;
@@ -81,6 +85,12 @@ export function collectionChoiceIcon(choice: CollectionChoice): PosterIcon {
   if (choice.target.type === "release" || choice.kind === "music") return "music";
   if (["book", "children", "comic", "manga"].includes(choice.kind)) return "book";
   return "movies";
+}
+export function collectionHue(name: string) {
+  return Array.from(name).reduce(
+    (hash, character) => (hash * 31 + character.charCodeAt(0)) % 360,
+    7,
+  );
 }
 export function watchlistTarget(target: CollectionTarget): WatchlistTarget | null {
   return target.type === "movie" || target.type === "series" ? target : null;
@@ -122,11 +132,13 @@ export class Collections {
   }
   private async load(work: (generation: number) => Promise<void>) {
     const generation = this.generation;
-    this.publish({ loading: true });
+    this.publish({ loading: true, failed: false });
     try {
       await work(generation);
     } catch (error) {
-      if (generation === this.generation) throw error;
+      if (generation !== this.generation) return;
+      this.publish({ failed: true });
+      throw error;
     } finally {
       if (generation === this.generation) this.publish({ loading: false });
     }
@@ -147,23 +159,18 @@ export class Collections {
   }
   private choicePage(cursor?: string) {
     return search_collection_choices(this.api, {
-      libraryId: this.state.library || undefined,
+      libraryId: this.state.selected?.libraryId ?? (this.state.library || undefined),
       kind: this.state.choiceKind,
       query: this.state.query,
       cursor,
     });
   }
-  private async lists(generation: number) {
-    const [collections, watchlist] = await Promise.all([
-      this.collectionPage(),
-      this.watchlistPage(),
-    ]);
+  private async reloadCollections(generation: number) {
+    const collections = await this.collectionPage();
     if (generation === this.generation)
       this.publish({
         collections: collections.items,
         collectionCursor: collections.nextCursor ?? null,
-        watchlist: watchlist.items,
-        watchlistCursor: watchlist.nextCursor ?? null,
       });
   }
   refresh() {
@@ -172,15 +179,24 @@ export class Collections {
       selected: null,
       entries: [],
       choices: [],
+      choicesRequested: false,
       entryCursor: null,
       choiceCursor: null,
     });
     return this.load(async (generation) => {
-      const libraries = await allPages((query) => list_libraries(this.api, query));
-      if (generation !== this.generation) return;
-      this.publish({ libraries });
-      await this.lists(generation);
-      if (generation === this.generation) await this.search(this.state.query);
+      const [libraries, collections, watchlist] = await Promise.all([
+        allPages((query) => list_libraries(this.api, query)),
+        this.collectionPage(),
+        this.watchlistPage(),
+      ]);
+      if (generation === this.generation)
+        this.publish({
+          libraries,
+          collections: collections.items,
+          collectionCursor: collections.nextCursor ?? null,
+          watchlist: watchlist.items,
+          watchlistCursor: watchlist.nextCursor ?? null,
+        });
     });
   }
   async reloadWatchlist() {
@@ -220,27 +236,59 @@ export class Collections {
         this.publish({ watchlist: page.items, watchlistCursor: page.nextCursor ?? null });
     });
   }
+  private async collectionEntries(id: string, rows: number) {
+    let {
+      items: entries,
+      nextCursor: cursor,
+      collection,
+    } = await list_collection_entries(this.api, { id });
+    while (cursor && entries.length < rows) {
+      const page = await list_collection_entries(
+        this.api,
+        { id },
+        { revision: collection.revision, cursor },
+      );
+      entries = [...entries, ...page.items];
+      cursor = page.nextCursor;
+    }
+    return { collection, entries, cursor };
+  }
   async select(id: string) {
     this.generation++;
-    if (id !== this.state.selected?.id)
-      this.publish({ selected: null, entries: [], entryCursor: null });
+    const reloading = id === this.state.selected?.id;
+    const loaded = reloading ? this.state.entries.length : 0;
+    if (!reloading)
+      this.publish({
+        selected: null,
+        entries: [],
+        entryCursor: null,
+        choices: [],
+        choicesRequested: false,
+        choiceCursor: null,
+      });
     if (!id) return;
     await this.load(async (generation) => {
-      const page = await list_collection_entries(this.api, { id });
+      const { collection, entries, cursor } = await this.collectionEntries(id, loaded);
       if (generation !== this.generation) return;
       this.publish({
-        selected: page.collection,
-        library: page.collection.libraryId,
-        entries: page.items,
-        entryCursor: page.nextCursor ?? null,
+        selected: collection,
+        entries,
+        entryCursor: cursor ?? null,
+        collections: this.state.collections.map((listed) =>
+          listed.id === id ? collection : listed,
+        ),
       });
-      await this.lists(generation);
-      if (generation === this.generation) await this.search(this.state.query);
     });
   }
   search(query: string, kind = this.state.choiceKind) {
     this.generation++;
-    this.publish({ query, choiceKind: kind, choices: [], choiceCursor: null });
+    this.publish({
+      query,
+      choiceKind: kind,
+      choices: [],
+      choicesRequested: true,
+      choiceCursor: null,
+    });
     return this.load(async (generation) => {
       const page = await this.choicePage();
       if (generation === this.generation)
@@ -260,14 +308,15 @@ export class Collections {
       if (operation === this.operation) this.publish({ busy: false });
     }
   }
-  create(name: string, library = this.state.library) {
-    if (!library) return Promise.reject(new Error("Choose a library."));
+  create(name: string, library: string) {
     return this.mutation(async (generation) => {
       const collection = await create_collection(this.api, {
         libraryId: library,
         name: name.trim(),
       });
-      if (generation === this.generation) await this.select(collection.id);
+      if (generation !== this.generation) return;
+      const selecting = this.select(collection.id);
+      await Promise.all([selecting, this.reloadCollections(this.generation)]);
     });
   }
   rename(name: string, target = this.state.selected) {
@@ -280,15 +329,14 @@ export class Collections {
       );
       if (generation === this.generation) {
         if (this.state.selected?.id === saved.id) this.publish({ selected: saved });
-        await this.lists(generation);
+        await this.reloadCollections(generation);
       }
     });
   }
   delete(target = this.state.selected) {
-    const selected = target;
-    if (!selected) return Promise.resolve();
+    if (!target) return Promise.resolve();
     return this.mutation(async (generation) => {
-      await delete_collection(this.api, { id: selected.id }, { revision: selected.revision });
+      await delete_collection(this.api, { id: target.id }, { revision: target.revision });
       if (generation === this.generation) await this.refresh();
     });
   }
@@ -319,7 +367,7 @@ export class Collections {
             : entry,
         ),
       });
-      await this.lists(generation);
+      await this.reloadWatchlist();
     });
   }
   more(kind: "collections" | "entries" | "choices" | "watchlist") {

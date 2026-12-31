@@ -88,6 +88,7 @@ test("playback and ambient settings round-trip between client and server shapes"
     mode: "screen" as const,
     brightness: 60,
     smoothingMs: 120,
+    delayMs: 20,
     blackBars: false,
     controllers: [
       {

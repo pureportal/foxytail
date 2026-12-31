@@ -4,6 +4,7 @@ import {
   playbackSnapshot,
   videoSnapshot,
   nativePlaybackId,
+  musicFailure,
   musicPlaybackSnapshot,
 } from "../apps/android/src/playbackSnapshot.ts";
 
@@ -41,6 +42,12 @@ test("native music telemetry binds lyric file identity without transporting a qu
     ),
   );
   assert.equal(musicPlaybackSnapshot(JSON.stringify({ active: false })), null);
+  assert.equal(musicFailure(JSON.stringify({ active: false })), null);
+  assert.equal(musicFailure(JSON.stringify({ ...value, error_code: "queue_changed" })), null);
+  assert.deepEqual(
+    musicFailure(JSON.stringify({ active: false, playback_id: id, error_code: "queue_changed" })),
+    { id, code: "queue_changed" },
+  );
   const timed = { ...value, sleep_minutes: 30, sleep_remaining_ms: 42000 };
   assert.deepEqual(musicPlaybackSnapshot(JSON.stringify(timed))?.sleep, {
     minutes: 30,

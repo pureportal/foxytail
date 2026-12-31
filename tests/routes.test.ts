@@ -3,6 +3,8 @@ import test from "node:test";
 import {
   movieFilters,
   movieSearch,
+  musicDetail,
+  musicDetailPath,
   readRoute,
   routeUrl,
   searchQuery,
@@ -87,6 +89,13 @@ test("route URLs encode details and normalize queries", () => {
     "/movies/a%20b%2Fc?q=night+sky",
   );
   assert.equal(routeUrl({ screen: "Series", detail: null, search: "?" }), "/series");
+});
+
+test("albums and playlists have their own address below Music", () => {
+  const id = "01890000-0000-7000-8000-000000000001";
+  for (const kind of ["album", "playlist"] as const)
+    assert.deepEqual(musicDetail(musicDetailPath({ kind, id })), { kind, id });
+  for (const detail of [null, id, `track-${id}`, "album-"]) assert.equal(musicDetail(detail), null);
 });
 
 test("movie filters round-trip and reject invalid values", () => {

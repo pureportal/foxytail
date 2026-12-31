@@ -52,7 +52,7 @@ test("collection selection and profile clear reject delayed data and stale mutat
   held.resolve(page("old"));
   await selecting;
   assert.equal(model.getSnapshot().selected?.id, "new");
-  const writing = model.create("Private old name");
+  const writing = model.create("Private old name", "library");
   model.clear();
   created.resolve(collection("obsolete"));
   await writing;
@@ -213,4 +213,30 @@ test("an edited collection reports a failed follow-up read rather than silently 
   assert.equal(model.getSnapshot().selected?.id, "saved");
   assert.equal(model.getSnapshot().entries.length, 1);
   assert.equal(model.getSnapshot().busy, false);
+});
+
+test("opening a collection keeps the library filter and loads titles only when asked", async () => {
+  const paths: string[] = [];
+  const listed = { ...collection("saved", 2), entryCount: 0 };
+  const model = new Collections(
+    api(async (path) => {
+      paths.push(path);
+      if (path === "/api/v1/libraries") return { items: [], nextCursor: null };
+      if (path.endsWith("/entries")) return page("saved");
+      if (path.startsWith("/api/v1/collections/choices")) return { items: [], nextCursor: null };
+      if (path.startsWith("/api/v1/collections")) return { items: [listed], nextCursor: null };
+      return { items: [], nextCursor: null };
+    }),
+  );
+  await model.refresh();
+  paths.length = 0;
+  await model.select("saved");
+  assert.deepEqual(paths, ["/api/v1/collections/saved/entries"]);
+  assert.equal(model.getSnapshot().library, "");
+  assert.equal(model.getSnapshot().collections[0]?.entryCount, 1);
+  await model.search("Alpha", "movie");
+  assert.equal(
+    paths.at(-1),
+    "/api/v1/collections/choices?libraryId=library&kind=movie&query=Alpha",
+  );
 });

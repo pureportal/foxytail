@@ -14,8 +14,15 @@ import {
 } from "@foxytail/sdk";
 import type { DiscoverKind } from "./discover.ts";
 
-export type ComingUp = { upcoming: UpcomingEpisode[]; followed: FollowedSeries[] };
-export type UpcomingDay = { date: string; label: string; episodes: UpcomingEpisode[] };
+export type ComingUp = {
+  upcoming: UpcomingEpisode[];
+  followed: FollowedSeries[];
+};
+export type UpcomingDay = {
+  date: string;
+  label: string;
+  episodes: UpcomingEpisode[];
+};
 
 export function seriesTmdbId(series: Pick<TelevisionSeries, "externalIds">): string | null {
   const reference = (series.externalIds as Record<string, { id?: unknown } | undefined>)["tmdb:tv"];
@@ -30,9 +37,13 @@ export function canFollowDiscovered(kind: DiscoverKind, item: DiscoverItem, chil
   return !child && item.entity === "tv" && (kind === "series" || kind === "anime");
 }
 
-export async function isSeriesFollowed(api: Api, tmdbId: string) {
+export async function followedSeriesIds(api: Api): Promise<ReadonlySet<string>> {
   const followed = await allPages((query) => list_followed_series(api, query));
-  return followed.some((series) => series.tmdbId === tmdbId);
+  return new Set(followed.map((series) => series.tmdbId));
+}
+
+export async function isSeriesFollowed(api: Api, tmdbId: string) {
+  return (await followedSeriesIds(api)).has(tmdbId);
 }
 
 export async function setSeriesFollowed(api: Api, tmdbId: string, followed: boolean) {

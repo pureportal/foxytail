@@ -2,10 +2,12 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import type { FranchiseDetail, FranchisePart, Movie } from "@foxytail/contracts";
 import {
+  franchiseContinues,
   franchiseDiscoverItem,
   nextPart,
   orderedGroups,
   partState,
+  partTitle,
 } from "../packages/features/src/franchises.ts";
 
 function movie(watched: boolean, available = 1): Movie {
@@ -121,4 +123,14 @@ test("part states describe library, request and release status", () => {
   assert.equal(item.kind, "series");
   assert.equal(item.entity, "tv");
   assert.equal(item.year, 2019);
+});
+
+test("a franchise continues while owned titles are unwatched", () => {
+  assert.equal(franchiseContinues(detail.franchise), true);
+  assert.equal(franchiseContinues({ ...detail.franchise, watchedCount: 2 }), false);
+});
+
+test("only owned parts link to a library title", () => {
+  assert.deepEqual(partTitle(detail.parts[1]!), { type: "movie", id: "movie-false-1" });
+  assert.equal(partTitle(detail.parts[2]!), null);
 });

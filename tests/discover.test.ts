@@ -5,7 +5,6 @@ import { Api } from "../packages/sdk/src/index.ts";
 import {
   discoverAcquisition,
   discoverAcquisitionHint,
-  discoverDetailsPath,
   discoverFiltersFor,
   discoverListsFor,
   discoverPagePath,
@@ -16,6 +15,7 @@ import {
   discoverScopes,
   requestDiscoverTitle,
 } from "../packages/features/src/discover.ts";
+import { discoverReference } from "../packages/features/src/discover-title.ts";
 
 const json = (value: unknown, status = 200) => ({
   ok: status < 400,
@@ -47,6 +47,7 @@ test("discover pages search before listing and keep filters", () => {
     year: "",
     sort: "rating",
     language: "",
+    keyword: "",
     locales: ["de-DE", "en-US"],
   } as const;
   assert.equal(
@@ -69,9 +70,13 @@ test("discover pages search before listing and keep filters", () => {
     discoverPagePath({ ...search, kind: "music", query: "dune" }, null, null),
     "/api/v1/featured-titles?kind=music&query=dune",
   );
-  assert.equal(
-    discoverDetailsPath("books", { ...title, id: "30664", entity: "manga", kind: "manga" }),
-    "/api/v1/title-details?kind=books&category=manga&id=30664",
+  assert.deepEqual(
+    discoverReference({
+      kind: "books",
+      item: { ...title, id: "30664", entity: "manga", kind: "manga" },
+      integration: "",
+    }),
+    { kind: "books", id: "30664", category: "manga" },
   );
 });
 
@@ -259,11 +264,7 @@ test("book requests offer the languages a work exists in and mark the ones alrea
     libraryLanguages: ["en"],
     request: { id: "request", status: "monitoring", languages: ["fr"] },
   } as DiscoverItem;
-  const choices = bookRequestLanguages(
-    item,
-    { genres: [], seasons: [], languages: ["en", "de", "fr", "xx"] },
-    ["de"],
-  );
+  const choices = bookRequestLanguages(item, { languages: ["en", "de", "fr", "xx"] }, ["de"]);
   assert.deepEqual(
     choices.map((choice) => [choice.code, choice.held]),
     [

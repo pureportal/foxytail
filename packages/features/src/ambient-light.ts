@@ -43,6 +43,7 @@ export type AmbientSettings = {
   mode: AmbientMode;
   brightness: number;
   smoothingMs: number;
+  delayMs: number;
   blackBars: boolean;
   controllers: AmbientController[];
 };
@@ -77,13 +78,15 @@ export const ambientSmoothingLevels = [
   { value: 250, label: "High" },
 ];
 
+export const ambientDelayLimit = 500;
 export const ambientLedLimit = 4096;
 
 export const defaultAmbientSettings: AmbientSettings = {
   enabled: true,
   mode: "foxytail",
   brightness: 100,
-  smoothingMs: 120,
+  smoothingMs: 60,
+  delayMs: 0,
   blackBars: true,
   controllers: [],
 };
@@ -165,24 +168,12 @@ export function parseAmbientSettings(value: string | null): AmbientSettings {
     mode: settings.mode === "screen" ? "screen" : "foxytail",
     brightness: bounded(settings.brightness, 10, 100, defaultAmbientSettings.brightness),
     smoothingMs: bounded(settings.smoothingMs, 0, 1000, defaultAmbientSettings.smoothingMs),
+    delayMs: bounded(settings.delayMs, 0, ambientDelayLimit, defaultAmbientSettings.delayMs),
     blackBars: settings.blackBars !== false,
     controllers: Array.isArray(settings.controllers)
       ? settings.controllers.flatMap((entry) => parseController(entry) ?? [])
       : [],
   };
-}
-
-export function ambientSegmentLabel(segment: AmbientSegment) {
-  const area = segment.area;
-  const place =
-    area.kind === "grid"
-      ? `Grid ${area.columns}×${area.rows}`
-      : (ambientSides.find((side) => side.id === area.side)?.label ?? area.side);
-  return `${place} · ${segment.count} LEDs`;
-}
-
-export function ambientLedRange(segment: AmbientSegment) {
-  return `${segment.start + 1}–${segment.start + segment.count}`;
 }
 
 export function parseWledInfo(value: string): WledInfo {

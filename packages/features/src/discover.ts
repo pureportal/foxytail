@@ -162,6 +162,7 @@ export type DiscoverSearch = {
   year: string;
   sort: string;
   language: string;
+  keyword: string;
   locales: readonly string[];
 };
 
@@ -186,6 +187,7 @@ export function discoverPagePath(
   const supported = discoverFiltersFor(search.kind, search.category);
   for (const name of ["genre", "year", "sort", "language"] as const)
     if (search[name] && supported[name]) values.set(name, search[name]);
+  if (search.keyword && !isProviderDiscoverKind(search.kind)) values.set("keyword", search.keyword);
   return `/api/v1/featured-titles?${values}`;
 }
 
@@ -219,6 +221,7 @@ export async function searchUnownedTitles(
             year: "",
             sort: "",
             language: "",
+            keyword: "",
             locales,
           },
           null,
@@ -246,12 +249,6 @@ export function discoverGenres(api: Api, kind: DiscoverKind, category: BookCateg
   );
 }
 
-export function discoverDetailsPath(kind: DiscoverKind, item: DiscoverItem) {
-  const values = scoped(kind, item.kind as BookCategory);
-  values.set("id", item.id);
-  return `/api/v1/title-details?${values}`;
-}
-
 export function discoverProviderSetup(code: string | null, category: BookCategory) {
   if (code === "book_provider_required") return category === "manga" ? "AniList" : "Open Library";
   if (code === "music_provider_required" || code === "provider_contact_required")
@@ -266,6 +263,23 @@ export function discoverItemMeta(item: DiscoverItem, kind: DiscoverKind) {
     return [item.creators[0], item.format, item.year].filter(Boolean).join(" · ");
   if (kind === "books") return [item.creators[0], item.year, rating].filter(Boolean).join(" · ");
   return [item.year ?? "TBA", rating].filter(Boolean).join(" · ");
+}
+
+export function providerTitleFacts(item: DiscoverItem, details: DiscoverDetails | null) {
+  const facts =
+    item.entity === "release-group"
+      ? [item.format, item.releaseDate ?? item.year]
+      : [
+          Object.hasOwn(bookCategoryLabels, item.kind)
+            ? bookCategoryLabels[item.kind as BookCategory]
+            : null,
+          item.format,
+          item.year,
+          details?.volumes ? `${details.volumes} volumes` : null,
+          details?.pages ? `${details.pages} pages` : null,
+          item.rating ? `★ ${item.rating.toFixed(1)}` : null,
+        ];
+  return facts.filter(Boolean).map(String);
 }
 
 export type DiscoverImageSize = "w185" | "w342" | "w500" | "w780" | "w1280";
@@ -347,7 +361,7 @@ export type RequestLanguage = { code: string; name: string; held: boolean };
 
 export function bookRequestLanguages(
   item: DiscoverItem | null,
-  details: DiscoverDetails | null,
+  details: Pick<DiscoverDetails, "languages"> | null,
   preferred: readonly string[],
 ): RequestLanguage[] {
   const held = new Set([...(item?.libraryLanguages ?? []), ...(item?.request?.languages ?? [])]);

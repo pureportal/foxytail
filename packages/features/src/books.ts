@@ -254,6 +254,7 @@ type State = {
   query: string;
   filters: BookFilters;
   loading: boolean;
+  failed: boolean;
   busy: boolean;
 };
 
@@ -271,6 +272,7 @@ const empty = (): State => ({
   query: "",
   filters: defaultBookFilters,
   loading: false,
+  failed: false,
   busy: false,
 });
 
@@ -306,11 +308,13 @@ export class Books {
   }
   private async read(work: (generation: number) => Promise<void>) {
     const generation = this.generation;
-    this.publish({ loading: true });
+    this.publish({ loading: true, failed: false });
     try {
       await work(generation);
     } catch (error) {
-      if (generation === this.generation) throw error;
+      if (generation !== this.generation) return;
+      this.publish({ failed: true });
+      throw error;
     } finally {
       if (generation === this.generation) this.publish({ loading: false });
     }
@@ -391,22 +395,13 @@ export class Books {
     if (this.state.selected?.book.id !== id) this.publish({ selected: null, related: [] });
     await this.read(async (generation) => {
       const detail = await this.api.request<BookDetail>(`/api/v1/books/${encodeURIComponent(id)}`);
-      if (generation !== this.generation) return;
-      this.publish({ selected: detail });
       const author = detail.book.authors[0];
-      if (!author) {
-        this.publish({ related: [] });
-        return;
-      }
-      const params = new URLSearchParams({
-        author,
-        sort: "year_desc",
-        limit: String(RELATED_LIMIT),
-      });
-      const page = await this.api.request<BookPage>(`/api/v1/books?${params}`);
+      if (generation !== this.generation) return;
+      const written = author ? await this.writtenBy(author) : [];
       if (generation === this.generation)
         this.publish({
-          related: page.items
+          selected: detail,
+          related: written
             .filter(
               (book) =>
                 book.id !== id && !(detail.book.series && book.series === detail.book.series),
@@ -414,6 +409,10 @@ export class Books {
             .slice(0, RELATED_LIMIT - 1),
         });
     });
+  }
+  private async writtenBy(author: string) {
+    const params = new URLSearchParams({ author, sort: "year_desc", limit: String(RELATED_LIMIT) });
+    return (await this.api.request<BookPage>(`/api/v1/books?${params}`)).items;
   }
   private progressChanged(id: string, progress: BookProgress | null) {
     const selected = this.state.selected;

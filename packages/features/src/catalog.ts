@@ -85,9 +85,10 @@ type State = {
   items: Item[];
   nextCursor: string | null;
   loading: boolean;
+  failed: boolean;
 };
 const pageSize = 50;
-const empty = (): State => ({ items: [], nextCursor: null, loading: false });
+const empty = (): State => ({ items: [], nextCursor: null, loading: false, failed: false });
 
 export class Catalog {
   private api: Api;
@@ -154,13 +155,20 @@ export class Catalog {
     ).every((key) => this.filter[key] === filter[key]);
     this.filter = { ...filter };
     this.cursors.clear();
-    this.publish({ ...(unchanged ? this.state : empty()), nextCursor: null, loading: true });
+    this.publish({
+      ...(unchanged ? this.state : empty()),
+      nextCursor: null,
+      loading: true,
+      failed: false,
+    });
     try {
       const result = await search_library(this.api, { ...this.filter, limit: pageSize });
       if (generation !== this.generation) return;
       this.publish({ items: result.items, nextCursor: this.page(result) });
     } catch (error) {
-      if (generation === this.generation) throw error;
+      if (generation !== this.generation) return;
+      this.publish({ failed: true });
+      throw error;
     } finally {
       if (generation === this.generation) this.publish({ loading: false });
     }

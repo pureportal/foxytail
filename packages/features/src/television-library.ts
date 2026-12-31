@@ -60,7 +60,10 @@ interface TelevisionState {
   filters: SeriesFilters;
   facets: TelevisionFacets;
   loading: boolean;
+  failed: boolean;
 }
+type EpisodeView = Pick<TelevisionState, "selected" | "order" | "orders" | "season">;
+
 const initial = (): TelevisionState => ({
   series: [],
   selected: null,
@@ -78,6 +81,7 @@ const initial = (): TelevisionState => ({
   filters: defaultSeriesFilters,
   facets: { tags: [], genres: [], categories: [], unavailable: false, resolutions: [] },
   loading: false,
+  failed: false,
 });
 
 export class TelevisionLibrary {
@@ -141,7 +145,11 @@ export class TelevisionLibrary {
     const id = this.state.selected!.series.id;
     const [detail, page] = await Promise.all([
       get_series(this.api, { id }),
-      this.episodePage(undefined, Math.min(Math.max(this.state.episodes.length, 50), 200)),
+      this.episodePage(
+        this.state,
+        undefined,
+        Math.min(Math.max(this.state.episodes.length, 50), 200),
+      ),
     ]);
     if (generation !== this.generation) return;
     this.patchSeries(id, { watchedCount: detail.series.watchedCount });
@@ -163,11 +171,13 @@ export class TelevisionLibrary {
   }
   private async load(work: (generation: number) => Promise<void>) {
     const generation = this.generation;
-    this.publish({ loading: true });
+    this.publish({ loading: true, failed: false });
     try {
       await work(generation);
     } catch (error) {
-      if (generation === this.generation) throw error;
+      if (generation !== this.generation) return;
+      this.publish({ failed: true });
+      throw error;
     } finally {
       if (generation === this.generation) this.publish({ loading: false });
     }
@@ -250,10 +260,9 @@ export class TelevisionLibrary {
   select(id: string) {
     this.generation++;
     this.publish({
-      selected: null,
-      episodes: [],
-      episodeCursor: null,
-      season: null,
+      ...(this.state.selected?.series.id === id
+        ? {}
+        : { selected: null, episodes: [], episodeCursor: null, season: null }),
       choices: [],
       choiceCursor: null,
     });
@@ -263,7 +272,7 @@ export class TelevisionLibrary {
         allPages((query) => list_episode_orders(this.api, { id }, query)),
       ]);
       if (generation !== this.generation) return;
-      this.publish({
+      const view: EpisodeView = {
         selected: detail,
         orders,
         order: detail.selectedOrder.orderId ?? detail.selectedOrder.basis!,
@@ -275,28 +284,26 @@ export class TelevisionLibrary {
               detail.seasons[0]?.number ??
               null)
             : null,
-      });
-      const page = await this.episodePage();
+      };
+      const page = await this.episodePage(view);
       if (generation === this.generation)
-        this.publish({ episodes: page.items, episodeCursor: page.nextCursor ?? null });
+        this.publish({ ...view, episodes: page.items, episodeCursor: page.nextCursor ?? null });
     });
   }
   close() {
     this.generation++;
     this.publish({ selected: null, episodes: [], episodeCursor: null, loading: false });
   }
-  private episodePage(cursor?: string, limit?: number) {
-    const id = this.state.selected!.series.id;
+  private episodePage(view: EpisodeView, cursor?: string, limit?: number) {
     return list_episodes(
       this.api,
-      { id },
-      { ...this.orderQuery(), season: this.state.season ?? undefined, cursor, limit },
+      { id: view.selected!.series.id },
+      { ...this.orderQuery(view), season: view.season ?? undefined, cursor, limit },
     );
   }
-  private orderQuery() {
-    const basis = this.state.order;
+  private orderQuery({ order: basis, orders }: EpisodeView) {
     if (basis === "aired" || basis === "absolute") return { order: basis } as const;
-    const order = this.state.orders.find((order) => order.id === basis);
+    const order = orders.find((order) => order.id === basis);
     if (!order) throw new Error("Refresh series and choose an episode order.");
     return { orderId: order.id, orderRevision: order.revision };
   }
@@ -305,38 +312,47 @@ export class TelevisionLibrary {
     const changed = order !== this.state.order;
     const series = this.state.selected.series.id;
     this.generation++;
-    this.publish({ order, season, episodes: [], episodeCursor: null });
+    this.publish({ order, season, episodeCursor: null });
     return this.load(async (generation) => {
-      if (changed) {
-        const write = this.preferenceWrites
-          .catch(() => {})
-          .then(async () => {
-            if (generation !== this.generation) return;
-            await select_episode_order(
-              this.api,
-              { id: series },
-              order === "aired" || order === "absolute"
-                ? { basis: order, orderId: null }
-                : { basis: null, orderId: order },
-            );
+      try {
+        if (changed) await this.saveOrderChoice(series, order, generation);
+        if (generation !== this.generation) return;
+        const [detail, page] = await Promise.all([
+          changed ? get_series(this.api, { id: series }) : null,
+          this.episodePage(this.state),
+        ]);
+        if (generation === this.generation)
+          this.publish({
+            ...(detail && { selected: detail }),
+            episodes: page.items,
+            episodeCursor: page.nextCursor ?? null,
           });
-        this.preferenceWrites = write;
-        await write;
-        if (generation !== this.generation) return;
-        const detail = await get_series(this.api, { id: series });
-        if (generation !== this.generation) return;
-        this.publish({ selected: detail });
+      } catch (error) {
+        if (generation === this.generation) this.publish({ episodes: [] });
+        throw error;
       }
-      const page = await this.episodePage();
-      if (generation === this.generation)
-        this.publish({ episodes: page.items, episodeCursor: page.nextCursor ?? null });
     });
+  }
+  private saveOrderChoice(series: string, order: string, generation: number) {
+    this.preferenceWrites = this.preferenceWrites
+      .catch(() => {})
+      .then(async () => {
+        if (generation !== this.generation) return;
+        await select_episode_order(
+          this.api,
+          { id: series },
+          order === "aired" || order === "absolute"
+            ? { basis: order, orderId: null }
+            : { basis: null, orderId: order },
+        );
+      });
+    return this.preferenceWrites;
   }
   moreEpisodes() {
     const cursor = this.state.episodeCursor;
     if (!cursor || this.state.loading) return Promise.resolve();
     return this.load(async (generation) => {
-      const page = await this.episodePage(cursor);
+      const page = await this.episodePage(this.state, cursor);
       if (generation !== this.generation) return;
       if (page.nextCursor === cursor) throw new Error("Refresh episodes and try again.");
       this.publish({
@@ -369,7 +385,7 @@ export class TelevisionLibrary {
   seasonWatched(season: number, watched: boolean) {
     const id = this.state.selected!.series.id;
     return this.load(async (generation) => {
-      await mark_season_watched(this.api, { id }, { season, watched }, this.orderQuery());
+      await mark_season_watched(this.api, { id }, { season, watched }, this.orderQuery(this.state));
       if (generation === this.generation) await this.reloadSelected(generation);
     });
   }

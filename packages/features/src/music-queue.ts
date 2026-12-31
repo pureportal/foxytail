@@ -79,6 +79,45 @@ export class MusicQueue {
     });
   }
 
+  enqueueNext(ids: string[]) {
+    return this.serialize(() => {
+      const { items, position, ...queue } = this.state.queue;
+      const next = items.length ? position + 1 : 0;
+      return this.persist({
+        ...queue,
+        position,
+        items: [...items.slice(0, next), ...ids, ...items.slice(next)],
+      });
+    });
+  }
+
+  playNext(index: number) {
+    return this.serialize(() => {
+      const { items, position, ...queue } = this.state.queue;
+      if (index === position) return Promise.resolve(items[position] ?? null);
+      const current = index < position ? position - 1 : position;
+      const others = items.filter((_, entry) => entry !== index);
+      return this.persist({
+        ...queue,
+        position: current,
+        items: [...others.slice(0, current + 1), items[index]!, ...others.slice(current + 1)],
+      });
+    });
+  }
+
+  remove(index: number) {
+    return this.serialize(() => {
+      const { items, position, ...queue } = this.state.queue;
+      const remaining = items.filter((_, entry) => entry !== index);
+      const current = index < position ? position - 1 : position;
+      return this.persist({
+        ...queue,
+        items: remaining,
+        position: Math.max(0, Math.min(current, remaining.length - 1)),
+      });
+    });
+  }
+
   clear() {
     return this.replace([]);
   }

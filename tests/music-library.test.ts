@@ -62,7 +62,7 @@ test("a slow album response cannot replace a later selection or a cleared profil
       path.endsWith("/tracks") ? { items: [], nextCursor: null } : late.promise,
   } as unknown as Api);
   const selecting = other.selectRelease("first");
-  other.clear();
+  other.closeRelease();
   assert.equal(other.getSnapshot().loading, false);
   late.resolve(detail("first"));
   await selecting;

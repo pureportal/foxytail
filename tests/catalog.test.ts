@@ -97,7 +97,34 @@ test("new searches and privacy clears discard obsolete catalog data and failures
   model.clear();
   pending.get("private again")!.resolve(response(items(0, 50), "page-50"));
   await later;
-  assert.deepEqual(model.getSnapshot(), { items: [], loading: false, nextCursor: null });
+  assert.deepEqual(model.getSnapshot(), {
+    items: [],
+    loading: false,
+    failed: false,
+    nextCursor: null,
+  });
+});
+
+test("a failed load is remembered until the next attempt", async () => {
+  let broken = true;
+  const api = new Api("https://media.example", "token", async () => {
+    if (broken) throw new Error("Offline");
+    return response([{ id: "found" }], null);
+  });
+  const model = new Catalog(api);
+  await assert.rejects(model.refresh());
+  assert.deepEqual(model.getSnapshot(), {
+    items: [],
+    loading: false,
+    failed: true,
+    nextCursor: null,
+  });
+  broken = false;
+  const retried = model.refresh();
+  assert.equal(model.getSnapshot().failed, false);
+  await retried;
+  assert.equal(model.getSnapshot().failed, false);
+  assert.equal(model.getSnapshot().items[0].id, "found");
 });
 
 test("a held page cannot append after replacement and invalid continuations permit recovery", async () => {

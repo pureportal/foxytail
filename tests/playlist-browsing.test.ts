@@ -15,7 +15,7 @@ const first = Array.from({ length: 50 }, (_, index) => ({
 }));
 const last = [{ ...first[0], id: "last", name: "Last" }];
 
-test("playlist pages replace rows and retain a selection outside the current page", async () => {
+test("further playlists are added below and stay loaded after a refresh", async () => {
   const requests: URL[] = [];
   const model = new Playlists(
     new Api("https://media.example", "token", async (url) => {
@@ -33,17 +33,16 @@ test("playlist pages replace rows and retain a selection outside the current pag
   );
   await model.refresh();
   assert.equal(model.getSnapshot().playlists.length, 50);
-  assert.equal(model.getSnapshot().playlistHasPrevious, false);
-  await model.nextPlaylists();
-  assert.deepEqual(model.getSnapshot().playlists, last);
-  assert.equal(model.getSnapshot().playlistHasPrevious, true);
+  assert.equal(model.getSnapshot().playlistSearchable, true);
+  await model.morePlaylists();
+  assert.deepEqual(model.getSnapshot().playlists, [...first, ...last]);
   assert.equal(model.getSnapshot().playlistNextCursor, null);
+  assert.equal(model.getSnapshot().playlistSearchable, true);
   await model.select("last");
-  await model.previousPlaylists();
-  assert.deepEqual(model.getSnapshot().playlists, first);
   assert.equal(model.getSnapshot().selectedId, "last");
   assert.equal(model.getSnapshot().selected?.name, "Last");
   await model.refresh();
+  assert.deepEqual(model.getSnapshot().playlists, [...first, ...last]);
   assert.equal(model.getSnapshot().selectedId, "last");
   assert.equal(model.getSnapshot().playlistLoading, false);
   assert(
@@ -71,11 +70,10 @@ test("new searches and retired scopes discard held playlist pages", async () => 
     }),
   );
   await model.refresh();
-  const oldPage = model.nextPlaylists();
+  const oldPage = model.morePlaylists();
   model.setPlaylistSearch(" Last ");
   await model.searchPlaylists();
   assert.equal(model.getSnapshot().playlistQuery, "Last");
-  assert.equal(model.getSnapshot().playlistHasPrevious, false);
   finish(response({ items: first, nextCursor: "obsolete" }));
   await oldPage;
   assert.deepEqual(model.getSnapshot().playlists, last);
@@ -89,11 +87,11 @@ test("new searches and retired scopes discard held playlist pages", async () => 
   assert.equal(model.getSnapshot().playlistSearch, "");
   assert.equal(model.getSnapshot().playlistQuery, "");
   assert.equal(model.getSnapshot().playlistLoading, false);
-  assert.equal(model.getSnapshot().playlistHasPrevious, false);
+  assert.equal(model.getSnapshot().playlistSearchable, false);
   assert.equal(model.getSnapshot().playlistNextCursor, null);
 });
 
-test("failed and duplicate page advances preserve the current page for retry", async () => {
+test("failed and duplicate page advances keep the loaded playlists for retry", async () => {
   let reject!: (error: Error) => void;
   let pageRequests = 0;
   const model = new Playlists(
@@ -111,17 +109,15 @@ test("failed and duplicate page advances preserve the current page for retry", a
     }),
   );
   await model.refresh();
-  const failed = model.nextPlaylists();
-  await model.nextPlaylists();
+  const failed = model.morePlaylists();
+  await model.morePlaylists();
   assert.equal(pageRequests, 1);
   reject(new Error("Page unavailable"));
   await assert.rejects(failed, /Page unavailable/);
   assert.deepEqual(model.getSnapshot().playlists, first);
   assert.equal(model.getSnapshot().playlistNextCursor, "next");
-  assert.equal(model.getSnapshot().playlistHasPrevious, false);
   assert.equal(model.getSnapshot().playlistLoading, false);
-  await model.nextPlaylists();
+  await model.morePlaylists();
   assert.equal(pageRequests, 2);
-  assert.deepEqual(model.getSnapshot().playlists, last);
-  assert.equal(model.getSnapshot().playlistHasPrevious, true);
+  assert.deepEqual(model.getSnapshot().playlists, [...first, ...last]);
 });

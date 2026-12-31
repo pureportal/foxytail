@@ -18,12 +18,14 @@ export {
   Collections,
   collectionTargetKey,
   collectionChoiceLabel,
+  collectionHue,
   collectionChoiceKinds,
   collectionChoiceIcon,
   watchlistTarget,
   type WatchlistFilter,
 } from "./collections.ts";
 export { MusicQueue } from "./music-queue.ts";
+export { MusicQueueTracks } from "./music-queue-tracks.ts";
 export { SleepTimer, sleepMinutes, sleepTime } from "./sleep-timer.ts";
 export { WatchingCheck } from "./watching-check.ts";
 export {
@@ -39,6 +41,7 @@ export {
   creditNames,
   musicRoleLabels,
   releaseCredits,
+  trackByline,
   trackDuration,
   trackSeconds,
   type MusicBrowse,
@@ -57,6 +60,11 @@ export * from "./reading-pace.ts";
 export * from "./title-state.ts";
 export * from "./uploads.ts";
 export * from "./discover.ts";
+export * from "./discover-actions.ts";
+export * from "./discover-requested.ts";
+export * from "./discover-title.ts";
+export * from "./discover-targets.ts";
+export * from "./people.ts";
 export * from "./title-filters.ts";
 export * from "./title-details.ts";
 export * from "./playback-tracks.ts";
@@ -144,6 +152,11 @@ export {
 } from "./release-candidates.ts";
 export { offersReleaseChoice, releaseSearchFresh } from "./release-choice.ts";
 export { requestActions, type RequestActions } from "./request-actions.ts";
+export {
+  requestCommands,
+  type RequestCommand,
+  type RequestCommandKey,
+} from "./request-commands.ts";
 export { message, orMissing } from "./api-errors.ts";
 export {
   extraResolutions,
@@ -239,13 +252,12 @@ export {
   type OfflineStore,
 } from "./offline-library.ts";
 export {
-  cachedContinueWatching,
   cachedHome,
   homeRowKey,
   homeRowLabel,
   homeRowLabels,
-  loadContinueWatching,
   loadHome,
+  withoutContinueWatching,
   loadHomeRows,
   movedHomeRow,
   saveHomeRows,
@@ -302,5 +314,7 @@ export * from "./remote-control.ts";
 export * from "./remote-playback.ts";
 export * from "./ambient-light.ts";
 export * from "./ambient-layout.ts";
+export * from "./ambient-setup.ts";
+export * from "./ambient-test.ts";
 export * from "./device-settings.ts";
 export * from "./plan.ts";

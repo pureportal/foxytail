@@ -1,7 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { ApiError, type Api } from "../packages/sdk/src/index.ts";
-import { RecommendationConversation } from "../packages/features/src/recommendation-conversation.ts";
+import { discoverKey } from "../packages/features/src/discover-requested.ts";
+import {
+  RecommendationConversation,
+  recommendationAction,
+} from "../packages/features/src/recommendation-conversation.ts";
 import {
   askRecommendations,
   previousTurns,
@@ -256,11 +260,12 @@ test("a conversation keeps turns, follow-up kinds and request state in one place
   assert.equal(conversation.getSnapshot().busy, true);
   await new Promise((resolve) => setTimeout(resolve));
   const [owned, missing] = conversation.getSnapshot().turns[0]!.answer!.picks;
-  assert.equal(conversation.action(owned!, true), "play");
-  assert.equal(conversation.action(missing!, true), "request");
-  assert.equal(conversation.action(missing!, false), "unavailable");
-  conversation.markRequested(missing!);
-  assert.equal(conversation.action(missing!, true), "requested");
+  const nothing = new Set<string>();
+  assert.equal(recommendationAction(owned!, true, nothing), "play");
+  assert.equal(recommendationAction(missing!, true, nothing), "request");
+  assert.equal(recommendationAction(missing!, false, nothing), "unavailable");
+  const requested = new Set([discoverKey(missing!.discover!)]);
+  assert.equal(recommendationAction(missing!, true, requested), "requested");
   conversation.ask("Shorter", "series");
   await new Promise((resolve) => setTimeout(resolve));
   assert.deepEqual(

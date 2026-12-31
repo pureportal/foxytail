@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { Api } from "../packages/sdk/src/index.ts";
 import { MusicQueue } from "../packages/features/src/music-queue.ts";
+import { MusicQueueTracks } from "../packages/features/src/music-queue-tracks.ts";
 import type { MusicQueue as Queue } from "../packages/contracts/src/index.ts";
 
 function fixture() {
@@ -142,4 +143,69 @@ test("background refresh preserves control availability while queue edits remain
     releaseRead();
     await refresh;
   }
+});
+
+test("queue edits keep the current track playing", async () => {
+  const { model, writes } = fixture();
+  await model.restore();
+  await model.select(1);
+  assert.equal(model.getSnapshot().queue.position, 1);
+  await model.enqueueNext(["d", "e"]);
+  assert.deepEqual(writes.at(-1)!.items, ["a", "b", "d", "e", "c"]);
+  await model.playNext(4);
+  assert.deepEqual(writes.at(-1)!.items, ["a", "b", "c", "d", "e"]);
+  await model.playNext(0);
+  assert.deepEqual(writes.at(-1)!.items, ["b", "a", "c", "d", "e"]);
+  assert.equal(writes.at(-1)!.position, 0);
+  await model.select(1);
+  await model.remove(0);
+  assert.deepEqual(writes.at(-1)!.items, ["a", "c", "d", "e"]);
+  assert.equal(writes.at(-1)!.position, 0);
+  await model.remove(3);
+  assert.deepEqual(writes.at(-1)!.items, ["a", "c", "d"]);
+  assert.equal(writes.at(-1)!.position, 0);
+});
+
+test("an empty queue starts with the track to play next", async () => {
+  const { model, writes } = fixture();
+  await model.restore();
+  await model.clear();
+  await model.enqueueNext(["d"]);
+  assert.deepEqual(writes.at(-1)!.items, ["d"]);
+  assert.equal(writes.at(-1)!.position, 0);
+});
+
+test("the queue list starts at the current track and loads more from there", async () => {
+  const ids = Array.from({ length: 130 }, (_, index) => `track-${index}`);
+  const requested: string[] = [];
+  const queue: Queue = {
+    revision: 4,
+    items: ids,
+    position: 20,
+    repeatMode: "off",
+    shuffle: false,
+  };
+  const api = new Api("https://music.example", "token", async (path) => {
+    if (!path.includes("/music-queue-tracks"))
+      return { ok: true, status: 200, json: async () => queue };
+    const search = new URL(path, "https://music.example").searchParams;
+    requested.push(search.toString());
+    const start = Number(search.get("cursor") ?? queue.position);
+    const end = start + Number(search.get("limit"));
+    const items = ids.slice(start, end).map((id) => ({ id }));
+    const nextCursor = end < ids.length ? String(end) : null;
+    return { ok: true, status: 200, json: async () => ({ items, nextCursor }) };
+  });
+  const model = new MusicQueue(api);
+  await model.restore();
+  const listing = new MusicQueueTracks(api, model);
+  await listing.refresh();
+  assert.equal(listing.getSnapshot().start, 20);
+  assert.equal(listing.getSnapshot().tracks[0]!.id, "track-20");
+  assert.equal(listing.getSnapshot().nextCursor, "70");
+  await listing.more();
+  await listing.more();
+  assert.equal(listing.getSnapshot().tracks.length, 110);
+  assert.equal(listing.getSnapshot().nextCursor, null);
+  assert.deepEqual(requested, ["limit=50", "cursor=70&limit=50", "cursor=120&limit=50"]);
 });

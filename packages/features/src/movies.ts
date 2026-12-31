@@ -46,6 +46,7 @@ type State = {
   extraCursor: string | null;
   reviewCursor: string | null;
   loading: boolean;
+  failed: boolean;
   busy: boolean;
 };
 const empty = (): State => ({
@@ -63,6 +64,7 @@ const empty = (): State => ({
   extraCursor: null,
   reviewCursor: null,
   loading: false,
+  failed: false,
   busy: false,
 });
 
@@ -178,11 +180,13 @@ export class Movies {
   }
   private async read(work: (generation: number) => Promise<void>) {
     const generation = this.generation;
-    this.publish({ loading: true });
+    this.publish({ loading: true, failed: false });
     try {
       await work(generation);
     } catch (error) {
-      if (generation === this.generation) throw error;
+      if (generation !== this.generation) return;
+      this.publish({ failed: true });
+      throw error;
     } finally {
       if (generation === this.generation) this.publish({ loading: false });
     }
@@ -235,7 +239,6 @@ export class Movies {
     await this.read(async (generation) => {
       const detail = await get_movie(this.api, { id });
       if (generation !== this.generation) return;
-      this.publish({ selected: detail, edition: detail.selectedEditionId ?? null });
       const [versions, extras] = await Promise.all([
         detail.selectedEditionId
           ? list_movie_versions(this.api, { id }, { editionId: detail.selectedEditionId })
@@ -244,6 +247,8 @@ export class Movies {
       ]);
       if (generation === this.generation)
         this.publish({
+          selected: detail,
+          edition: detail.selectedEditionId ?? null,
           versions: versions.items,
           extras: extras.items,
           versionCursor: versions.nextCursor ?? null,

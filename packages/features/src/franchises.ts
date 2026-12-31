@@ -5,6 +5,7 @@ import type {
   FranchisePart,
   FranchiseSummary,
 } from "@foxytail/contracts";
+import type { TitleTarget } from "./catalog.ts";
 
 export type FranchiseFilter = { movieId?: string; seriesId?: string };
 
@@ -86,6 +87,20 @@ export function nextPart(groups: readonly OrderedGroup[]) {
       const state = partState(part);
       return state === "owned" || state === "started";
     });
+}
+
+export function partTitle(part: FranchisePart): TitleTarget | null {
+  if (part.movie) return { type: "movie", id: part.movie.id };
+  return part.series ? { type: "series", id: part.series.id } : null;
+}
+
+export function franchiseContinues(summary: FranchiseSummary) {
+  return summary.watchedCount < summary.ownedCount;
+}
+
+export async function loadNextFranchiseTitle(api: Api, id: string) {
+  const next = nextPart(orderedGroups(await loadFranchise(api, id), "release"));
+  return next ? partTitle(next) : null;
 }
 
 export type FranchiseMedia = "movies" | "series";

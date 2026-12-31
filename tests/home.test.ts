@@ -7,6 +7,7 @@ import {
   loadHome,
   movedHomeRow,
   saveHomeRows,
+  withoutContinueWatching,
 } from "../packages/features/src/home.ts";
 
 const row = (kind: HomeRow["kind"], hidden = false, collection?: [string, string]): HomeRow => ({
@@ -62,6 +63,7 @@ test("home shows each person's rows in their order without hidden or empty ones"
     collection: ["picked"],
     reading: ["book"],
     movies: ["movie"],
+    "/api/v1/continue-watching-items": ["started"],
   });
   const home = await loadHome(api, { requests: true });
   assert.deepEqual(
@@ -71,7 +73,7 @@ test("home shows each person's rows in their order without hidden or empty ones"
     ]),
     [
       ["Watchlist", ["wanted"]],
-      ["Continue watching", []],
+      ["Continue watching", ["started"]],
       ["Favourites", ["picked"]],
       ["Continue reading", ["book"]],
     ],
@@ -80,6 +82,10 @@ test("home shows each person's rows in their order without hidden or empty ones"
   assert.deepEqual(home.requests, { active: 1, attention: 0, approval: 0 });
   assert(!requests.some(({ path }) => path.includes("section=movies")));
   assert.equal((await loadHome(api, { requests: false })).requests, null);
+  assert.deepEqual(
+    withoutContinueWatching(home, "started").rows.map(({ row }) => homeRowLabel(row)),
+    ["Watchlist", "Favourites", "Continue reading"],
+  );
 });
 
 test("home counts as empty only when nothing is hidden", async () => {

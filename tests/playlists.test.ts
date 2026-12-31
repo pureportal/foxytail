@@ -324,7 +324,7 @@ test("conflicting smart edits retain the draft target and deletion uses the relo
   assert.deepEqual(update, { name: "Mine", revision: 4, definition: { kind: "smart", rules } });
   remote = { ...remote, name: "Another editor", revision: 5 };
   await model.select("smart");
-  await model.delete();
+  await model.delete(remote);
   assert.equal(deletion?.searchParams.get("revision"), "5");
   assert.equal(model.getSnapshot().selected, null);
   assert.equal(model.getSnapshot().selectedId, "");
@@ -402,4 +402,130 @@ test("rule library choices exclude protected and unavailable roots and ignore re
   assert.deepEqual(model.getSnapshot().libraries, []);
   assert.equal(model.getSnapshot().librariesLoaded, false);
   assert.equal(model.getSnapshot().librariesLoading, false);
+});
+
+test("a manual playlist can be renamed, reordered, played and deleted from the list", async () => {
+  let remote = {
+    id: "list",
+    name: "Evening",
+    kind: "manual",
+    revision: 1,
+    hasMore: false,
+    items: [{ id: "a" }, { id: "b" }, { id: "c" }],
+  };
+  const deletions: string[] = [];
+  const model = new Playlists(
+    new Api("https://media.example", "test-token", async (url, options) => {
+      const address = new URL(url);
+      if (options.method === "PATCH") {
+        const change = JSON.parse(options.body as string);
+        assert.equal(change.revision, remote.revision);
+        remote = {
+          ...remote,
+          name: change.name,
+          revision: remote.revision + 1,
+          items: change.definition.items.map((id: string) => ({ id })),
+        };
+        return response(null);
+      }
+      if (options.method === "DELETE") {
+        deletions.push(address.searchParams.get("revision")!);
+        return { ok: true, status: 204, json: async () => null };
+      }
+      if (address.pathname.endsWith("/items")) return response({ items: [], nextCursor: null });
+      if (address.pathname.endsWith("/playlists")) {
+        const { id, name, kind, revision } = remote;
+        return response({
+          items: deletions.length ? [] : [{ id, name, kind, revision }],
+          nextCursor: null,
+        });
+      }
+      return response(remote);
+    }),
+  );
+  await model.refresh();
+  await model.select("list");
+  await model.move("a", -1);
+  await model.move("c", 1);
+  assert.equal(remote.revision, 1);
+  await model.move("c", -1);
+  assert.deepEqual(await model.trackIds("list"), ["a", "c", "b"]);
+  await model.rename(" Night ");
+  assert.equal(model.getSnapshot().selected?.name, "Night");
+  assert.deepEqual(await model.trackIds("list"), ["a", "c", "b"]);
+  await model.select("");
+  const [listed] = model.getSnapshot().playlists;
+  assert.deepEqual(listed, { id: "list", name: "Night", kind: "manual", revision: 3 });
+  await model.delete(listed!);
+  assert.deepEqual(deletions, ["3"]);
+  assert.deepEqual(model.getSnapshot().playlists, []);
+});
+
+test("playing a playlist from the list rejects empty and oversized playlists", async () => {
+  const model = new Playlists(
+    new Api("https://media.example", "test-token", async (url) =>
+      response({
+        id: "list",
+        name: "List",
+        kind: "smart",
+        revision: 1,
+        hasMore: url.endsWith("/large"),
+        items: url.endsWith("/large") ? [{ id: "a" }] : [],
+      }),
+    ),
+  );
+  await assert.rejects(model.trackIds("large"), /reduce this playlist/);
+  await assert.rejects(model.trackIds("empty"), /no tracks/);
+});
+
+test("tracks are added to a chosen or new playlist without opening it", async () => {
+  const writes: { method: string; body: unknown }[] = [];
+  const model = new Playlists(
+    new Api("https://media.example", "test-token", async (url, options) => {
+      const { pathname } = new URL(url);
+      if (options.method === "PATCH" || options.method === "POST") {
+        writes.push({ method: options.method, body: JSON.parse(options.body as string) });
+        return response({ id: "created" });
+      }
+      if (pathname.endsWith("/playlists"))
+        return response({
+          items: [
+            { id: "list", name: "Evening", kind: "manual", revision: 4 },
+            { id: "rules", name: "Even more", kind: "smart", revision: 1 },
+          ],
+          nextCursor: null,
+        });
+      return response({
+        id: "list",
+        name: "Evening",
+        kind: "manual",
+        revision: 4,
+        hasMore: false,
+        items: [{ id: "a" }],
+      });
+    }),
+  );
+  assert.deepEqual(
+    (await model.findManual("even")).map((playlist) => playlist.id),
+    ["list"],
+  );
+  await model.addTo({ id: "list" }, ["a", "b"]);
+  await model.addTo({ id: "list" }, ["a"]);
+  await model.addTo({ name: " Road trip " }, ["c"]);
+  assert.deepEqual(writes, [
+    {
+      method: "PATCH",
+      body: {
+        revision: 4,
+        name: "Evening",
+        definition: { kind: "manual", items: ["a", "b"] },
+      },
+    },
+    {
+      method: "POST",
+      body: { name: "Road trip", definition: { kind: "manual", items: ["c"] } },
+    },
+  ]);
+  assert.equal(model.getSnapshot().selectedId, "");
+  assert.equal(model.getSnapshot().busy, false);
 });

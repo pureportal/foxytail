@@ -106,6 +106,7 @@ export function deviceAmbient(local: AmbientSettings): DeviceAmbient {
     mode: local.mode,
     brightness: local.brightness,
     smoothingMs: local.smoothingMs,
+    delayMs: local.delayMs,
     blackBars: local.blackBars,
     controllers: local.controllers,
   };
@@ -117,6 +118,7 @@ export function localAmbient(device: DeviceAmbient): AmbientSettings {
     mode: device.mode,
     brightness: device.brightness,
     smoothingMs: device.smoothingMs,
+    delayMs: device.delayMs,
     blackBars: device.blackBars,
     controllers: device.controllers,
   };

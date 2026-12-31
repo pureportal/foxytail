@@ -1,4 +1,5 @@
 import type { Api } from "@foxytail/sdk";
+import { discoverKey } from "./discover-requested.ts";
 import {
   askRecommendations,
   type RecommendationKind,
@@ -19,16 +20,11 @@ export const recommendationActionLabels: Record<RecommendationAction, string> = 
 type Snapshot = {
   kind: RecommendationKind;
   turns: readonly RecommendationTurn[];
-  requested: ReadonlySet<string>;
   busy: boolean;
 };
 
-function discoverKey(pick: RecommendedTitle) {
-  return pick.discover ? `${pick.discover.entity}:${pick.discover.id}` : null;
-}
-
 export class RecommendationConversation {
-  private state: Snapshot = { kind: "any", turns: [], requested: new Set(), busy: false };
+  private state: Snapshot = { kind: "any", turns: [], busy: false };
   private listeners = new Set<() => void>();
   private generation = 0;
   private api: Api;
@@ -84,18 +80,16 @@ export class RecommendationConversation {
     this.generation++;
     this.publish({ turns: [], busy: false });
   }
+}
 
-  markRequested(pick: RecommendedTitle) {
-    const key = discoverKey(pick);
-    if (key) this.publish({ requested: new Set([...this.state.requested, key]) });
-  }
-
-  action(pick: RecommendedTitle, requestable: boolean): RecommendationAction {
-    if (pick.book) return "open";
-    if (pick.movie || pick.series || pick.track) return "play";
-    const key = discoverKey(pick);
-    if (pick.discover?.request || (key && this.state.requested.has(key))) return "requested";
-    if (requestable && pick.discover) return "request";
-    return "unavailable";
-  }
+export function recommendationAction(
+  pick: RecommendedTitle,
+  requestable: boolean,
+  requested: ReadonlySet<string>,
+): RecommendationAction {
+  if (pick.book) return "open";
+  if (pick.movie || pick.series || pick.track) return "play";
+  if (!pick.discover) return "unavailable";
+  if (pick.discover.request || requested.has(discoverKey(pick.discover))) return "requested";
+  return requestable ? "request" : "unavailable";
 }

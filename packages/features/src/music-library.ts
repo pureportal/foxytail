@@ -40,6 +40,7 @@ interface LibraryState extends MusicBrowse {
   releaseCursor: string | null;
   trackCursor: string | null;
   loading: boolean;
+  failed: boolean;
 }
 
 export function creditNames(credits: readonly MusicCredit[]) {
@@ -63,6 +64,12 @@ export const musicRoleLabels: Record<MusicCredit["role"], string> = {
 export function trackSeconds(item: Item) {
   const seconds = Number(item.metadata.duration);
   return Number.isFinite(seconds) && seconds > 0 ? seconds : null;
+}
+
+export function trackByline({ metadata }: Item) {
+  return [metadata.artist, metadata.album]
+    .filter((value) => typeof value === "string" && value !== "")
+    .join(" · ");
 }
 
 export function trackDuration(seconds: number | null) {
@@ -94,22 +101,21 @@ function browseQuery(
 
 const RELATED_LIMIT = 13;
 
-const emptyState = (): LibraryState => ({
-  ...allMusic,
-  artists: [],
-  releases: [],
-  genres: [],
-  selected: null,
-  related: [],
-  tracks: [],
-  artistCursor: null,
-  releaseCursor: null,
-  trackCursor: null,
-  loading: false,
-});
-
 export class MusicLibrary {
-  private state: LibraryState = emptyState();
+  private state: LibraryState = {
+    ...allMusic,
+    artists: [],
+    releases: [],
+    genres: [],
+    selected: null,
+    related: [],
+    tracks: [],
+    artistCursor: null,
+    releaseCursor: null,
+    trackCursor: null,
+    loading: false,
+    failed: false,
+  };
   private generation = 0;
   private pending = 0;
   private artistCursors = new Set<string>();
@@ -181,11 +187,13 @@ export class MusicLibrary {
   private async load(work: () => Promise<void>) {
     const generation = this.generation;
     this.pending++;
-    this.publish({ loading: true });
+    this.publish({ loading: true, failed: false });
     try {
       await work();
     } catch (error) {
-      if (generation === this.generation) throw error;
+      if (generation !== this.generation) return;
+      this.publish({ failed: true });
+      throw error;
     } finally {
       if (generation === this.generation) {
         this.pending--;
@@ -200,22 +208,13 @@ export class MusicLibrary {
     seen.add(value);
     return value;
   }
-  clear() {
-    this.generation++;
-    this.pending = 0;
-    this.artistCursors.clear();
-    this.releaseCursors.clear();
-    this.trackCursors.clear();
-    this.state = emptyState();
-    this.listeners.forEach((listener) => listener());
-  }
   refresh() {
     const generation = ++this.generation;
     this.pending = 0;
     this.artistCursors.clear();
     this.releaseCursors.clear();
     this.trackCursors.clear();
-    this.publish({ ...emptyState(), loading: this.state.loading });
+    this.publish({ ...allMusic, selected: null, related: [], tracks: [], trackCursor: null });
     return this.load(async () => {
       const [artists, releases, facets] = await Promise.all([
         list_artists(this.api),
@@ -265,7 +264,6 @@ export class MusicLibrary {
     const generation = ++this.generation;
     this.pending = 0;
     this.trackCursors.clear();
-    this.publish({ selected: null, related: [], tracks: [], trackCursor: null });
     return this.load(async () => {
       const [selected, tracks] = await Promise.all([
         get_album(this.api, { id }),
@@ -274,6 +272,7 @@ export class MusicLibrary {
       if (generation !== this.generation) return;
       this.publish({
         selected,
+        related: [],
         tracks: tracks.items,
         trackCursor: this.cursor(tracks.nextCursor, this.trackCursors),
       });
