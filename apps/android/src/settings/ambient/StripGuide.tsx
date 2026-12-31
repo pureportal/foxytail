@@ -88,7 +88,7 @@ export function StripGuide({
           />
         )}
       </View>
-      <ActionRow>
+      <ActionRow key={step.kind === "corner" ? step.corner : step.kind}>
         {step.kind === "corner" && <Button title="Next" primary action={placeCorner} />}
         {step.kind === "check" && (
           <Button
