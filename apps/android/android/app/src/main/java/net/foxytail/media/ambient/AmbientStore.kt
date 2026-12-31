@@ -5,28 +5,31 @@ import org.json.JSONObject
 
 internal class AmbientTarget(
     val id: String,
+    val name: String,
     val host: String,
     val rgbw: Boolean,
     val zones: FloatArray,
 ) {
     val ledCount get() = zones.size / 4
+
+    fun sameLayout(other: AmbientTarget) = rgbw == other.rgbw && zones.contentEquals(other.zones)
 }
 
-internal class AmbientConfig(
+internal data class AmbientConfig(
     val enabled: Boolean,
     val screen: Boolean,
     val brightness: Float,
     val smoothing: Float,
+    val delay: Long,
     val blackBars: Boolean,
     val targets: List<AmbientTarget>,
-) {
-    val active get() = enabled && targets.isNotEmpty()
-}
+)
 
 internal object AmbientStore {
     private const val PREFERENCES = "ambient"
     private const val SETTINGS = "settings"
     private const val ZONES = "zones"
+    const val DELAY_LIMIT = 500L
 
     private fun preferences(context: Context) =
         context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
@@ -62,6 +65,7 @@ internal object AmbientStore {
                 val values = zones.optJSONArray(id) ?: return@mapNotNull null
                 AmbientTarget(
                     id,
+                    controller.getString("name"),
                     controller.getString("host"),
                     controller.optBoolean("rgbw"),
                     FloatArray(values.length()) { values.getDouble(it).toFloat() },
@@ -71,7 +75,8 @@ internal object AmbientStore {
             enabled = settings.optBoolean("enabled", true),
             screen = settings.optString("mode") == "screen",
             brightness = settings.optInt("brightness", 100).coerceIn(10, 100) / 100f,
-            smoothing = settings.optInt("smoothingMs", 120).coerceIn(0, 1000) / 1000f,
+            smoothing = settings.optInt("smoothingMs", 60).coerceIn(0, 1000) / 1000f,
+            delay = settings.optLong("delayMs", 0).coerceIn(0, DELAY_LIMIT),
             blackBars = settings.optBoolean("blackBars", true),
             targets = targets,
         )

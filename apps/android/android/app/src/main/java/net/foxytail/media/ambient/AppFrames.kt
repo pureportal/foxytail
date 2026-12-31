@@ -2,69 +2,62 @@ package net.foxytail.media.ambient
 
 import android.app.Activity
 import android.app.Application
-import android.graphics.Bitmap
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
-import android.view.PixelCopy
-import android.view.SurfaceView
-import android.view.View
-import android.view.ViewGroup
-import java.lang.ref.WeakReference
 import net.foxytail.media.PlaybackActivity
+import net.foxytail.media.PlayerStore
 
-internal object AppFrames : Application.ActivityLifecycleCallbacks {
+internal object AppFrames : Application.ActivityLifecycleCallbacks, FrameSource {
     private val main = Handler(Looper.getMainLooper())
-    private val bitmap = Bitmap.createBitmap(FRAME_WIDTH, FRAME_HEIGHT, Bitmap.Config.ARGB_8888)
-    private val pixels = IntArray(FRAME_WIDTH * FRAME_HEIGHT)
-    private var resumed: WeakReference<Activity>? = null
-    @Volatile private var pending = false
+    private var resumed: Activity? = null
+    private var consumer: FrameConsumer? = null
+    private var frames: AutoCloseable? = null
+    private val leave = Runnable { consumer?.let { it.handler.post { it.deliver(null) } } }
 
     fun install(application: Application) = application.registerActivityLifecycleCallbacks(this)
 
-    fun request(handler: Handler, deliver: (AmbientFrame?) -> Unit) {
-        if (pending) return
-        pending = true
+    override fun start(consumer: FrameConsumer) {
         main.post {
-            val activity = resumed?.get()
-            if (activity == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
-                pending = false
-                handler.post { deliver(null) }
-                return@post
-            }
-            val copied =
-                PixelCopy.OnPixelCopyFinishedListener { result ->
-                    pending = false
-                    if (result == PixelCopy.SUCCESS) {
-                        bitmap.getPixels(pixels, 0, FRAME_WIDTH, 0, 0, FRAME_WIDTH, FRAME_HEIGHT)
-                        deliver(AmbientFrame(FRAME_WIDTH, FRAME_HEIGHT, pixels))
-                    }
-                }
-            try {
-                val video = if (activity is PlaybackActivity) videoSurface(activity.window.decorView) else null
-                if (video != null) PixelCopy.request(video, bitmap, copied, handler)
-                else PixelCopy.request(activity.window, bitmap, copied, handler)
-            } catch (_: IllegalArgumentException) {
-                pending = false
-                handler.post { deliver(null) }
-            }
+            this.consumer = consumer
+            attach()
         }
     }
 
-    private fun videoSurface(view: View): SurfaceView? {
-        if (view is SurfaceView) return view.takeIf { it.isShown && it.holder.surface.isValid }
-        if (view !is ViewGroup) return null
-        for (index in 0 until view.childCount) videoSurface(view.getChildAt(index))?.let { return it }
-        return null
+    override fun stop() {
+        main.post {
+            consumer = null
+            attach()
+        }
+    }
+
+    fun attach() {
+        frames?.close()
+        frames = null
+        main.removeCallbacks(leave)
+        val watching = consumer ?: return
+        val activity = resumed
+        if (activity == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+            main.postDelayed(leave, LEAVE_MS)
+            return
+        }
+        val surface = (activity as? PlaybackActivity)?.videoSurface
+        val player = PlayerStore.player
+        frames =
+            if (surface != null && player != null) VideoFrames(player, surface, watching)
+            else WindowFrames(activity, watching)
     }
 
     override fun onActivityResumed(activity: Activity) {
-        resumed = WeakReference(activity)
+        resumed = activity
+        attach()
     }
 
     override fun onActivityPaused(activity: Activity) {
-        if (resumed?.get() === activity) resumed = null
+        if (resumed !== activity) return
+        resumed = null
+        attach()
     }
 
     override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) = Unit
@@ -73,6 +66,5 @@ internal object AppFrames : Application.ActivityLifecycleCallbacks {
     override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) = Unit
     override fun onActivityDestroyed(activity: Activity) = Unit
 
-    private const val FRAME_WIDTH = 160
-    private const val FRAME_HEIGHT = 90
+    private const val LEAVE_MS = 400L
 }

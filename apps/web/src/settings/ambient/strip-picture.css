@@ -1,0 +1,74 @@
+.strip-picture {
+  position: relative;
+  width: 100%;
+}
+.strip-picture svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.strip-screen {
+  fill: var(--field);
+  stroke: var(--hairline-strong);
+}
+.strip-stand,
+.strip-light {
+  fill: var(--hairline-strong);
+}
+.strip-first {
+  fill: white;
+  stroke: var(--background);
+  stroke-width: 1.5;
+}
+.strip-spot,
+.strip-target {
+  position: absolute;
+  width: 2.75rem;
+  height: 2.75rem;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  transform: translate(-50%, -50%);
+}
+.strip-spot:hover:enabled {
+  background: none;
+}
+.strip-spot:active:enabled {
+  transform: translate(-50%, -50%) scale(0.92);
+}
+.strip-spot::after,
+.strip-target::after {
+  content: "";
+  position: absolute;
+  inset: 0.8rem;
+  border: 2px solid var(--text);
+  border-radius: 50%;
+  background: var(--surface);
+  transition:
+    inset var(--duration-fast),
+    background-color var(--duration-fast);
+}
+.strip-spot:hover::after,
+.strip-spot:focus-visible::after {
+  inset: 0.5rem;
+}
+.strip-spot[aria-pressed="true"]::after {
+  inset: 0.6rem;
+  background: #ff3b30;
+}
+.strip-target::after {
+  background: white;
+  animation: strip-target 1.2s var(--ease-in-out) infinite alternate;
+}
+@keyframes strip-target {
+  to {
+    transform: scale(1.5);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .strip-target::after {
+    animation: none;
+  }
+}

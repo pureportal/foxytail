@@ -91,7 +91,9 @@ fn main() {
             ambient::ambient_configure,
             ambient::ambient_discover,
             ambient::ambient_inspect,
-            ambient::ambient_highlight
+            ambient::ambient_paint,
+            ambient::ambient_stats,
+            ambient::ambient_reach
         ])
         .setup(|app| {
             app.manage(offline::Offline::load(app.handle())?);

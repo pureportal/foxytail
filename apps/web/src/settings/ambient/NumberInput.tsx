@@ -1,10 +1,12 @@
 import { useEffect, useState } from "react";
+import { Icon } from "../../Icon";
 
 export function NumberInput({
   label,
   value,
   minimum,
   maximum,
+  step = 1,
   unit,
   change,
 }: {
@@ -12,36 +14,61 @@ export function NumberInput({
   value: number;
   minimum: number;
   maximum: number;
+  step?: number;
   unit?: string;
   change: (value: number) => void;
 }) {
   const [draft, setDraft] = useState(String(value));
   useEffect(() => setDraft(String(value)), [value]);
+  const apply = (next: number) => {
+    const bounded = Math.min(maximum, Math.max(minimum, next));
+    setDraft(String(bounded));
+    if (bounded !== value) change(bounded);
+  };
   const commit = () => {
     const parsed = Number.parseInt(draft, 10);
-    if (!Number.isFinite(parsed)) return setDraft(String(value));
-    const next = Math.min(maximum, Math.max(minimum, parsed));
-    setDraft(String(next));
-    if (next !== value) change(next);
+    apply(Number.isFinite(parsed) ? parsed : value);
   };
   return (
-    <label className="ambient-number">
-      {label}
-      <span>
+    <div className="ambient-number" role="group" aria-label={label}>
+      <span aria-hidden="true">{unit ? `${label} (${unit})` : label}</span>
+      <div>
+        <button
+          type="button"
+          className="icon-button"
+          aria-label={`Less: ${label}`}
+          disabled={value <= minimum}
+          onClick={() => apply(value - step)}
+        >
+          <Icon name="minus" />
+        </button>
         <input
-          type="number"
+          type="text"
           inputMode="numeric"
-          min={minimum}
-          max={maximum}
+          aria-label={label}
           value={draft}
-          onChange={(event) => setDraft(event.target.value)}
+          onChange={(event) => setDraft(event.target.value.replace(/\D/g, ""))}
           onBlur={commit}
           onKeyDown={(event) => {
-            if (event.key === "Enter") commit();
+            if (event.key === "Enter") {
+              event.preventDefault();
+              commit();
+            }
+            if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
+            event.preventDefault();
+            apply(value + (event.key === "ArrowUp" ? step : -step));
           }}
         />
-        {unit && <span className="muted">{unit}</span>}
-      </span>
-    </label>
+        <button
+          type="button"
+          className="icon-button"
+          aria-label={`More: ${label}`}
+          disabled={value >= maximum}
+          onClick={() => apply(value + step)}
+        >
+          <Icon name="plus" />
+        </button>
+      </div>
+    </div>
   );
 }

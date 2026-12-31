@@ -2,6 +2,7 @@ package net.foxytail.media.ambient
 
 import com.facebook.react.bridge.Promise
 import com.facebook.react.bridge.ReactApplicationContext
+import com.facebook.react.bridge.ReadableArray
 import com.facebook.react.module.annotations.ReactModule
 import java.io.IOException
 import java.util.concurrent.Executors
@@ -50,10 +51,18 @@ class AmbientModule(private val context: ReactApplicationContext) : NativeAmbien
             }
         }
 
-    override fun highlight(controllerId: String, start: Double, count: Double, promise: Promise) {
-        AmbientEngine.highlight(controllerId, start.toInt(), count.toInt())
-        promise.resolve(null)
+    override fun paint(controllerId: String, runs: ReadableArray) {
+        AmbientEngine.paint(
+            controllerId,
+            (0 until runs.size()).map { index ->
+                val run = runs.getArray(index)!!
+                AmbientRunOfLeds(run.getInt(0), run.getInt(1), run.getInt(2))
+            },
+        )
     }
+
+    override fun test(promise: Promise) =
+        context.runOnUiQueueThread { AmbientTestActivity.open(context) { promise.resolve(null) } }
 
     override fun invalidate() {
         worker.shutdown()

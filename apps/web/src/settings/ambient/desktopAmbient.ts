@@ -1,7 +1,10 @@
 import {
   ambientZoneMap,
   parseAmbientSettings,
+  type AmbientReach,
+  type AmbientRun,
   type AmbientSettings,
+  type AmbientStats,
   type WledDevice,
   type WledInfo,
 } from "@foxytail/features";
@@ -28,6 +31,10 @@ export const discoverWled = () => invoke<WledDevice[]>("ambient_discover");
 
 export const inspectWled = (host: string) => invoke<WledInfo>("ambient_inspect", { host });
 
-export function highlightLeds(controllerId: string, start: number, count: number) {
-  void invoke("ambient_highlight", { controllerId, start, count });
+export const reachWled = (host: string) => invoke<AmbientReach>("ambient_reach", { host });
+
+export const readAmbientStats = () => invoke<AmbientStats>("ambient_stats");
+
+export function paintLeds(controllerId: string, runs: AmbientRun[]) {
+  void invoke("ambient_paint", { controllerId, runs });
 }

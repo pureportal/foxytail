@@ -6,6 +6,7 @@ import android.widget.LinearLayout
 import android.widget.SeekBar
 import android.widget.TextView
 import net.foxytail.media.R
+import net.foxytail.media.showList
 import org.json.JSONObject
 
 internal class AmbientPlayerDialog(private val activity: Activity) {
@@ -51,11 +52,7 @@ internal class AmbientPlayerDialog(private val activity: Activity) {
                 )
                 .setNegativeButton("Close", null)
                 .create()
-                .also { shown ->
-                    shown.show()
-                    shown.listView.setSelection(current)
-                    shown.listView.requestFocus()
-                }
+                .also { it.showList(current) }
     }
 
     fun close() {

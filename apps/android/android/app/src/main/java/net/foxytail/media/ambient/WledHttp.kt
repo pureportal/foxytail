@@ -13,6 +13,12 @@ internal object WledHttp {
         request(host, "POST", path, body.toString())
     }
 
+    fun roundTrip(host: String): Float {
+        val started = System.nanoTime()
+        Socket().use { it.connect(InetSocketAddress(host, 80), TIMEOUT_MS) }
+        return (System.nanoTime() - started) / 1_000_000f
+    }
+
     private fun request(host: String, method: String, path: String, body: String?): String =
         Socket().use { socket ->
             socket.connect(InetSocketAddress(host, 80), TIMEOUT_MS)

@@ -4,9 +4,11 @@ use std::{
     collections::BTreeMap,
     time::{Duration, Instant},
 };
+use tokio::net::TcpStream;
 
 const SERVICE: &str = "_wled._tcp.local.";
 const SEARCH: Duration = Duration::from_secs(4);
+const TIMEOUT: Duration = Duration::from_secs(3);
 
 #[derive(Serialize)]
 pub struct Device {
@@ -41,6 +43,12 @@ struct WledLeds {
     rgbw: Option<bool>,
     lc: Option<u32>,
     matrix: Option<WledMatrix>,
+    fps: Option<u32>,
+}
+
+#[derive(Deserialize)]
+struct WledWifi {
+    signal: Option<u32>,
 }
 
 #[derive(Deserialize)]
@@ -48,6 +56,18 @@ struct WledInfo {
     #[serde(default)]
     name: String,
     leds: WledLeds,
+    wifi: Option<WledWifi>,
+    #[serde(default)]
+    live: bool,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Reach {
+    round_trip_ms: f32,
+    refresh_rate: Option<u32>,
+    signal: Option<u32>,
+    receiving: bool,
 }
 
 pub fn discover() -> Result<Vec<Device>, String> {
@@ -83,21 +103,42 @@ pub fn discover() -> Result<Vec<Device>, String> {
         .collect())
 }
 
-pub async fn inspect(host: &str) -> Result<Info, String> {
+async fn information(host: &str) -> Result<WledInfo, String> {
+    let unreachable = || format!("{host} could not be reached.");
     let rejected = || format!("{host} is not a WLED controller.");
-    let response = reqwest::Client::new()
+    let body = reqwest::Client::new()
         .get(format!("http://{host}/json/info"))
-        .timeout(Duration::from_secs(3))
+        .timeout(TIMEOUT)
         .send()
         .await
-        .map_err(|_| format!("{host} could not be reached."))?;
-    let body = response
+        .map_err(|_| unreachable())?
         .error_for_status()
         .map_err(|_| rejected())?
         .bytes()
         .await
-        .map_err(|_| format!("{host} could not be reached."))?;
-    let info: WledInfo = serde_json::from_slice(&body).map_err(|_| rejected())?;
+        .map_err(|_| unreachable())?;
+    serde_json::from_slice(&body).map_err(|_| rejected())
+}
+
+pub async fn reach(host: &str) -> Result<Reach, String> {
+    let started = Instant::now();
+    let connected = tokio::time::timeout(TIMEOUT, TcpStream::connect((host, 80))).await;
+    let round_trip = started.elapsed();
+    if !matches!(connected, Ok(Ok(_))) {
+        return Err(format!("{host} could not be reached."));
+    }
+    drop(connected);
+    let info = information(host).await?;
+    Ok(Reach {
+        round_trip_ms: round_trip.as_secs_f32() * 1000.,
+        refresh_rate: info.leds.fps,
+        signal: info.wifi.and_then(|wifi| wifi.signal),
+        receiving: info.live,
+    })
+}
+
+pub async fn inspect(host: &str) -> Result<Info, String> {
+    let info = information(host).await?;
     Ok(Info {
         name: if info.name.is_empty() {
             host.to_owned()

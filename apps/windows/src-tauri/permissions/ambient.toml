@@ -1,4 +1,4 @@
 [[permission]]
 identifier = "allow-ambient-light"
 description = "Configure ambient light and find WLED controllers on the local network"
-commands.allow = ["ambient_settings", "ambient_configure", "ambient_discover", "ambient_inspect", "ambient_highlight"]
+commands.allow = ["ambient_settings", "ambient_configure", "ambient_discover", "ambient_inspect", "ambient_paint", "ambient_stats", "ambient_reach"]

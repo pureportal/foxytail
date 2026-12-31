@@ -7,6 +7,7 @@ export interface Spec extends TurboModule {
   requestScreenCapture(): Promise<boolean>;
   discover(): Promise<string>;
   inspect(host: string): Promise<string>;
-  highlight(controllerId: string, start: number, count: number): Promise<void>;
+  paint(controllerId: string, runs: number[][]): void;
+  test(): Promise<void>;
 }
 export default TurboModuleRegistry.getEnforcing<Spec>("FoxytailAmbient");

@@ -20,7 +20,7 @@ internal class ScreenConsentActivity : Activity() {
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         val granted = resultCode == RESULT_OK && data != null
-        if (granted) ScreenCaptureService.start(this, resultCode, data!!)
+        if (granted) ScreenCaptureService.start(this, resultCode, data)
         finished?.invoke(granted)
         finished = null
         finish()

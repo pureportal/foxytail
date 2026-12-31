@@ -1,24 +1,9 @@
-import { useEffect, useEffectEvent, useState } from "react";
 import { ambientModes, type AmbientSettings } from "@foxytail/features";
-import { readAmbientSettings, saveAmbientSettings } from "./desktopAmbient";
+import type { AmbientPlayer } from "./useAmbientPlayer";
 
 const off = "off";
 
-export function AmbientPlayerSetting({ onError }: { onError: (error: unknown) => void }) {
-  const [settings, setSettings] = useState<AmbientSettings | null>(null);
-  const failed = useEffectEvent(onError);
-  useEffect(() => {
-    let live = true;
-    readAmbientSettings().then((loaded) => live && setSettings(loaded), failed);
-    return () => {
-      live = false;
-    };
-  }, []);
-  if (!settings?.controllers.length) return null;
-  const change = (next: AmbientSettings) => {
-    setSettings(next);
-    saveAmbientSettings(next).catch(onError);
-  };
+export function AmbientPlayerSetting({ settings, change }: AmbientPlayer) {
   return (
     <>
       <label>

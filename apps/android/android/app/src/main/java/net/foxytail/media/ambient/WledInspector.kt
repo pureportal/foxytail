@@ -1,6 +1,10 @@
 package net.foxytail.media.ambient
 
+import java.io.IOException
+import org.json.JSONException
 import org.json.JSONObject
+
+internal class WledReach(val roundTripMs: Float, val refreshRate: Int?, val signal: Int?, val receiving: Boolean)
 
 internal object WledInspector {
     fun inspect(host: String): JSONObject {
@@ -19,4 +23,20 @@ internal object WledInspector {
                 } ?: JSONObject.NULL,
             )
     }
+
+    fun reach(host: String): WledReach? =
+        try {
+            val roundTripMs = WledHttp.roundTrip(host)
+            val info = WledHttp.get(host, "/json/info")
+            WledReach(
+                roundTripMs,
+                info.optJSONObject("leds")?.optInt("fps")?.takeIf { it > 0 },
+                info.optJSONObject("wifi")?.optInt("signal")?.takeIf { it > 0 },
+                info.optBoolean("live"),
+            )
+        } catch (_: IOException) {
+            null
+        } catch (_: JSONException) {
+            null
+        }
 }

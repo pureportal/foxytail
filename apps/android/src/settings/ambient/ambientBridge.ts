@@ -23,9 +23,7 @@ export async function inspectWled(host: string) {
   return parseWledInfo(await Ambient.inspect(host));
 }
 
-export function highlightLeds(controllerId: string, start: number, count: number) {
-  void Ambient.highlight(controllerId, start, count);
-}
-
+export const paintLeds = Ambient.paint.bind(Ambient);
+export const testAmbient = () => Ambient.test();
 export const screenCapturing = () => Ambient.capturing();
 export const requestScreenCapture = () => Ambient.requestScreenCapture();

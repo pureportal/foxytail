@@ -1,4 +1,5 @@
 use super::mixer::Frame;
+use std::time::{Duration, Instant};
 use windows::{
     Win32::{
         Foundation::{HMODULE, RECT},
@@ -12,16 +13,29 @@ use windows::{
                 ID3D11Device, ID3D11DeviceContext, ID3D11ShaderResourceView, ID3D11Texture2D,
             },
             Dxgi::{
-                Common::{DXGI_FORMAT_B8G8R8A8_UNORM, DXGI_SAMPLE_DESC},
-                CreateDXGIFactory1, DXGI_ERROR_WAIT_TIMEOUT, DXGI_OUTDUPL_FRAME_INFO,
+                Common::{DXGI_FORMAT_B8G8R8A8_UNORM_SRGB, DXGI_SAMPLE_DESC},
+                CreateDXGIFactory1, DXGI_ERROR_WAIT_TIMEOUT, DXGI_OUTDUPL_FRAME_INFO, IDXGIDevice,
                 IDXGIFactory1, IDXGIOutput1, IDXGIOutputDuplication, IDXGIResource,
             },
         },
+        Media::{timeBeginPeriod, timeEndPeriod},
+        System::Performance::{QueryPerformanceCounter, QueryPerformanceFrequency},
     },
     core::{Error, Interface, Result},
 };
 
 const TARGET_WIDTH: u32 = 160;
+const GPU_PRIORITY: i32 = 7;
+
+pub enum Update {
+    Fresh {
+        acquired: Instant,
+        age: Duration,
+        missed: u32,
+    },
+    Unchanged,
+    Outside,
+}
 
 struct Scratch {
     width: u32,
@@ -34,14 +48,30 @@ struct Scratch {
     level_height: u32,
 }
 
+struct TimerPrecision;
+
+impl TimerPrecision {
+    fn hold() -> Self {
+        unsafe { timeBeginPeriod(1) };
+        Self
+    }
+}
+
+impl Drop for TimerPrecision {
+    fn drop(&mut self) {
+        unsafe { timeEndPeriod(1) };
+    }
+}
+
 pub struct Capture {
     device: ID3D11Device,
     context: ID3D11DeviceContext,
     duplication: IDXGIOutputDuplication,
     pub bounds: RECT,
     scratch: Option<Scratch>,
-    last: Option<Frame>,
+    frame: Frame,
     region: RECT,
+    _precision: TimerPrecision,
 }
 
 fn contains(bounds: &RECT, point: (i32, i32)) -> bool {
@@ -49,6 +79,20 @@ fn contains(bounds: &RECT, point: (i32, i32)) -> bool {
         && point.0 < bounds.right
         && point.1 >= bounds.top
         && point.1 < bounds.bottom
+}
+
+fn since(presented: i64) -> Result<Duration> {
+    if presented == 0 {
+        return Ok(Duration::ZERO);
+    }
+    let (mut now, mut frequency) = (0, 0);
+    unsafe {
+        QueryPerformanceCounter(&mut now)?;
+        QueryPerformanceFrequency(&mut frequency)?;
+    }
+    Ok(Duration::from_secs_f64(
+        (now - presented).max(0) as f64 / frequency as f64,
+    ))
 }
 
 impl Capture {
@@ -82,6 +126,14 @@ impl Capture {
                     )?;
                 }
                 let device = device.ok_or_else(Error::empty)?;
+                let priority = unsafe {
+                    device
+                        .cast::<IDXGIDevice>()?
+                        .SetGPUThreadPriority(GPU_PRIORITY)
+                };
+                if let Err(error) = priority {
+                    eprintln!("Ambient light runs at normal GPU priority: {error}");
+                }
                 let duplication =
                     unsafe { output.cast::<IDXGIOutput1>()?.DuplicateOutput(&device)? };
                 return Ok(Self {
@@ -90,8 +142,9 @@ impl Capture {
                     duplication,
                     bounds: description.DesktopCoordinates,
                     scratch: None,
-                    last: None,
+                    frame: Frame::default(),
                     region: RECT::default(),
+                    _precision: TimerPrecision::hold(),
                 });
             }
         }
@@ -102,7 +155,11 @@ impl Capture {
         contains(&self.bounds, point)
     }
 
-    pub fn frame(&mut self, area: RECT) -> Result<Option<&Frame>> {
+    pub fn frame(&self) -> &Frame {
+        &self.frame
+    }
+
+    pub fn update(&mut self, area: RECT, wait: Duration) -> Result<Update> {
         let region = RECT {
             left: area.left.max(self.bounds.left) - self.bounds.left,
             top: area.top.max(self.bounds.top) - self.bounds.top,
@@ -110,32 +167,42 @@ impl Capture {
             bottom: area.bottom.min(self.bounds.bottom) - self.bounds.top,
         };
         if region.right - region.left < 2 || region.bottom - region.top < 2 {
-            return Ok(None);
+            return Ok(Update::Outside);
         }
         let mut information = DXGI_OUTDUPL_FRAME_INFO::default();
         let mut resource: Option<IDXGIResource> = None;
         match unsafe {
-            self.duplication
-                .AcquireNextFrame(0, &mut information, &mut resource)
+            self.duplication.AcquireNextFrame(
+                wait.as_millis() as u32,
+                &mut information,
+                &mut resource,
+            )
         } {
-            Err(error) if error.code() == DXGI_ERROR_WAIT_TIMEOUT && region == self.region => {
-                return Ok(self.last.as_ref());
-            }
-            Err(error) if error.code() == DXGI_ERROR_WAIT_TIMEOUT => return Ok(None),
+            Err(error) if error.code() == DXGI_ERROR_WAIT_TIMEOUT => return Ok(Update::Unchanged),
             Err(error) => return Err(error),
             Ok(()) => {}
+        }
+        let acquired = Instant::now();
+        let age = since(information.LastPresentTime)?;
+        if information.LastPresentTime == 0 && region == self.region {
+            unsafe { self.duplication.ReleaseFrame()? };
+            return Ok(Update::Unchanged);
         }
         let copied = resource
             .ok_or_else(Error::empty)
             .and_then(|resource| resource.cast::<ID3D11Texture2D>())
             .and_then(|texture| self.downsample(&texture, region));
         unsafe { self.duplication.ReleaseFrame()? };
-        self.last = Some(copied?);
+        copied?;
         self.region = region;
-        Ok(self.last.as_ref())
+        Ok(Update::Fresh {
+            acquired,
+            age,
+            missed: information.AccumulatedFrames.saturating_sub(1),
+        })
     }
 
-    fn downsample(&mut self, texture: &ID3D11Texture2D, region: RECT) -> Result<Frame> {
+    fn downsample(&mut self, texture: &ID3D11Texture2D, region: RECT) -> Result<()> {
         let width = (region.right - region.left) as u32;
         let height = (region.bottom - region.top) as u32;
         if self
@@ -180,7 +247,7 @@ impl Capture {
                 .Map(&scratch.staging, 0, D3D11_MAP_READ, 0, Some(&mut mapped))?;
         }
         let (columns, rows) = (scratch.level_width as usize, scratch.level_height as usize);
-        let mut pixels = Vec::with_capacity(columns * rows);
+        self.frame.pixels.clear();
         for row in 0..rows {
             let line = unsafe {
                 std::slice::from_raw_parts(
@@ -188,18 +255,15 @@ impl Capture {
                     columns * 4,
                 )
             };
-            pixels.extend(
+            self.frame.pixels.extend(
                 line.as_chunks::<4>().0.iter().map(|pixel| {
                     (pixel[2] as u32) << 16 | (pixel[1] as u32) << 8 | pixel[0] as u32
                 }),
             );
         }
         unsafe { self.context.Unmap(&scratch.staging, 0) };
-        Ok(Frame {
-            width: columns,
-            height: rows,
-            pixels,
-        })
+        (self.frame.width, self.frame.height) = (columns, rows);
+        Ok(())
     }
 
     fn scratch(&self, width: u32, height: u32) -> Result<Scratch> {
@@ -210,7 +274,7 @@ impl Capture {
             Height: height,
             MipLevels: level + 1,
             ArraySize: 1,
-            Format: DXGI_FORMAT_B8G8R8A8_UNORM,
+            Format: DXGI_FORMAT_B8G8R8A8_UNORM_SRGB,
             SampleDesc: DXGI_SAMPLE_DESC {
                 Count: 1,
                 Quality: 0,

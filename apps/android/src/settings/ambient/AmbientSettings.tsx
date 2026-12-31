@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { AppState, Pressable, ScrollView, View } from "react-native";
-import { themeMetrics } from "@foxytail/design";
+import { AppState, ScrollView, View } from "react-native";
 import {
   ambientBrightnessSteps,
   ambientModes,
@@ -8,68 +7,30 @@ import {
   type AmbientController,
   type AmbientSettings as Settings,
 } from "@foxytail/features";
+import { showDialog } from "../../ConfirmDialog";
 import { Button, Check, pageScroll, useStyles } from "../../controls";
-import { Icon } from "../../Icon";
-import { Text } from "../../ThemedText";
-import { useTheme } from "../../ThemeProvider";
-import { usePalette } from "../../palette";
-import { textStyles } from "../../typography";
-import { OptionStepper } from "../../Stepper";
-import { AddController } from "./AddController";
-import { ControllerEditor } from "./ControllerEditor";
 import { useDeviceSettings } from "../../deviceSettingsContext";
+import { OptionStepper } from "../../Stepper";
+import { Text } from "../../ThemedText";
+import { AddStrip } from "./AddStrip";
 import {
   readAmbientSettings,
   requestScreenCapture,
   saveAmbientSettings,
   screenCapturing,
+  testAmbient,
 } from "./ambientBridge";
+import { StripEditor } from "./StripEditor";
+import { StripGuide } from "./StripGuide";
+import { StripRow } from "./StripRow";
+
+type Task = { kind: "add" } | { kind: "edit"; id: string } | { kind: "guide"; id: string };
 
 const brightnessOptions = ambientBrightnessSteps.map((step) => ({ id: step, label: `${step}%` }));
 const smoothingOptions = ambientSmoothingLevels.map((level) => ({
   id: level.value,
   label: level.label,
 }));
-
-function ControllerRow({ controller, open }: { controller: AmbientController; open: () => void }) {
-  const { theme } = useTheme();
-  const palette = usePalette();
-  const [focused, setFocused] = useState(false);
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={controller.name}
-      onPress={open}
-      onFocus={() => setFocused(true)}
-      onBlur={() => setFocused(false)}
-      style={({ pressed }) => ({
-        flexDirection: "row",
-        alignItems: "center",
-        gap: 14,
-        maxWidth: 720,
-        minHeight: 56,
-        paddingHorizontal: 14,
-        borderRadius: themeMetrics(theme).radius,
-        borderWidth: 1,
-        borderColor: palette.hairline,
-        backgroundColor: focused || pressed ? palette.surfaceHover : palette.surface,
-        outlineColor: palette.accent,
-        outlineStyle: "solid",
-        outlineWidth: focused ? 2 : 0,
-        outlineOffset: 2,
-      })}
-    >
-      <Icon name="lightbulb" size={20} color={palette.accent} />
-      <View style={{ flex: 1 }}>
-        <Text style={[textStyles.label, { color: palette.text }]}>{controller.name}</Text>
-        <Text style={[textStyles.small, { color: palette.muted }]}>
-          {`${controller.host} · ${controller.ledCount} LEDs`}
-        </Text>
-      </View>
-      <Icon name="chevronRight" size={16} color={palette.muted} />
-    </Pressable>
-  );
-}
 
 export function AmbientFields({
   settings,
@@ -87,7 +48,7 @@ export function AmbientFields({
         preferredFocus
       />
       <OptionStepper
-        label="Source"
+        label="Light up for"
         value={settings.mode}
         options={ambientModes}
         change={(mode) => change({ ...settings, mode })}
@@ -117,27 +78,28 @@ export function AmbientSettings({ run }: { run: (work: () => Promise<void>) => P
   const styles = useStyles();
   const [settings, setSettings] = useState<Settings | null>(null);
   const [capturing, setCapturing] = useState(true);
-  const [adding, setAdding] = useState(false);
-  const [editing, setEditing] = useState<string | null>(null);
+  const [task, setTask] = useState<Task | null>(null);
+  const sync = useDeviceSettings();
+  const load = useCallback(
+    () => void run(async () => setSettings(await readAmbientSettings())),
+    [run],
+  );
   const refreshCapture = useCallback(
     () => void run(async () => setCapturing(await screenCapturing())),
     [run],
   );
   const askCapture = () => void run(async () => setCapturing(await requestScreenCapture()));
-  const sync = useDeviceSettings();
-  useEffect(
-    () => sync?.subscribe(() => void run(async () => setSettings(await readAmbientSettings()))),
-    [run, sync],
-  );
+  useEffect(() => sync?.subscribe(load), [load, sync]);
   useEffect(() => {
-    void run(async () => setSettings(await readAmbientSettings()));
+    load();
     refreshCapture();
     const subscription = AppState.addEventListener("change", (state) => {
       if (state === "active") refreshCapture();
     });
     return () => subscription.remove();
-  }, [run, refreshCapture]);
+  }, [load, refreshCapture]);
   if (!settings) return null;
+  const { controllers } = settings;
   const change = (next: Settings) => {
     setSettings(next);
     void run(async () => {
@@ -145,65 +107,108 @@ export function AmbientSettings({ run }: { run: (work: () => Promise<void>) => P
       await sync?.sync();
     });
   };
-  const changeController = (next: AmbientController) =>
+  const changeStrip = (next: AmbientController) =>
     change({
       ...settings,
-      controllers: settings.controllers.map((entry) => (entry.id === next.id ? next : entry)),
+      controllers: controllers.map((entry) => (entry.id === next.id ? next : entry)),
     });
-  const edited = settings.controllers.find((controller) => controller.id === editing);
+  const remove = (controller: AmbientController) =>
+    showDialog(`Remove ${controller.name}?`, undefined, [
+      { text: "Cancel", style: "cancel" },
+      {
+        text: "Remove",
+        style: "destructive",
+        onPress: () =>
+          change({
+            ...settings,
+            controllers: controllers.filter((entry) => entry.id !== controller.id),
+          }),
+      },
+    ]);
+  const test = () =>
+    void run(async () => {
+      await testAmbient();
+      setSettings(await readAmbientSettings());
+      await sync?.sync();
+    });
+  const close = () => setTask(null);
+  const strip =
+    task?.kind === "edit" || task?.kind === "guide"
+      ? controllers.find((controller) => controller.id === task.id)
+      : undefined;
   return (
     <ScrollView
       style={pageScroll.style}
       contentContainerStyle={[pageScroll.contentContainerStyle, styles.form, { maxWidth: 760 }]}
     >
-      <AmbientFields
-        settings={settings}
-        change={(next) => {
-          change(next);
-          if (next.mode === "screen" && settings.mode !== "screen" && !capturing) askCapture();
-        }}
-      />
-      {settings.enabled && settings.mode === "screen" && !capturing && (
-        <View style={styles.row}>
-          <Button title="Allow screen capture" primary action={askCapture} />
-        </View>
+      {controllers.length > 0 && (
+        <AmbientFields
+          settings={settings}
+          change={(next) => {
+            change(next);
+            if (next.mode === "screen" && settings.mode !== "screen" && !capturing) askCapture();
+          }}
+        />
       )}
+
       <Text accessibilityRole="header" style={[styles.section, { marginTop: 12 }]}>
-        Controllers
+        LED strips
       </Text>
-      {settings.controllers.map((controller) => (
-        <ControllerRow
+      {controllers.map((controller) => (
+        <StripRow
           key={controller.id}
           controller={controller}
-          open={() => setEditing(controller.id)}
+          edit={() => setTask({ kind: "edit", id: controller.id })}
+          guide={() => setTask({ kind: "guide", id: controller.id })}
+          remove={() => remove(controller)}
         />
       ))}
       <View style={styles.row}>
-        <Button title="Add controller" icon="plus" action={() => setAdding(true)} />
-      </View>
-      {adding && (
-        <AddController
-          existing={settings.controllers.map((controller) => controller.host)}
-          add={(controller) => {
-            change({ ...settings, controllers: [...settings.controllers, controller] });
-            setAdding(false);
-            setEditing(controller.id);
-          }}
-          close={() => setAdding(false)}
+        <Button
+          title="Add strip"
+          icon="plus"
+          primary={controllers.length === 0}
+          preferredFocus={controllers.length === 0}
+          action={() => setTask({ kind: "add" })}
         />
-      )}
-      {edited && (
-        <ControllerEditor
-          controller={edited}
-          change={changeController}
-          remove={() => {
-            setEditing(null);
+        {controllers.length > 0 && <Button title="Test" icon="play" action={test} />}
+        {controllers.length > 0 && settings.enabled && settings.mode === "screen" && !capturing && (
+          <Button title="Allow screen capture" primary action={askCapture} />
+        )}
+      </View>
+      {task?.kind === "add" && (
+        <AddStrip
+          existing={controllers.map((controller) => controller.host)}
+          add={(controller) => {
             change({
               ...settings,
-              controllers: settings.controllers.filter((entry) => entry.id !== edited.id),
+              controllers: [
+                ...controllers.filter((entry) => entry.id !== controller.id),
+                controller,
+              ],
             });
+            const panel = controller.segments.some((segment) => segment.area.kind === "grid");
+            setTask({ kind: panel ? "edit" : "guide", id: controller.id });
           }}
-          close={() => setEditing(null)}
+          close={close}
+        />
+      )}
+      {strip && task?.kind === "guide" && (
+        <StripGuide
+          controller={strip}
+          finish={(segments) => {
+            changeStrip({ ...strip, segments });
+            close();
+          }}
+          close={close}
+        />
+      )}
+      {strip && task?.kind === "edit" && (
+        <StripEditor
+          controller={strip}
+          change={changeStrip}
+          guide={() => setTask({ kind: "guide", id: strip.id })}
+          close={close}
         />
       )}
     </ScrollView>

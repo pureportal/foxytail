@@ -1,18 +1,20 @@
+mod bounds;
 mod capture;
 mod config;
 mod ddp;
 mod engine;
 mod mixer;
+mod monitor;
+mod output;
 mod power;
+mod session;
 mod wled;
 
-use engine::{Engine, Highlight};
+use engine::Engine;
+use mixer::Run;
+use monitor::Stats;
 use serde::{Deserialize, Serialize};
-use std::{
-    collections::HashMap,
-    path::PathBuf,
-    sync::{Arc, Mutex},
-};
+use std::{collections::HashMap, path::PathBuf, sync::Mutex};
 use tauri::{AppHandle, Manager, State};
 
 #[derive(Default, Serialize, Deserialize)]
@@ -55,7 +57,7 @@ impl Ambient {
 
     fn apply(&self, stored: Stored) -> Result<(), String> {
         let config = config::parse(&stored.settings, &stored.zones)?;
-        self.engine.shared().lock().map_err(|_| UNAVAILABLE)?.config = config.map(Arc::new);
+        self.engine.configure(config)?;
         *self.stored.lock().map_err(|_| UNAVAILABLE)? = stored;
         Ok(())
     }
@@ -103,17 +105,28 @@ pub async fn ambient_inspect(host: String) -> Result<wled::Info, String> {
 }
 
 #[tauri::command]
-pub fn ambient_highlight(
+pub fn ambient_paint(
     controller_id: String,
-    start: usize,
-    count: usize,
+    runs: Vec<[usize; 3]>,
     state: State<'_, Ambient>,
 ) -> Result<(), String> {
-    state
-        .engine
-        .shared()
-        .lock()
-        .map_err(|_| UNAVAILABLE)?
-        .highlight = Highlight::new(controller_id, start, count);
-    Ok(())
+    let runs = runs
+        .into_iter()
+        .map(|[start, count, color]| Run {
+            start,
+            count,
+            color: color as u32,
+        })
+        .collect();
+    state.engine.paint(controller_id, runs)
+}
+
+#[tauri::command]
+pub fn ambient_stats(state: State<'_, Ambient>) -> Result<Stats, String> {
+    state.engine.stats()
+}
+
+#[tauri::command]
+pub async fn ambient_reach(host: String) -> Result<wled::Reach, String> {
+    wled::reach(host.trim()).await
 }

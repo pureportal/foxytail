@@ -7,47 +7,47 @@ import java.net.DatagramSocket
 import java.net.InetAddress
 
 internal class DdpOutput(private val host: String) {
-    private var address: InetAddress? = null
+    private val data = ByteArray(HEADER + MAX_DATA)
+    private var packet: DatagramPacket? = null
     private var retryAt = 0L
     private var sequence = 0
 
     fun send(socket: DatagramSocket, colors: ByteArray, rgbw: Boolean) {
-        val target = resolve() ?: return
+        val target = packet ?: resolve() ?: return
         sequence = sequence % 15 + 1
         var offset = 0
-        val packet = ByteArray(HEADER + MAX_DATA)
         while (offset < colors.size) {
             val length = minOf(MAX_DATA, colors.size - offset)
             val last = offset + length >= colors.size
-            packet[0] = if (last) 0x41 else 0x40
-            packet[1] = sequence.toByte()
-            packet[2] = if (rgbw) 0x1B else 0x0B
-            packet[3] = 1
-            packet[4] = (offset ushr 24).toByte()
-            packet[5] = (offset ushr 16).toByte()
-            packet[6] = (offset ushr 8).toByte()
-            packet[7] = offset.toByte()
-            packet[8] = (length ushr 8).toByte()
-            packet[9] = length.toByte()
-            System.arraycopy(colors, offset, packet, HEADER, length)
+            data[0] = if (last) 0x41 else 0x40
+            data[1] = sequence.toByte()
+            data[2] = if (rgbw) 0x1B else 0x0B
+            data[3] = 1
+            data[4] = (offset ushr 24).toByte()
+            data[5] = (offset ushr 16).toByte()
+            data[6] = (offset ushr 8).toByte()
+            data[7] = offset.toByte()
+            data[8] = (length ushr 8).toByte()
+            data[9] = length.toByte()
+            colors.copyInto(data, HEADER, offset, offset + length)
+            target.length = HEADER + length
             try {
-                socket.send(DatagramPacket(packet, HEADER + length, target, PORT))
+                socket.send(target)
             } catch (_: IOException) {
-                address = null
-                retryAt = SystemClock.elapsedRealtime() + RETRY_MS
+                packet = null
+                retryAt = SystemClock.uptimeMillis() + RETRY_MS
                 return
             }
             offset += length
         }
     }
 
-    private fun resolve(): InetAddress? {
-        address?.let { return it }
-        if (SystemClock.elapsedRealtime() < retryAt) return null
+    private fun resolve(): DatagramPacket? {
+        if (SystemClock.uptimeMillis() < retryAt) return null
         return try {
-            InetAddress.getByName(host).also { address = it }
+            DatagramPacket(data, data.size, InetAddress.getByName(host), PORT).also { packet = it }
         } catch (_: IOException) {
-            retryAt = SystemClock.elapsedRealtime() + RETRY_MS
+            retryAt = SystemClock.uptimeMillis() + RETRY_MS
             null
         }
     }

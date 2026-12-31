@@ -5,12 +5,23 @@ import {
   type AmbientController,
   type AmbientSettings as Settings,
 } from "@foxytail/features";
-import { Icon } from "../../Icon";
-import { AddController } from "./AddController";
-import { ControllerEditor } from "./ControllerEditor";
-import { readAmbientSettings, saveAmbientSettings } from "./desktopAmbient";
+import { useConfirm } from "../../Confirmation";
 import { useDeviceSettings } from "../../deviceSettings";
+import { Icon } from "../../Icon";
+import { AddStrip } from "./AddStrip";
+import { AmbientTest } from "./AmbientTest";
+import { readAmbientSettings, saveAmbientSettings } from "./desktopAmbient";
+import { StripCard } from "./StripCard";
+import { StripEditor } from "./StripEditor";
+import { StripGuide } from "./StripGuide";
+import "../../chips.css";
 import "./ambient.css";
+
+type Task =
+  | { kind: "add" }
+  | { kind: "edit"; id: string }
+  | { kind: "guide"; id: string }
+  | { kind: "test" };
 
 export function AmbientFields({
   settings,
@@ -31,7 +42,7 @@ export function AmbientFields({
         Enabled
       </label>
       <fieldset className="chips" disabled={!settings.enabled}>
-        <legend>Source</legend>
+        <legend>Light up for</legend>
         <div>
           {ambientModes.map((mode) => (
             <label key={mode.id} className="chip">
@@ -46,37 +57,37 @@ export function AmbientFields({
           ))}
         </div>
       </fieldset>
-      <div className="ambient-field-row">
-        <label className="ambient-range">
-          Brightness
-          <span>
-            <input
-              type="range"
-              min={10}
-              max={100}
-              step={10}
-              value={settings.brightness}
-              disabled={!settings.enabled}
-              onChange={(event) => change({ ...settings, brightness: Number(event.target.value) })}
-            />
-            <output>{settings.brightness}%</output>
-          </span>
-        </label>
-        <label>
-          Smoothing
-          <select
-            value={settings.smoothingMs}
+      <label className="ambient-range">
+        Brightness
+        <span>
+          <input
+            type="range"
+            min={10}
+            max={100}
+            step={10}
+            value={settings.brightness}
             disabled={!settings.enabled}
-            onChange={(event) => change({ ...settings, smoothingMs: Number(event.target.value) })}
-          >
-            {ambientSmoothingLevels.map((level) => (
-              <option key={level.value} value={level.value}>
-                {level.label}
-              </option>
-            ))}
-          </select>
-        </label>
-      </div>
+            onChange={(event) => change({ ...settings, brightness: Number(event.target.value) })}
+          />
+          <output>{settings.brightness}%</output>
+        </span>
+      </label>
+      <fieldset className="chips" disabled={!settings.enabled}>
+        <legend>Smoothing</legend>
+        <div>
+          {ambientSmoothingLevels.map((level) => (
+            <label key={level.value} className="chip">
+              <input
+                type="radio"
+                name="ambient-smoothing"
+                checked={settings.smoothingMs === level.value}
+                onChange={() => change({ ...settings, smoothingMs: level.value })}
+              />
+              <span>{level.label}</span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
       <label>
         <input
           type="checkbox"
@@ -92,8 +103,8 @@ export function AmbientFields({
 
 export function AmbientSettings({ run }: { run: (work: () => Promise<void>) => Promise<void> }) {
   const [settings, setSettings] = useState<Settings | null>(null);
-  const [adding, setAdding] = useState(false);
-  const [editing, setEditing] = useState<string | null>(null);
+  const [task, setTask] = useState<Task | null>(null);
+  const confirm = useConfirm();
   const sync = useDeviceSettings();
   useEffect(() => {
     const load = () => void run(async () => setSettings(await readAmbientSettings()));
@@ -101,6 +112,7 @@ export function AmbientSettings({ run }: { run: (work: () => Promise<void>) => P
     return sync?.subscribe(load);
   }, [run, sync]);
   if (!settings) return null;
+  const { controllers } = settings;
   const change = (next: Settings) => {
     setSettings(next);
     void run(async () => {
@@ -108,68 +120,107 @@ export function AmbientSettings({ run }: { run: (work: () => Promise<void>) => P
       await sync?.sync();
     });
   };
-  const changeController = (next: AmbientController) =>
+  const changeStrip = (next: AmbientController) =>
     change({
       ...settings,
-      controllers: settings.controllers.map((entry) => (entry.id === next.id ? next : entry)),
+      controllers: controllers.map((entry) => (entry.id === next.id ? next : entry)),
     });
-  const edited = settings.controllers.find((controller) => controller.id === editing);
+  const remove = async (controller: AmbientController) => {
+    if (await confirm(`Remove ${controller.name}?`, "Remove"))
+      change({
+        ...settings,
+        controllers: controllers.filter((entry) => entry.id !== controller.id),
+      });
+  };
+  const close = () => setTask(null);
+  const strip =
+    task?.kind === "edit" || task?.kind === "guide"
+      ? controllers.find((controller) => controller.id === task.id)
+      : undefined;
   return (
     <>
-      <AmbientFields settings={settings} change={change} />
-      <section className="settings-list">
+      {controllers.length > 0 && <AmbientFields settings={settings} change={change} />}
+      <section className="settings-section strips">
         <div className="section-heading">
-          <h2>Controllers</h2>
-          <button type="button" className="button-with-icon" onClick={() => setAdding(true)}>
+          <h2>LED strips</h2>
+          {controllers.length > 0 && (
+            <button
+              type="button"
+              className="button-with-icon"
+              onClick={() => setTask({ kind: "test" })}
+            >
+              <Icon name="play" />
+              Test
+            </button>
+          )}
+          <button
+            type="button"
+            className={controllers.length ? "button-with-icon" : "button-with-icon primary"}
+            onClick={() => setTask({ kind: "add" })}
+          >
             <Icon name="plus" />
-            Add controller
+            Add strip
           </button>
         </div>
-        {settings.controllers.length > 0 && (
-          <ul className="device-list">
-            {settings.controllers.map((controller) => (
-              <li key={controller.id}>
-                <Icon name="lightbulb" />
-                <div className="device-name">
-                  <strong>{controller.name}</strong>
-                  <span>{`${controller.host} · ${controller.ledCount} LEDs`}</span>
-                </div>
-                <button
-                  type="button"
-                  className="icon-button"
-                  aria-label={`Edit ${controller.name}`}
-                  onClick={() => setEditing(controller.id)}
-                >
-                  <Icon name="edit" />
-                </button>
-              </li>
+        {controllers.length > 0 && (
+          <ul>
+            {controllers.map((controller) => (
+              <StripCard
+                key={controller.id}
+                controller={controller}
+                edit={() => setTask({ kind: "edit", id: controller.id })}
+                guide={() => setTask({ kind: "guide", id: controller.id })}
+                remove={() => void remove(controller)}
+              />
             ))}
           </ul>
         )}
       </section>
-      {adding && (
-        <AddController
-          existing={settings.controllers.map((controller) => controller.host)}
+      {task?.kind === "add" && (
+        <AddStrip
+          existing={controllers.map((controller) => controller.host)}
           add={(controller) => {
-            change({ ...settings, controllers: [...settings.controllers, controller] });
-            setAdding(false);
-            setEditing(controller.id);
-          }}
-          close={() => setAdding(false)}
-        />
-      )}
-      {edited && (
-        <ControllerEditor
-          controller={edited}
-          change={changeController}
-          remove={() => {
-            setEditing(null);
             change({
               ...settings,
-              controllers: settings.controllers.filter((entry) => entry.id !== edited.id),
+              controllers: [
+                ...controllers.filter((entry) => entry.id !== controller.id),
+                controller,
+              ],
             });
+            const panel = controller.segments.some((segment) => segment.area.kind === "grid");
+            setTask({ kind: panel ? "edit" : "guide", id: controller.id });
           }}
-          close={() => setEditing(null)}
+          close={close}
+        />
+      )}
+      {strip && task?.kind === "guide" && (
+        <StripGuide
+          controller={strip}
+          finish={(segments) => {
+            changeStrip({ ...strip, segments });
+            close();
+          }}
+          close={close}
+        />
+      )}
+      {strip && task?.kind === "edit" && (
+        <StripEditor
+          controller={strip}
+          change={changeStrip}
+          guide={() => setTask({ kind: "guide", id: strip.id })}
+          close={close}
+        />
+      )}
+      {task?.kind === "test" && (
+        <AmbientTest
+          settings={settings}
+          change={change}
+          onError={(error) =>
+            void run(() => {
+              throw error;
+            })
+          }
+          close={close}
         />
       )}
     </>

@@ -1,0 +1,175 @@
+.ambient-test {
+  --picture-part: #3987e5;
+  --colors-part: #199e70;
+  --network-part: #c98500;
+  --leds-part: #d55181;
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  overflow: auto;
+  background: black;
+}
+.ambient-test > canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.test-card {
+  position: relative;
+  display: grid;
+  gap: 1rem;
+  width: min(30rem, 70vw);
+  padding: 1.25rem 1.5rem;
+  border-radius: var(--radius-xl);
+  background: #14141a;
+  color: #f4f4f6;
+  font-variant-numeric: tabular-nums;
+  box-shadow: var(--shadow-3);
+}
+.test-card :is(dt, small, .test-delay > span, .test-history > span) {
+  color: #a9a9b4;
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+.test-card :is(dl, dd, ul) {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.test-card dd {
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.test-delay {
+  display: grid;
+  justify-items: center;
+}
+.test-delay strong {
+  font-size: 3.5rem;
+  font-weight: 700;
+  letter-spacing: -0.04em;
+  line-height: 1;
+}
+.test-delay small {
+  margin-inline-start: 0.375rem;
+  font-size: 1rem;
+  letter-spacing: 0;
+}
+.test-parts {
+  display: grid;
+  gap: 0.625rem;
+}
+.test-parts > div {
+  display: flex;
+  gap: 2px;
+  height: 0.625rem;
+}
+.test-parts > div > span {
+  flex: 0 1 0;
+  min-width: 2px;
+}
+.test-parts > div > span:first-child {
+  border-radius: 4px 0 0 4px;
+}
+.test-parts > div > span:last-child {
+  border-radius: 0 4px 4px 0;
+}
+.test-parts > dl,
+.test-facts {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 0.5rem;
+}
+.test-parts dt::before {
+  content: "";
+  display: inline-block;
+  width: 0.5rem;
+  height: 0.5rem;
+  margin-inline-end: 0.375rem;
+  border-radius: 2px;
+  background: var(--part);
+}
+.test-parts :is(span, dl > div):nth-child(1) {
+  --part: var(--picture-part);
+}
+.test-parts :is(span, dl > div):nth-child(2) {
+  --part: var(--colors-part);
+}
+.test-parts :is(span, dl > div):nth-child(3) {
+  --part: var(--network-part);
+}
+.test-parts :is(span, dl > div):nth-child(4) {
+  --part: var(--leds-part);
+}
+.test-parts > div > span {
+  background: var(--part);
+}
+.test-history {
+  display: grid;
+  gap: 0.25rem;
+}
+.test-history svg {
+  width: 100%;
+  height: 3rem;
+  border-bottom: 1px solid rgb(255 255 255 / 0.12);
+}
+.test-history polyline {
+  fill: none;
+  stroke: var(--picture-part);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+.test-history span {
+  justify-self: end;
+}
+.test-strips {
+  display: grid;
+  gap: 0.5rem;
+}
+.test-strips li {
+  display: grid;
+  grid-template-columns: 7rem minmax(0, 1fr) 6.5rem;
+  align-items: center;
+  gap: 0.75rem;
+  font-size: 0.8125rem;
+}
+.test-strips li > span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.test-strip {
+  height: 0.625rem;
+  border-radius: var(--pill);
+  background: rgb(255 255 255 / 0.12);
+}
+.test-card .chips > div {
+  justify-content: center;
+}
+.test-footer {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 1rem;
+}
+@media (max-width: 600px) {
+  .test-card {
+    width: min(30rem, 88vw);
+    padding: 1rem;
+  }
+  .test-facts {
+    grid-auto-flow: row;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .test-strips li {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .test-strip {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+}

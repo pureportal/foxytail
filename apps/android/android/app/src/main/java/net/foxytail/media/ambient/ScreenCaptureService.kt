@@ -92,7 +92,7 @@ internal class ScreenCaptureService : Service() {
     }
 
     private fun release() {
-        ScreenFrames.detach()
+        ScreenFrames.attach(null)
         display?.release()
         display = null
         projection?.stop()
