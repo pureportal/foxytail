@@ -1,17 +1,16 @@
 import { Text } from "./ThemedText";
-import { useTheme } from "./ThemeProvider";
 import { useEffect, useState } from "react";
 import { FlatList, Image, Linking, Pressable, View, Platform } from "react-native";
 import { allPages, list_metadata_credits, type Api } from "@foxytail/sdk";
 import type { components } from "@foxytail/contracts";
 import { providerCredits, message } from "@foxytail/features";
-import { ActionRow, Button, useStyles } from "./controls";
+import { ActionRow, Button, Loading, useStyles } from "./controls";
+import { ErrorNotice } from "./Notices";
 import { usePalette } from "./palette";
 import { ThemedModal } from "./ThemedModal";
 
 export function Credits({ api, close }: { api: Api; close: () => void }) {
   const styles = useStyles();
-  const { theme } = useTheme();
   const [credits, setCredits] = useState<components["schemas"]["Manifest"][] | null>(null);
   const [error, setError] = useState("");
   useEffect(() => {
@@ -34,23 +33,17 @@ export function Credits({ api, close }: { api: Api; close: () => void }) {
     Linking.openURL(url).catch((failure) => setError(message(failure)));
   };
   return (
-    <ThemedModal title="Credits" close={close}>
-      {credits === null && error === "" && <Text style={styles.text}>Loading credits…</Text>}
-      {error !== "" && (
-        <Text
-          accessibilityRole="alert"
-          accessibilityLiveRegion="polite"
-          style={[styles.text, { color: theme.colors.danger }]}
-        >
-          {error}
-        </Text>
-      )}
+    <ThemedModal title="Credits" steady="compact" close={close}>
+      {error !== "" && <ErrorNotice message={error} dismiss={() => setError("")} />}
       <FlatList
         removeClippedSubviews={!Platform.isTV}
-        style={{ flexGrow: 0 }}
+        style={{ flex: 1 }}
         data={credits ?? []}
         keyExtractor={(credit) => credit.provider}
         initialNumToRender={4}
+        ListEmptyComponent={
+          credits === null && error === "" ? <Loading label="Loading credits" /> : undefined
+        }
         renderItem={({ item: credit, index }) => {
           const provider = providerCredits[credit.provider];
           return (

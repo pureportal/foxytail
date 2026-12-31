@@ -1,15 +1,17 @@
 import { useState } from "react";
 import { Platform, Pressable, View, type DimensionValue } from "react-native";
 import type { Api } from "@foxytail/sdk";
-import type { DiscoverItem } from "@foxytail/contracts";
 import { themeMetrics } from "@foxytail/design";
 import {
   discoverItemMeta,
   discoverItemState,
   isProviderDiscoverKind,
   type DiscoverKind,
+  type DiscoverTarget,
 } from "@foxytail/features";
+import { useActionMenu } from "./ActionMenu";
 import { artworkFill } from "./ArtworkImage";
+import { useDiscover } from "./discover/DiscoverProvider";
 import { DiscoverImage } from "./DiscoverImage";
 import { Icon } from "./Icon";
 import { Text } from "./ThemedText";
@@ -53,26 +55,35 @@ export function DiscoverCardPlaceholder({
           },
         ]}
       />
-      <View style={[block, { height: 12, width: "72%", marginTop: 12, borderRadius: 6 }]} />
-      <View style={[block, { height: 10, width: "46%", marginTop: 6, borderRadius: 5 }]} />
+      <View style={{ justifyContent: "center", marginTop: 10 }}>
+        <Text style={textStyles.label} />
+        <View
+          style={[block, { position: "absolute", height: 12, width: "72%", borderRadius: 6 }]}
+        />
+      </View>
+      <View style={{ justifyContent: "center" }}>
+        <Text style={textStyles.small} />
+        <View
+          style={[block, { position: "absolute", height: 10, width: "46%", borderRadius: 5 }]}
+        />
+      </View>
     </View>
   );
 }
 
 export function DiscoverCard({
   api,
-  kind,
-  item,
+  target,
   width,
-  open,
 }: {
   api: Api;
-  kind: DiscoverKind;
-  item: DiscoverItem;
+  target: DiscoverTarget;
   width: DimensionValue;
-  open: () => void;
 }) {
+  const { kind, item } = target;
   const { theme } = useTheme();
+  const { openDiscovered, actions } = useDiscover();
+  const { pressProps, menu } = useActionMenu(item.title, () => actions(target));
   const palette = usePalette();
   const metrics = themeMetrics(theme);
   const [focused, setFocused] = useState(false);
@@ -91,7 +102,8 @@ export function DiscoverCard({
         ]
           .filter(Boolean)
           .join(", ")}
-        onPress={open}
+        {...pressProps}
+        onPress={() => openDiscovered(target)}
         onFocus={() => setFocused(true)}
         onBlur={() => setFocused(false)}
         style={({ pressed }) => ({ transform: [{ scale: focused ? 1.04 : pressed ? 0.98 : 1 }] })}
@@ -171,6 +183,7 @@ export function DiscoverCard({
           {discoverItemMeta(item, kind)}
         </Text>
       </Pressable>
+      {menu}
     </View>
   );
 }

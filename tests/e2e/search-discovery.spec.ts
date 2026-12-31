@@ -1,4 +1,5 @@
 import { expect, test, type Page, enterCredentials } from "./fixtures";
+import { discoverDetails } from "./support/discover-details";
 
 const integrationId = "18d277f9-f095-4ca3-a92e-deca44446e19";
 
@@ -49,16 +50,12 @@ async function mockDiscover(page: Page) {
     });
   });
   await page.route("**/api/v1/title-details?**", (route) =>
-    route.fulfill({
-      json: { tagline: null, runtime: 98, status: "Released", genres: [], seasons: [] },
-    }),
+    route.fulfill({ json: discoverDetails(integrationId, { runtime: 98 }) }),
   );
   return searches;
 }
 
-test("command palette offers unowned titles and returns focus after the request dialog", async ({
-  page,
-}) => {
+test("command palette offers unowned titles and opens their page", async ({ page }) => {
   const searches = await mockDiscover(page);
   await signIn(page);
 
@@ -74,11 +71,9 @@ test("command palette offers unowned titles and returns focus after the request 
 
   await unowned.getByRole("option", { name: /Perfekte Lügner/ }).click();
   await expect(palette).toHaveCount(0);
-  const details = page.getByRole("dialog", { name: "Perfekte Lügner" });
-  await expect(details).toBeVisible();
-  await details.getByRole("button", { name: "Close", exact: true }).click();
-  await expect(details).toHaveCount(0);
-  await expect(trigger).toBeFocused();
+  await expect(page.getByRole("heading", { name: "Perfekte Lügner", level: 1 })).toBeFocused();
+  await page.getByRole("button", { name: "Back", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
 });
 
 test("discover search keeps spaces typed during the search delay", async ({ page }) => {

@@ -1,35 +1,27 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { ApiError, type Api } from "@foxytail/sdk";
 import type { DiscoverItem, DiscoverPage } from "@foxytail/contracts";
 import {
-  discoverItemMeta,
-  discoverItemState,
   discoverPagePath,
   discoverProviderSetup,
-  isProviderDiscoverKind,
-  type DiscoverKind,
+  type DiscoverActionKey,
   type DiscoverList,
   type DiscoverSearch,
+  type DiscoverTarget,
 } from "@foxytail/features";
-import { BookCover } from "./books/BookCover";
-import { DiscoverImageView } from "./DiscoverPoster";
+import { DiscoverCard, discoverMenu, type DiscoverCardActions } from "./discover/DiscoverCard";
+import { DiscoverStrip } from "./discover/DiscoverStrip";
 import { DiscoverSpotlight } from "./DiscoverSpotlight";
 import { Icon } from "./Icon";
+import { InfiniteScroll } from "./InfiniteScroll";
 import { MediaGridSkeleton } from "./MediaGridSkeleton";
 
-export type DiscoverOpen = (item: DiscoverItem, integration: string) => void;
 type Run = (work: () => Promise<void>) => Promise<void>;
 
-const stateLabels = {
-  owned: "In library",
-  attention: "Needs attention",
-  requested: "Requested",
-} as const;
-
-export function DiscoverPlaceholder({ kind, item }: { kind: DiscoverKind; item: DiscoverItem }) {
-  if (kind === "books") return <BookCover title={item.title} authors={item.creators} />;
-  return <Icon name={kind === "music" ? "music" : item.entity === "movie" ? "movies" : "series"} />;
-}
+export type DiscoverBrowsing = Pick<DiscoverCardActions, "child" | "followed"> & {
+  open: (target: DiscoverTarget) => void;
+  act: (key: DiscoverActionKey, target: DiscoverTarget) => void;
+};
 
 async function loadPage(
   api: Api,
@@ -49,189 +41,131 @@ async function loadPage(
   }
 }
 
-function DiscoverCard({
-  api,
-  kind,
-  item,
-  open,
-}: {
+type BrowseProps = {
   api: Api;
-  kind: DiscoverKind;
-  item: DiscoverItem;
-  open: () => void;
+  search: DiscoverSearch;
+  hideOwned: boolean;
+  run: Run;
+  browsing: DiscoverBrowsing;
+  onSetup: (code: string) => void;
+  version: number;
+};
+
+export function DiscoverRows({
+  lists,
+  seeAll,
+  action,
+  ...browse
+}: BrowseProps & {
+  lists: readonly (readonly [DiscoverList, string])[];
+  seeAll: (list: DiscoverList) => void;
+  action: (list: DiscoverList, label: string) => ReactNode;
 }) {
-  const state = discoverItemState(item);
-  const provider = isProviderDiscoverKind(kind);
-  const label = [
-    item.title,
-    provider ? item.creators[0] : (item.year ?? "TBA"),
-    !provider && item.rating ? `rated ${item.rating.toFixed(1)} of 10` : null,
-    state && stateLabels[state],
-  ]
-    .filter(Boolean)
-    .join(", ");
-  return (
-    <li
-      className="discover-card"
-      data-discover-id={`${item.entity}:${item.id}`}
-      data-shape={kind === "music" ? "square" : undefined}
-    >
-      <button type="button" aria-label={label} onClick={open}>
-        <span className="discover-card-art">
-          <span className="discover-card-missing" aria-hidden="true">
-            <DiscoverPlaceholder kind={kind} item={item} />
-          </span>
-          <DiscoverImageView api={api} file={item.poster} size="w342" />
-          {state && (
-            <span className="discover-card-state" data-state={state}>
-              {state === "owned" && <Icon name="check" />}
-              {stateLabels[state]}
-            </span>
-          )}
-        </span>
-        <span className="discover-card-title" title={item.title}>
-          {item.title}
-        </span>
-        <span className="discover-card-meta">{discoverItemMeta(item, kind)}</span>
-      </button>
-    </li>
+  const [settled, setSettled] = useState<ReadonlySet<DiscoverList>>(new Set());
+  const settle = useCallback(
+    (list: DiscoverList) =>
+      setSettled((current) => (current.has(list) ? current : new Set(current).add(list))),
+    [],
   );
+  const pending = lists.findIndex(([list]) => !settled.has(list));
+  return lists.map(([list, label], position) => (
+    <DiscoverRow
+      key={list}
+      {...browse}
+      list={list}
+      label={label}
+      seeAll={() => seeAll(list)}
+      held={pending !== -1 && position > pending}
+      onSettled={settle}
+      spotlight={position === 0}
+      action={action(list, label)}
+    />
+  ));
 }
 
-function useStripPaging(ready: boolean) {
-  const strip = useRef<HTMLUListElement>(null);
-  const [edges, setEdges] = useState({ start: true, end: true });
-  useEffect(() => {
-    const element = strip.current;
-    if (!element) return;
-    const update = () =>
-      setEdges({
-        start: element.scrollLeft <= 2,
-        end: element.scrollLeft + element.clientWidth >= element.scrollWidth - 2,
-      });
-    update();
-    element.addEventListener("scroll", update, { passive: true });
-    const sizes = new ResizeObserver(update);
-    sizes.observe(element);
-    return () => {
-      element.removeEventListener("scroll", update);
-      sizes.disconnect();
-    };
-  }, [ready]);
-  const page = (direction: 1 | -1) => {
-    const element = strip.current;
-    if (!element) return;
-    element.scrollBy({
-      left: direction * element.clientWidth * 0.85,
-      behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
-    });
-  };
-  return { strip, edges, page };
-}
-
-export function DiscoverRow({
+function DiscoverRow({
   api,
   search,
   list,
   label,
   hideOwned,
   run,
-  open,
+  browsing,
   seeAll,
   onSetup,
   version,
-  spotlight = false,
+  held,
+  onSettled,
+  spotlight,
   action,
-}: {
-  api: Api;
-  search: DiscoverSearch;
+}: BrowseProps & {
   list: DiscoverList;
   label: string;
-  hideOwned: boolean;
-  run: Run;
-  open: DiscoverOpen;
   seeAll: () => void;
-  onSetup: (code: string) => void;
-  version: number;
-  spotlight?: boolean;
-  action?: ReactNode;
+  held: boolean;
+  onSettled: (list: DiscoverList) => void;
+  spotlight: boolean;
+  action: ReactNode;
 }) {
-  const [loaded, setLoaded] = useState<{ path: string; page: DiscoverPage } | null>(null);
+  const [loaded, setLoaded] = useState<{
+    path: string;
+    page: DiscoverPage;
+  } | null>(null);
   const path = discoverPagePath(search, null, list);
   useEffect(() => {
     let active = true;
     void run(async () => {
-      const next = await loadPage(api, search, null, list, (code) => active && onSetup(code));
-      if (active && next) setLoaded({ path, page: next });
+      try {
+        const next = await loadPage(api, search, null, list, (code) => active && onSetup(code));
+        if (active && next) setLoaded({ path, page: next });
+      } finally {
+        if (active) onSettled(list);
+      }
     });
     return () => {
       active = false;
     };
   }, [api, path, run, version]);
-  const page = loaded?.path === path ? loaded.page : null;
+  const page = !held && loaded?.path === path ? loaded.page : null;
   const visible = page?.items.filter((item) => !hideOwned || !item.inLibrary);
-  const { strip, edges, page: turn } = useStripPaging(Boolean(visible?.length));
   if (visible && !visible.length) return null;
-  const choose = (item: DiscoverItem) => open(item, page!.integrationId);
+  const target = (item: DiscoverItem) => ({
+    kind: search.kind,
+    item,
+    integration: page!.integrationId,
+  });
   return (
     <>
       {spotlight &&
         (visible ? (
-          <DiscoverSpotlight api={api} kind={search.kind} items={visible} open={choose} />
+          <DiscoverSpotlight
+            api={api}
+            kind={search.kind}
+            items={visible}
+            open={(item) => browsing.open(target(item))}
+            actions={(item) =>
+              discoverMenu(search.kind, item, browsing, (key) => browsing.act(key, target(item)))
+            }
+          />
         ) : (
           <div className="discover-spotlight-loading" aria-hidden="true" />
         ))}
-      <section className="discover-row" aria-label={label}>
-        <header>
-          <h2>{label}</h2>
-          {action}
-          <button type="button" className="discover-see-all" onClick={seeAll}>
-            See all
-            <Icon name="chevronRight" />
-          </button>
-          {visible && (
-            <div className="discover-row-steps">
-              <button
-                type="button"
-                tabIndex={-1}
-                aria-label={`Scroll ${label} back`}
-                disabled={edges.start}
-                onClick={() => turn(-1)}
-              >
-                <Icon name="chevronLeft" />
-              </button>
-              <button
-                type="button"
-                tabIndex={-1}
-                aria-label={`Scroll ${label} forward`}
-                disabled={edges.end}
-                onClick={() => turn(1)}
-              >
-                <Icon name="chevronRight" />
-              </button>
-            </div>
-          )}
-        </header>
-        {visible ? (
-          <ul ref={strip} className="discover-strip" data-kind={search.kind}>
-            {visible.map((item) => (
-              <DiscoverCard
-                key={item.id}
-                api={api}
-                kind={search.kind}
-                item={item}
-                open={() => choose(item)}
-              />
-            ))}
-          </ul>
-        ) : (
-          <div className="discover-strip-skeleton" data-kind={search.kind} aria-hidden="true">
-            {Array.from({ length: 8 }, (_, index) => (
-              <span key={index} />
-            ))}
-          </div>
-        )}
-      </section>
+      <DiscoverStrip
+        api={api}
+        kind={search.kind}
+        title={label}
+        items={visible ?? null}
+        child={browsing.child}
+        followed={browsing.followed}
+        onOpen={(item) => browsing.open(target(item))}
+        onAction={(key, item) => browsing.act(key, target(item))}
+      >
+        <button type="button" className="discover-see-all" onClick={seeAll}>
+          See all
+          <Icon name="chevronRight" />
+        </button>
+        {action}
+      </DiscoverStrip>
     </>
   );
 }
@@ -242,20 +176,14 @@ export function DiscoverGrid({
   list,
   hideOwned,
   run,
-  open,
+  browsing,
   onSetup,
   version,
-}: {
-  api: Api;
-  search: DiscoverSearch;
-  list: DiscoverList | null;
-  hideOwned: boolean;
-  run: Run;
-  open: DiscoverOpen;
-  onSetup: (code: string) => void;
-  version: number;
-}) {
-  const [loaded, setLoaded] = useState<{ path: string; pages: DiscoverPage[] } | null>(null);
+}: BrowseProps & { list: DiscoverList | null }) {
+  const [loaded, setLoaded] = useState<{
+    path: string;
+    pages: DiscoverPage[];
+  } | null>(null);
   const [loading, setLoading] = useState(false);
   const path = discoverPagePath(search, null, list);
   const pages = loaded?.path === path ? loaded.pages : null;
@@ -318,7 +246,10 @@ export function DiscoverGrid({
               api={api}
               kind={search.kind}
               item={item}
-              open={() => open(item, integration)}
+              child={browsing.child}
+              followed={browsing.followed}
+              onOpen={() => browsing.open({ kind: search.kind, item, integration })}
+              onAction={(key) => browsing.act(key, { kind: search.kind, item, integration })}
             />
           ))}
         </ul>
@@ -328,9 +259,12 @@ export function DiscoverGrid({
         </div>
       )}
       {last.nextCursor && (
-        <button type="button" className="discover-more" disabled={loading} onClick={more}>
-          {loading ? "Loading…" : "More titles"}
-        </button>
+        <InfiniteScroll
+          cursor={last.nextCursor}
+          loading={loading}
+          label="Loading more titles"
+          onMore={more}
+        />
       )}
     </>
   );

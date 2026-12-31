@@ -1,0 +1,102 @@
+.season-choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr));
+  gap: 0.5rem;
+  min-width: 0;
+  max-width: 60rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.season-choice {
+  position: relative;
+  min-width: 0;
+}
+.season-choice input {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+}
+.season-choice-card {
+  display: grid;
+  flex: 1;
+  align-self: stretch;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-content: space-between;
+  align-items: center;
+  gap: 0.125rem 0.5rem;
+  padding: 0.5625rem 0.75rem;
+  border: 1px solid var(--hairline-strong);
+  border-radius: var(--radius);
+  background: color-mix(in oklab, var(--surface) 80%, transparent);
+  line-height: 1.35;
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    border-color var(--duration-fast) var(--ease-out),
+    opacity var(--duration-fast) var(--ease-out);
+}
+.season-choice-name {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-size: 0.875rem;
+  font-weight: 620;
+  overflow-wrap: anywhere;
+}
+.season-choice-detail {
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+.season-choice-card .app-icon {
+  justify-self: end;
+  width: 1rem;
+  height: 1rem;
+  color: var(--color-accent);
+  stroke-width: 2.5;
+  opacity: 0;
+  transform: scale(0.5);
+  transition:
+    opacity var(--duration-fast) var(--ease-out),
+    transform var(--duration-fast) var(--ease-spring);
+}
+.season-choice input:hover:enabled:not(:checked) + .season-choice-card {
+  border-color: color-mix(in oklab, var(--text) 26%, transparent);
+  background: var(--field-hover);
+}
+.season-choice input:checked + .season-choice-card {
+  border-color: var(--color-accent);
+  background: color-mix(in oklab, var(--color-accent) 16%, var(--surface));
+}
+.season-choice input:checked + .season-choice-card .app-icon {
+  opacity: 1;
+  transform: none;
+}
+.season-choice input:focus-visible + .season-choice-card {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+.season-choice input:disabled:not(:checked) + .season-choice-card {
+  opacity: 0.45;
+}
+@media (max-width: 600px) {
+  .season-choices {
+    grid-template-columns: none;
+    grid-auto-columns: 8.75rem;
+    grid-auto-flow: column;
+    margin-inline: calc(-1 * var(--gutter-start, 1rem)) calc(-1 * var(--gutter-end, 1rem));
+    padding: 0.25rem var(--gutter-end, 1rem) 0.25rem var(--gutter-start, 1rem);
+    overflow-x: auto;
+    scroll-padding-inline: var(--gutter-start, 1rem);
+    scroll-snap-type: x proximity;
+    scrollbar-width: none;
+  }
+  .season-choice {
+    scroll-snap-align: start;
+  }
+}

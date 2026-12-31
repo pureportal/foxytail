@@ -34,13 +34,13 @@ test("remote navigation moves between rows card by card", async ({ page }) => {
   await open(page, "/discover");
   const cards = page
     .getByRole("region", { name: "Trending", exact: true })
-    .locator(".discover-card button");
+    .locator(".discover-card > button:first-child");
   await cards.nth(6).focus();
   await page.keyboard.press("ArrowDown");
   await expect(
     page
       .getByRole("region", { name: "Popular", exact: true })
-      .locator(".discover-card button:focus"),
+      .locator(".discover-card > button:first-child:focus"),
   ).toHaveCount(1);
 });
 
@@ -61,6 +61,53 @@ test("the spotlight holds its space while titles load", async ({ page }) => {
   release();
   await expect(page.getByRole("region", { name: "Spotlight" })).toBeVisible();
   expect(Math.abs((await box(row)).y - before.y)).toBeLessThanOrEqual(2);
+});
+
+for (const [device, viewport] of [
+  ["desktop", { width: 1000, height: 800 }],
+  ["phone", { width: 390, height: 844 }],
+] as const)
+  for (const query of ["", "?kind=books", "?kind=books&category=manga", "?kind=music"])
+    test(`the spotlight keeps its height from title to title on a ${device} ${query}`, async ({
+      page,
+    }) => {
+      await page.setViewportSize(viewport);
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      await discoverFixture(page);
+      let release!: () => void;
+      const held = new Promise<void>((resolve) => (release = resolve));
+      await page.route("**/api/v1/featured-titles?**", async (route) => {
+        await held;
+        await route.fallback();
+      });
+      await page.goto(`/discover${query}`);
+      const placeholder = await box(page.locator(".discover-spotlight-loading"));
+      release();
+      const spotlight = page.getByRole("region", { name: "Spotlight" });
+      for (let slide = 1; slide <= 5; slide++) {
+        const copy = spotlight.getByRole("group", { name: `${slide} of 5`, exact: true });
+        await expect(copy).toBeVisible();
+        const frame = await box(spotlight);
+        expect(frame.height).toBe(placeholder.height);
+        expect((await box(copy.getByRole("heading"))).y).toBeGreaterThanOrEqual(frame.y);
+        const cover = copy.locator(".discover-spotlight-cover");
+        if (await cover.count()) expect((await box(cover)).height).toBeGreaterThan(70);
+        if (slide < 5)
+          await spotlight.locator(".discover-spotlight-dots button").nth(slide).click();
+      }
+    });
+
+test("a right click on the spotlight opens the title's actions", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await open(page, "/discover");
+  await page
+    .getByRole("region", { name: "Spotlight" })
+    .getByRole("heading", { level: 2 })
+    .click({ button: "right" });
+  await expect(page.getByRole("menuitem", { name: "Details", exact: true })).toBeVisible();
+  await expect(page.getByRole("menuitem", { name: "Request", exact: true })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("menu")).toHaveCount(0);
 });
 
 test.describe("on a phone", () => {

@@ -1,14 +1,10 @@
 import { useEffect, useRef, useState } from "react";
-import {
-  AnimatePresence,
-  motion,
-  useReducedMotion,
-  type PanInfo,
-  type Variants,
-} from "motion/react";
+import { AnimatePresence, useReducedMotion, type PanInfo, type Variants } from "motion/react";
+import * as m from "motion/react-m";
 import type { Api } from "@foxytail/sdk";
 import type { DiscoverItem } from "@foxytail/contracts";
 import { loadDiscoverImage, type DiscoverKind } from "@foxytail/features";
+import { useContextMenu, type MenuAction } from "./ContextMenu";
 import { Icon } from "./Icon";
 
 type Slide = { item: DiscoverItem; art: string };
@@ -38,11 +34,13 @@ export function DiscoverSpotlight({
   kind,
   items,
   open,
+  actions,
 }: {
   api: Api;
   kind: DiscoverKind;
   items: DiscoverItem[];
   open: (item: DiscoverItem) => void;
+  actions: (item: DiscoverItem) => MenuAction[];
 }) {
   const { slides, covers } = spotlightSlides(items);
   const size = covers ? "w500" : "w1280";
@@ -54,14 +52,19 @@ export function DiscoverSpotlight({
   const reduced = useReducedMotion() ?? false;
   const count = slides.length;
   const index = view.index % Math.max(count, 1);
+  const slide = slides[index];
+  const context = useContextMenu(slide ? `${slide.item.title} actions` : "", () =>
+    slide ? actions(slide.item) : [],
+  );
+  const held = paused || context.menu !== null;
   useEffect(() => {
-    if (paused || reduced || count < 2) return;
+    if (held || reduced || count < 2) return;
     const timer = window.setTimeout(
       () => setView((current) => ({ index: (current.index + 1) % count, direction: 1 })),
       autoplayDelay,
     );
     return () => window.clearTimeout(timer);
-  }, [paused, reduced, count, view]);
+  }, [held, reduced, count, view]);
   useEffect(() => {
     for (const offset of [0, 1, -1]) {
       const file = slides[(index + offset + count) % count]?.art;
@@ -72,7 +75,6 @@ export function DiscoverSpotlight({
         .catch(() => requested.current.delete(file));
     }
   }, [api, index, count, slides, size]);
-  const slide = slides[index];
   if (!slide) return null;
   const item = slide.item;
   const show = (target: number, direction: number) =>
@@ -111,7 +113,7 @@ export function DiscoverSpotlight({
       }}
     >
       <AnimatePresence initial={false} custom={view.direction}>
-        <motion.div
+        <m.div
           key={item.id}
           className={count > 1 ? "discover-spotlight-slide swipeable" : "discover-spotlight-slide"}
           role="group"
@@ -129,32 +131,30 @@ export function DiscoverSpotlight({
             if (Math.abs(info.offset.x) > 10) dragged.current = true;
           }}
           onDragEnd={settle}
+          {...context.pressProps}
           onPointerDownCapture={() => {
             dragged.current = false;
           }}
           onClickCapture={(event) => {
+            context.pressProps.onClickCapture(event);
             if (!dragged.current) return;
             event.preventDefault();
             event.stopPropagation();
           }}
         >
-          <motion.span
+          <m.span
             className="discover-spotlight-backdrop"
             variants={backdropMotion}
             aria-hidden="true"
           >
             {backdrop && <img src={backdrop} alt="" decoding="async" draggable={false} />}
-          </motion.span>
+          </m.span>
           {covers && (
-            <motion.span
-              className="discover-spotlight-cover"
-              variants={copyMotion}
-              aria-hidden="true"
-            >
+            <m.span className="discover-spotlight-cover" variants={copyMotion} aria-hidden="true">
               {backdrop && <img src={backdrop} alt="" decoding="async" draggable={false} />}
-            </motion.span>
+            </m.span>
           )}
-          <motion.div className="discover-spotlight-copy" variants={copyMotion}>
+          <m.div className="discover-spotlight-copy" variants={copyMotion}>
             <h2>{item.title}</h2>
             <p className="discover-spotlight-meta">
               {item.inLibrary && (
@@ -177,8 +177,8 @@ export function DiscoverSpotlight({
               <Icon name="info" />
               Details
             </button>
-          </motion.div>
-        </motion.div>
+          </m.div>
+        </m.div>
       </AnimatePresence>
       {count > 1 && (
         <div className="discover-spotlight-controls">
@@ -211,6 +211,7 @@ export function DiscoverSpotlight({
           </button>
         </div>
       )}
+      {context.menu}
     </section>
   );
 }

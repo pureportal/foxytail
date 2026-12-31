@@ -53,7 +53,12 @@ test("desktop discovery only fills the address until explicit HTTPS verification
   expect(requests).toEqual(["/.well-known/media-platform"]);
   expect(
     await page.evaluate(() => (window as unknown as { discoveryCalls: string[] }).discoveryCalls),
-  ).toEqual(["discover_servers", "read_credential", "authorize_in_browser"]);
+  ).toEqual([
+    "discover_servers",
+    "read_credential",
+    "authorize_in_browser",
+    "windows_updates_available",
+  ]);
 });
 
 test("a forged discovery identity is rejected before credential lookup or saving", async ({

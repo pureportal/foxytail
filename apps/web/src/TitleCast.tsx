@@ -12,7 +12,8 @@ export function TitleCast({
   onPerson,
 }: {
   api: Api;
-  details?: TitleDetails | null;
+  details?: TitleDetails | null | undefined;
+
   onPerson: (name: string) => void;
 }) {
   const id = useId();
@@ -41,6 +42,7 @@ export function TitleCast({
       element.removeEventListener("scroll", measure);
     };
   }, [cast]);
+
   if (!cast?.length) return null;
   const scroll = (direction: number) => {
     const element = rail.current;

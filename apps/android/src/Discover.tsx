@@ -1,5 +1,12 @@
-import { useEffect, useRef, useState, type ReactElement } from "react";
-import { FlatList, Platform, ScrollView, TVFocusGuideView, View } from "react-native";
+import { useCallback, useEffect, useRef, useState, type ReactElement } from "react";
+import {
+  FlatList,
+  Platform,
+  ScrollView,
+  TVFocusGuideView,
+  useWindowDimensions,
+  View,
+} from "react-native";
 import { ApiError, type Api } from "@foxytail/sdk";
 import type { DiscoverGenre, DiscoverItem, DiscoverPage, Identity } from "@foxytail/contracts";
 import { themeMetrics } from "@foxytail/design";
@@ -19,29 +26,31 @@ import {
   restrictedDiscoverKinds,
   autoRequestTarget,
   findAutoRequest,
+  isProviderDiscoverKind,
   loadAutoRequests,
   type AutoRequestRule,
   type DiscoverKind,
   type DiscoverList,
   type DiscoverSearch,
+  type DiscoverTarget,
 } from "@foxytail/features";
 import { Choice } from "./Choice";
 import { pageScroll, Button, Chip, ChipRow, SearchField, useStyles } from "./controls";
 import { PageHeading, Tabs } from "./PageHeading";
 import { DiscoverCard, DiscoverCardPlaceholder, useRailCardWidth } from "./DiscoverCard";
 import { DiscoverFilterSheet, DiscoverFilters } from "./DiscoverFilters";
-import { DiscoverSpotlight } from "./DiscoverSpotlight";
-import { DiscoverTitle } from "./DiscoverTitle";
+import { DiscoverSpotlight, SpotlightPlaceholder } from "./DiscoverSpotlight";
 import { AutoRequest } from "./AutoRequest";
+import { useDiscover } from "./discover/DiscoverProvider";
 import { usePosterColumns } from "./MediaPoster";
 import { Text } from "./ThemedText";
 import { useTheme } from "./ThemeProvider";
-import { usePalette } from "./palette";
 import { textStyles } from "./typography";
-import { useBack } from "./useBack";
+import { useBack, type ReturnTo } from "./useBack";
 import { FocusRow, rowAnchorMargin } from "./FocusRow";
+import { gridWindow } from "./gridWindow";
+import { useEndlessList } from "./useEndlessList";
 
-type Open = (item: DiscoverItem, integration: string) => void;
 type DiscoverListEntry = ReturnType<typeof discoverListsFor>[number];
 type Run = (work: () => Promise<void>) => Promise<void>;
 
@@ -54,6 +63,7 @@ const browse: DiscoverSearch = {
   year: "",
   sort: "",
   language: "",
+  keyword: "",
   locales: [Intl.DateTimeFormat().resolvedOptions().locale],
 };
 
@@ -84,10 +94,11 @@ function DiscoverRow({
   featured,
   version,
   run,
-  open,
   seeAll,
   seeAllFocus,
   onSetup,
+  held,
+  onSettled,
   action,
   anchor,
 }: {
@@ -99,54 +110,54 @@ function DiscoverRow({
   featured: boolean;
   version: number;
   run: Run;
-  open: Open;
   seeAll: () => void;
   seeAllFocus: { preferredFocus?: boolean; onFocused?: () => void };
   onSetup: (code: string) => void;
+  held: boolean;
+  onSettled: (path: string) => void;
   action?: ReactElement;
   anchor: (railTop: number | null) => void;
 }) {
   const { theme } = useTheme();
-  const palette = usePalette();
   const metrics = themeMetrics(theme);
   const width = useRailCardWidth(search.kind === "music" ? "square" : "poster");
   const railTop = useRef(0);
-  const [loaded, setLoaded] = useState<{ path: string; page: DiscoverPage } | null>(null);
+  const [loaded, setLoaded] = useState<{
+    path: string;
+    page: DiscoverPage;
+  } | null>(null);
   const path = discoverPagePath(search, null, list);
   useEffect(() => {
     let active = true;
     void run(async () => {
-      const next = await loadPage(api, search, null, list, (code) => active && onSetup(code));
-      if (active && next) setLoaded({ path, page: next });
+      try {
+        const next = await loadPage(api, search, null, list, (code) => active && onSetup(code));
+        if (active && next) setLoaded({ path, page: next });
+      } finally {
+        if (active) onSettled(path);
+      }
     });
     return () => {
       active = false;
     };
   }, [api, path, run, version]);
-  const page = loaded?.path === path ? loaded.page : null;
+  const page = !held && loaded?.path === path ? loaded.page : null;
   const items = page?.items.filter((item) => !hideOwned || !item.inLibrary) ?? null;
   if (items && !items.length) return null;
-  const choose = (item: DiscoverItem) => open(item, page!.integrationId);
+  const target = (item: DiscoverItem): DiscoverTarget => ({
+    kind: search.kind,
+    item,
+    integration: page!.integrationId,
+  });
 
   return (
     <View style={{ marginBottom: metrics.gap }}>
       {featured && items && (
         <FocusRow anchor={() => anchor(null)}>
-          <DiscoverSpotlight api={api} kind={search.kind} items={items} open={choose} />
+          <DiscoverSpotlight api={api} kind={search.kind} items={items} target={target} />
         </FocusRow>
       )}
-      {featured && !items && (
-        <View
-          style={{
-            height: Platform.isTV ? 240 : 280,
-            marginVertical: metrics.gap / 2,
-            borderRadius: metrics.panelRadius,
-            borderWidth: 1,
-            borderColor: palette.hairline,
-            backgroundColor: palette.surface,
-          }}
-        />
-      )}
+      {featured && !items && <SpotlightPlaceholder />}
       <View onLayout={(event) => (railTop.current = event.nativeEvent.layout.y)}>
         <TVFocusGuideView
           trapFocusRight={Platform.isTV}
@@ -174,13 +185,7 @@ function DiscoverRow({
               style={{ marginHorizontal: -10 }}
               contentContainerStyle={{ paddingVertical: 6 }}
               renderItem={({ item }) => (
-                <DiscoverCard
-                  api={api}
-                  kind={search.kind}
-                  item={item}
-                  width={width}
-                  open={() => choose(item)}
-                />
+                <DiscoverCard api={api} target={target(item)} width={width} />
               )}
             />
           </FocusRow>
@@ -211,7 +216,6 @@ function DiscoverGrid({
   version,
   header,
   run,
-  open,
   onSetup,
 }: {
   api: Api;
@@ -221,12 +225,14 @@ function DiscoverGrid({
   version: number;
   header: ReactElement;
   run: Run;
-  open: Open;
   onSetup: (code: string) => void;
 }) {
   const styles = useStyles();
-  const grid = usePosterColumns(search.kind === "music" ? "square" : "poster");
-  const [loaded, setLoaded] = useState<{ path: string; pages: DiscoverPage[] } | null>(null);
+  const columns = usePosterColumns(search.kind === "music" ? "square" : "poster");
+  const [loaded, setLoaded] = useState<{
+    path: string;
+    pages: DiscoverPage[];
+  } | null>(null);
   const [loading, setLoading] = useState(false);
   const path = discoverPagePath(search, null, list);
   const pages = loaded?.path === path ? loaded.pages : null;
@@ -254,12 +260,16 @@ function DiscoverGrid({
     };
   }, [api, path, run, version]);
   const seen = new Set<string>();
-  const items: { item: DiscoverItem; integration: string }[] = [];
+  const targets: DiscoverTarget[] = [];
   for (const page of pages ?? [])
     for (const item of page.items) {
       if (seen.has(item.id) || (hideOwned && item.inLibrary)) continue;
       seen.add(item.id);
-      items.push({ item, integration: page.integrationId });
+      targets.push({
+        kind: search.kind,
+        item,
+        integration: page.integrationId,
+      });
     }
   const last = pages?.at(-1);
   const more = () => {
@@ -278,15 +288,16 @@ function DiscoverGrid({
       }
     });
   };
+  const endless = useEndlessList(Boolean(last?.nextCursor), loading, more);
   return (
     <FlatList
       removeClippedSubviews={!Platform.isTV}
       {...pageScroll}
-      key={grid.columns}
-      numColumns={grid.columns}
-      onLayout={grid.onLayout}
-      {...grid.window}
-      data={items}
+      key={columns}
+      numColumns={columns}
+      {...gridWindow}
+      {...endless}
+      data={targets}
       keyExtractor={({ item }) => `${item.entity}:${item.id}`}
       accessibilityState={{ busy: loading }}
       ListHeaderComponent={header}
@@ -295,28 +306,15 @@ function DiscoverGrid({
           <Text style={styles.muted}>No titles found</Text>
         ) : (
           <View style={{ flexDirection: "row", flexWrap: "wrap" }}>
-            {Array.from({ length: grid.columns * 2 }, (_, index) => (
-              <DiscoverCardPlaceholder
-                key={index}
-                kind={search.kind}
-                width={`${100 / grid.columns}%`}
-              />
+            {Array.from({ length: columns * 2 }, (_, index) => (
+              <DiscoverCardPlaceholder key={index} kind={search.kind} width={`${100 / columns}%`} />
             ))}
           </View>
         )
       }
-      renderItem={({ item: { item, integration } }) => (
-        <DiscoverCard
-          api={api}
-          kind={search.kind}
-          item={item}
-          width={`${100 / grid.columns}%`}
-          open={() => open(item, integration)}
-        />
+      renderItem={({ item: target }) => (
+        <DiscoverCard api={api} target={target} width={`${100 / columns}%`} />
       )}
-      ListFooterComponent={
-        last?.nextCursor ? <Button title="More titles" busy={loading} action={more} /> : undefined
-      }
     />
   );
 }
@@ -326,21 +324,23 @@ export function Discover({
   identity,
   active,
   run,
-  openRequests,
-  openLibrary,
-  initialKind,
+  initial,
+  returnTo,
 }: {
   api: Api;
   identity: Identity;
   active: boolean;
   run: Run;
-  openRequests: () => void;
-  openLibrary: (tab: "books" | "music") => void;
-  initialKind: DiscoverKind;
+  initial: Partial<DiscoverSearch>;
+  returnTo?: ReturnTo;
 }) {
   const styles = useStyles();
+  const roomy = useWindowDimensions().width >= 840;
   const rows = useRef<FlatList<DiscoverListEntry>>(null);
-  const [search, setSearch] = useState<DiscoverSearch>(() => ({ ...browse, kind: initialKind }));
+  const [search, setSearch] = useState<DiscoverSearch>(() => ({
+    ...browse,
+    ...initial,
+  }));
   const [list, setList] = useState<DiscoverList | null>(null);
   const [returnList, setReturnList] = useState<DiscoverList | null>(null);
   const [query, setQuery] = useState("");
@@ -348,10 +348,12 @@ export function Discover({
   const [filtering, setFiltering] = useState(false);
   const [genres, setGenres] = useState<DiscoverGenre[]>([]);
   const [setup, setSetup] = useState<string | null>(null);
-  const [selected, setSelected] = useState<{ item: DiscoverItem; integration: string } | null>(
-    null,
+  const [settled, setSettled] = useState<ReadonlySet<string>>(new Set());
+  const settle = useCallback(
+    (path: string) => setSettled((known) => (known.has(path) ? known : new Set(known).add(path))),
+    [],
   );
-  const [version, setVersion] = useState(0);
+  const version = useDiscover().requested.size;
   const [autoRequests, setAutoRequests] = useState<AutoRequestRule[] | null>(null);
   useEffect(() => {
     if (!identity.admin) return;
@@ -373,7 +375,9 @@ export function Discover({
   const current = { ...search, kind };
   const supported = discoverFiltersFor(kind, current.category);
   const lists = discoverListsFor(kind, current.category);
-  const filtered = Boolean(current.genre || current.year || current.language || current.sort);
+  const filtered = Boolean(
+    current.genre || current.year || current.language || current.sort || current.keyword,
+  );
   const browsing = !list && !current.query.trim() && !filtered;
   useEffect(() => {
     if (query === search.query) return;
@@ -408,18 +412,24 @@ export function Discover({
     );
   };
   const reset = () => {
+    if (returnTo) return returnTo.action();
     setList(null);
     setQuery("");
     setSearch((value) => ({ ...browse, kind: value.kind, category: value.category }));
   };
-  useBack(reset, active && !browsing);
+  useBack(reset, active && (!browsing || Boolean(returnTo)));
   const choose = (next: DiscoverKind) => {
     setList((value) =>
       value && discoverListsFor(next, current.category).some(([entry]) => entry === value)
         ? value
         : null,
     );
-    setSearch((value) => ({ ...value, kind: next, genre: "" }));
+    setSearch((value) => ({
+      ...value,
+      kind: next,
+      genre: "",
+      keyword: isProviderDiscoverKind(next) ? "" : value.keyword,
+    }));
   };
   const chooseCategory = (category: DiscoverSearch["category"]) => {
     setList((value) =>
@@ -439,39 +449,48 @@ export function Discover({
   };
   const heading = current.query.trim()
     ? "Search results"
-    : (lists.find(([value]) => value === list)?.[1] ?? "Results");
+    : current.keyword ||
+      (lists.find(([value]) => value === list)?.[1] ?? (browsing ? "" : "Results"));
   const provider = discoverProviderSetup(setup, current.category);
   const searchCopy = discoverSearchCopy(kind, current.category);
+  const hasVariants = kind === "books" || variants.length > 0;
+  const variantChips = hasVariants && (
+    <ChipRow>
+      {variants.map(([variant, label]) => (
+        <Chip
+          key={variant}
+          title={label}
+          selected={kind === variant}
+          action={() => choose(variant)}
+        />
+      ))}
+      {kind === "books" &&
+        discoverBookCategories.map((category) => (
+          <Chip
+            key={category}
+            title={bookCategoryLabels[category]}
+            selected={current.category === category}
+            action={() => chooseCategory(category)}
+          />
+        ))}
+    </ChipRow>
+  );
+  const pending = lists.findIndex(
+    ([value]) => !settled.has(discoverPagePath(current, null, value)),
+  );
+  const filterChips = <DiscoverFilters {...filters} open={() => setFiltering(true)} />;
   const header = (
     <View>
       <PageHeading
         title="Discover"
-        tabs={<Tabs options={tabs} value={discoverTab(kind)} change={choose} />}
+        tabs={
+          <>
+            <Tabs options={tabs} value={discoverTab(kind)} change={choose} />
+            {roomy && variantChips}
+          </>
+        }
       />
-      {variants.length > 0 && (
-        <ChipRow>
-          {variants.map(([variant, label]) => (
-            <Chip
-              key={variant}
-              title={label}
-              selected={kind === variant}
-              action={() => choose(variant)}
-            />
-          ))}
-        </ChipRow>
-      )}
-      {kind === "books" && (
-        <ChipRow>
-          {discoverBookCategories.map((category) => (
-            <Chip
-              key={category}
-              title={bookCategoryLabels[category]}
-              selected={current.category === category}
-              action={() => chooseCategory(category)}
-            />
-          ))}
-        </ChipRow>
-      )}
+      {!roomy && variantChips}
       <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginTop: 4 }}>
         <SearchField
           style={{ flex: 1, maxWidth: 480 }}
@@ -492,11 +511,12 @@ export function Discover({
             change={(sort) => setSearch((value) => ({ ...value, sort }))}
           />
         )}
+        {roomy && filterChips}
       </View>
-      <DiscoverFilters {...filters} open={() => setFiltering(true)} />
-      {!browsing && !provider && (
+      {!roomy && filterChips}
+      {(returnTo || (!browsing && !provider)) && (
         <View style={[styles.row, { marginBottom: 4 }]}>
-          <Button preferredFocus icon="back" title="Discover" action={reset} />
+          <Button preferredFocus icon="back" title={returnTo?.label ?? "Discover"} action={reset} />
           <Text accessibilityRole="header" style={[textStyles.section, { marginLeft: 8 }]}>
             {heading}
           </Text>
@@ -538,7 +558,6 @@ export function Discover({
               featured={index === 0}
               version={version}
               run={run}
-              open={(item, integration) => setSelected({ item, integration })}
               seeAll={() => {
                 setReturnList(value);
                 setList(value);
@@ -549,6 +568,8 @@ export function Discover({
                   : {}
               }
               onSetup={setSetup}
+              held={pending !== -1 && index > pending}
+              onSettled={settle}
               action={autoRequest(value, label)}
               anchor={(railTop) =>
                 railTop === null
@@ -572,35 +593,10 @@ export function Discover({
           version={version}
           header={header}
           run={run}
-          open={(item, integration) => setSelected({ item, integration })}
           onSetup={setSetup}
         />
       )}
       {filtering && <DiscoverFilterSheet {...filters} close={() => setFiltering(false)} />}
-      {selected && (
-        <DiscoverTitle
-          api={api}
-          identity={identity}
-          item={selected.item}
-          integration={selected.integration}
-          kind={kind}
-          run={run}
-          close={() => setSelected(null)}
-          requested={() => setVersion((value) => value + 1)}
-          openRequests={() => {
-            setSelected(null);
-            openRequests();
-          }}
-          openLibrary={
-            kind === "books" || kind === "music"
-              ? () => {
-                  setSelected(null);
-                  openLibrary(kind);
-                }
-              : undefined
-          }
-        />
-      )}
     </>
   );
 }

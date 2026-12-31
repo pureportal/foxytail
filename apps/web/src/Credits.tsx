@@ -32,7 +32,7 @@ export function Credits({
           <div key={credit.provider}>
             <a href={provider.url} target="_blank" rel="noreferrer">
               {credit.provider === "tmdb" ? (
-                <img src="/tmdb.svg" width={64} alt="TMDB" />
+                <img src="/tmdb.svg" width={64} height={8} alt="TMDB" />
               ) : (
                 provider.name
               )}

@@ -1,4 +1,5 @@
 import type { Page } from "@playwright/test";
+import { discoverDetails } from "./discover-details";
 import { layoutFixture } from "./layout-fixture";
 
 const integrationId = "2a7d0c4e-5b1f-4e3a-9c8d-7e6f5a4b3c21";
@@ -115,17 +116,12 @@ export async function discoverFixture(page: Page) {
   );
   await page.route("**/api/v1/title-details?**", (route) =>
     route.fulfill({
-      json: {
+      json: discoverDetails(integrationId, {
         overview:
           "A sweeping story of ambition and survival that follows two strangers across a changing world.",
-        tagline: null,
         runtime: 118,
-        pages: null,
-        volumes: null,
-        status: "Released",
         genres: ["Drama", "Adventure"],
-        seasons: [],
-      },
+      }),
     }),
   );
   await page.route("**/api/v1/featured-titles?**", (route) => {

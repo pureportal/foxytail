@@ -1,4 +1,5 @@
 import { expect, openScreen, test, type Page, enterCredentials } from "./fixtures";
+import { discoverDetails } from "./support/discover-details";
 
 const movie = (id: number, title: string, extra: Record<string, unknown> = {}) => ({
   id: String(id),
@@ -86,7 +87,7 @@ async function mockDiscover(page: Page) {
   );
   await page.route("**/api/v1/title-details?**", (route) =>
     route.fulfill({
-      json: { tagline: null, runtime: 98, status: "Released", genres: ["Horror"], seasons: [] },
+      json: discoverDetails(integrationId, { runtime: 98, genres: ["Horror"] }),
     }),
   );
   return calls;
@@ -165,11 +166,11 @@ test("discovers titles and requests one into the chosen library", async ({ page 
   ).toBeVisible();
   expect(calls.some((search) => search.includes("list=new"))).toBe(true);
 
-  await trending.getByRole("button", { name: /Fresh Title/ }).click();
-  const dialog = page.getByRole("dialog", { name: "Fresh Title", exact: true });
-  await expect(dialog.getByRole("combobox", { name: "Save to", exact: true })).toHaveCount(0);
-  await dialog.getByRole("button", { name: "Request and download", exact: true }).click();
-  await expect(dialog.getByText("Requested.")).toBeVisible();
+  await trending.getByRole("button", { name: /^Fresh Title,/ }).click();
+  const title = page.getByRole("region", { name: "Fresh Title", exact: true });
+  await expect(title.getByText("Horror")).toBeVisible();
+  await title.getByRole("button", { name: "Request and download", exact: true }).click();
+  await expect(title.getByRole("button", { name: "View request", exact: true })).toBeVisible();
   expect(requested).toMatchObject({
     integrationId: integrationId,
     kind: "movie",
@@ -177,11 +178,11 @@ test("discovers titles and requests one into the chosen library", async ({ page 
     scope: { type: "title" },
   });
   expect(monitor).toMatchObject({ enabled: true, automatic: true });
-  await dialog.getByRole("button", { name: "Close", exact: true }).first().click();
-  await expect(dialog).toBeHidden();
+  await title.getByRole("button", { name: "Back", exact: true }).click();
+  await expect(trending.getByRole("button", { name: /^Fresh Title,/ })).toBeFocused();
 
   await page.getByRole("searchbox", { name: "Search titles", exact: true }).fill("searched");
-  await expect(page.getByRole("button", { name: /Searched Title/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Searched Title,/ })).toBeVisible();
   await expect(page).toHaveURL(/q=searched/);
   expect(calls.some((search) => search.includes("query=searched"))).toBe(true);
 });
@@ -191,10 +192,10 @@ test("shows what is missing before downloads can start", async ({ page }) => {
   await signIn(page);
   await page.goto("/discover");
   const trending = page.getByRole("region", { name: "Trending", exact: true });
-  await trending.getByRole("button", { name: /Fresh Title/ }).click();
-  const dialog = page.getByRole("dialog", { name: "Fresh Title", exact: true });
-  await expect(dialog.getByText("Add an indexer to download automatically.")).toBeVisible();
-  await expect(dialog.getByRole("button", { name: "Open Settings", exact: true })).toBeVisible();
+  await trending.getByRole("button", { name: /^Fresh Title,/ }).click();
+  const title = page.getByRole("region", { name: "Fresh Title", exact: true });
+  await expect(title.getByText("Add an indexer to download automatically.")).toBeVisible();
+  await expect(title.getByRole("button", { name: "Open Settings", exact: true })).toBeVisible();
 });
 
 test("keeps the poster grid usable on a phone", async ({ page }) => {
@@ -202,7 +203,7 @@ test("keeps the poster grid usable on a phone", async ({ page }) => {
   await signIn(page);
   await page.setViewportSize({ width: 390, height: 780 });
   await page.goto("/discover?list=popular");
-  await expect(page.getByRole("button", { name: /popular Title/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^popular Title,/ })).toBeVisible();
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
   );
@@ -280,7 +281,7 @@ test("browses the spotlight by dragging, arrows, keys, and dots", async ({ page 
     );
   await page.mouse.up();
   await expectSlide(spotlight, "First Spotlight");
-  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page).toHaveURL(/\/discover$/);
   await spotlight.getByRole("button", { name: "Next", exact: true }).click();
   await expectSlide(spotlight, "Second Spotlight");
   await page.keyboard.press("ArrowRight");
@@ -295,7 +296,7 @@ test("browses the spotlight by dragging, arrows, keys, and dots", async ({ page 
   await expectSlide(spotlight, "Second Spotlight");
   await expect(dot).toHaveAttribute("aria-pressed", "true");
   await spotlight.getByRole("button", { name: "Details", exact: true }).click();
-  await expect(page.getByRole("dialog", { name: "Second Spotlight", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Second Spotlight", level: 1 })).toBeFocused();
 });
 
 test.describe("spotlight on a touch phone", () => {
@@ -471,11 +472,10 @@ test("unlocked Discover offers adult and hentai titles as protected requests", a
   expect(
     calls.some((search) => search.includes("kind=hentai") && search.includes("list=popular")),
   ).toBe(true);
-  await fresh.getByRole("button", { name: /Adult Title/ }).click();
-  const dialog = page.getByRole("dialog", { name: "Adult Title", exact: true });
-  await expect(dialog.getByRole("combobox", { name: "Save to", exact: true })).toHaveCount(0);
-  await dialog.getByRole("button", { name: "Request and download", exact: true }).click();
-  await expect(dialog.getByText("Requested.")).toBeVisible();
+  await fresh.getByRole("button", { name: /^Adult Title,/ }).click();
+  const title = page.getByRole("region", { name: "Adult Title", exact: true });
+  await title.getByRole("button", { name: "Request and download", exact: true }).click();
+  await expect(title.getByRole("button", { name: "View request", exact: true })).toBeVisible();
   expect(requested).toMatchObject({
     integrationId: integrationId,
     kind: "movie",
@@ -507,9 +507,7 @@ test("owned movies offer the missing resolutions as extra versions", async ({ pa
     route.fulfill({ json: { items: [], nextCursor: null } }),
   );
   await page.route("**/api/v1/title-details?**", (route) =>
-    route.fulfill({
-      json: { tagline: null, runtime: 98, status: "Released", genres: [], seasons: [] },
-    }),
+    route.fulfill({ json: discoverDetails(integrationId, { runtime: 98 }) }),
   );
   await page.route(
     (url) => url.pathname === "/api/v1/libraries",
@@ -575,14 +573,17 @@ test("owned movies offer the missing resolutions as extra versions", async ({ pa
   await signIn(page);
   await openScreen(page, "Discover");
   await page
-    .getByRole("button", { name: /Owned Classic/ })
+    .getByRole("button", { name: /^Owned Classic,/ })
     .first()
     .click();
-  const dialog = page.getByRole("dialog", { name: "Owned Classic", exact: true });
-  const versions = dialog.getByRole("group", { name: "Versions", exact: true });
+  const title = page.getByRole("region", {
+    name: "Owned Classic",
+    exact: true,
+  });
+  const versions = title.getByRole("group", { name: "Versions", exact: true });
   await expect(versions.getByText("1080p", { exact: true })).toBeVisible();
   await expect(versions.getByRole("button", { name: "Request in 1080p" })).toHaveCount(0);
-  await expect(dialog.getByRole("button", { name: "Request and download" })).toHaveCount(0);
+  await expect(title.getByRole("button", { name: "Request and download" })).toHaveCount(0);
   await versions.getByRole("button", { name: "Request in 4K", exact: true }).click();
   await expect(versions.getByText("4K requested", { exact: true })).toBeVisible();
   await expect(versions.getByRole("button", { name: "Request in 4K" })).toHaveCount(0);

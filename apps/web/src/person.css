@@ -1,6 +1,6 @@
 .person-heading {
   display: flex;
-  align-items: center;
+  align-items: start;
   gap: 1.5rem;
   margin-block: 1rem 0.5rem;
 }
@@ -34,4 +34,29 @@
   height: 100%;
   object-fit: cover;
   object-position: center 25%;
+}
+
+.person-about {
+  display: grid;
+  flex: 1;
+  gap: 0.5rem;
+  min-width: 0;
+}
+.person-about-pending {
+  max-width: 70ch;
+  height: 8.5rem;
+  border-radius: var(--radius);
+}
+.person-life {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.9375rem;
+}
+.person-page > section {
+  margin-top: 2rem;
+}
+.person-page > section > h2 {
+  margin: 0 0 1rem;
+  font-size: 1.25rem;
+  letter-spacing: -0.02em;
 }

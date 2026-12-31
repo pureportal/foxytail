@@ -43,6 +43,9 @@ export function PersonPhoto({
   );
 }
 
+const cardPhoto = Platform.isTV ? 84 : 76;
+const cardWidth = cardPhoto + 36;
+
 export function PersonCard({
   api,
   name,
@@ -52,7 +55,6 @@ export function PersonCard({
 }: Photo & { detail?: string | null; open: () => void }) {
   const palette = usePalette();
   const [focused, setFocused] = useState(false);
-  const photo = Platform.isTV ? 84 : 76;
   return (
     <Pressable
       accessibilityRole="button"
@@ -61,7 +63,7 @@ export function PersonCard({
       onFocus={() => setFocused(true)}
       onBlur={() => setFocused(false)}
       style={({ pressed }) => ({
-        width: photo + 36,
+        width: cardWidth,
         alignItems: "center",
         gap: 8,
         padding: 4,
@@ -72,7 +74,7 @@ export function PersonCard({
         api={api}
         name={name}
         profile={profile}
-        size={photo}
+        size={cardPhoto}
         image="w185"
         focused={focused}
       />

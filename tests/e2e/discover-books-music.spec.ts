@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "./fixtures";
+import { discoverDetails } from "./support/discover-details";
 import { layoutFixture } from "./support/layout-fixture";
 import { containerSectionFolder } from "../support/library-sections";
 
@@ -92,17 +93,11 @@ async function mockProviders(page: Page) {
   );
   await page.route("**/api/v1/title-details?**", (route) =>
     route.fulfill({
-      json: {
-        overview: "Desert planet politics.",
-        tagline: null,
-        runtime: null,
-        pages: 412,
-        volumes: null,
-        status: null,
-        genres: ["Science fiction"],
-        seasons: [],
-        languages: ["en", "de", "ja"],
-      },
+      json: discoverDetails(
+        integrationId,
+        { overview: "Desert planet politics.", genres: ["Science fiction"] },
+        { pages: 412, languages: ["en", "de", "ja"] },
+      ),
     }),
   );
   await page.route("**/api/v1/discover/images/**", (route) => route.fulfill({ status: 404 }));
@@ -180,11 +175,11 @@ test("finds books and manga from the library and requests a series for download"
   await expect(page.getByRole("region", { name: "Coming soon", exact: true })).toHaveCount(0);
 
   await trending.getByRole("button", { name: "Dune, Frank Herbert, In library" }).click();
-  const owned = page.getByRole("dialog", { name: "Dune" });
+  const owned = page.getByRole("region", { name: "Dune", exact: true });
   await expect(owned.getByText("412 pages", { exact: false })).toBeVisible();
   await expect(owned.getByText("Science fiction")).toBeVisible();
   await expect(owned.getByRole("button", { name: "Open in library", exact: true })).toBeVisible();
-  await owned.getByRole("button", { name: "Close", exact: true }).first().click();
+  await owned.getByRole("button", { name: "Back", exact: true }).click();
 
   await types.getByRole("button", { name: "Manga", exact: true }).click();
   await expect(
@@ -199,12 +194,12 @@ test("finds books and manga from the library and requests a series for download"
   expect(
     browsed.some((search) => search.get("category") === "manga" && search.get("query") === "akira"),
   ).toBe(true);
-  const dialog = page.getByRole("dialog", { name: "Akira" });
-  const languages = dialog.getByRole("group", { name: "Languages" });
+  const title = page.getByRole("region", { name: "Akira", exact: true });
+  const languages = title.getByRole("group", { name: "Languages" });
   await expect(languages.getByRole("checkbox", { name: "English" })).toBeChecked();
   await languages.getByRole("checkbox", { name: "German" }).check();
-  await dialog.getByRole("button", { name: "Request and download", exact: true }).click();
-  await expect(dialog.getByText("Requested.")).toBeVisible();
+  await title.getByRole("button", { name: "Request and download", exact: true }).click();
+  await expect(title.getByRole("button", { name: "View request", exact: true })).toBeVisible();
   expect(posted).toEqual([
     {
       integrationId: integrationId,
@@ -244,9 +239,9 @@ test("browses music lists and requests an album", async ({ page }) => {
   await page.getByRole("button", { name: "OK Computer, Radiohead" }).click();
   expect(browsed.some((search) => search.get("query") === "radiohead")).toBe(true);
   expect(browsed.every((search) => !search.has("genre") && !search.has("sort"))).toBe(true);
-  const dialog = page.getByRole("dialog", { name: "OK Computer" });
-  await dialog.getByRole("button", { name: "Request and download", exact: true }).click();
-  await expect(dialog.getByText("Requested.")).toBeVisible();
+  const title = page.getByRole("region", { name: "OK Computer", exact: true });
+  await title.getByRole("button", { name: "Request and download", exact: true }).click();
+  await expect(title.getByRole("button", { name: "View request", exact: true })).toBeVisible();
   expect(posted).toEqual([
     {
       integrationId: integrationId,
