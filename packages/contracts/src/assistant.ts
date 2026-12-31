@@ -20,6 +20,7 @@ export type SpeechStatus = {
 export type AssistantOverview = {
   autopilot: boolean;
   ready: boolean;
+  signed_out: boolean;
   speech: SpeechStatus;
 };
 

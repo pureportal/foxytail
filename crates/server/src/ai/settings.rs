@@ -1,7 +1,7 @@
-use crate::{config::Config, security};
+use crate::{config::Config, integrations::indexer::identity, security};
 use pureportal_ai::{
-    ApiProvider, Capability, Credential, Error, ErrorCode, LocalizedText, Policy, Provider,
-    Service, ServiceOptions, Settings, SettingsStore, Task, async_trait,
+    ApiProvider, Capability, Change, ChangeListener, Credential, Error, ErrorCode, LocalizedText,
+    Policy, Provider, Service, ServiceOptions, Settings, SettingsStore, Task, async_trait,
 };
 use sqlx::PgPool;
 use std::{collections::BTreeMap, sync::Arc};
@@ -100,10 +100,32 @@ impl SettingsStore for Store {
     }
 }
 
+fn resume_release_checks(db: PgPool) -> ChangeListener {
+    Arc::new(move |change| {
+        let connected = matches!(
+            change,
+            Change::Selection {
+                selection: Some(_),
+                ..
+            } | Change::Credential { .. }
+                | Change::SignIn { .. }
+        );
+        if !connected {
+            return;
+        }
+        let db = db.clone();
+        tokio::spawn(async move {
+            if let Err(error) = identity::resume(&db).await {
+                tracing::warn!(error_code = "release_checks_not_resumed", cause = %error, "Waiting release checks not resumed");
+            }
+        });
+    })
+}
+
 pub(crate) fn service(config: &Config, db: PgPool) -> anyhow::Result<Service> {
     Ok(Service::new(ServiceOptions {
         store: Arc::new(Store {
-            db,
+            db: db.clone(),
             master_key: config.master_key,
         }),
         tasks: vec![Task {
@@ -122,7 +144,7 @@ pub(crate) fn service(config: &Config, db: PgPool) -> anyhow::Result<Service> {
             .map(|url| url.origin().ascii_serialization()),
         providers: PROVIDERS.to_vec(),
         policy: Policy::from_environment()?,
-        on_change: None,
+        on_change: Some(resume_release_checks(db)),
     }))
 }
 

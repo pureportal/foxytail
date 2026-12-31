@@ -58,6 +58,26 @@ test("indexers are added, edited and removed", async ({ page }) => {
   }
 });
 
+test("a chosen AI model without a sign-in is reported", async ({ page }) => {
+  const headers = await signIn(page);
+  const task = "/api/v1/ai/settings/tasks/assistant";
+  try {
+    const chosen = await page.request.put(task, {
+      headers,
+      data: { provider: "openai", model: "gpt-6.1-terra" },
+    });
+    expect(chosen.ok()).toBe(true);
+    await openScreen(page, "Settings");
+    await openSettingsPage(page, "AI");
+    const notice = page.getByRole("alert").filter({ hasText: "Sign in under Providers." });
+    await expect(notice).toBeVisible();
+    await page.locator(".pp-ai-task").getByRole("button", { name: "Remove", exact: true }).click();
+    await expect(notice).toHaveCount(0);
+  } finally {
+    await page.request.delete(task, { headers });
+  }
+});
+
 test("advanced settings reveal expert pages and stay hidden by default", async ({ page }) => {
   await signIn(page);
   await openScreen(page, "Settings");

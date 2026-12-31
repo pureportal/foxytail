@@ -55,6 +55,9 @@ export function AssistantSettings({ api, run }: { api: Api; run: Run }) {
   return (
     <div className="settings-list assistant-settings">
       {stale && <ErrorNotice message="Status could not be refreshed." />}
+      {overview.signed_out && (
+        <ErrorNotice message="AI is not connected. Sign in under Providers." />
+      )}
       <AiSettingsPanel client={client} locale="en" />
       {overview.ready && (
         <>

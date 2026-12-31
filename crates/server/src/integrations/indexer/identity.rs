@@ -133,13 +133,32 @@ pub(crate) async fn schedule(
     Ok(CHECKING)
 }
 
-async fn report(state: &AppState, request: Uuid, progress: &str) -> Result<()> {
+async fn report(
+    executor: impl sqlx::PgExecutor<'_>,
+    request: Uuid,
+    progress: &str,
+) -> Result<(), sqlx::Error> {
     sqlx::query("UPDATE request_search_monitors SET last_error=$2,updated_at=now() WHERE request_id=$1 AND last_error=ANY($3)")
         .bind(request)
         .bind(progress)
         .bind([CHECKING, LIMITED, UNAVAILABLE])
-        .execute(&state.db)
+        .execute(executor)
         .await?;
+    Ok(())
+}
+
+pub(crate) async fn resume(db: &sqlx::PgPool) -> Result<(), sqlx::Error> {
+    let waiting: Vec<Uuid> = sqlx::query_scalar("SELECT m.request_id FROM request_search_monitors m JOIN requests r ON r.id=m.request_id WHERE m.enabled AND r.status='monitoring' AND m.last_error=ANY($1)")
+        .bind([LIMITED, UNAVAILABLE])
+        .fetch_all(db)
+        .await?;
+    for request in waiting {
+        let mut tx = db.begin().await?;
+        if schedule(&mut tx, request).await? == CHECKING {
+            report(&mut *tx, request, CHECKING).await?;
+        }
+        tx.commit().await?;
+    }
     Ok(())
 }
 
@@ -157,7 +176,7 @@ pub(crate) async fn review(state: &AppState, request: Uuid) -> Result<Option<Dur
         .fetch_all(&state.db)
         .await?;
     if releases.is_empty() {
-        report(state, request, REVIEW).await?;
+        report(&state.db, request, REVIEW).await?;
         return Ok(None);
     }
     let source: Option<Patch> = serde_json::from_value(source)?;
@@ -202,15 +221,15 @@ pub(crate) async fn review(state: &AppState, request: Uuid) -> Result<Option<Dur
     let decision = match ai::complete::<Answer>(state, &subject, &prompt).await {
         Ok(ai::Outcome::Answered(decision)) => decision,
         Ok(ai::Outcome::Wait(delay)) => {
-            report(state, request, LIMITED).await?;
+            report(&state.db, request, LIMITED).await?;
             return Ok(Some(delay));
         }
         Ok(ai::Outcome::Unavailable) => {
-            report(state, request, UNAVAILABLE).await?;
+            report(&state.db, request, UNAVAILABLE).await?;
             return Ok(None);
         }
         Err(error) => {
-            report(state, request, UNAVAILABLE).await?;
+            report(&state.db, request, UNAVAILABLE).await?;
             return Err(error);
         }
     };

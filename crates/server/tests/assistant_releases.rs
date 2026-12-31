@@ -18,6 +18,7 @@ use std::{
     collections::HashMap,
     future::IntoFuture,
     sync::{Arc, Mutex},
+    time::Duration,
 };
 use uuid::Uuid;
 
@@ -184,7 +185,7 @@ impl Case {
         }
     }
 
-    async fn connect_ai(&self) {
+    async fn sign_in(&self) {
         self.harness
             .send(
                 Method::PUT,
@@ -192,6 +193,9 @@ impl Case {
                 json!({"apiKey": "fixture-key", "baseUrl": format!("{}/ai", self.boundary)}),
             )
             .await;
+    }
+
+    async fn choose_model(&self) {
         self.harness
             .send(
                 Method::PUT,
@@ -209,6 +213,20 @@ impl Case {
             .unwrap();
         assert!(self.harness.run_kind("release_search").await);
         self.progress().await
+    }
+
+    async fn signed_out(&self) -> Value {
+        self.harness.get("/api/v1/ai").await["signed_out"].clone()
+    }
+
+    async fn resumed(&self) {
+        tokio::time::timeout(Duration::from_secs(10), async {
+            while self.progress().await != "automatic_identity_check" {
+                tokio::time::sleep(Duration::from_millis(20)).await;
+            }
+        })
+        .await
+        .expect("the waiting check resumes without another search");
     }
 
     async fn progress(&self) -> Value {
@@ -247,8 +265,18 @@ async fn ai_chooses_between_unclear_releases_and_a_missing_connection_is_shown()
     let case = Case::start(&[SUMMARY, BOOK], &["en", "de"]).await;
     let outcome = std::panic::AssertUnwindSafe(async {
         assert_eq!(case.search().await, "assistant_unavailable");
+        assert_eq!(case.signed_out().await, false);
 
-        case.connect_ai().await;
+        case.choose_model().await;
+        assert_eq!(case.signed_out().await, true);
+        case.resumed().await;
+        assert!(case.harness.run_kind("ai_release_identity").await);
+        assert_eq!(case.progress().await, "assistant_unavailable");
+
+        case.sign_in().await;
+        assert_eq!(case.signed_out().await, false);
+        case.resumed().await;
+
         for (status, progress, attempt) in [
             (
                 StatusCode::UNAUTHORIZED,
@@ -289,7 +317,8 @@ async fn ai_chooses_between_unclear_releases_and_a_missing_connection_is_shown()
 async fn ai_accepts_a_release_that_was_rejected_for_its_name() {
     let case = Case::start(&[TRANSLATION], &["de"]).await;
     let outcome = std::panic::AssertUnwindSafe(async {
-        case.connect_ai().await;
+        case.sign_in().await;
+        case.choose_model().await;
         assert_eq!(case.search().await, Value::Null);
         assert!(
             case.reasons(TRANSLATION)

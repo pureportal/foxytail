@@ -34,6 +34,9 @@ export function AssistantSettings({ api, run }: { api: Api; run: Run }) {
       {stale && (
         <ErrorNotice message="Status could not be refreshed." dismiss={() => setStale(false)} />
       )}
+      {overview?.signed_out && (
+        <ErrorNotice message="AI is not connected. Sign in under Providers." />
+      )}
       <AiSettings api={api} run={run} changed={refresh}>
         {overview?.ready && (
           <>
