@@ -66,7 +66,10 @@ export function DiscoverTitlePage({
   const [settled, setSettled] = useState<DiscoverTitle | null>(null);
   useBack(returnTo.action);
   useEffect(() => {
-    void run(() => model.load()).then(() => setSettled(model));
+    void run(async () => {
+      await model.load();
+      setSettled(model);
+    });
   }, [model, run]);
   const item = state.item ?? target.item;
   const { details } = state;

@@ -13,6 +13,7 @@ import type { Api } from "@foxytail/sdk";
 import { DiscoverFollow } from "../DiscoverFollow";
 import { DiscoverImageView } from "../DiscoverPoster";
 import { Icon } from "../Icon";
+import { useFailedLoad } from "../LoadRetry";
 import { HeroLayout } from "../MediaHero";
 import { PageSpinner } from "../Spinner";
 import { KeyCrew, TitleAbout, TitleFacts, TitleTagline, TrailerLink } from "../TitleDetails";
@@ -93,14 +94,12 @@ export function DiscoverTitlePage({
   );
   const state = useSyncExternalStore(model.subscribe, model.getSnapshot);
   const [settled, setSettled] = useState(false);
+  const retry = useFailedLoad();
   useEffect(() => {
     let current = true;
     void run(async () => {
-      try {
-        await model.load();
-      } finally {
-        if (current) setSettled(true);
-      }
+      await model.load();
+      if (current) setSettled(true);
     });
     return () => {
       current = false;
@@ -150,7 +149,7 @@ export function DiscoverTitlePage({
       ? () => openShelf(item)
       : null;
   return (
-    <section className="discover-title" aria-label={item.title} aria-busy={!settled}>
+    <section className="discover-title" aria-label={item.title} aria-busy={!settled && !retry}>
       {navigation}
       <HeroLayout
         backdrop={theme.layout.backdrops && <DiscoverBackdrop api={api} item={item} />}
@@ -200,6 +199,10 @@ export function DiscoverTitlePage({
               <TrailerLink details={facts} labelled />
             </DiscoverRequest>
           </>
+        ) : retry ? (
+          <button type="button" onClick={retry}>
+            Try again
+          </button>
         ) : (
           <div className="discover-title-pending" aria-hidden="true">
             {Array.from({ length: 5 }, (_, index) => (

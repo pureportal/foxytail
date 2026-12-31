@@ -169,6 +169,26 @@ test("a Discover title holds its place while the details load", async ({ page })
   expect(await layoutShifts(page)).toEqual([]);
 });
 
+test("a Discover title that fails to load can be tried again", async ({ page }, testInfo) => {
+  await fixture(page);
+  let failing = true;
+  await page.route("**/api/v1/title-details?**", (route) =>
+    failing
+      ? route.fulfill({ status: 502, json: { code: "integration_unavailable" } })
+      : route.fulfill({ json: details }),
+  );
+  await page.goto("/discover");
+  await card(page, "Nightfall Protocol").click();
+  const retry = page.getByRole("button", { name: "Try again", exact: true });
+  await expect(retry).toBeVisible();
+  await expect(heading(page, "Nightfall Protocol")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Request", exact: true })).toHaveCount(0);
+  await page.screenshot({ path: testInfo.outputPath("discover-title-failed.png") });
+  failing = false;
+  await retry.click();
+  await expect(page.getByRole("button", { name: "Request", exact: true })).toBeEnabled();
+});
+
 test("right-clicking a Discover card offers what fits the title", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await fixture(page);
