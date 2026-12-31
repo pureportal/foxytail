@@ -95,12 +95,7 @@ export function StripEditor({
             pick={frame ? (start) => arrange(frameSegments({ ...frame, start })) : undefined}
           />
           {!panel && (
-            <Button
-              title="Set up with the lights"
-              icon="lightbulb"
-              preferredFocus={!frame}
-              action={guide}
-            />
+            <Button title="Set up with the lights" icon="lightbulb" preferredFocus action={guide} />
           )}
         </View>
         <ScrollView
@@ -111,7 +106,7 @@ export function StripEditor({
             label="Shape"
             value={panel ? "panel" : "frame"}
             options={shapes}
-            preferredFocus={panel !== null || frame !== null}
+            preferredFocus={panel !== null}
             change={(shape) =>
               arrange(
                 shape === "panel"
