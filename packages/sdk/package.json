@@ -1,6 +1,6 @@
 {
   "name": "@foxytail/sdk",
-  "version": "0.57.0",
+  "version": "0.58.0",
   "private": true,
   "license": "SEE LICENSE IN LICENSE.md",
   "type": "module",
