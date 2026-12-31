@@ -70,7 +70,7 @@ export function AssistantHistory({
   return (
     <section className="settings-section assistant-history" aria-busy={!runs}>
       <div className="assistant-section-header">
-        <h2>{title}</h2>
+        <h3>{title}</h3>
         {!request && (
           <div className="assistant-history-filters">
             <select
@@ -124,7 +124,7 @@ export function AssistantHistory({
           const label = assistantDayLabel(day);
           return (
             <section key={day} className="assistant-day" aria-label={label}>
-              <h3>{label}</h3>
+              <h4>{label}</h4>
               <ul className="assistant-runs">
                 {groups.map((group) => (
                   <AssistantRunEntry key={group.key} runs={group.runs} />

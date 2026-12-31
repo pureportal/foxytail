@@ -17,6 +17,9 @@ import {
 import { storeChannel } from "../plan/channel";
 import { announcePlan } from "../plan/usePlan";
 import { ErrorNotice } from "../ErrorNotice";
+import { PageSpinner } from "../Spinner";
+import "./setting-row.css";
+import "./plan.css";
 
 const wait = (milliseconds: number) =>
   new Promise<void>((resolve) => window.setTimeout(resolve, milliseconds));
@@ -25,10 +28,12 @@ export function PlanSettings({
   api,
   admin,
   visible,
+  run,
 }: {
   api: Api;
   admin: boolean;
   visible: boolean;
+  run: (work: () => Promise<void>) => Promise<void>;
 }) {
   const [plan, setPlan] = useState<PlanState | null>(null);
   const [busy, setBusy] = useState(false);
@@ -44,22 +49,24 @@ export function PlanSettings({
     [api],
   );
 
-  const refresh = useCallback(async () => {
-    show(await loadPlan(api, storeChannel));
+  const load = useCallback(async () => show(await loadPlan(api, storeChannel)), [api, show]);
+  const renew = useCallback(async () => {
     if (admin) show(await refreshPlan(api, storeChannel));
   }, [api, admin, show]);
 
   useEffect(() => {
     if (!visible) return;
-    refresh().catch(() => undefined);
+    void run(load).then(() => renew().catch(() => undefined));
     const returned = () => {
       if (!restoring.current) return;
       restoring.current = false;
-      refresh().catch((reason) => setError(message(reason)));
+      load()
+        .then(renew)
+        .catch((reason) => setError(message(reason)));
     };
     window.addEventListener("focus", returned);
     return () => window.removeEventListener("focus", returned);
-  }, [visible, refresh]);
+  }, [visible, run, load, renew]);
 
   async function act(work: () => Promise<void>) {
     setBusy(true);
@@ -102,64 +109,71 @@ export function PlanSettings({
       if (file.current) file.current.value = "";
     });
 
-  if (!plan) return null;
+  if (!plan) return <PageSpinner label="Loading plan" />;
   const links = planLinks(plan, storeChannel);
   const free = plan.plan === "free";
   return (
-    <section className="settings-section" aria-busy={busy}>
-      <h2>Plan</h2>
-      <p>{planName(plan.plan)}</p>
-      {admin && free && (
-        <ul className="rows">
-          {plan.offers.map((offer) => (
-            <li key={offer.offerId}>
-              <span>{offerLabel(offer)}</span>
-              <button disabled={busy} onClick={() => void upgrade(offer)}>
-                Upgrade
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-      {admin && (
-        <div className="actions">
-          {plan.linked && (
+    <div className="settings-list" aria-busy={busy}>
+      <section className="settings-section">
+        <div className="settings-heading">
+          <h3>{planName(plan.plan)}</h3>
+          {admin && plan.linked && (
             <a href={links.manage} target="_blank" rel="noopener noreferrer">
               Manage plan
             </a>
           )}
-          {links.cancel && (
-            <a href={links.cancel} target="_blank" rel="noopener noreferrer">
-              Cancel subscription
-            </a>
-          )}
-          <button disabled={busy} onClick={() => void restore()}>
-            Restore purchase
-          </button>
-          {plan.linked && (
-            <>
-              <button disabled={busy} onClick={() => file.current?.click()}>
-                Import licence file
-              </button>
-              <input
-                ref={file}
-                type="file"
-                accept=".licence,application/jwt"
-                hidden
-                onChange={(event) => void upload(event.currentTarget.files?.[0])}
-              />
-            </>
-          )}
         </div>
-      )}
+        {admin && free && plan.offers.length > 0 && (
+          <ul className="setting-rows">
+            {plan.offers.map((offer) => (
+              <li key={offer.offerId} className="setting-row">
+                <div className="setting-row-text">
+                  <strong>{offerLabel(offer)}</strong>
+                </div>
+                <div className="setting-row-control">
+                  <button className="primary" disabled={busy} onClick={() => void upgrade(offer)}>
+                    Upgrade
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+        {admin && (
+          <div className="form-actions">
+            <button disabled={busy} onClick={() => void restore()}>
+              Restore purchase
+            </button>
+            {plan.linked && (
+              <>
+                <button disabled={busy} onClick={() => file.current?.click()}>
+                  Import licence file
+                </button>
+                <input
+                  ref={file}
+                  type="file"
+                  accept=".licence,application/jwt"
+                  hidden
+                  onChange={(event) => void upload(event.currentTarget.files?.[0])}
+                />
+              </>
+            )}
+            {links.cancel && (
+              <a href={links.cancel} target="_blank" rel="noopener noreferrer">
+                Cancel subscription
+              </a>
+            )}
+          </div>
+        )}
+      </section>
       {error && <ErrorNotice message={error} dismiss={() => setError("")} />}
-      <nav className="actions" aria-label="Legal">
+      <nav className="plan-legal" aria-label="Legal">
         {links.legal.map((link) => (
           <a key={link.url} href={link.url} target="_blank" rel="noopener noreferrer">
             {link.label}
           </a>
         ))}
       </nav>
-    </section>
+    </div>
   );
 }

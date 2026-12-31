@@ -1,0 +1,47 @@
+.pairing-settings form {
+  display: grid;
+  gap: 1.25rem;
+}
+.pairing-settings form .form-actions {
+  margin: 0;
+}
+.pairing-settings fieldset {
+  gap: 0;
+}
+.pairing-settings legend {
+  margin-bottom: 0.25rem;
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+.pairing-accounts {
+  display: grid;
+  max-height: 18rem;
+  overflow-y: auto;
+  padding: 0.25rem 0.25rem 0.25rem 1.75rem;
+}
+.pairing-accounts p {
+  margin: 0;
+}
+.pairing-history {
+  display: grid;
+  justify-items: start;
+  gap: 0.75rem;
+  margin-top: 1.25rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--hairline);
+}
+.pairing-history > .setting-rows {
+  width: 100%;
+}
+.pairing-history p {
+  margin: 0;
+}
+.pairing-event {
+  display: grid;
+  justify-items: end;
+  gap: 0.125rem;
+  font-size: 0.8125rem;
+}
+.pairing-event time {
+  color: var(--muted);
+}

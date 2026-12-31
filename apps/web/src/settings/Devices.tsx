@@ -11,6 +11,8 @@ import { Advanced } from "./advanced";
 import { DeviceRow } from "./DeviceRow";
 import { DeviceConfiguration } from "./DeviceConfiguration";
 import { RemoteDeviceSettings } from "./RemoteDeviceSettings";
+import { SettingsActions } from "./SettingsPage";
+import "./devices.css";
 
 export function DeviceSettings({
   api,
@@ -67,25 +69,31 @@ export function DeviceSettings({
       }
     });
   }
-  const deviceList = (entries: Device[]) => (
+  const deviceList = (entries: Device[], household = false) => (
     <ul className="device-list">
       {entries.map((device) => (
         <DeviceRow
           key={device.id}
           device={device}
+          owner={household ? (device.shared ? "Shared" : device.profileName) : undefined}
           busy={revoking}
           revoke={() => void revokeDevices([device])}
           actions={
             identity.admin &&
-            device.device &&
-            !device.current && (
+            device.device && (
               <>
                 {device.settings && (
                   <ActionDialog label="Settings" title={`${device.name} settings`} steady>
                     {() => <RemoteDeviceSettings api={api} device={device} />}
                   </ActionDialog>
                 )}
-                <ActionDialog label="Edit" title={`Edit ${device.name}`} steady="compact">
+                <ActionDialog
+                  label="Edit"
+                  title={`Edit ${device.name}`}
+                  icon="edit"
+                  iconOnly
+                  steady="compact"
+                >
                   {(close) => (
                     <DeviceConfiguration
                       api={api}
@@ -103,78 +111,78 @@ export function DeviceSettings({
     </ul>
   );
   return (
-    <>
-      <section className="settings-list">
-        <div className="section-heading">
-          <h2 className="settings-page-title">Devices</h2>
-          <ActionDialog label="Pair device" icon="plus" steady>
-            {() => (
-              <div aria-busy={approving}>
-                {identity.admin && (
-                  <nav className="view-tabs" aria-label="Pairing method">
-                    <button
-                      aria-current={pairingMethod === "code" ? "page" : undefined}
-                      onClick={() => setPairingMethod("code")}
-                    >
-                      Device code
-                    </button>
-                    <button
-                      aria-current={pairingMethod === "invitation" ? "page" : undefined}
-                      onClick={() => setPairingMethod("invitation")}
-                    >
-                      Invitation
-                    </button>
-                  </nav>
-                )}
-                {identity.admin && (
-                  <div hidden={pairingMethod !== "invitation"}>
-                    <DeviceInvitation
-                      api={api}
-                      identity={identity}
-                      onCode={invitationCode}
-                      onBusyChange={setInvitationBusy}
-                    />
-                  </div>
-                )}
-                <div hidden={identity.admin && pairingMethod !== "code"}>
-                  <DeviceApproval
-                    initialCode={code}
-                    onBusyChange={setApproving}
+    <div className="settings-list">
+      <SettingsActions>
+        <button
+          className="icon-button"
+          aria-label="Refresh devices"
+          disabled={approving || revoking}
+          onClick={() => void run(refresh)}
+        >
+          <Icon name="refresh" />
+        </button>
+        <ActionDialog label="Pair device" icon="plus" primary steady>
+          {() => (
+            <div aria-busy={approving}>
+              {identity.admin && (
+                <nav className="view-tabs" aria-label="Pairing method">
+                  <button
+                    aria-current={pairingMethod === "code" ? "page" : undefined}
+                    onClick={() => setPairingMethod("code")}
+                  >
+                    Device code
+                  </button>
+                  <button
+                    aria-current={pairingMethod === "invitation" ? "page" : undefined}
+                    onClick={() => setPairingMethod("invitation")}
+                  >
+                    Invitation
+                  </button>
+                </nav>
+              )}
+              {identity.admin && (
+                <div hidden={pairingMethod !== "invitation"}>
+                  <DeviceInvitation
                     api={api}
                     identity={identity}
-                    run={run}
-                    onChanged={() => void run(refresh)}
+                    onCode={invitationCode}
+                    onBusyChange={setInvitationBusy}
                   />
                 </div>
+              )}
+              <div hidden={identity.admin && pairingMethod !== "code"}>
+                <DeviceApproval
+                  initialCode={code}
+                  onBusyChange={setApproving}
+                  api={api}
+                  identity={identity}
+                  run={run}
+                  onChanged={() => void run(refresh)}
+                />
               </div>
+            </div>
+          )}
+        </ActionDialog>
+      </SettingsActions>
+      <section>
+        {(householdDevices.length > 0 || otherDevices.length > 1) && (
+          <div className="settings-heading">
+            <h3>Your devices</h3>
+            {otherDevices.length > 1 && (
+              <button disabled={revoking} onClick={() => void revokeDevices(otherDevices)}>
+                Revoke other devices
+              </button>
             )}
-          </ActionDialog>
-          <button
-            className="icon-button"
-            aria-label="Refresh devices"
-            disabled={approving || revoking}
-            onClick={() => void run(refresh)}
-          >
-            <Icon name="refresh" />
-          </button>
-        </div>
-        {otherDevices.length > 1 && (
-          <div className="device-actions">
-            <button
-              className="danger"
-              disabled={revoking}
-              onClick={() => void revokeDevices(otherDevices)}
-            >
-              Revoke other devices
-            </button>
           </div>
         )}
         {deviceList(ownDevices)}
       </section>
       {householdDevices.length > 0 && (
-        <section className="settings-list">
-          <h2 className="settings-page-title">Household devices</h2>
-          {deviceList(householdDevices)}
+        <section>
+          <div className="settings-heading">
+            <h3>Household devices</h3>
+          </div>
+          {deviceList(householdDevices, true)}
         </section>
       )}
       {identity.admin && (
@@ -182,6 +190,6 @@ export function DeviceSettings({
           <PairingAdministrationPanel api={api} run={run} onBusyChange={setPairingBusy} />
         </Advanced>
       )}
-    </>
+    </div>
   );
 }

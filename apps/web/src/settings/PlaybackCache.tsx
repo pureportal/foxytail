@@ -8,6 +8,7 @@ import {
   playbackCacheInput,
 } from "@foxytail/features";
 import { DraftStatus } from "../DraftStatus";
+import { SectionSpinner } from "../Spinner";
 
 type CacheStatus = components["schemas"]["CacheStatus"];
 
@@ -45,16 +46,24 @@ export function PlaybackCacheSettings({
   const dirty = Boolean(status && playbackCacheChanged(draft, status.policy));
   return (
     <section className="settings-section">
-      <h2>Playback cache</h2>
-      {status && (
+      <h3>Playback cache</h3>
+      {!status ? (
+        <SectionSpinner label="Loading playback cache" />
+      ) : (
         <>
-          <dl>
-            <dt>Used</dt>
-            <dd>{gibibytes(status.usedBytes, 2)}</dd>
-            <dt>Reserved</dt>
-            <dd>{gibibytes(status.reservedBytes, 2)}</dd>
-            <dt>Disk free</dt>
-            <dd>{gibibytes(status.freeBytes, 1)}</dd>
+          <dl className="settings-facts">
+            <div>
+              <dt>Used</dt>
+              <dd>{gibibytes(status.usedBytes, 2)}</dd>
+            </div>
+            <div>
+              <dt>Reserved</dt>
+              <dd>{gibibytes(status.reservedBytes, 2)}</dd>
+            </div>
+            <div>
+              <dt>Disk free</dt>
+              <dd>{gibibytes(status.freeBytes, 1)}</dd>
+            </div>
           </dl>
           <form
             data-unsaved={dirty || undefined}
@@ -78,7 +87,7 @@ export function PlaybackCacheSettings({
               });
             }}
           >
-            <div className="row">
+            <div className="settings-fields">
               <label>
                 Cache limit (GiB)
                 <input
@@ -119,9 +128,9 @@ export function PlaybackCacheSettings({
                 />
               </label>
             </div>
-            <div className="row">
+            <div className="form-actions">
               <button className="primary" disabled={!dirty || busy}>
-                Save cache settings
+                Save
               </button>
               <DraftStatus
                 dirty={dirty}

@@ -9,6 +9,7 @@ import {
 } from "@foxytail/features";
 import { DraftStatus } from "../DraftStatus";
 import { Advanced } from "./advanced";
+import { SwitchRow } from "./SwitchRow";
 
 const browserTimezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
@@ -41,15 +42,14 @@ export function StorageBalancing({
         void onSave(input);
       }}
     >
-      <label className="library-toggle">
-        <input
-          type="checkbox"
+      <div className="setting-rows">
+        <SwitchRow
+          label="Automatic balancing"
           checked={draft.enabled}
           disabled={busy}
-          onChange={(event) => change({ enabled: event.target.checked })}
+          onChange={(enabled) => change({ enabled })}
         />
-        Automatic balancing
-      </label>
+      </div>
       <fieldset className="storage-choice">
         <legend>Goal</legend>
         {balanceStrategies.map(([strategy, label]) => (
@@ -66,7 +66,7 @@ export function StorageBalancing({
         ))}
       </fieldset>
       <Advanced>
-        <div className="row">
+        <div className="settings-fields">
           {percentage ? (
             <label>
               Allowed difference (%)
@@ -135,7 +135,7 @@ export function StorageBalancing({
               ))}
             </div>
           </fieldset>
-          <div className="row">
+          <div className="settings-fields">
             <label>
               {draft.timezone === browserTimezone ? "Start" : `Start (${draft.timezone})`}
               <input
@@ -163,9 +163,9 @@ export function StorageBalancing({
           </div>
         </>
       )}
-      <div className="row">
+      <div className="form-actions">
         <button className="primary" disabled={!dirty || !input || busy}>
-          Save balancing
+          Save
         </button>
         <DraftStatus
           dirty={dirty}

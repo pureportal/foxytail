@@ -7,8 +7,7 @@ import { ActionForm } from "../ActionForm";
 import { Icon } from "../Icon";
 import { ViewerAvatar } from "../ViewerAvatar";
 import { IdentityFields, RoleFields, formRoles } from "./AccountFields";
-import { isWindows } from "../native";
-import { SignInProviders } from "./SignInProviders";
+import { SettingsActions } from "./SettingsPage";
 import { UserEditor } from "./UserEditor";
 import "./users.css";
 
@@ -59,13 +58,12 @@ export function UserSettings({
   const [editing, setEditing] = useState<string | null>(null);
   const edited = accounts.find((account) => account.id === editing);
   return (
-    <section className="settings-list">
-      <div className="section-heading">
-        <h2 className="settings-page-title">Users</h2>
+    <>
+      <SettingsActions>
         <ActionDialog label="Create account" icon="plus" primary>
           {(close) => <CreateAccount api={api} refresh={refresh} onSaved={close} />}
         </ActionDialog>
-      </div>
+      </SettingsActions>
       <ul className="user-list">
         {accounts.map((account) => (
           <li key={account.id}>
@@ -97,7 +95,6 @@ export function UserSettings({
           close={() => setEditing(null)}
         />
       )}
-      {!isWindows() && <SignInProviders api={api} run={run} />}
-    </section>
+    </>
   );
 }

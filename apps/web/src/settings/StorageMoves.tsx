@@ -5,14 +5,14 @@ export function StorageMoves({ plan, moves }: { plan: BalancePlan | null; moves:
   return (
     <div className="storage-moves">
       <div>
-        <h3>
+        <h4>
           Next
           {plan && plan.count > 0 && (
             <span className="muted">
               {plan.count} {plan.count === 1 ? "title" : "titles"} · {formatBytes(plan.bytes)}
             </span>
           )}
-        </h3>
+        </h4>
         {plan && plan.count === 0 && <p className="muted">Nothing to move.</p>}
         {plan && plan.moves.length > 0 && (
           <ol className="storage-move-list" aria-label="Next moves">
@@ -30,7 +30,7 @@ export function StorageMoves({ plan, moves }: { plan: BalancePlan | null; moves:
       </div>
       {moves.length > 0 && (
         <div>
-          <h3>Recent</h3>
+          <h4>Recent</h4>
           <ol className="storage-move-list" aria-label="Recent moves">
             {moves.map((move) => (
               <li key={move.id} data-state={move.state}>

@@ -167,26 +167,24 @@ export function ActivitySettings({
   };
 
   return (
-    <>
+    <div className="settings-list">
       {error && <ErrorNotice message={error} dismiss={() => setError("")} />}
-      <section className="settings-section activity-section" aria-busy={!overview}>
-        <h2>Now playing</h2>
-        <div className="activity-now">
-          {overview && <ServerSummary server={overview.server} />}
-          {!overview && <SectionSpinner label="Loading" />}
-          {overview && overview.streams.length === 0 && <p className="muted">Nothing playing.</p>}
-          {overview && overview.streams.length > 0 && (
-            <ul className="activity-streams">
-              {overview.streams.map((stream) => (
-                <ActivityStream key={stream.record.id} stream={stream} server={overview.server} />
-              ))}
-            </ul>
-          )}
-        </div>
+      <section className="settings-section" aria-busy={!overview}>
+        <h3>Now playing</h3>
+        {overview && <ServerSummary server={overview.server} />}
+        {!overview && <SectionSpinner label="Loading" />}
+        {overview && overview.streams.length === 0 && <p className="muted">Nothing playing</p>}
+        {overview && overview.streams.length > 0 && (
+          <ul className="activity-streams">
+            {overview.streams.map((stream) => (
+              <ActivityStream key={stream.record.id} stream={stream} server={overview.server} />
+            ))}
+          </ul>
+        )}
       </section>
-      <section className="settings-section activity-section" aria-busy={!history}>
-        <div className="activity-heading">
-          <h2>History</h2>
+      <section className="settings-section" aria-busy={!history}>
+        <div className="settings-heading activity-heading">
+          <h3>History</h3>
           <select
             aria-label="Viewer"
             value={account}
@@ -201,7 +199,7 @@ export function ActivitySettings({
           </select>
         </div>
         {!history && <SectionSpinner label="Loading" />}
-        {history && history.length === 0 && <p className="muted">Nothing watched yet.</p>}
+        {history && history.length === 0 && <p className="muted">Nothing watched yet</p>}
         {history && history.length > 0 && (
           <ul className="activity-history">
             {history.map((record) => (
@@ -215,6 +213,6 @@ export function ActivitySettings({
           </button>
         )}
       </section>
-    </>
+    </div>
   );
 }

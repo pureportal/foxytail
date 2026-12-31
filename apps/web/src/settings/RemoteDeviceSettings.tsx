@@ -18,6 +18,7 @@ import { SectionSpinner } from "../Spinner";
 import { OfflineSettingsFields } from "../offline/OfflineSettingsFields";
 import { AmbientFields } from "./ambient/AmbientSettings";
 import { PlaybackFields } from "./Playback";
+import { SwitchRow } from "./SwitchRow";
 
 export function RemoteDeviceSettings({ api, device }: { api: Api; device: Device }) {
   const [saved, setSaved] = useState<DeviceSettings | null>(null);
@@ -57,7 +58,7 @@ export function RemoteDeviceSettings({ api, device }: { api: Api; device: Device
     saving.current = request.then(setSaved, (failure: unknown) => setError(message(failure)));
   };
   return (
-    <div className="settings-panel remote-device-settings">
+    <div className="settings-panel settings-list">
       {playback && (
         <PlaybackFields
           preferences={localPlayback(playback)}
@@ -68,7 +69,7 @@ export function RemoteDeviceSettings({ api, device }: { api: Api; device: Device
       )}
       {offline && (
         <section className="settings-section offline-settings">
-          <h2>Downloads</h2>
+          <h3>Downloads</h3>
           <OfflineSettingsFields
             settings={localOffline(offline)}
             wifiSetting={saved.platform !== "windows"}
@@ -83,17 +84,13 @@ export function RemoteDeviceSettings({ api, device }: { api: Api; device: Device
         />
       )}
       {updates && (
-        <section className="settings-section">
-          <h2>App updates</h2>
-          <label className="playback-settings-toggle">
-            <input
-              type="checkbox"
-              checked={updates.automatic}
-              onChange={(event) => save({ updates: { automatic: event.target.checked } })}
-            />
-            Automatic updates
-          </label>
-        </section>
+        <div className="setting-rows">
+          <SwitchRow
+            label="Automatic updates"
+            checked={updates.automatic}
+            onChange={(automatic) => save({ updates: { automatic } })}
+          />
+        </div>
       )}
       {error && <ErrorNotice message={error} />}
     </div>

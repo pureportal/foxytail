@@ -1,34 +1,10 @@
 import { UploadQueue, message } from "@foxytail/features";
-import type { Identity, UploadTarget } from "@foxytail/contracts";
-import { ApiError, type Api } from "@foxytail/sdk";
-import {
-  createContext,
-  lazy,
-  useContext,
-  useEffect,
-  useMemo,
-  useState,
-  type ReactNode,
-} from "react";
-import { Modal } from "../Modal";
-import { ScreenLoader } from "../ScreenLoader";
+import type { UploadTarget } from "@foxytail/contracts";
+import { isApprovalCancelled, type Api } from "@foxytail/sdk";
+import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { notify } from "../Toasts";
 import { UploadsTray } from "./UploadsTray";
 import "./uploads.css";
-
-const SettingsApproval = lazy(() =>
-  import("../settings/SettingsApproval").then((module) => ({ default: module.SettingsApproval })),
-);
-
-interface UploadRequest {
-  files: File[];
-  target: UploadTarget;
-  title: string;
-}
-
-interface ApprovalRequest extends UploadRequest {
-  settle: (added: boolean) => void;
-}
 
 interface Uploads {
   queue: UploadQueue;
@@ -39,54 +15,43 @@ const UploadsContext = createContext<Uploads | null>(null);
 
 async function send(
   queue: UploadQueue,
-  request: UploadRequest,
-  requestApproval: (request: ApprovalRequest) => void,
+  files: File[],
+  target: UploadTarget,
+  title: string,
 ): Promise<boolean> {
-  for (const [index, file] of request.files.entries()) {
-    try {
-      await queue.add(file, request.target, request.title);
-    } catch (error) {
-      if (error instanceof ApiError && error.code === "approval_required")
-        return new Promise((settle) =>
-          requestApproval({ ...request, files: request.files.slice(index), settle }),
-        );
-      notify(message(error));
-      return false;
-    }
+  try {
+    for (const file of files) await queue.add(file, target, title);
+    return true;
+  } catch (error) {
+    if (!isApprovalCancelled(error)) notify(message(error));
+    return false;
   }
-  return true;
 }
 
 export function UploadsProvider({
   api,
   enabled,
-  onIdentity,
   children,
 }: {
   api: Api;
   enabled: boolean;
-  onIdentity: (identity: Identity) => void;
   children: ReactNode;
 }) {
   const queue = useMemo(
     () => (enabled ? new UploadQueue(api, globalThis.localStorage ?? null) : null),
     [api, enabled],
   );
-  const [approval, setApproval] = useState<ApprovalRequest | null>(null);
   useEffect(() => {
     if (!queue) return;
     void queue.sync().catch((error) => notify(message(error)));
-    return () => {
-      queue.stop();
-      setApproval(null);
-    };
+    return () => queue.stop();
   }, [queue]);
   const uploads = useMemo(
     () =>
       queue && {
         queue,
         upload: (files: File[], target: UploadTarget, title: string) =>
-          send(queue, { files, target, title }, setApproval),
+          send(queue, files, target, title),
       },
     [queue],
   );
@@ -94,28 +59,6 @@ export function UploadsProvider({
     <UploadsContext.Provider value={uploads}>
       {children}
       {queue && <UploadsTray queue={queue} />}
-      {queue && approval && api.identity && (
-        <Modal
-          title="Upload"
-          steady="compact"
-          onClose={() => {
-            approval.settle(false);
-            setApproval(null);
-          }}
-        >
-          <ScreenLoader>
-            <SettingsApproval
-              api={api}
-              identity={api.identity}
-              onIdentity={(identity) => {
-                onIdentity(identity);
-                setApproval(null);
-                void send(queue, approval, setApproval).then(approval.settle);
-              }}
-            />
-          </ScreenLoader>
-        </Modal>
-      )}
     </UploadsContext.Provider>
   );
 }

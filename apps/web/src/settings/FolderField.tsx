@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
-import { allPages, list_disk_folders, type Api } from "@foxytail/sdk";
+import { allPages, isApprovalCancelled, list_disk_folders, type Api } from "@foxytail/sdk";
 import { childFolder, parentFolder } from "@foxytail/features";
 import { Icon } from "../Icon";
+import { Spinner } from "../Spinner";
 
 export function FolderField({ api, disk, name }: { api: Api; disk: string; name: string }) {
   const [folder, setFolder] = useState("");
@@ -15,7 +16,11 @@ export function FolderField({ api, disk, name }: { api: Api; disk: string; name:
     setError("");
     allPages((query) => list_disk_folders(api, { disk, path: folder, ...query })).then(
       (found) => active && setFolders(found),
-      () => active && setError("Folders could not be read."),
+      (failure: unknown) => {
+        if (!active) return;
+        if (isApprovalCancelled(failure)) setOpen(false);
+        else setError("Folders could not be read.");
+      },
     );
     return () => {
       active = false;
@@ -44,13 +49,18 @@ export function FolderField({ api, disk, name }: { api: Api; disk: string; name:
         </button>
       </div>
       {open && (
-        <ul className="folder-picker" aria-label="Folders">
+        <ul className="folder-picker" aria-label="Folders" aria-busy={!folders && !error}>
           {folder && (
             <li>
               <button type="button" onClick={() => setFolder(parentFolder(folder))}>
                 <Icon name="arrowUp" />
-                ..
+                Up one level
               </button>
+            </li>
+          )}
+          {!folders && !error && (
+            <li className="folder-picker-empty">
+              <Spinner label="Loading folders" />
             </li>
           )}
           {folders?.map((entry) => (

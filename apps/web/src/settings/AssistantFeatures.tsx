@@ -75,7 +75,7 @@ export function AssistantFeatures({
   return (
     <section className="settings-section assistant-features">
       <div className="assistant-section-header">
-        <h2>Features</h2>
+        <h3>Features</h3>
       </div>
       <ul className="assistant-feature-list">
         <Feature

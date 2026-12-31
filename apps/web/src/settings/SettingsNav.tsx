@@ -1,6 +1,6 @@
-import { useRef, type KeyboardEvent } from "react";
+import { useEffect, useRef, type KeyboardEvent } from "react";
 import { Icon } from "../Icon";
-import { settingsGroups, type SettingsPageName } from "./pages";
+import { settingsGroups, settingsSlug, type SettingsPageName } from "./pages";
 
 const steps: Record<string, number> = { ArrowDown: 1, ArrowUp: -1 };
 
@@ -25,6 +25,12 @@ export function SettingsNav({
 }) {
   const nav = useRef<HTMLElement>(null);
   const names = groups.flatMap((group) => group.pages.map((entry) => entry.name));
+  useEffect(() => {
+    if (page)
+      nav.current
+        ?.querySelector('[role="tab"][aria-selected="true"]')
+        ?.scrollIntoView({ block: "nearest" });
+  }, [page]);
   const move = (event: KeyboardEvent) => {
     const tabs = Array.from(nav.current?.querySelectorAll<HTMLButtonElement>('[role="tab"]') ?? []);
     const index = tabs.indexOf(event.target as HTMLButtonElement);
@@ -43,34 +49,36 @@ export function SettingsNav({
   };
   return (
     <nav ref={nav} className="settings-nav" aria-label="Settings sections">
-      {groups.map((group) => (
-        <div key={group.name} className="settings-group">
-          <h2 id={`${id}-${group.name}-group`}>{group.name}</h2>
-          <div
-            role="tablist"
-            aria-orientation="vertical"
-            aria-labelledby={`${id}-${group.name}-group`}
-            onKeyDown={move}
-          >
-            {group.pages.map((entry) => (
-              <button
-                key={entry.name}
-                role="tab"
-                id={`${id}-${entry.name}-tab`}
-                aria-controls={`${id}-${entry.name}-panel`}
-                aria-selected={page === entry.name}
-                tabIndex={page === entry.name || (!page && entry.name === names[0]) ? 0 : -1}
-                disabled={busy && page !== entry.name}
-                onClick={() => onPage(entry.name)}
-              >
-                <Icon name={entry.icon} />
-                <span>{entry.name}</span>
-                <Icon name="chevronRight" />
-              </button>
-            ))}
+      <div className="settings-nav-groups">
+        {groups.map((group) => (
+          <div key={group.name} className="settings-group">
+            <h2 id={`${id}-${group.name}-group`}>{group.name}</h2>
+            <div
+              role="tablist"
+              aria-orientation="vertical"
+              aria-labelledby={`${id}-${group.name}-group`}
+              onKeyDown={move}
+            >
+              {group.pages.map((entry) => (
+                <button
+                  key={entry.name}
+                  role="tab"
+                  id={`${id}-${settingsSlug(entry.name)}-tab`}
+                  aria-controls={`${id}-${settingsSlug(entry.name)}-panel`}
+                  aria-selected={page === entry.name}
+                  tabIndex={page === entry.name || (!page && entry.name === names[0]) ? 0 : -1}
+                  disabled={busy && page !== entry.name}
+                  onClick={() => onPage(entry.name)}
+                >
+                  <Icon name={entry.icon} />
+                  <span>{entry.name}</span>
+                  <Icon name="chevronRight" />
+                </button>
+              ))}
+            </div>
           </div>
-        </div>
-      ))}
+        ))}
+      </div>
       {admin && (
         <label className="settings-advanced">
           <span>Advanced settings</span>

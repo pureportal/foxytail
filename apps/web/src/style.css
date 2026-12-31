@@ -17,6 +17,16 @@
   descent-override: 23.8%;
   line-gap-override: 0%;
 }
+html::before,
+html::after {
+  content: "a";
+  position: fixed;
+  visibility: hidden;
+  font-family: "Inter Fallback";
+}
+html::after {
+  font-weight: 700;
+}
 :root {
   scrollbar-gutter: stable;
   --floating-bottom: 1rem;
@@ -1326,63 +1336,6 @@ details[open] > summary {
 }
 .pairing-card > button {
   min-width: 12rem;
-}
-.pairing-settings {
-  min-width: 0;
-}
-.pairing-settings form,
-.pairing-settings fieldset {
-  display: grid;
-  gap: 0.85rem;
-}
-.pairing-settings fieldset {
-  min-width: 0;
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-.pairing-settings legend {
-  margin-bottom: 0.65rem;
-}
-.pairing-settings label {
-  display: flex;
-  align-items: center;
-  gap: 0.65rem;
-}
-.pairing-accounts {
-  display: grid;
-  gap: 0.65rem;
-  max-height: 18rem;
-  overflow-y: auto;
-  padding: 0.25rem;
-}
-.pairing-history {
-  max-width: 100%;
-  margin: 1rem 0;
-  overflow-x: auto;
-}
-.pairing-history table {
-  width: 100%;
-  min-width: 38rem;
-  border-collapse: collapse;
-}
-.pairing-history th,
-.pairing-history td {
-  padding: 0.75rem;
-  border-bottom: 1px solid var(--hairline);
-  text-align: left;
-  vertical-align: top;
-}
-.pairing-history th {
-  color: var(--muted);
-  font-size: 0.8125rem;
-  font-weight: 600;
-}
-.pairing-access {
-  display: block;
-  margin-top: 0.2rem;
-  color: var(--muted);
-  font-size: 0.875rem;
 }
 .sr-only {
   position: absolute;

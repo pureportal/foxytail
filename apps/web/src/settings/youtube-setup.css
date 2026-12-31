@@ -1,0 +1,11 @@
+.youtube-setup-steps {
+  display: grid;
+  list-style: decimal;
+  gap: 0.5rem;
+  margin: 0 0 1.25rem;
+  padding-inline-start: 1.25rem;
+  color: var(--muted);
+}
+.youtube-setup-steps a {
+  color: var(--text);
+}

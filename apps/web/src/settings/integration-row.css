@@ -1,0 +1,33 @@
+.integration-row {
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  min-height: 4.25rem;
+}
+.integration-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 0.75rem;
+}
+.integration-name [role="status"] {
+  font-size: 0.8125rem;
+  font-weight: 550;
+}
+.integration-name [data-status="testing"] {
+  color: var(--muted);
+}
+.integration-name [data-status="connected"] {
+  color: var(--success);
+}
+.integration-name [data-status="failed"] {
+  color: var(--danger);
+}
+@media (max-width: 600px) {
+  .integration-row:has(> .setting-row-control > :nth-child(2)) {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .integration-row > .setting-row-control:has(> :nth-child(2)) {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    gap: 0.125rem;
+  }
+}

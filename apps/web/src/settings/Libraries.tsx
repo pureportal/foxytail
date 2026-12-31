@@ -7,8 +7,10 @@ import { LibraryCard } from "./LibraryCard";
 import { LibraryForm } from "./LibraryForm";
 import { RemovedTitles } from "./RemovedTitles";
 import { LibraryScanSchedule } from "../LibraryScanSchedule";
+import { SettingsActions } from "./SettingsPage";
 import { ActionDialog } from "../ActionDialog";
 import { notify } from "../Toasts";
+import "./libraries.css";
 
 export function LibrarySettings({
   api,
@@ -38,8 +40,7 @@ export function LibrarySettings({
   };
   return (
     <section className="settings-list">
-      <div className="section-heading">
-        <h2 className="settings-page-title">Libraries</h2>
+      <SettingsActions>
         <ActionDialog label="Add library" icon="plus" primary steady="compact">
           {(close) => (
             <LibraryForm
@@ -51,7 +52,12 @@ export function LibrarySettings({
             />
           )}
         </ActionDialog>
-      </div>
+      </SettingsActions>
+      {libraries.length === 0 && (
+        <div className="settings-empty">
+          <p>No libraries</p>
+        </div>
+      )}
       <ul className="library-cards">
         {libraries
           .filter((library) => !library.parentId)

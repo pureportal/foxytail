@@ -28,6 +28,9 @@ import { Icon } from "../Icon";
 import "./quality.css";
 import { PageSpinner } from "../Spinner";
 import { DraftStatus } from "../DraftStatus";
+import { SwitchRow } from "./SwitchRow";
+
+const versionColumns = ["Wanted", "Lowest", "Wait for wanted"];
 
 function VersionRow({
   label,
@@ -44,49 +47,58 @@ function VersionRow({
   return (
     <div className="quality-version" role="group" aria-label={label}>
       <span className="quality-version-name">{label}</span>
-      <select
-        aria-label={`${label} wanted quality`}
-        value={custom ? String(choice.wanted) : ""}
-        onChange={(event) =>
-          change(event.target.value ? withWanted(choice, Number(event.target.value)) : null)
-        }
-      >
-        {inherited !== null && <option value="">Same as default</option>}
-        {versionResolutions.map((resolution) => (
-          <option key={resolution} value={resolution}>
-            {resolutionLabel(resolution)}
-          </option>
-        ))}
-      </select>
+      <div>
+        <span aria-hidden="true">{versionColumns[0]}</span>
+        <select
+          aria-label={`${label} wanted quality`}
+          value={custom ? String(choice.wanted) : ""}
+          onChange={(event) =>
+            change(event.target.value ? withWanted(choice, Number(event.target.value)) : null)
+          }
+        >
+          {inherited !== null && <option value="">Same as default</option>}
+          {versionResolutions.map((resolution) => (
+            <option key={resolution} value={resolution}>
+              {resolutionLabel(resolution)}
+            </option>
+          ))}
+        </select>
+      </div>
       {custom && (
         <>
-          <select
-            aria-label={`${label} lowest quality`}
-            value={choice.fallback}
-            onChange={(event) => change({ ...choice, fallback: Number(event.target.value) })}
-          >
-            {versionResolutions
-              .filter((resolution) => resolution <= choice.wanted)
-              .map((resolution) => (
-                <option key={resolution} value={resolution}>
-                  {resolution === choice.wanted ? "No fallback" : resolutionLabel(resolution)}
+          <div>
+            <span aria-hidden="true">{versionColumns[1]}</span>
+            <select
+              aria-label={`${label} lowest quality`}
+              value={choice.fallback}
+              onChange={(event) => change({ ...choice, fallback: Number(event.target.value) })}
+            >
+              {versionResolutions
+                .filter((resolution) => resolution <= choice.wanted)
+                .map((resolution) => (
+                  <option key={resolution} value={resolution}>
+                    {resolution === choice.wanted ? "No fallback" : resolutionLabel(resolution)}
+                  </option>
+                ))}
+            </select>
+          </div>
+          <div>
+            <span aria-hidden="true">{versionColumns[2]}</span>
+            <select
+              aria-label={`${label} wait before fallback`}
+              value={choice.fallbackAfterHours}
+              disabled={choice.fallback === choice.wanted}
+              onChange={(event) =>
+                change({ ...choice, fallbackAfterHours: Number(event.target.value) })
+              }
+            >
+              {fallbackWaits.map(([hours, name]) => (
+                <option key={hours} value={hours}>
+                  {name}
                 </option>
               ))}
-          </select>
-          <select
-            aria-label={`${label} wait before fallback`}
-            value={choice.fallbackAfterHours}
-            disabled={choice.fallback === choice.wanted}
-            onChange={(event) =>
-              change({ ...choice, fallbackAfterHours: Number(event.target.value) })
-            }
-          >
-            {fallbackWaits.map(([hours, name]) => (
-              <option key={hours} value={hours}>
-                {name}
-              </option>
-            ))}
-          </select>
+            </select>
+          </div>
         </>
       )}
     </div>
@@ -139,19 +151,13 @@ function FeatureRow({
         <strong>{details.label}</strong>
         <span>{details.hint}</span>
       </span>
-      <span className="quality-toggle" role="radiogroup" aria-label={details.label}>
-        {[true, false].map((value) => (
-          <label key={String(value)} data-value={value ? "yes" : "no"}>
-            <input
-              type="radio"
-              name={`feature-${choice.feature}`}
-              checked={choice.wanted === value}
-              onChange={() => toggle(value)}
-            />
-            <span>{value ? "Yes" : "No"}</span>
-          </label>
-        ))}
-      </span>
+      <input
+        type="checkbox"
+        role="switch"
+        aria-label={details.label}
+        checked={choice.wanted}
+        onChange={(event) => toggle(event.target.checked)}
+      />
     </Reorder.Item>
   );
 }
@@ -226,7 +232,7 @@ export function QualitySettings({
   const versions = draft.versions;
   return (
     <form
-      className="settings-section quality-settings"
+      className="settings-list quality-settings"
       aria-label="Quality"
       onSubmit={(event) => {
         event.preventDefault();
@@ -243,15 +249,14 @@ export function QualitySettings({
         });
       }}
     >
-      <h2>Quality</h2>
-      <section aria-label="Versions">
+      <section className="settings-section" aria-label="Versions">
         <h3>Versions</h3>
         <div className="quality-versions">
           <div className="quality-version quality-version-head" aria-hidden="true">
             <span />
-            <span>Wanted</span>
-            <span>Lowest</span>
-            <span>Wait for wanted</span>
+            {versionColumns.map((column) => (
+              <span key={column}>{column}</span>
+            ))}
           </div>
           <VersionRow
             label="Default"
@@ -273,30 +278,16 @@ export function QualitySettings({
               />
             ))}
         </div>
-        <div className="quality-upgrades">
-          <span className="quality-feature-text">
-            <strong>Upgrade movies and series</strong>
-            <span>
-              Replaces a movie or episode when a clearly better release appears. The old file is
-              deleted.
-            </span>
-          </span>
-          <span className="quality-toggle" role="radiogroup" aria-label="Upgrade movies and series">
-            {[true, false].map((value) => (
-              <label key={String(value)} data-value={value ? "yes" : "no"}>
-                <input
-                  type="radio"
-                  name="upgrades"
-                  checked={(draft.upgrades ?? false) === value}
-                  onChange={() => edit({ ...draft, upgrades: value })}
-                />
-                <span>{value ? "Yes" : "No"}</span>
-              </label>
-            ))}
-          </span>
-        </div>
       </section>
-      <section aria-label="Preferences">
+      <div className="setting-rows">
+        <SwitchRow
+          label="Upgrade movies and series"
+          detail="Replaces a movie or episode when a clearly better release appears. The old file is deleted."
+          checked={draft.upgrades ?? false}
+          onChange={(upgrades) => edit({ ...draft, upgrades })}
+        />
+      </div>
+      <section className="settings-section" aria-label="Preferences">
         <h3>Preferences</h3>
         <p className="quality-note">Drag to rank. Higher matters more.</p>
         <Features
@@ -304,7 +295,7 @@ export function QualitySettings({
           change={(value) => edit({ ...draft, preferences: value })}
         />
       </section>
-      <details className="quality-lists">
+      <details className="settings-section quality-lists">
         <summary>Groups and words</summary>
         <div>
           {wantedListFields.map(([field, label]) => (
@@ -323,7 +314,7 @@ export function QualitySettings({
           <p className="quality-note">Separate entries with commas.</p>
         </div>
       </details>
-      <div className="quality-actions">
+      <div className="settings-save-bar" data-active={dirty || busy || saved || undefined}>
         <button className="primary" disabled={busy || !dirty}>
           Save
         </button>

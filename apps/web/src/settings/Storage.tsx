@@ -17,6 +17,7 @@ import { UpgradeButton } from "../plan/UpgradeButton";
 import { preparePlan, useLocked } from "../plan/usePlan";
 import { StorageMoves } from "./StorageMoves";
 import { StorageStatus } from "./StorageStatus";
+import { SwitchRow } from "./SwitchRow";
 import { PageSpinner } from "../Spinner";
 import "./storage.css";
 
@@ -92,14 +93,14 @@ export function StorageSettings({
   if (!balance || !ready) return <PageSpinner label="Loading storage settings" />;
   const libraries = balanceableLibraries(balance);
   return (
-    <>
+    <div className="settings-list">
       <section className="settings-section">
-        <h2>Disks</h2>
+        <h3>Disks</h3>
         <StorageDisks disks={balance.disks} />
       </section>
       <section className="settings-section storage-balancing">
-        <div className="section-heading">
-          <h2>Balancing</h2>
+        <div className="settings-heading">
+          <h3>Balancing</h3>
           {running ? (
             <button
               disabled={busy}
@@ -140,31 +141,31 @@ export function StorageSettings({
               confirmed={savedRevision === balance.settings.revision}
               onSave={save}
             />
-            <fieldset className="storage-libraries">
-              <legend>Libraries</legend>
+            <div className="storage-libraries">
+              <h4>Libraries</h4>
               {libraries.length ? (
-                libraries.map((library) => (
-                  <label key={library.id} className="library-toggle">
-                    <input
-                      type="checkbox"
+                <div className="setting-rows">
+                  {libraries.map((library) => (
+                    <SwitchRow
+                      key={library.id}
+                      label={library.name}
                       checked={library.balanced}
                       disabled={busy}
-                      onChange={(event) => toggleLibrary(library.id, event.target.checked)}
+                      onChange={(balanced) => toggleLibrary(library.id, balanced)}
                     />
-                    {library.name}
-                  </label>
-                ))
+                  ))}
+                </div>
               ) : (
                 <p className="muted">Add a folder on another disk to a library to balance it.</p>
               )}
-            </fieldset>
+            </div>
           </>
         )}
       </section>
       <section className="settings-section">
-        <h2>Moves</h2>
+        <h3>Moves</h3>
         <StorageMoves plan={plan} moves={balance.moves} />
       </section>
-    </>
+    </div>
   );
 }

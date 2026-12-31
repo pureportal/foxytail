@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useEffect, useId, useMemo, useState, useSyncExternalStore } from "react";
 import type { Api } from "@foxytail/sdk";
 import type { Identity } from "@foxytail/contracts";
 import {
@@ -8,103 +8,84 @@ import {
 } from "@foxytail/features";
 import { SectionSpinner, Spinner } from "./Spinner";
 import { useConfirm } from "./Confirmation";
-import { Icon } from "./Icon";
-import { FormStatus } from "./FormStatus";
+import { DraftStatus } from "./DraftStatus";
+import { SwitchRow } from "./settings/SwitchRow";
 import "./request-policy.css";
 
 function PolicyEditor({
   model,
   state,
-  discardDraft,
   run,
 }: {
   model: RequestPolicyEditor;
   state: ReturnType<RequestPolicyEditor["getSnapshot"]>;
-  discardDraft: () => Promise<boolean>;
   run: (work: () => Promise<void>) => Promise<void>;
 }) {
   const [saved, setSaved] = useState(false);
+  const limit = useId();
   const busy = state.loading || state.saving;
-  const reload = () =>
-    void run(async () => {
-      if (!(await discardDraft())) return;
-      setSaved(false);
-      await model.refresh();
-    });
   useEffect(() => {
     void run(() => model.refresh());
     return () => model.clear();
   }, [model, run]);
+  if (!state.policy) return <SectionSpinner label="Loading request policy" />;
   return (
-    <>
-      {state.policy ? (
-        <form
-          aria-label="Request policy"
-          aria-busy={state.saving}
-          data-unsaved={state.dirty || undefined}
-          onChange={() => setSaved(false)}
-          onSubmit={(event) => {
-            event.preventDefault();
-            void run(async () => {
-              if (await model.save()) setSaved(true);
-            });
-          }}
-        >
-          <fieldset disabled={busy}>
-            <label className="request-policy-checkbox">
+    <form
+      aria-label="Request policy"
+      aria-busy={state.saving}
+      data-unsaved={state.dirty || undefined}
+      onChange={() => setSaved(false)}
+      onSubmit={(event) => {
+        event.preventDefault();
+        void run(async () => {
+          if (await model.save()) setSaved(true);
+        });
+      }}
+    >
+      <fieldset className="setting-rows" disabled={busy}>
+        <SwitchRow
+          label="Auto-approve requests"
+          checked={state.autoApprove}
+          onChange={(autoApprove) => model.setAutoApprove(autoApprove)}
+        />
+        <SwitchRow
+          label="Unlimited"
+          checked={state.unlimited}
+          onChange={(unlimited) => model.setUnlimited(unlimited)}
+        />
+        {!state.unlimited && (
+          <div className="setting-row">
+            <div className="setting-row-text">
+              <label htmlFor={limit}>Requests per 24 hours</label>
+            </div>
+            <div className="setting-row-control">
               <input
-                type="checkbox"
-                checked={state.autoApprove}
-                onChange={(event) => model.setAutoApprove(event.target.checked)}
+                id={limit}
+                type="number"
+                min={0}
+                max={10000}
+                step={1}
+                required
+                value={state.limit}
+                onChange={(event) => model.setLimit(event.target.value)}
               />
-              Auto-approve requests
-            </label>
-            <label className="request-policy-checkbox">
-              <input
-                type="checkbox"
-                checked={state.unlimited}
-                onChange={(event) => model.setUnlimited(event.target.checked)}
-              />
-              Unlimited
-            </label>
-            {!state.unlimited && (
-              <label>
-                Requests per 24 hours
-                <input
-                  type="number"
-                  min={0}
-                  max={10000}
-                  step={1}
-                  required
-                  value={state.limit}
-                  onChange={(event) => model.setLimit(event.target.value)}
-                />
-              </label>
-            )}
-          </fieldset>
-          <div className="form-actions">
-            <button className="primary" disabled={!state.canSave}>
-              {state.saving && <Spinner />}
-              Save policy
-            </button>
-            <button type="button" disabled={busy} onClick={reload}>
-              Reload policy
-            </button>
-            <FormStatus shown={saved}>Policy saved.</FormStatus>
+            </div>
           </div>
-        </form>
-      ) : (
-        <div className="request-policy-pending">
-          {state.loading ? (
-            <SectionSpinner label="Loading request policy" />
-          ) : (
-            <button disabled={busy} onClick={reload}>
-              Reload policy
-            </button>
-          )}
-        </div>
-      )}
-    </>
+        )}
+      </fieldset>
+      <div className="form-actions">
+        <button className="primary" disabled={!state.canSave}>
+          {state.saving && <Spinner />}
+          Save
+        </button>
+        <DraftStatus
+          dirty={state.dirty}
+          saved={saved}
+          busy={busy}
+          onDiscard={() => void run(() => model.refresh())}
+        />
+      </div>
+    </form>
   );
 }
 
@@ -151,20 +132,9 @@ export function RequestPolicyAdministration({
     );
   }
   return (
-    <section aria-label="Request policy" className="request-policy-settings">
-      <div className="section-heading">
-        <h2>Request policy</h2>
-        <button
-          className="icon-button"
-          aria-label="Refresh accounts"
-          disabled={state.loading}
-          onClick={() => void run(() => directory.refresh())}
-        >
-          <Icon name="refresh" />
-        </button>
-      </div>
+    <section aria-label="Request policy" className="settings-section request-policy">
       {(state.nextCursor || state.hasPrevious || state.query) && (
-        <>
+        <div className="request-policy-search">
           <form
             aria-label="Find account"
             onSubmit={(event) => {
@@ -202,9 +172,9 @@ export function RequestPolicyAdministration({
               Next accounts
             </button>
           </nav>
-        </>
+        </div>
       )}
-      <label>
+      <label className="settings-field">
         Account
         <select
           value={selectedProfile}
@@ -224,26 +194,23 @@ export function RequestPolicyAdministration({
         </select>
       </label>
       {identity.unlocked && (
-        <label className="request-policy-checkbox">
-          <input
-            type="checkbox"
+        <div className="setting-rows">
+          <SwitchRow
+            label="Protected requests"
             checked={protectedRequests}
             disabled={policyBusy}
-            onChange={(event) => {
-              const protectedRequests = event.target.checked;
+            onChange={(protectedRequests) =>
               void run(async () => {
                 if (await discardDraft()) setPrivateScope(protectedRequests);
-              });
-            }}
+              })
+            }
           />
-          Protected requests
-        </label>
+        </div>
       )}
       <PolicyEditor
         key={`${selectedProfile}:${protectedRequests}`}
         model={model}
         state={policyState}
-        discardDraft={discardDraft}
         run={run}
       />
     </section>

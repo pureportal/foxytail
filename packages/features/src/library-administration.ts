@@ -7,7 +7,7 @@ export function librarySections(libraries: Library[], library: Library) {
 
 export function libraryItemsLabel(sections: Library[]) {
   const count = sections.reduce((total, section) => total + section.count, 0);
-  return `${count} ${count === 1 ? "item" : "items"}`;
+  return `${count.toLocaleString()} ${count === 1 ? "item" : "items"}`;
 }
 
 export async function startLibraryScan(api: Api, libraries: Library[], library: Library) {

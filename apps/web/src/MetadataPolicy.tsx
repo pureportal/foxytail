@@ -7,6 +7,7 @@ import { get_metadata_policy, update_metadata_policy, type Api } from "@foxytail
 import type { Library } from "@foxytail/contracts";
 import {
   chooseMetadataSource,
+  message,
   metadataPolicyFields,
   metadataSourceAt,
   metadataPolicySourceLabels,
@@ -96,7 +97,7 @@ export function MetadataPolicy({
             setError("");
             void update_metadata_policy(api, { id: library.id }, policy)
               .then(onClose)
-              .catch(() => setError("Could not save metadata sources. Try again."))
+              .catch((failure: unknown) => setError(message(failure)))
               .finally(() => setBusy(false));
           }}
         >

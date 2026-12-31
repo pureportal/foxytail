@@ -1,18 +1,32 @@
 import type { ReactNode } from "react";
 import type { Device } from "@foxytail/contracts";
 import { deviceClient } from "@foxytail/features";
-import { Icon } from "../Icon";
+import { Icon, type IconName } from "../Icon";
 
 const dateTime = (value: string) =>
   new Date(value).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
 
+const platformIcons: Record<NonNullable<Device["settings"]>, IconName> = {
+  android: "phone",
+  android_tv: "tv",
+  windows: "computer",
+};
+
+function deviceIcon(device: Device, os: string | undefined): IconName {
+  if (device.settings) return platformIcons[device.settings];
+  if (os === "Android" || os === "iOS") return "phone";
+  return os ? "computer" : "devices";
+}
+
 export function DeviceRow({
   device,
+  owner,
   busy,
   revoke,
   actions,
 }: {
   device: Device;
+  owner?: string;
   busy: boolean;
   revoke: () => void;
   actions?: ReactNode;
@@ -20,15 +34,18 @@ export function DeviceRow({
   const { browser, version, os } = deviceClient(device.userAgent);
   const client = [browser, os].filter(Boolean).join(" on ");
   const name = !device.device && device.name === "Browser" && client ? client : device.name;
+  const activity = device.current ? "This device" : `Last active ${dateTime(device.lastSeen)}`;
   return (
     <li>
-      <Icon name="devices" />
+      <Icon name={deviceIcon(device, os)} />
       <div className="device-name">
         <strong>{name}</strong>
-        <span>{device.current ? "This device" : `Last active ${dateTime(device.lastSeen)}`}</span>
-        <span>{device.profileName}</span>
+        <span>{owner ? `${owner} · ${activity}` : activity}</span>
         {device.bufferLimited && (
-          <span className="device-warning">Playback keeps pausing to buffer</span>
+          <span className="device-warning">
+            <Icon name="warning" />
+            Playback keeps pausing to buffer
+          </span>
         )}
         <details className="device-details">
           <summary>Details</summary>
@@ -67,20 +84,21 @@ export function DeviceRow({
             )}
             <dt>Expires</dt>
             <dd>{dateTime(device.expiresAt)}</dd>
-            {device.userAgent && (
-              <>
-                <dt>User agent</dt>
-                <dd>{device.userAgent}</dd>
-              </>
-            )}
           </dl>
         </details>
       </div>
-      {actions}
       {!device.current && (
-        <button className="danger" disabled={busy} onClick={revoke}>
-          Revoke device
-        </button>
+        <div className="device-actions">
+          {actions}
+          <button
+            className="icon-button"
+            aria-label="Revoke device"
+            disabled={busy}
+            onClick={revoke}
+          >
+            <Icon name="signOut" />
+          </button>
+        </div>
       )}
     </li>
   );

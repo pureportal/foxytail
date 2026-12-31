@@ -19,6 +19,7 @@ export function AuthKit({ children, locale }: { children: ReactNode; locale?: Lo
     foreground: theme.colors.text,
     background: theme.colors.background,
     radius: `${themeMetrics(theme).radius}px`,
+    fontFamily: "var(--font-sans)",
   };
   return (
     <AuthThemeProvider

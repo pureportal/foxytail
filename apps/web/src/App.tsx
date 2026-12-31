@@ -11,6 +11,7 @@ import {
 import {
   Api,
   ApiError,
+  isApprovalCancelled,
   checkServer,
   parseDeviceCredential,
   savedServers,
@@ -64,6 +65,7 @@ import { Brand } from "./Brand";
 import { AppChrome } from "./AppChrome";
 import { grownUpScreens } from "./navigation";
 import { UploadsProvider } from "./uploads/UploadsProvider";
+import { ApprovalPrompt } from "./approval/ApprovalPrompt";
 import { UploadButton } from "./uploads/UploadDialog";
 import {
   bookSearch,
@@ -289,9 +291,10 @@ export function App() {
       await work();
     } catch (error) {
       if (
-        error instanceof ApiError &&
-        (error.code === "session_changed" ||
-          (error.code === "sign_in_required" && generation !== scope.current))
+        isApprovalCancelled(error) ||
+        (error instanceof ApiError &&
+          (error.code === "session_changed" ||
+            (error.code === "sign_in_required" && generation !== scope.current)))
       )
         return;
       setError(message(error));
@@ -1122,11 +1125,7 @@ export function App() {
     : null;
   return (
     <OfflineProvider value={offlineValue}>
-      <UploadsProvider
-        api={api}
-        enabled={Boolean(browsing && identity?.admin)}
-        onIdentity={setIdentity}
-      >
+      <UploadsProvider api={api} enabled={Boolean(browsing && identity?.admin)}>
         <div className={browsing ? "app app-connected" : "app"}>
           <AppChrome
             screen={
@@ -1859,11 +1858,9 @@ export function App() {
                                   })
                                 }
                                 page={route.detail}
-                                onPage={(page) =>
-                                  navigate(
-                                    { screen: "Settings", detail: page, search: "" },
-                                    { replace: true },
-                                  )
+                                onPage={(page, replace) => show("Settings", page, replace)}
+                                onBack={() =>
+                                  back({ screen: "Settings", detail: null, search: "" })
                                 }
                                 key={`${identity.profileId}:${identity.unlocked}`}
                                 api={api}
@@ -1948,6 +1945,9 @@ export function App() {
                 }
               />
             </Suspense>
+          )}
+          {identity && !identity.shared && (
+            <ApprovalPrompt api={api} identity={identity} onIdentity={setIdentity} />
           )}
           {offlinePlaying && offlineLibrary && (
             <ScreenLoader>

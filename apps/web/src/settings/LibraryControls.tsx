@@ -48,14 +48,14 @@ export function LibraryOptions({
 }) {
   return (
     <Advanced>
-      <span className="library-card-links">
-        <button className="link-button" onClick={openMetadata}>
-          Metadata sources
-        </button>
-        <button className="link-button" onClick={openSchedule}>
-          Scan schedule
-        </button>
-      </span>
+      <button className="button-with-icon" onClick={openMetadata}>
+        <Icon name="tag" />
+        Metadata sources
+      </button>
+      <button className="button-with-icon" onClick={openSchedule}>
+        <Icon name="clock" />
+        Scan schedule
+      </button>
     </Advanced>
   );
 }

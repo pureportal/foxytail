@@ -10,6 +10,8 @@ import { youtubeConsoleLinks } from "@foxytail/features";
 import { ActionForm } from "../ActionForm";
 import { useConfirm } from "../Confirmation";
 import { PageSpinner } from "../Spinner";
+import "./setting-row.css";
+import "./youtube-setup.css";
 
 function CredentialsForm({ api, onSaved }: { api: Api; onSaved: (setup: YoutubeSetup) => void }) {
   return (
@@ -69,19 +71,20 @@ export function YoutubeSettings({
     setSetup(next);
     setReplacing(false);
   };
-  return (
-    <section className="settings-section">
-      <h2>YouTube</h2>
-      {setup.configured && !replacing ? (
-        <>
-          <p className="muted">{setup.clientId}</p>
-          <div className="actions">
+  if (setup.configured && !replacing)
+    return (
+      <div className="setting-rows">
+        <div className="setting-row">
+          <div className="setting-row-text">
+            <strong>Google credentials</strong>
+            <span>{setup.clientId}</span>
+          </div>
+          <div className="setting-row-control">
             <button type="button" onClick={() => setReplacing(true)}>
               Replace credentials
             </button>
             <button
               type="button"
-              className="danger"
               onClick={() =>
                 void run(async () => {
                   if (!(await confirm("Everyone is signed out of YouTube.", "Remove YouTube")))
@@ -94,37 +97,40 @@ export function YoutubeSettings({
               Remove
             </button>
           </div>
-        </>
-      ) : (
-        <>
-          <ol className="youtube-setup-steps">
-            <li>
-              <a href={youtubeConsoleLinks.api} target="_blank" rel="noreferrer noopener">
-                Enable the YouTube Data API v3
-              </a>{" "}
-              in a Google Cloud project.
-            </li>
-            <li>
-              <a href={youtubeConsoleLinks.audience} target="_blank" rel="noreferrer noopener">
-                Set the audience to External and publish the app
-              </a>{" "}
-              so sign-ins do not expire after 7 days.
-            </li>
-            <li>
-              <a href={youtubeConsoleLinks.client} target="_blank" rel="noreferrer noopener">
-                Create an OAuth client
-              </a>{" "}
-              of type “TVs and Limited Input devices”.
-            </li>
-          </ol>
-          <CredentialsForm api={api} onSaved={saved} />
-          {replacing && (
-            <button type="button" onClick={() => setReplacing(false)}>
-              Cancel
-            </button>
-          )}
-        </>
-      )}
+        </div>
+      </div>
+    );
+  return (
+    <section className="settings-section">
+      <div className="settings-heading">
+        <h3>Google credentials</h3>
+        {replacing && (
+          <button type="button" onClick={() => setReplacing(false)}>
+            Cancel
+          </button>
+        )}
+      </div>
+      <ol className="youtube-setup-steps">
+        <li>
+          <a href={youtubeConsoleLinks.api} target="_blank" rel="noreferrer noopener">
+            Enable the YouTube Data API v3
+          </a>{" "}
+          in a Google Cloud project.
+        </li>
+        <li>
+          <a href={youtubeConsoleLinks.audience} target="_blank" rel="noreferrer noopener">
+            Set the audience to External and publish the app
+          </a>{" "}
+          so sign-ins do not expire after 7 days.
+        </li>
+        <li>
+          <a href={youtubeConsoleLinks.client} target="_blank" rel="noreferrer noopener">
+            Create an OAuth client
+          </a>{" "}
+          of type “TVs and Limited Input devices”.
+        </li>
+      </ol>
+      <CredentialsForm api={api} onSaved={saved} />
     </section>
   );
 }

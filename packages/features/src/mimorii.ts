@@ -7,6 +7,7 @@ export type MimoriiPolicy = components["schemas"]["ReportingPolicy"];
 export const mimoriiDefaultUrl = "https://mimorii.app";
 
 const mimoriiErrors: Record<string, string> = {
+  approval_cancelled: "",
   mimorii_invalid_url: "Enter an HTTPS Mimorii server URL.",
   mimorii_invalid_code: "Paste the enrollment code from Mimorii.",
   mimorii_code_rejected: "The code was rejected. Create a new enrollment code in Mimorii.",

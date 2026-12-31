@@ -3,6 +3,7 @@ import { AiSettingsPanel, createAiSettingsClient } from "@pureportal/ai-react";
 import { ai_overview, ApiError, type Api } from "@foxytail/sdk";
 import type { AssistantOverview as Overview } from "@foxytail/features";
 import { ErrorNotice } from "../ErrorNotice";
+import { PageSpinner } from "../Spinner";
 import { AssistantFeatures } from "./AssistantFeatures";
 import { AssistantHistory } from "./AssistantHistory";
 import "./ai-panel.css";
@@ -50,19 +51,17 @@ export function AssistantSettings({ api, run }: { api: Api; run: Run }) {
     );
     return () => window.clearInterval(timer);
   }, [refresh, downloading]);
+  if (!overview) return <PageSpinner label="Loading AI settings" />;
   return (
-    <section className="settings-list assistant-settings" aria-busy={!overview}>
-      <div className="section-heading">
-        <h2 className="settings-page-title">AI</h2>
-      </div>
+    <div className="settings-list assistant-settings">
       {stale && <ErrorNotice message="Status could not be refreshed." />}
       <AiSettingsPanel client={client} locale="en" />
-      {overview?.ready && (
+      {overview.ready && (
         <>
           <AssistantFeatures api={api} run={run} refresh={refresh} overview={overview} />
           <AssistantHistory api={api} />
         </>
       )}
-    </section>
+    </div>
   );
 }

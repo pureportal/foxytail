@@ -8,6 +8,8 @@ import {
 import { useConfirm } from "../../Confirmation";
 import { useDeviceSettings } from "../../deviceSettings";
 import { Icon } from "../../Icon";
+import { PageSpinner } from "../../Spinner";
+import { SwitchRow } from "../SwitchRow";
 import { AddStrip } from "./AddStrip";
 import { AmbientTest } from "./AmbientTest";
 import { readAmbientSettings, saveAmbientSettings } from "./desktopAmbient";
@@ -32,15 +34,19 @@ export function AmbientFields({
 }) {
   return (
     <section className="settings-section ambient-settings">
-      <h2>Ambient light</h2>
-      <label>
-        <input
-          type="checkbox"
+      <div className="setting-rows">
+        <SwitchRow
+          label="Ambient light"
           checked={settings.enabled}
-          onChange={(event) => change({ ...settings, enabled: event.target.checked })}
+          onChange={(enabled) => change({ ...settings, enabled })}
         />
-        Enabled
-      </label>
+        <SwitchRow
+          label="Ignore black bars"
+          checked={settings.blackBars}
+          disabled={!settings.enabled}
+          onChange={(blackBars) => change({ ...settings, blackBars })}
+        />
+      </div>
       <fieldset className="chips" disabled={!settings.enabled}>
         <legend>Light up for</legend>
         <div>
@@ -88,15 +94,6 @@ export function AmbientFields({
           ))}
         </div>
       </fieldset>
-      <label>
-        <input
-          type="checkbox"
-          checked={settings.blackBars}
-          disabled={!settings.enabled}
-          onChange={(event) => change({ ...settings, blackBars: event.target.checked })}
-        />
-        Ignore black bars
-      </label>
     </section>
   );
 }
@@ -111,7 +108,7 @@ export function AmbientSettings({ run }: { run: (work: () => Promise<void>) => P
     load();
     return sync?.subscribe(load);
   }, [run, sync]);
-  if (!settings) return null;
+  if (!settings) return <PageSpinner label="Loading ambient light" />;
   const { controllers } = settings;
   const change = (next: Settings) => {
     setSettings(next);
@@ -138,11 +135,11 @@ export function AmbientSettings({ run }: { run: (work: () => Promise<void>) => P
       ? controllers.find((controller) => controller.id === task.id)
       : undefined;
   return (
-    <>
+    <div className="settings-list">
       {controllers.length > 0 && <AmbientFields settings={settings} change={change} />}
       <section className="settings-section strips">
-        <div className="section-heading">
-          <h2>LED strips</h2>
+        <div className="settings-heading">
+          <h3>LED strips</h3>
           {controllers.length > 0 && (
             <button
               type="button"
@@ -223,6 +220,6 @@ export function AmbientSettings({ run }: { run: (work: () => Promise<void>) => P
           close={close}
         />
       )}
-    </>
+    </div>
   );
 }

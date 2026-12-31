@@ -101,9 +101,6 @@ export function NamingSettings({
   const tokens = settings.tokens.filter((token) => kind !== "movie" || !token.episodic);
   return (
     <section className="settings-section" aria-label="Folder and file names">
-      <div className="section-heading">
-        <h2>Folder and file names</h2>
-      </div>
       <div className="view-tabs naming-kinds" role="group" aria-label="Library type">
         {Object.entries(namingKindLabels).map(([value, label]) => (
           <button
@@ -112,7 +109,6 @@ export function NamingSettings({
             aria-current={kind === value ? "page" : undefined}
             onClick={() => {
               setKind(value);
-              setPreview(null);
               adopt(settings.schemes.find((entry) => entry.kind === value));
             }}
           >
@@ -185,9 +181,14 @@ export function NamingSettings({
           )}
         </div>
         {problem && <ErrorNotice message={problem} />}
-        <div className="naming-actions">
+        <ul className="naming-preview" aria-label="Preview" hidden={!preview?.samples.length}>
+          {preview?.samples.map((sample) => (
+            <li key={sample.path}>{sample.path}</li>
+          ))}
+        </ul>
+        <div className="form-actions">
           <button className="primary" disabled={busy || !dirty || Boolean(issue)}>
-            Save names
+            Save
           </button>
           <button
             type="button"
@@ -198,17 +199,10 @@ export function NamingSettings({
               setSaved(false);
             }}
           >
-            Use Foxytail default
+            Use default
           </button>
           <FormStatus shown={saved}>Saved</FormStatus>
         </div>
-        {preview && preview.samples.length > 0 && (
-          <ul className="naming-preview" aria-label="Preview">
-            {preview.samples.map((sample) => (
-              <li key={sample.path}>{sample.path}</li>
-            ))}
-          </ul>
-        )}
       </form>
     </section>
   );

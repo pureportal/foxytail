@@ -1,0 +1,57 @@
+.monitoring-connection {
+  display: grid;
+  gap: 0.25rem;
+}
+.monitoring-connection p {
+  margin: 0;
+}
+.monitoring-connection [data-state="connected"] {
+  color: var(--success);
+}
+.monitoring-connection [data-state="failing"] {
+  color: var(--danger);
+}
+.monitoring-form {
+  display: grid;
+  gap: 1.25rem;
+}
+.monitoring-form .form-actions {
+  margin: 0;
+}
+.monitoring-form .settings-field {
+  max-width: 28rem;
+}
+.monitoring-reports h4 {
+  margin: 0 0 -0.5rem;
+}
+.monitoring-group,
+.monitoring-form > details {
+  margin: 0;
+}
+.monitoring-form > details > label {
+  margin-top: 0.75rem;
+}
+.monitoring-group > summary {
+  min-height: 3rem;
+  padding: 0.5rem 1.25rem;
+  color: var(--text);
+  font-size: 0.9375rem;
+}
+.monitoring-group summary .muted {
+  margin-inline-start: auto;
+  font-size: 0.8125rem;
+  font-weight: 450;
+  font-variant-numeric: tabular-nums;
+}
+.monitoring-group > div {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 13rem), 1fr));
+  gap: 0.75rem 1rem;
+  padding: 0.25rem 1.25rem 1.25rem;
+}
+.monitoring-group button {
+  grid-column: 1 / -1;
+  justify-self: start;
+  min-height: 2.25rem;
+  font-size: 0.8125rem;
+}

@@ -402,7 +402,8 @@ export function useRouter(enabled: boolean, mayLeave: () => Promise<boolean>) {
       const route = readRoute(window.location);
       const previous = shown.current.at(-1)!;
       const id = window.history.state?.pane ?? previous.id;
-      void leaving.current().then((allowed) => {
+      const keepsDrafts = route.screen === "Settings" && previous.route.screen === "Settings";
+      void (keepsDrafts ? Promise.resolve(true) : leaving.current()).then((allowed) => {
         if (allowed) {
           const pane = shown.current.find((pane) => pane.id === id);
           show([

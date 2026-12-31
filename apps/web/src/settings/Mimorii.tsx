@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { MimoriiMetricFields, type ReportingPolicy } from "./MimoriiMetricFields";
 import {
   connect_mimorii,
@@ -17,11 +17,27 @@ import {
   mimoriiStatusLabel,
 } from "@foxytail/features";
 import { useConfirm } from "../Confirmation";
+import { DraftStatus } from "../DraftStatus";
 import { ErrorNotice } from "../ErrorNotice";
+import { LoadFailed } from "../LoadFailed";
 import { StableLabel } from "../StableLabel";
-import { SectionSpinner } from "../Spinner";
+import { PageSpinner } from "../Spinner";
 
 type ConnectionStatus = components["schemas"]["ConnectionStatus"];
+
+function samePolicy(left: ReportingPolicy, right: ReportingPolicy) {
+  return (
+    left.enabled === right.enabled &&
+    left.reportProblems === right.reportProblems &&
+    left.metrics.length === right.metrics.length &&
+    left.metrics.every((metric) => right.metrics.includes(metric))
+  );
+}
+
+function reportState(status: ConnectionStatus) {
+  if (!status.enabled) return "paused";
+  return status.lastError ? "failing" : "connected";
+}
 
 export function MimoriiSettings({ api }: { api: Api }) {
   const [status, setStatus] = useState<ConnectionStatus | null>(null);
@@ -34,11 +50,11 @@ export function MimoriiSettings({ api }: { api: Api }) {
   });
   const initialized = useRef(false);
   const [busy, setBusy] = useState(false);
+  const [saved, setSaved] = useState(false);
   const [error, setError] = useState("");
   const [loadError, setLoadError] = useState(false);
   const [retry, setRetry] = useState(0);
   const confirm = useConfirm();
-  const id = useId();
   useEffect(() => {
     if (busy) return;
     let active = true;
@@ -101,8 +117,8 @@ export function MimoriiSettings({ api }: { api: Api }) {
         lastSentAt: null,
         lastError: null,
       });
-    } catch {
-      setError("Mimorii could not be disconnected. Try again.");
+    } catch (failure) {
+      setError(mimoriiFailure(failure, "Mimorii could not be disconnected. Try again."));
     } finally {
       setBusy(false);
     }
@@ -112,7 +128,10 @@ export function MimoriiSettings({ api }: { api: Api }) {
     setBusy(true);
     setError("");
     try {
-      setStatus(await update_mimorii_reporting(api, policy));
+      const updated = await update_mimorii_reporting(api, policy);
+      setStatus(updated);
+      setPolicy(mimoriiPolicy(updated));
+      setSaved(true);
     } catch (failure) {
       setError(mimoriiFailure(failure, "Settings could not be saved. Try again."));
     } finally {
@@ -120,28 +139,118 @@ export function MimoriiSettings({ api }: { api: Api }) {
     }
   }
 
+  const changePolicy = (next: ReportingPolicy) => {
+    setSaved(false);
+    setPolicy(next);
+  };
+
+  if (!status)
+    return loadError ? (
+      <LoadFailed retry={() => setRetry((value) => value + 1)} />
+    ) : (
+      <PageSpinner label="Loading" />
+    );
+  const dirty = !samePolicy(policy, mimoriiPolicy(status));
   return (
-    <section className="settings-section">
-      <h2>Mimorii</h2>
-      {!status ? (
-        !loadError && <SectionSpinner label="Loading" />
-      ) : status.connected ? (
-        <>
-          <p role="status">{mimoriiStatusLabel(status)}</p>
-          <p className="connection-address">{status.baseUrl}</p>
-          {status.lastError ? (
-            <p role="alert">
-              {mimoriiError(status.lastError, "Health reports could not be sent. Check Mimorii.")}
-            </p>
-          ) : (
-            <p className="muted reserved-line">
-              {status.lastSentAt && `Last report: ${new Date(status.lastSentAt).toLocaleString()}`}
-            </p>
-          )}
-          <button disabled={busy} onClick={() => void disconnect()}>
-            Disconnect Mimorii
-          </button>
+    <div className="settings-list">
+      <section className="settings-section">
+        {status.connected ? (
+          <>
+            <div className="settings-heading">
+              <h3>Mimorii</h3>
+              <button disabled={busy} onClick={() => void disconnect()}>
+                Disconnect Mimorii
+              </button>
+            </div>
+            <div className="monitoring-connection">
+              <p role="status" data-state={reportState(status)}>
+                {mimoriiStatusLabel(status)}
+              </p>
+              <p className="muted">{status.baseUrl}</p>
+              {status.lastError ? (
+                <p role="alert">
+                  {mimoriiError(
+                    status.lastError,
+                    "Health reports could not be sent. Check Mimorii.",
+                  )}
+                </p>
+              ) : (
+                <p className="muted reserved-line">
+                  {status.lastSentAt &&
+                    `Last report ${new Date(status.lastSentAt).toLocaleString()}`}
+                </p>
+              )}
+            </div>
+          </>
+        ) : (
+          <>
+            <div className="settings-heading">
+              <h3>Connect Mimorii</h3>
+              {enrollmentUrl && (
+                <a href={enrollmentUrl} target="_blank" rel="noopener noreferrer">
+                  Get enrollment code
+                </a>
+              )}
+            </div>
+            <form
+              className="monitoring-form"
+              onSubmit={(event) => {
+                event.preventDefault();
+                void connect();
+              }}
+            >
+              <label className="settings-field">
+                Enrollment code
+                <input
+                  type="password"
+                  autoComplete="off"
+                  required
+                  value={code}
+                  disabled={busy}
+                  onChange={(event) => setCode(event.target.value)}
+                />
+              </label>
+              <details>
+                <summary>Server URL</summary>
+                <label className="settings-field">
+                  Mimorii URL
+                  <input
+                    type="url"
+                    required
+                    value={baseUrl}
+                    disabled={busy}
+                    onChange={(event) => setBaseUrl(event.target.value)}
+                  />
+                </label>
+              </details>
+              <MimoriiMetricFields
+                policy={policy}
+                available={status.availableMetrics}
+                disabled={busy}
+                onChange={changePolicy}
+              />
+              <div className="form-actions">
+                <button
+                  className="primary"
+                  type="submit"
+                  disabled={busy || !code.trim() || !enrollmentUrl}
+                >
+                  <StableLabel
+                    value={busy ? "Connecting…" : "Connect Mimorii"}
+                    options={["Connect Mimorii", "Connecting…"]}
+                  />
+                </button>
+              </div>
+            </form>
+          </>
+        )}
+      </section>
+      {status.connected && (
+        <section className="settings-section">
+          <h3>Reports</h3>
           <form
+            className="monitoring-form"
+            data-unsaved={dirty || undefined}
             onSubmit={(event) => {
               event.preventDefault();
               void savePolicy();
@@ -151,77 +260,24 @@ export function MimoriiSettings({ api }: { api: Api }) {
               policy={policy}
               available={status.availableMetrics}
               disabled={busy}
-              onChange={setPolicy}
+              onChange={changePolicy}
             />
-            <button type="submit" disabled={busy}>
-              Save reporting settings
-            </button>
+            <div className="form-actions">
+              <button className="primary" type="submit" disabled={busy || !dirty}>
+                Save
+              </button>
+              <DraftStatus
+                dirty={dirty}
+                saved={saved}
+                busy={busy}
+                onDiscard={() => changePolicy(mimoriiPolicy(status))}
+              />
+            </div>
           </form>
-        </>
-      ) : (
-        <form
-          onSubmit={(event) => {
-            event.preventDefault();
-            void connect();
-          }}
-        >
-          <details>
-            <summary>Server URL</summary>
-            <label htmlFor={`${id}-server`}>Mimorii URL</label>
-            <input
-              id={`${id}-server`}
-              type="url"
-              required
-              value={baseUrl}
-              disabled={busy}
-              onChange={(event) => setBaseUrl(event.target.value)}
-            />
-          </details>
-          <div className="row">
-            {enrollmentUrl && (
-              <a href={enrollmentUrl} target="_blank" rel="noopener noreferrer">
-                Get enrollment code
-              </a>
-            )}
-          </div>
-          <label htmlFor={`${id}-code`}>Enrollment code</label>
-          <input
-            id={`${id}-code`}
-            type="password"
-            autoComplete="off"
-            required
-            value={code}
-            disabled={busy}
-            onChange={(event) => setCode(event.target.value)}
-          />
-          <MimoriiMetricFields
-            policy={policy}
-            available={status.availableMetrics}
-            disabled={busy}
-            onChange={setPolicy}
-          />
-          <button
-            className="primary"
-            type="submit"
-            disabled={busy || !code.trim() || !enrollmentUrl}
-          >
-            <StableLabel
-              value={busy ? "Connecting…" : "Connect Mimorii"}
-              options={["Connect Mimorii", "Connecting…"]}
-            />
-          </button>
-        </form>
+        </section>
       )}
       {error && <ErrorNotice message={error} />}
-      {loadError && status && <ErrorNotice message="Connection status could not be refreshed." />}
-      {loadError && !status && (
-        <div>
-          <p role="alert">Connection status could not be loaded.</p>
-          <button disabled={busy} onClick={() => setRetry((value) => value + 1)}>
-            Retry
-          </button>
-        </div>
-      )}
-    </section>
+      {loadError && <ErrorNotice message="Connection status could not be refreshed." />}
+    </div>
   );
 }

@@ -11,7 +11,9 @@ import { authClient } from "../auth/AuthKit";
 import { trustLine } from "../auth/trust-line";
 import { useConfirm } from "../Confirmation";
 import { Icon } from "../Icon";
+import { PageSpinner } from "../Spinner";
 import { ConnectedAppActivity, recentAlerts, type AuditPage } from "./ConnectedAppActivity";
+import "./devices.css";
 
 type ConnectedApp = components["schemas"]["ConnectedApp"];
 
@@ -69,41 +71,46 @@ export function ConnectedApps({
       }
     });
   }
+  if (!apps) return <PageSpinner label="Loading connected apps" />;
+  if (!apps.length)
+    return (
+      <div className="settings-empty">
+        <p>No connected apps</p>
+      </div>
+    );
   return (
-    <section className="settings-list">
-      <h2 className="settings-page-title">Connected apps</h2>
-      {apps?.length === 0 && <p className="muted">No connected apps</p>}
-      <ul className="device-list">
-        {apps?.map((app) => (
-          <li key={`${app.kind}:${app.id}`}>
-            <Icon name={app.kind === "oauth" ? "link" : "key"} />
-            <div className="device-name">
-              <strong>{app.name}</strong>
-              {origin(app) && <span>{origin(app)}</span>}
-              <span>{app.scopes.map((scope) => SCOPE_TEXT[scope].en.label).join(", ")}</span>
-              <span>{usage(app)}</span>
-              {recentAlerts(activity[app.id]).map((alert) => (
-                <span key={alert} className="device-warning">
-                  <Icon name="warning" />
-                  {alert}
-                </span>
-              ))}
-              {opened === app.id && activity[app.id] && (
-                <ConnectedAppActivity api={api} id={app.id} page={activity[app.id]!} run={run} />
-              )}
-            </div>
+    <ul className="device-list">
+      {apps.map((app) => (
+        <li key={`${app.kind}:${app.id}`}>
+          <Icon name={app.kind === "oauth" ? "link" : "key"} />
+          <div className="device-name">
+            <strong>{app.name}</strong>
+            {origin(app) && <span>{origin(app)}</span>}
+            <span>{app.scopes.map((scope) => SCOPE_TEXT[scope].en.label).join(", ")}</span>
+            <span>{usage(app)}</span>
+            {recentAlerts(activity[app.id]).map((alert) => (
+              <span key={alert} className="device-warning">
+                <Icon name="warning" />
+                {alert}
+              </span>
+            ))}
+            {opened === app.id && activity[app.id] && (
+              <ConnectedAppActivity api={api} id={app.id} page={activity[app.id]!} run={run} />
+            )}
+          </div>
+          <div className="device-actions">
             <button
               aria-expanded={opened === app.id}
               onClick={() => setOpened(opened === app.id ? null : app.id)}
             >
               Activity
             </button>
-            <button className="danger" disabled={busy} onClick={() => void disconnect(app)}>
+            <button disabled={busy} onClick={() => void disconnect(app)}>
               Disconnect
             </button>
-          </li>
-        ))}
-      </ul>
-    </section>
+          </div>
+        </li>
+      ))}
+    </ul>
   );
 }

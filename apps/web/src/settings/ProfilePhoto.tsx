@@ -4,6 +4,7 @@ import { loadAvatar, removeAvatar, uploadAvatar } from "@foxytail/features";
 import { Icon } from "../Icon";
 import { ViewerAvatar } from "../ViewerAvatar";
 import { StableLabel } from "../StableLabel";
+import "./profile-photo.css";
 
 export function ProfilePhoto({
   api,

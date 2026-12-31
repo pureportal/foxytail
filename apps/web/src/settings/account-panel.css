@@ -1,0 +1,53 @@
+.account-panel .pp-auth :is(.pp-stack, form) {
+  gap: 1.25rem;
+}
+.account-panel .pp-auth :is(.pp-sections > fieldset, .pp-stack > form > fieldset) {
+  padding: var(--panel-padding);
+  border-color: var(--hairline);
+  border-radius: var(--radius-xl);
+  background: var(--surface);
+}
+.settings-section.account-panel .pp-auth fieldset,
+.account-panel .pp-auth fieldset fieldset {
+  padding: 0.875rem 1rem;
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--background);
+}
+.account-panel .pp-auth fieldset > legend {
+  float: inline-start;
+  padding: 0;
+  font-size: 1rem;
+  font-weight: 650;
+}
+.settings-section.account-panel .pp-auth fieldset > legend,
+.account-panel .pp-auth fieldset fieldset > legend {
+  font-size: 0.875rem;
+}
+.account-panel .pp-auth button:not(.pp-eye, .pp-link) {
+  min-block-size: var(--control-height);
+  justify-self: start;
+  font-size: 0.875rem;
+}
+.account-panel .pp-auth .agent-targets > .pp-stack {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.25rem 0.625rem;
+}
+.agent-targets > .pp-stack > :not(a, button) {
+  flex: 1 0 100%;
+}
+.agent-targets > .pp-stack > a {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--control-height);
+  padding: 0.4rem 0.85rem;
+  border: 1px solid var(--pp-auth-line);
+  border-radius: var(--pp-auth-radius);
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+.agent-targets > .pp-stack > a:hover {
+  background: var(--pp-auth-field);
+}

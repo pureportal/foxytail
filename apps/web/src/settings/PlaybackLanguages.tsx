@@ -11,6 +11,7 @@ import {
 } from "@foxytail/features";
 import { get_playback_languages, update_playback_languages, type Api } from "@foxytail/sdk";
 import { Icon } from "../Icon";
+import "./playback.css";
 
 function LanguageList({
   label,
@@ -114,7 +115,7 @@ function CategoryLanguages({
               onChange({ ...languages, subtitleLanguages: subtitle_languages })
             }
           />
-          <label className="playback-settings-toggle">
+          <label className="language-option">
             <input
               type="checkbox"
               checked={languages.hearingImpaired}
@@ -151,8 +152,8 @@ export function PlaybackLanguagesSettings({
   if (!languages) return null;
   return (
     <section className="settings-section">
-      <h2>Languages</h2>
-      <div className="playback-settings-fields">
+      <h3>Languages</h3>
+      <div className="playback-languages-list">
         {languageCategories.map((category) => (
           <CategoryLanguages
             key={category}

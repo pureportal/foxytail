@@ -15,7 +15,8 @@ import { ActionForm } from "../ActionForm";
 import { Modal } from "../Modal";
 import { useAdvanced } from "./advanced";
 import { ArtworkRefreshSettings } from "./ArtworkRefresh";
-import { IntegrationCard } from "./IntegrationCard";
+import { IntegrationRow } from "./IntegrationRow";
+import { PageSpinner } from "../Spinner";
 
 function ContactField({ defaultValue }: { defaultValue?: string | null }) {
   return (
@@ -44,11 +45,11 @@ function ProviderEdit({
   refresh: () => Promise<void>;
 }) {
   return (
-    <ActionDialog label="Edit" icon="edit" title={`Edit ${provider.name}`}>
+    <ActionDialog label="Edit" icon="edit" title={`Edit ${provider.name}`} iconOnly>
       {(close) => (
         <ActionForm
           label="Save provider"
-          success="Saved."
+          success="Saved"
           onSaved={close}
           action={async (data) => {
             await saveMetadataProvider(api, provider, integration, {
@@ -139,31 +140,27 @@ function UnconfiguredProvider({
     });
   };
   return (
-    <li className="integration-card">
-      <div className="integration-card-header">
-        <div className="integration-card-title">
-          <h3>{provider.name}</h3>
-          <p>{provider.detail}</p>
-        </div>
-        <label className="switch-field">
-          <input
-            type="checkbox"
-            role="switch"
-            checked={saving || asking}
-            disabled={saving}
-            onChange={enable}
-          />
-          Enabled
-        </label>
+    <li className="setting-row integration-row">
+      <div className="setting-row-text">
+        <h3>{provider.name}</h3>
+        <p>{provider.detail}</p>
       </div>
-      <div className="integration-card-actions">
+      <div className="setting-row-control">
         {advanced && <ProviderEdit api={api} provider={provider} refresh={refresh} />}
       </div>
+      <input
+        type="checkbox"
+        role="switch"
+        aria-label={provider.name}
+        checked={saving || asking}
+        disabled={saving}
+        onChange={enable}
+      />
       {asking && (
         <Modal title={`Enable ${provider.name}`} onClose={() => setAsking(false)}>
           <ActionForm
             label={`Enable ${provider.name}`}
-            success="Enabled."
+            success="Enabled"
             onSaved={() => setAsking(false)}
             action={(data) =>
               create({
@@ -207,60 +204,54 @@ export function MetadataSettings({
 }) {
   const advanced = useAdvanced();
   const [integrations, setIntegrations] = useState<Integration[] | null>(null);
-  const [settled, setSettled] = useState(false);
   const refresh = useCallback(async () => {
     const integrations = await allPages((query) => list_integrations(api, query));
     setIntegrations(metadataIntegrations(integrations));
   }, [api]);
   useEffect(() => {
-    void run(refresh).finally(() => setSettled(true));
+    void run(refresh);
   }, [run, refresh]);
+  if (!integrations) return <PageSpinner label="Loading metadata providers" />;
   return (
-    <>
-      <section className="settings-list" aria-busy={!integrations}>
-        <h2 className="settings-page-title">Metadata providers</h2>
-        {integrations && (
-          <ul className="integration-list">
-            {metadataProviders.map((provider) => {
-              const configured = integrations.filter(
-                (integration) => integration.kind === provider.kind,
-              );
-              return configured.length ? (
-                configured.map((integration) => (
-                  <IntegrationCard
-                    key={integration.id}
-                    api={api}
-                    integration={integration}
-                    run={run}
-                    refresh={refresh}
-                    detail={provider.detail}
-                    removable={false}
-                    actions={
-                      (advanced || provider.keyUrl) && (
-                        <ProviderEdit
-                          api={api}
-                          provider={provider}
-                          integration={integration}
-                          refresh={refresh}
-                        />
-                      )
-                    }
-                  />
-                ))
-              ) : (
-                <UnconfiguredProvider
-                  key={provider.kind}
-                  api={api}
-                  provider={provider}
-                  run={run}
-                  refresh={refresh}
-                />
-              );
-            })}
-          </ul>
-        )}
-      </section>
-      {settled && <ArtworkRefreshSettings api={api} run={run} />}
-    </>
+    <div className="settings-list">
+      <ul className="setting-rows">
+        {metadataProviders.map((provider) => {
+          const configured = integrations.filter(
+            (integration) => integration.kind === provider.kind,
+          );
+          return configured.length ? (
+            configured.map((integration) => (
+              <IntegrationRow
+                key={integration.id}
+                api={api}
+                integration={integration}
+                run={run}
+                refresh={refresh}
+                detail={provider.detail}
+                actions={
+                  (advanced || provider.keyUrl) && (
+                    <ProviderEdit
+                      api={api}
+                      provider={provider}
+                      integration={integration}
+                      refresh={refresh}
+                    />
+                  )
+                }
+              />
+            ))
+          ) : (
+            <UnconfiguredProvider
+              key={provider.kind}
+              api={api}
+              provider={provider}
+              run={run}
+              refresh={refresh}
+            />
+          );
+        })}
+      </ul>
+      <ArtworkRefreshSettings api={api} run={run} />
+    </div>
   );
 }

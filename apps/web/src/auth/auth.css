@@ -2,6 +2,23 @@
   inline-size: 100%;
 }
 
+.pp-auth dialog {
+  margin-block: auto;
+}
+
+.pp-auth dialog > .pp-screen {
+  inline-size: auto;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  box-shadow: none;
+}
+
+.pp-auth dialog > .pp-screen + button {
+  inline-size: 100%;
+  margin-block-start: 1rem;
+}
+
 .auth-unreachable {
   display: grid;
   justify-items: center;
@@ -38,6 +55,20 @@
   > form:only-of-type
   > button:not([type="button"]) {
   margin-block-start: 3.6rem;
+}
+
+.pp-auth
+  dialog
+  .pp-screen
+  .pp-stack:not(:has(> [role="alert"], > form > [role="alert"]))
+  > form:only-of-type
+  > button:not([type="button"]) {
+  margin-block-start: 2rem;
+}
+
+.pp-auth dialog > .pp-screen :is(form, .pp-stack) > [role="alert"] {
+  min-block-size: 2rem;
+  margin-block: -0.5rem;
 }
 
 .pp-auth
@@ -79,11 +110,10 @@
 }
 
 .pp-auth
-  form:has([name="registration"], [name="scope"], [name="eventType"], [name="origin"]):not(
-    :has(> [role="alert"])
-  )
-  > button:not([type="button"]) {
-  margin-block-start: 3.6rem;
+  form:has([name="registration"], [name="scope"], [name="eventType"], [name="origin"])
+  > [role="alert"] {
+  order: 1;
+  margin-block: 0;
 }
 
 .pp-auth .pp-stack:has(> form [name="eventType"]) > fieldset:not(:has(> [role="alert"]))::after {

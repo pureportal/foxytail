@@ -78,11 +78,16 @@ const groups: { name: string; pages: SettingsPage[] }[] = [
     ],
   },
   {
-    name: "System",
+    name: "Access",
     pages: [
       { name: "Users", icon: "users", audience: "admin" },
       { name: "Sign-in", icon: "key", audience: "admin", browserOnly: true },
       { name: "Devices", icon: "devices", audience: "everyone" },
+    ],
+  },
+  {
+    name: "System",
+    pages: [
       { name: "Server", icon: "server", audience: "admin" },
       { name: "AI", icon: "sparkles", audience: "admin" },
       ...(import.meta.env.FOXYTAIL_CHANNEL === "web"

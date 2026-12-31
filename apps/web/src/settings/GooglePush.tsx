@@ -6,6 +6,7 @@ import {
   type Api,
 } from "@foxytail/sdk";
 import { useConfirm } from "../Confirmation";
+import "./setting-row.css";
 
 function FileField({
   label,
@@ -57,49 +58,62 @@ export function GooglePushSettings({
     void run(task).finally(() => setBusy(false));
   };
   if (project === undefined) return null;
+  if (project)
+    return (
+      <div className="setting-rows">
+        <div className="setting-row">
+          <div className="setting-row-text">
+            <strong>Google push</strong>
+            <span>Connected to {project}</span>
+          </div>
+          <div className="setting-row-control">
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() =>
+                work(async () => {
+                  if (!(await confirm("Phones will check every 15 minutes instead.", "Disconnect")))
+                    return;
+                  await delete_google_push_setup(api);
+                  setProject(null);
+                })
+              }
+            >
+              Disconnect
+            </button>
+          </div>
+        </div>
+      </div>
+    );
   return (
     <section className="settings-section">
-      <h2>Google push</h2>
-      {project ? (
-        <div className="row">
-          <p>Connected to {project}</p>
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() =>
-              work(async () => {
-                if (!(await confirm("Phones will check every 15 minutes instead.", "Disconnect")))
-                  return;
-                await delete_google_push_setup(api);
-                setProject(null);
-              })
-            }
-          >
-            Disconnect
-          </button>
-        </div>
-      ) : (
-        <form
-          onSubmit={(event) => {
-            event.preventDefault();
-            if (!serviceAccount || !androidApp) return;
-            work(async () => {
-              const setup = await update_google_push_setup(api, {
-                serviceAccount: await serviceAccount.text(),
-                androidApp: await androidApp.text(),
-              });
-              setProject(setup.projectId ?? null);
+      <h3>Google push</h3>
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (!serviceAccount || !androidApp) return;
+          work(async () => {
+            const setup = await update_google_push_setup(api, {
+              serviceAccount: await serviceAccount.text(),
+              androidApp: await androidApp.text(),
             });
-          }}
-        >
-          <p>Notifies phones immediately. Without it, they check every 15 minutes.</p>
+            setProject(setup.projectId ?? null);
+          });
+        }}
+      >
+        <p className="muted">
+          Notifies phones immediately. Without it, they check every 15 minutes.
+        </p>
+        <div className="settings-fields">
           <FileField label="google-services.json" disabled={busy} onChange={setAndroidApp} />
           <FileField label="Service account key" disabled={busy} onChange={setServiceAccount} />
+        </div>
+        <div className="form-actions">
           <button className="primary" disabled={busy || !serviceAccount || !androidApp}>
             Connect
           </button>
-        </form>
-      )}
+        </div>
+      </form>
     </section>
   );
 }

@@ -24,18 +24,17 @@ export function RemovedTitles({
     };
   }, [api, run, revision]);
   if (count === 0) return null;
-  const label = `${count} removed ${count === 1 ? "title" : "titles"}`;
+  const label = `${count.toLocaleString()} ${count === 1 ? "title" : "titles"} no longer on disk`;
   return (
     <div className="removed-titles">
       <span>{label}</span>
       <button
-        className="danger"
         onClick={() =>
           void run(async () => {
             if (
               !(await confirm(
                 `Watched states, favorites, watchlist and collection entries of ${label} will be deleted permanently.`,
-                "Delete",
+                "Delete history",
               ))
             )
               return;
@@ -44,7 +43,7 @@ export function RemovedTitles({
           })
         }
       >
-        Delete
+        Delete history
       </button>
     </div>
   );

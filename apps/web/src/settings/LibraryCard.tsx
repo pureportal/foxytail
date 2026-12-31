@@ -9,6 +9,7 @@ import {
 } from "@foxytail/features";
 import { ActionDialog } from "../ActionDialog";
 import { ActionForm } from "../ActionForm";
+import { useConfirm } from "../Confirmation";
 import { Icon } from "../Icon";
 import { DiskFields, useStorageDisks } from "./LibraryForm";
 import { DeleteLibraryButton, LibraryOptions } from "./LibraryControls";
@@ -72,6 +73,7 @@ export function LibraryCard({
   openSchedule: () => void;
 }) {
   const roots = libraryRoots(sections);
+  const confirm = useConfirm();
   return (
     <li className="library-card" data-unavailable={!library.available || undefined}>
       <header className="library-card-header">
@@ -87,11 +89,11 @@ export function LibraryCard({
             <Icon name="refresh" />
             <StableLabel value={scanning ? "Scanning…" : "Scan"} options={["Scan", "Scanning…"]} />
           </button>
-          <ActionDialog label="Rename" icon="edit">
+          <ActionDialog label="Rename" title="Rename library" icon="edit" iconOnly>
             {(close) => (
               <ActionForm
-                label="Rename library"
-                success="Renamed."
+                label="Rename"
+                success="Renamed"
                 onSaved={close}
                 action={async (data) => {
                   await update_library(api, { id: library.id }, { name: String(data.get("name")) });
@@ -126,6 +128,13 @@ export function LibraryCard({
                   aria-label={`Remove ${displayPath(root.path)}`}
                   onClick={() =>
                     void run(async () => {
+                      if (
+                        !(await confirm(
+                          `${library.name} will no longer include the titles on ${displayPath(root.path)}. Files on disk stay.`,
+                          "Remove disk",
+                        ))
+                      )
+                        return;
                       await delete_library_folder(api, {
                         id: library.id,
                         folderId: root.folder.id,

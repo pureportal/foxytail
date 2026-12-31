@@ -169,7 +169,7 @@ export class PairingAdministration {
   async showHistory(visible: boolean) {
     if (this.snapshot.historyLoading) return;
     this.publish({ historyVisible: visible });
-    if (visible && !this.snapshot.history.length) await this.loadHistory(false);
+    if (visible) await this.loadHistory(false);
   }
 
   async loadHistory(append: boolean) {

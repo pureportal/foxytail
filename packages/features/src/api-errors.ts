@@ -87,7 +87,8 @@ const errorText: Record<string, string> = {
   server_mismatch: "Server identity does not match. Verify its address and connect again.",
   invalid_playlist_rules: "Choose 1–16 valid playlist rules.",
   invalid_request_quota: "Enter a whole-number request limit from 0 to 10,000.",
-  request_policy_changed: "The request policy changed. Reload it before saving.",
+  request_policy_changed:
+    "The request policy changed elsewhere. Discard your changes and reload it.",
   invalid_request_episodes: "Choose a season and enter its episode numbers.",
   request_episodes_changed:
     "This season already has a different episode list. Ask an administrator to review it.",
@@ -100,7 +101,8 @@ const errorText: Record<string, string> = {
   pairing_disabled: "This server is not accepting new devices.",
   pairing_account_blocked: "This account cannot approve devices. Ask an administrator to allow it.",
   invalid_pairing_accounts: "Choose 1–256 different accounts.",
-  pairing_policy_changed: "Pairing settings changed. Refresh them before saving.",
+  pairing_policy_changed:
+    "Pairing settings changed elsewhere. Discard your changes and reload them.",
   submission_started: "Submission has started. Refresh downloads to manage it.",
   submission_expired: "The queued submission expired. Resume the request to try again.",
   submission_authorization_expired: "Submission access expired. Resume the request to try again.",
@@ -210,6 +212,7 @@ const errorText: Record<string, string> = {
   invalid_pin: "PIN is incorrect.",
   pin_format: "Use 4 to 12 digits.",
   approval_required: "Confirm with your PIN or password to change settings.",
+  approval_cancelled: "",
   session_locked: "Enter the PIN to continue as this account.",
   pin_required: "Enter the PIN to continue as this account.",
   invalid_approval: "Enter your PIN or password.",

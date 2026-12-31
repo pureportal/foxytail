@@ -12,7 +12,9 @@ import { integrationUrl } from "@foxytail/features";
 import { ActionDialog } from "../ActionDialog";
 import { ActionForm } from "../ActionForm";
 import { Icon } from "../Icon";
-import { IntegrationCard } from "./IntegrationCard";
+import { IntegrationRow } from "./IntegrationRow";
+import { PageSpinner } from "../Spinner";
+import { SettingsActions } from "./SettingsPage";
 
 function IndexerForm({
   api,
@@ -28,7 +30,7 @@ function IndexerForm({
   return (
     <ActionForm
       label={integration ? "Save indexer" : "Add indexer"}
-      success={integration ? "Saved." : "Indexer added."}
+      success={integration ? "Saved" : "Added"}
       onSaved={onSaved}
       action={async (data) => {
         const name = String(data.get("name") ?? "");
@@ -97,19 +99,24 @@ export function IndexerSettings({
       await update_indexer_priority(api, { indexerIds: order });
       await refresh();
     });
+  if (!indexers) return <PageSpinner label="Loading indexers" />;
   return (
-    <section className="settings-list" aria-busy={!indexers}>
-      <div className="section-heading">
-        <h2 className="settings-page-title">Indexers</h2>
+    <>
+      <SettingsActions>
         <ActionDialog label="Add indexer" icon="plus" primary>
           {(close) => <IndexerForm api={api} refresh={refresh} onSaved={close} />}
         </ActionDialog>
-      </div>
-      {Boolean(indexers?.length) && (
-        <ol className="integration-list">
-          {indexers!.map((integration, index) => (
-            <IntegrationCard
+      </SettingsActions>
+      {indexers.length === 0 ? (
+        <div className="settings-empty">
+          <p>No indexers</p>
+        </div>
+      ) : (
+        <ol className="setting-rows" aria-label="Indexers">
+          {indexers.map((integration, index) => (
+            <IntegrationRow
               key={integration.id}
+              removable
               api={api}
               integration={integration}
               run={run}
@@ -117,7 +124,7 @@ export function IndexerSettings({
               detail={integration.baseUrl}
               actions={
                 <>
-                  {indexers!.length > 1 && (
+                  {indexers.length > 1 && (
                     <>
                       <button
                         className="icon-button"
@@ -130,14 +137,19 @@ export function IndexerSettings({
                       <button
                         className="icon-button"
                         aria-label={`Move ${integration.name} down`}
-                        disabled={index === indexers!.length - 1}
+                        disabled={index === indexers.length - 1}
                         onClick={() => void move(index, 1)}
                       >
                         <Icon name="arrowDown" />
                       </button>
                     </>
                   )}
-                  <ActionDialog label="Edit" icon="edit" title={`Edit ${integration.name}`}>
+                  <ActionDialog
+                    label="Edit"
+                    icon="edit"
+                    title={`Edit ${integration.name}`}
+                    iconOnly
+                  >
                     {(close) => (
                       <IndexerForm
                         api={api}
@@ -153,6 +165,6 @@ export function IndexerSettings({
           ))}
         </ol>
       )}
-    </section>
+    </>
   );
 }

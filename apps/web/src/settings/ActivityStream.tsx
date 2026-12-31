@@ -88,7 +88,7 @@ export function ActivityStream({ stream, server }: { stream: ActiveStream; serve
     <li className="activity-stream" data-problem={hints.length > 0 || undefined}>
       <header>
         <div>
-          <h3>{record.title}</h3>
+          <h4>{record.title}</h4>
           {record.context && <p>{record.context}</p>}
         </div>
         <span className="activity-state">

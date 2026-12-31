@@ -40,42 +40,8 @@ export function ArtworkRefreshSettings({
   const known = artworkRefreshIntervals.some(([days]) => days === status.policy.intervalDays);
   return (
     <section className="settings-section" aria-labelledby="artwork-refresh">
-      <h2 id="artwork-refresh">Artwork updates</h2>
-      <dl>
-        <dt>From providers</dt>
-        <dd>{status.refreshing}</dd>
-        <dt>Due for update</dt>
-        <dd>{status.due}</dd>
-        <dt>Chosen by hand</dt>
-        <dd>{status.kept}</dd>
-      </dl>
-      <div className="row">
-        <label>
-          Update provider artwork
-          <select
-            value={status.policy.intervalDays}
-            disabled={busy}
-            onChange={(event) =>
-              work(() =>
-                update_artwork_refresh(api, {
-                  intervalDays: Number(event.target.value),
-                  revision: status.policy.revision,
-                }),
-              )
-            }
-          >
-            {!known && (
-              <option value={status.policy.intervalDays}>
-                Every {status.policy.intervalDays} days
-              </option>
-            )}
-            {artworkRefreshIntervals.map(([days, label]) => (
-              <option key={days} value={days}>
-                {label}
-              </option>
-            ))}
-          </select>
-        </label>
+      <div className="settings-heading">
+        <h3 id="artwork-refresh">Artwork updates</h3>
         <button
           type="button"
           className="button-with-icon"
@@ -86,6 +52,46 @@ export function ArtworkRefreshSettings({
           Update now
         </button>
       </div>
+      <dl className="settings-facts">
+        <div>
+          <dt>From providers</dt>
+          <dd>{status.refreshing.toLocaleString()}</dd>
+        </div>
+        <div>
+          <dt>Due for update</dt>
+          <dd>{status.due.toLocaleString()}</dd>
+        </div>
+        <div>
+          <dt>Chosen by hand</dt>
+          <dd>{status.kept.toLocaleString()}</dd>
+        </div>
+      </dl>
+      <label className="settings-field">
+        Update provider artwork
+        <select
+          value={status.policy.intervalDays}
+          disabled={busy}
+          onChange={(event) =>
+            work(() =>
+              update_artwork_refresh(api, {
+                intervalDays: Number(event.target.value),
+                revision: status.policy.revision,
+              }),
+            )
+          }
+        >
+          {!known && (
+            <option value={status.policy.intervalDays}>
+              Every {status.policy.intervalDays} days
+            </option>
+          )}
+          {artworkRefreshIntervals.map(([days, label]) => (
+            <option key={days} value={days}>
+              {label}
+            </option>
+          ))}
+        </select>
+      </label>
     </section>
   );
 }

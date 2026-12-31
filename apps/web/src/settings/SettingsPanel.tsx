@@ -1,3 +1,4 @@
+import { lazy, Suspense } from "react";
 import { SignInSettingsPanel } from "@pureportal/auth-react";
 import type { Api } from "@foxytail/sdk";
 import type { Device, Identity, Library, components } from "@foxytail/contracts";
@@ -6,15 +7,16 @@ import { isWindows } from "../native";
 import { CHECK_WINDOWS_UPDATES } from "../WindowsUpdates";
 import { Credits } from "../Credits";
 import { RequestPolicyAdministration } from "../RequestPolicy";
+import { PageSpinner } from "../Spinner";
 import { Appearance } from "../theme/Appearance";
-import { AuthKit, privacyDetails } from "../auth/AuthKit";
+import { privacyDetails } from "../auth/AuthKit";
 import { AccountSettings } from "./Account";
+import { AccountPanel } from "./AccountPanel";
 import { AccessTokenSettings, ConnectAgentSettings, WebhookSettings } from "./AgentSettings";
 import { ConnectedApps } from "./ConnectedApps";
 import { ActivitySettings } from "./Activity";
 import { AmbientSettings } from "./ambient/AmbientSettings";
 import { AssistantSettings } from "./Assistant";
-import { lazy, Suspense } from "react";
 import { Advanced } from "./advanced";
 import { ConnectionSettings } from "./Connection";
 import { QualitySettings } from "./Quality";
@@ -28,9 +30,9 @@ import { NotificationSettings } from "./Notifications";
 import { PlaybackSettings } from "./Playback";
 import { PlanSettings } from "./Plan";
 import { PlaybackCacheSettings } from "./PlaybackCache";
-
 import { DownloadSettings } from "./DownloadSettings";
 import { StorageSettings } from "./Storage";
+import { SignInProviders } from "./SignInProviders";
 import { UserSettings } from "./Users";
 import type { SettingsPageName } from "./pages";
 
@@ -127,12 +129,12 @@ export function SettingsPanel({
       );
     case "Sign-in":
       return (
-        <AuthKit locale="en">
-          <section className="settings-section">
-            <h2 className="settings-page-title">Sign-in</h2>
+        <div className="settings-list">
+          <AccountPanel>
             <SignInSettingsPanel embedded privacyDetails={privacyDetails} />
-          </section>
-        </AuthKit>
+          </AccountPanel>
+          <SignInProviders api={api} run={run} />
+        </div>
       );
     case "Devices":
       return (
@@ -159,7 +161,7 @@ export function SettingsPanel({
     case "YouTube":
       return (
         YoutubeSettings && (
-          <Suspense fallback={null}>
+          <Suspense fallback={<PageSpinner label="Loading YouTube settings" />}>
             <YoutubeSettings api={api} run={run} />
           </Suspense>
         )
@@ -177,26 +179,31 @@ export function SettingsPanel({
     case "Webhooks":
       return <WebhookSettings api={api} />;
     case "Plan":
-      return <PlanSettings api={api} admin={identity.admin} visible={visible} />;
+      return <PlanSettings api={api} admin={identity.admin} visible={visible} run={run} />;
     case "About":
       return (
-        <>
-          <section className="settings-section">
-            <h2>Foxytail</h2>
-            <p className="muted">Version {version}</p>
-            {!isWindows() && (
-              <a href="/THIRD_PARTY_NOTICES.md" target="_blank" rel="noreferrer">
-                Third-party notices
-              </a>
-            )}
-            {isWindows() && (
-              <button onClick={() => window.dispatchEvent(new Event(CHECK_WINDOWS_UPDATES))}>
-                Check for app updates
-              </button>
-            )}
-          </section>
+        <div className="settings-list">
+          <div className="setting-rows">
+            <div className="setting-row">
+              <div className="setting-row-text">
+                <strong>Foxytail</strong>
+                <span>Version {version}</span>
+              </div>
+              {isWindows() ? (
+                <div className="setting-row-control">
+                  <button onClick={() => window.dispatchEvent(new Event(CHECK_WINDOWS_UPDATES))}>
+                    Check for app updates
+                  </button>
+                </div>
+              ) : (
+                <a href="/THIRD_PARTY_NOTICES.md" target="_blank" rel="noreferrer">
+                  Third-party notices
+                </a>
+              )}
+            </div>
+          </div>
           <Credits api={api} run={run} />
-        </>
+        </div>
       );
   }
 }

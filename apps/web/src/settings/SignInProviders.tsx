@@ -11,6 +11,7 @@ import { ActionDialog } from "../ActionDialog";
 import { ActionForm } from "../ActionForm";
 import { useConfirm } from "../Confirmation";
 import { Icon } from "../Icon";
+import "./setting-row.css";
 
 type SignInProvider = components["schemas"]["SignInProvider"];
 
@@ -31,8 +32,8 @@ export function SignInProviders({
   }, [run, refresh]);
   return (
     <section className="settings-section">
-      <div className="section-heading">
-        <h2>Sign-in providers</h2>
+      <div className="settings-heading">
+        <h3>Sign-in providers</h3>
         <ActionDialog label="Add provider" icon="plus">
           {(close) => (
             <ActionForm
@@ -72,12 +73,14 @@ export function SignInProviders({
         </ActionDialog>
       </div>
       {providers.length > 0 && (
-        <ul className="settings-list">
+        <ul className="setting-rows">
           {providers.map((provider) => (
-            <li key={provider.id} className="row">
-              <span>{provider.issuer}</span>
+            <li key={provider.id} className="setting-row">
+              <div className="setting-row-text">
+                <strong>{provider.issuer}</strong>
+              </div>
               <button
-                className="button-with-icon danger"
+                className="icon-button"
                 aria-label={`Remove ${provider.issuer}`}
                 onClick={() =>
                   void run(async () => {

@@ -3,11 +3,8 @@
   gap: 1.25rem;
   justify-items: start;
 }
-.ambient-settings > .chips {
+.ambient-settings > :is(.chips, .setting-rows) {
   justify-self: stretch;
-}
-.ambient-settings > h2 {
-  margin-bottom: 0;
 }
 .ambient-range {
   display: grid;

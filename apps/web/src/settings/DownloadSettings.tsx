@@ -119,8 +119,8 @@ export function DownloadSettings({
   }, [load, settings]);
   if (!settings) return <PageSpinner label="Loading download settings" />;
   return (
-    <section className="download-settings">
-      <div className="download-settings-status">
+    <div className="settings-list download-settings">
+      <div className="settings-section download-settings-status">
         <p className="download-settings-state" data-state={settings.state} role="status">
           {states[settings.state]}
           <span className="reserved-line">
@@ -146,7 +146,8 @@ export function DownloadSettings({
       </div>
       <ActionForm
         label="Save"
-        success="Saved. Connecting…"
+        success="Saved"
+        requireChanges
         onSaved={() => void load()}
         action={async (data) => {
           await update_downloader_settings(
@@ -270,6 +271,6 @@ export function DownloadSettings({
           </div>
         </fieldset>
       </ActionForm>
-    </section>
+    </div>
   );
 }
