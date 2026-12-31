@@ -160,6 +160,7 @@ test("album requests require one complete edition and recover playable catalog t
     await expect
       .poll(async () => (await detail()).request.reason, { timeout: 20000 })
       .toBe("catalog_media_unavailable");
+    await page.getByRole("button", { name: "Refresh requests", exact: true }).click();
     await expect(row.getByText("Media unavailable", { exact: true })).toBeVisible();
     await rename(file + ".hidden", file);
     await scan();

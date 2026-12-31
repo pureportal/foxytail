@@ -217,5 +217,7 @@ test("signing out keeps unsaved policy drafts until discarded", async ({ page })
   await openSettingsPage(page, "Account");
   await signOutButton(page).click();
   await confirmation.getByRole("button", { name: "Discard changes", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Sign in", exact: true })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Sign in to Foxytail", exact: true }),
+  ).toBeVisible();
 });

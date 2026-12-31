@@ -4,6 +4,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
 import { androidShellArgument } from "./arguments.mjs";
+import { connectionArguments } from "./connection.mjs";
 
 const serial = process.env.NATIVE_TEST_SERIAL;
 const flavor = process.env.NATIVE_RELEASE_FLAVOR;
@@ -62,9 +63,7 @@ try {
       "-e",
       "class",
       "net.foxytail.media.ContextMenuTest#posterLongPressOffersTitleActionsOnly",
-      "-e",
-      "serverUrl",
-      origin.origin,
+      ...(await connectionArguments(flavor, api, origin)),
       "-e",
       "movieTitle",
       title,

@@ -3,8 +3,6 @@ package net.foxytail.media
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.UiAutomatorTestScope
 import androidx.test.uiautomator.UiDevice
-import androidx.test.uiautomator.UiScrollable
-import androidx.test.uiautomator.UiSelector
 import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.textAsString
 import androidx.test.uiautomator.activeWindow
@@ -18,16 +16,17 @@ internal fun UiAutomatorTestScope.openMusicAlbum(origin: String) {
     try {
         val device = UiDevice.getInstance(instrumentation)
         device.executeShellCommand("am start -W -f 0x34000000 -n ${context.packageName}/net.foxytail.media.MainActivity")
-        val screen = onElement(30000) { isVisibleToUser && (contentDescription == "Music" || contentDescription == "Server URL") }
-        if (screen.contentDescription != "Music") {
-            onElement { className == "android.widget.EditText" }.setText(origin)
+        val screen = onElement(30000) { isVisibleToUser && (contentDescription == "Home" || contentDescription == "Server URL") }
+        if (screen.contentDescription != "Home") {
+            val connection = InstrumentationRegistry.getArguments().getString("invitation") ?: origin
+            onElement { className == "android.widget.EditText" }.setText(connection)
             hideAcquisitionKeyboard()
             acquisitionControl("Connect")
             onElement(30000) { contentDescription == "Home" }
         }
         acquisitionControl("Music")
         onElement(30000) { contentDescription == "Refresh music" }
-        UiScrollable(UiSelector().scrollable(true)).scrollToBeginning(10)
+        verticalList().scrollToBeginning(10)
         if (onElementOrNull(1000) { isVisibleToUser && contentDescription == "Back to albums" } != null)
             onElement { isVisibleToUser && contentDescription == "Back to albums" }.click()
         musicControl("Open album, Test Album").click()
@@ -41,19 +40,24 @@ internal fun UiAutomatorTestScope.openMusicAlbum(origin: String) {
     }
 }
 
+internal fun moveAppToBackground() {
+    UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+        .executeShellCommand("am start -W -a android.settings.SETTINGS")
+}
+
 internal fun UiAutomatorTestScope.musicControl(title: String): UiObject2 {
     val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
     device.activeWindow().waitForStable()
     val visible = onElementOrNull(500) { isVisibleToUser && isEnabled && contentDescription == title }
     if (visible != null) return visible
-    UiScrollable(UiSelector().scrollable(true)).scrollToBeginning(12)
+    verticalList().scrollToBeginning(12)
     for (attempt in 0..12) {
         device.activeWindow().waitForStable()
         val control = onElementOrNull(500) { isVisibleToUser && isEnabled && contentDescription == title }
         if (control != null) {
             return control
         }
-        UiScrollable(UiSelector().scrollable(true)).scrollForward()
+        verticalList().scrollForward()
     }
     return onElement(10000) { isVisibleToUser && isEnabled && contentDescription == title }
 }

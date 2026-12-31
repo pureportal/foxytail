@@ -4,7 +4,6 @@ import android.os.SystemClock
 import androidx.media3.common.Player
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.uiAutomator
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.TimeUnit
@@ -106,7 +105,7 @@ class MusicRenewalTest {
                 requireNotNull(PlayerStore.music).controls.play()
             }
             request("/api/v1/playback-sessions/$upcoming", token, "DELETE")
-            UiDevice.getInstance(instrumentation).pressHome()
+            moveAppToBackground()
             instrumentation.sendStatus(
                 0,
                 android.os.Bundle().apply {

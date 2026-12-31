@@ -47,6 +47,13 @@ async function settings(page: Page) {
   return identity;
 }
 
+function policySaved(page: Page) {
+  return page.waitForResponse(
+    (response) =>
+      response.url().endsWith("/api/v1/settings/pairing") && response.request().method() === "PUT",
+  );
+}
+
 function authorize(request: APIRequestContext, name: string) {
   return request.post("/oauth/device_authorization", {
     form: { client_id: "foxytail-tv", device_name: name, scope: "playback" },
@@ -76,7 +83,9 @@ test("disabling enrollment needs consent, cancels pending codes and preserves es
     true,
   );
   await save.click();
+  const disabled = policySaved(page);
   await respondToConfirmation(page, true);
+  await disabled;
   await expect(save).toBeDisabled();
   expect((await (await request.get("/.well-known/media-platform")).json()).pairing_supported).toBe(
     false,
@@ -96,7 +105,9 @@ test("disabling enrollment needs consent, cancels pending codes and preserves es
   await expect(page.locator(".pairing-history")).not.toContainText(challenge.userCode);
   await expect(page.locator(".pairing-history")).not.toContainText(identity.csrf);
   await toggle.check();
+  const enabled = policySaved(page);
   await save.click();
+  await enabled;
   await expect(save).toBeDisabled();
   const cancelled = await request.post("/oauth/token", {
     form: {
@@ -118,7 +129,9 @@ test("selected approvers persist and stale settings recover without overwriting 
   await expect(save).toBeDisabled();
   await page.getByRole("checkbox", { name: "e2e-admin", exact: true }).check();
   await save.click();
+  const saved = policySaved(page);
   await respondToConfirmation(page, true);
+  await saved;
   await expect(save).toBeDisabled();
   await page.reload();
   await openPairingPermissions(page);

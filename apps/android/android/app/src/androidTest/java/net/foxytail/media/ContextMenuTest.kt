@@ -70,8 +70,9 @@ class ContextMenuTest {
             openAcquisitionClient()
             acquisitionControl("Movies")
             openMenu(title)
+            val administration = if (television) emptyList() else listOf("Change artwork", "Delete files")
             assertEquals(
-                listOf("Play", "Details", "Add to favorites", "Mark as watched", "Add to watchlist", "Change artwork", "Delete files"),
+                listOf("Play", "Details", "Add to favorites", "Mark as watched", "Add to watchlist") + administration,
                 menuEntries(candidates),
             )
             acquisitionDiagnostics("context-menu-movie")

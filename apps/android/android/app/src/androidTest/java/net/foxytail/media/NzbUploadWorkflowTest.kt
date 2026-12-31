@@ -3,7 +3,6 @@ package net.foxytail.media
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.UiDevice
-import androidx.test.uiautomator.UiScrollable
 import androidx.test.uiautomator.UiSelector
 import androidx.test.uiautomator.textAsString
 import androidx.test.uiautomator.uiAutomator
@@ -26,7 +25,7 @@ class NzbUploadWorkflowTest {
             onElement(15000) { packageName == "com.google.android.documentsui" }
             device.pressBack()
             onElement(15000) { contentDescription == "Choose NZB" && isEnabled }
-            UiScrollable(UiSelector().scrollable(true)).scrollIntoView(UiSelector().description("Submit NZB"))
+            verticalList().scrollIntoView(UiSelector().description("Submit NZB"))
             onElement(10000) { contentDescription == "Submit NZB" && !isEnabled }
             acquisitionControl("Choose NZB")
             chooseAcquisitionDocument(filename)
@@ -39,7 +38,7 @@ class NzbUploadWorkflowTest {
             acquisitionControl("Cancel download")
             onElement(10000) { textAsString().equals("Cancel download", ignoreCase = true) && className == "android.widget.Button" }.click()
             acquisitionText("Deleted")
-            UiScrollable(UiSelector().scrollable(true)).scrollToBeginning(20)
+            verticalList().scrollToBeginning(20)
         } catch (error: Throwable) {
             acquisitionDiagnostics("nzb-upload-workflow-failure")
             throw error

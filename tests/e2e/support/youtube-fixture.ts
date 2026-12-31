@@ -106,7 +106,7 @@ export async function youtubeFixture(page: Page, initial: Partial<YoutubeFixture
       channelTitle: owner.title,
       channelAvatar: owner.avatar,
       thumbnail: art.thumbnails[index],
-      publishedAt: new Date(Date.now() - (index * 0.6 + 0.1) * day).toISOString(),
+      publishedAt: new Date(Date.now() - (index * 0.6 + 0.001) * day).toISOString(),
       durationSeconds: title.startsWith("Live") ? null : 180 + ((index * 397) % 3_400),
       viewCount: title.startsWith("Premiere") ? null : 1_200 + ((index * 73_421) % 2_400_000),
       live: title.startsWith("Live") ? "live" : title.startsWith("Premiere") ? "upcoming" : "none",

@@ -110,7 +110,7 @@ class MusicBackgroundTest {
             if (!reset) SystemClock.sleep(100)
         }
         assertTrue("The album did not reset before background playback", reset)
-        device.pressHome()
+        moveAppToBackground()
         device.executeShellCommand("cmd media_session dispatch play")
         var advanced = false
         val transitionDeadline = SystemClock.elapsedRealtime() + 30000

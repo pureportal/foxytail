@@ -65,7 +65,7 @@ test("manual seasons retain their expected episodes through partial imports and 
   await page.screenshot({ path: testInfo.outputPath("manual-season-desktop.png"), fullPage: true });
   await form.getByLabel("Episodes", { exact: true }).fill("1-3");
   await form.getByRole("button", { name: "Request", exact: true }).click();
-  await expect(form.getByRole("alert")).toContainText("different episode list");
+  await expect(page.getByRole("alert")).toContainText("different episode list");
   await expect(form.getByLabel("Episodes", { exact: true })).toHaveValue("1-3");
   const requestDialog = page.getByRole("dialog", { name: "Request a title", exact: true });
   await requestDialog.getByRole("button", { name: "Close", exact: true }).click();

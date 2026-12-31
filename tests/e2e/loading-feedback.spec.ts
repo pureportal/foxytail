@@ -8,6 +8,7 @@ import {
   type Page,
   enterCredentials,
 } from "./fixtures";
+import { layoutFixture } from "./support/layout-fixture";
 
 async function signIn(page: Page) {
   await page.goto("/");
@@ -81,6 +82,46 @@ test("settings pages show a spinner until shared settings arrive", async ({ page
   release();
   await expect(spinner).toHaveCount(0);
 });
+
+test("a page that could not load can be tried again in place", async ({ page }) => {
+  await layoutFixture(page);
+  let broken = true;
+  await page.route("**/api/v1/settings/storage-balance", (route) =>
+    broken ? route.fulfill({ status: 500, json: { code: "internal" } }) : route.fallback(),
+  );
+  await page.goto("/settings/storage");
+  const panel = page.getByRole("tabpanel", { name: "Storage", exact: true });
+  const retry = panel.getByRole("button", { name: "Try again", exact: true });
+  await expect(retry).toBeVisible();
+  await expect(panel.getByRole("status")).toHaveCount(0);
+  broken = false;
+  await retry.click();
+  await expect(panel.getByRole("heading", { name: "Disks", exact: true })).toBeVisible();
+});
+
+for (const [screen, list, empty] of [
+  ["Movies", "/api/v1/movies", "No movies yet"],
+  ["Books", "/api/v1/books", "No books yet"],
+  ["Collections", "/api/v1/collections", "No libraries available"],
+] as const)
+  test(`${screen} that could not load can be tried again`, async ({ page }) => {
+    await signIn(page);
+    let broken = true;
+    await page.route(
+      (url) => url.pathname === list,
+      (route) =>
+        broken ? route.fulfill({ status: 500, json: { code: "internal" } }) : route.fallback(),
+    );
+    await openScreen(page, screen);
+    const retry = page.getByRole("button", { name: "Try again", exact: true });
+    const nothing = page.getByRole("heading", { name: empty, exact: true });
+    await expect(retry).toBeVisible();
+    await expect(nothing).toHaveCount(0);
+    broken = false;
+    await retry.click();
+    await expect(nothing.or(page.locator("main .media-poster").first())).toBeVisible();
+    await expect(retry).toHaveCount(0);
+  });
 
 test("opening a movie shows a spinner until its details arrive", async ({ page }) => {
   await signIn(page);

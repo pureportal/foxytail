@@ -2,7 +2,6 @@ package net.foxytail.media
 
 import android.content.pm.PackageManager
 import android.os.SystemClock
-import android.view.accessibility.AccessibilityNodeInfo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
@@ -45,7 +44,12 @@ class SmartPlaylistsTest {
         )
     }
 
-    private fun request(path: String, method: String = "GET", payload: JSONObject = JSONObject(), expectedStatus: Int = if (method == "GET" || method == "POST") 200 else 204): String {
+    private fun request(
+        path: String,
+        method: String = "GET",
+        payload: JSONObject = JSONObject(),
+        expectedStatus: Int = successStatus(method),
+    ): String {
         val token = storedDeviceCredential(context, argument("serverId"), argument("serverUrl")).accessToken
         val body = if (method == "GET") null else payload.toString().toRequestBody("application/json".toMediaType())
         return http.newCall(Request.Builder().url(argument("serverUrl") + path)
@@ -54,6 +58,13 @@ class SmartPlaylistsTest {
             it.body?.string().orEmpty()
         }
     }
+
+    private fun successStatus(method: String) =
+        when (method) {
+            "POST" -> 201
+            "DELETE" -> 204
+            else -> 200
+        }
 
     private fun playlist(name: String): JSONObject {
         val summaries = JSONObject(request("/api/v1/playlists?query=" + URLEncoder.encode(name, "UTF-8"))).getJSONArray("items")
@@ -86,13 +97,17 @@ class SmartPlaylistsTest {
         acquisitionText(name)
     }
 
-    private fun confirm(positive: Boolean) {
-        val button = requireNotNull(device.wait(Until.findObject(By.res("android:id/button${if (positive) 1 else 2}")), 10000))
-        if (context.packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK)) {
-            assertTrue(button.accessibilityNodeInfo.performAction(AccessibilityNodeInfo.ACTION_FOCUS))
-            assertTrue(device.pressDPadCenter())
-        } else button.click()
-        assertTrue(device.wait(Until.gone(By.res("android:id/alertTitle")), 10000))
+    private fun UiAutomatorTestScope.confirm(positive: Boolean) {
+        val label = if (positive) "Delete" else "Cancel"
+        activateNativeControl(onElement(10000) { isVisibleToUser && contentDescription == label })
+        assertTrue(device.wait(Until.gone(By.desc("Cancel")), 10000))
+    }
+
+    private fun UiAutomatorTestScope.startPlaylist(name: String) {
+        acquisitionControl("Create playlist")
+        enter("Playlist name", name)
+        acquisitionControl("Type: Manual")
+        acquisitionOption("Type", "Smart")
     }
 
     @Test
@@ -102,11 +117,9 @@ class SmartPlaylistsTest {
             openAcquisitionClient()
             acquisitionControl("Music")
             acquisitionControl("Playlists")
-            enter("Playlist name", "Native smart playlist")
-            acquisitionControl("Type: Manual")
-            acquisitionOption("Type", "Smart")
+            startPlaylist("Native smart playlist")
             enter("Rule 1 contains", "Track")
-            acquisitionControl("Create playlist")
+            acquisitionControl("Create")
             progress("Read created playlist")
             onElement(15000) { isVisibleToUser && textAsString() == "Native smart playlist" }
             val initial = playlist("Native smart playlist")
@@ -122,7 +135,7 @@ class SmartPlaylistsTest {
             progress("Choose favorite rule")
             acquisitionOption("Rule 1", "Favorite")
             progress("Save favorite rule")
-            acquisitionControl("Save playlist")
+            acquisitionControl("Save")
             progress("Read empty playlist")
             acquisitionText("No tracks")
             val empty = playlist("Native smart playlist")
@@ -179,7 +192,7 @@ class SmartPlaylistsTest {
             progress("Confirm playlist deletion")
             acquisitionControl("Delete playlist")
             confirm(true)
-            onElement(15000) { contentDescription == "Playlist name" }
+            onElement(15000) { contentDescription == "Create playlist" }
             request("/api/v1/playlists/${initial.getString("id")}", expectedStatus = 404)
             acquisitionDiagnostics("smart-playlist-deleted")
         } catch (error: Throwable) {
@@ -204,20 +217,18 @@ class SmartPlaylistsTest {
             acquisitionControl("Editing scope source")
             acquisitionControl("Edit rules")
             enter("Playlist name", "Unsubmitted title")
+            acquisitionControl("Cancel")
             acquisitionControl("Delete playlist", true)
             confirm(true)
-            onElement(15000) { contentDescription == "Playlist name" }
+            onElement(15000) { contentDescription == "Create playlist" }
             request("/api/v1/playlists/${source.getString("id")}", expectedStatus = 404)
             progress("Create destination playlist")
-            enter("Playlist name", "Editing scope destination")
-            acquisitionControl("Type: Manual")
-            acquisitionOption("Type", "Smart")
+            startPlaylist("Editing scope destination")
             enter("Rule 1 contains", "Track")
-            acquisitionControl("Create playlist")
+            acquisitionControl("Create")
             onElement(15000) { isVisibleToUser && textAsString() == "Editing scope destination" }
             onElement(10000) { contentDescription == "Edit rules" && isEnabled }
-            assertTrue(device.wait(Until.gone(By.desc("Cancel editing")), 1000))
-            assertTrue(device.wait(Until.gone(By.desc("Save playlist")), 1000))
+            assertTrue(device.wait(Until.gone(By.desc("Save")), 1000))
             val destination = playlist("Editing scope destination")
             assertEquals(1L, destination.getLong("revision"))
             assertEquals(2, destination.getJSONArray("items").length())
@@ -235,32 +246,24 @@ class SmartPlaylistsTest {
     }
 
     @Test
-    fun playlistPagesNavigateInBothDirections() = uiAutomator {
+    fun playlistsLoadWhileScrolling() = uiAutomator {
         try {
             progress("Connect for playlist browsing")
             openAcquisitionClient()
             acquisitionControl("Music")
             acquisitionControl("Playlists")
             enter("Playlist search", "Native browse")
-            acquisitionControl("Search playlists")
             acquisitionControl("Native browse 0000")
             waitForSelectedPlaylist("Native browse 0000")
             val initial = playlist("Native browse 0000")
             assertEquals("manual", initial.getString("kind"))
             acquisitionControl("Back to playlists", true)
-            progress("Next playlist page")
-            acquisitionControl("Next playlists", true)
-            acquisitionControl("Native browse 0050")
-            waitForSelectedPlaylist("Native browse 0050")
-            val summaries = JSONObject(request("/api/v1/playlists?query=Native%20browse&limit=50"))
-            assertEquals(50, summaries.getJSONArray("items").length())
-            assertEquals("Native browse 0000", summaries.getJSONArray("items").getJSONObject(0).getString("name"))
+            progress("Scroll to further playlists")
+            acquisitionControl("Native browse 0060")
+            waitForSelectedPlaylist("Native browse 0060")
             acquisitionControl("Back to playlists", true)
-            progress("Previous playlist page")
-            acquisitionControl("Previous playlists", true)
-            acquisitionControl("Native browse 0000")
-            waitForSelectedPlaylist("Native browse 0000")
-            assertEquals(initial.getString("id"), playlist("Native browse 0000").getString("id"))
+            progress("Return to the opened playlist")
+            onElement(10000) { isVisibleToUser && contentDescription == "Native browse 0060" }
             acquisitionDiagnostics("playlist-browsing")
         } catch (error: Throwable) {
             progress("Failed ${error.javaClass.simpleName}", error)
@@ -288,7 +291,6 @@ class SmartPlaylistsTest {
                 onElement(10000) { contentDescription == "Playlist search" && textAsString() == "%_\\" }
                 showNativeKeyboard()
             } else enter("Playlist search", "%_\\")
-            acquisitionControl("Search playlists")
             if (phone) hideAcquisitionKeyboard()
             onElement(10000) { contentDescription == "Playlist search" && textAsString() == "%_\\" }
             revealNativeControl("Native literal %_\\ α")
@@ -296,7 +298,6 @@ class SmartPlaylistsTest {
             assertEquals(1, summaries.length())
             assertEquals("Native literal %_\\ α", summaries.getJSONObject(0).getString("name"))
             enter("Playlist search", "No native playlist matches", true)
-            acquisitionControl("Search playlists")
             acquisitionText("No playlists")
             assertTrue(device.wait(Until.gone(By.desc("Native literal %_\\ α")), 1000))
             acquisitionDiagnostics("playlist-search")
@@ -317,9 +318,7 @@ class SmartPlaylistsTest {
             openAcquisitionClient()
             acquisitionControl("Music")
             acquisitionControl("Playlists")
-            enter("Playlist name", "Native combined rules")
-            acquisitionControl("Type: Manual")
-            acquisitionOption("Type", "Smart")
+            startPlaylist("Native combined rules")
             acquisitionControl("Match: All rules")
             acquisitionOption("Match", "Any rule")
             acquisitionControl("Rule 1: Title")
@@ -347,7 +346,7 @@ class SmartPlaylistsTest {
             acquisitionControl("Add rule")
             acquisitionControl("Rule 6: Title", true)
             acquisitionOption("Rule 6", "Favorite")
-            acquisitionControl("Create playlist")
+            acquisitionControl("Create")
             onElement(15000) { isVisibleToUser && textAsString() == "Native combined rules" }
             val saved = playlist("Native combined rules")
             assertEquals("any", saved.getJSONObject("rules").getString("mode"))

@@ -57,9 +57,10 @@ class PersonalFeaturesTest {
         openAcquisitionClient()
         try {
             device.openNotification()
-            val news = device.wait(Until.findObject(By.text("Synthetic Series")), 90_000)
+            val news = By.text("Synthetic Series")
+            assertTrue("The phone showed no notification", device.wait(Until.hasObject(news), 90_000))
             acquisitionDiagnostics("system-notification")
-            requireNotNull(news) { "The phone showed no notification" }.click()
+            device.findObject(news).click()
         } finally {
             device.executeShellCommand("cmd statusbar collapse")
         }

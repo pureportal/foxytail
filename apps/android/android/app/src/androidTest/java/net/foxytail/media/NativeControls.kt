@@ -5,6 +5,7 @@ import android.os.SystemClock
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.View
 import android.view.ViewGroup
+import android.widget.TextView
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
 import androidx.test.runner.lifecycle.Stage
@@ -19,6 +20,8 @@ import androidx.test.uiautomator.Until
 import androidx.test.uiautomator.activeWindow
 import androidx.test.uiautomator.waitForStable
 
+internal fun verticalList() = UiScrollable(UiSelector().scrollable(true).className("android.widget.ScrollView"))
+
 internal fun inspectNativeViews(visitor: (View) -> Unit) {
     val instrumentation = InstrumentationRegistry.getInstrumentation()
     instrumentation.runOnMainSync {
@@ -31,6 +34,9 @@ internal fun inspectNativeViews(visitor: (View) -> Unit) {
         visit(activity.window.decorView)
     }
 }
+
+internal fun nativeText(view: View): String? =
+    ((view as? TextView)?.text ?: view.createAccessibilityNodeInfo()?.text)?.toString()
 
 internal fun focusTelevisionControl(control: UiObject2) {
     val label = requireNotNull(control.contentDescription)
@@ -105,7 +111,7 @@ internal fun UiAutomatorTestScope.revealNativeControl(label: String, upward: Boo
         if (television) {
             if (upward) device.pressDPadUp() else device.pressDPadDown()
         } else {
-            val list = UiScrollable(UiSelector().scrollable(true))
+            val list = verticalList()
             if (upward) list.scrollBackward() else list.scrollForward()
         }
     }

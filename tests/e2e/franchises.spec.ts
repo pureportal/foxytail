@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "./fixtures";
 import { designFixture } from "./support/design-fixture";
+import { discoverDetails } from "./support/discover-details";
 
 const summary = {
   id: "collection-10",
@@ -89,17 +90,7 @@ async function franchiseFixture(page: Page) {
   });
   await page.route("**/api/v1/title-details**", (route) =>
     route.fulfill({
-      json: {
-        overview: null,
-        tagline: null,
-        runtime: null,
-        pages: null,
-        volumes: null,
-        status: null,
-        genres: [],
-        seasons: [],
-        languages: [],
-      },
+      json: discoverDetails(detail.integrationId),
     }),
   );
 }
@@ -112,10 +103,10 @@ test("movie details lead to a franchise with switchable watch orders", async ({ 
   await franchiseFixture(page);
   await page.goto("/movies/design-1");
   const section = page.getByRole("region", { name: "Franchises" });
-  await expect(section.getByRole("button", { name: /Star Wars Collection/ })).toContainText(
+  await expect(section.getByRole("button", { name: /^Star Wars Collection/ })).toContainText(
     "1 of 4 watched",
   );
-  await section.getByRole("button", { name: /Star Wars Collection/ }).click();
+  await section.getByRole("button", { name: /^Star Wars Collection/ }).click();
   await expect(page).toHaveURL(/\/franchises\/collection-10$/);
   await expect(page.getByRole("heading", { name: "Star Wars Collection", level: 1 })).toBeFocused();
   await expect(titles(page)).toHaveText([
@@ -139,12 +130,15 @@ test("movie details lead to a franchise with switchable watch orders", async ({ 
   await page.getByRole("button", { name: "In library", exact: true }).click();
   await expect(titles(page)).toHaveText(["A New Hope", "The Empire Strikes Back"]);
   await page.getByRole("button", { name: "In library", exact: true }).click();
-  await page
-    .getByRole("listitem")
-    .filter({ hasText: "Return of the Jedi" })
-    .getByRole("button", { name: "Request" })
-    .click();
-  await expect(page.getByRole("dialog", { name: "Return of the Jedi" })).toBeVisible();
+  const missing = page.getByRole("button", { name: /^Return of the Jedi/ });
+  await missing.click({ button: "right" });
+  await expect(page.getByRole("menuitem")).toHaveText(["Details", "Request"]);
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: /^A New Hope/ }).click({ button: "right" });
+  await expect(page.getByRole("menuitem")).toHaveText(["Play", "Details"]);
+  await page.keyboard.press("Escape");
+  await missing.click();
+  await expect(page.getByRole("heading", { name: "Return of the Jedi", level: 1 })).toBeFocused();
 });
 
 test("movies offer franchises as a view with progress", async ({ page }) => {
@@ -167,7 +161,7 @@ test("movies offer franchises as a view with progress", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "No franchises yet" })).toBeVisible();
   await page.goto("/franchises");
   await page.getByRole("button", { name: "In progress" }).click();
-  await page.getByRole("button", { name: /Star Wars Collection/ }).click();
+  await page.getByRole("button", { name: /^Star Wars Collection/ }).click();
   await expect(page.getByRole("button", { name: "Star Wars", exact: true })).toBeVisible();
 });
 

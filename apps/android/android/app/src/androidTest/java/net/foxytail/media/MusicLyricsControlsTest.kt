@@ -9,6 +9,8 @@ import androidx.test.uiautomator.Until
 import androidx.test.uiautomator.textAsString
 import androidx.test.uiautomator.uiAutomator
 import java.io.File
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.TimeUnit
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
@@ -37,15 +39,15 @@ class MusicLyricsControlsTest {
                 requireNotNull(PlayerStore.player).seekTo(0L)
             }
             device.pressBack()
-            onElement(10000) { contentDescription == "Music" }
+            onElement(10000) { contentDescription == "Home" }
             onElement(10000) { contentDescription == "Queue" && className == "android.widget.Button" }.click()
             clickMusicControl("Sleep timer")
             onElement(10000) { contentDescription == "1 minute" }.click()
-            onElement(10000) { textAsString()?.startsWith("Pauses in ") == true }
+            onElement(10000) { contentDescription?.startsWith("Sleep timer, ") == true }
             instrumentation.runOnMainSync {
                 assertEquals(1, requireNotNull(PlayerStore.music).playerSnapshot().getInt("sleep_minutes"))
             }
-            clickMusicControl("Sleep timer")
+            onElement { contentDescription?.startsWith("Sleep timer, ") == true }.click()
             onElement(10000) { contentDescription == "Off" }.click()
             onElement(10000) { contentDescription == "Sleep timer" }
             instrumentation.runOnMainSync {
@@ -84,7 +86,9 @@ class MusicLyricsControlsTest {
             device.takeScreenshot(File(artifacts, "music-controls-failure.png"))
             throw error
         } finally {
-            instrumentation.runOnMainSync { PlayerStore.stop() }
+            var released: CompletableFuture<Void>? = null
+            instrumentation.runOnMainSync { released = PlayerStore.stop() }
+            requireNotNull(released).get(30, TimeUnit.SECONDS)
         }
     }
 }

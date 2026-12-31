@@ -3,7 +3,6 @@ package net.foxytail.media
 import android.content.pm.PackageManager
 import android.os.Bundle
 import android.os.SystemClock
-import android.widget.TextView
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
@@ -62,7 +61,7 @@ class ReleasePaginationTest {
         acquisitionText(first)
         var mounted = 0
         inspectNativeViews { view ->
-            if (view is TextView && view.text.toString().startsWith(argument("requestTitle") + ".FLAC-")) mounted++
+            if (nativeText(view)?.startsWith(argument("requestTitle") + ".FLAC-") == true) mounted++
         }
         assertTrue("Release rows were not bounded: $mounted", mounted in 1..50)
         pages.put(JSONObject().put("page", index).put("first", first).put("storedRows", items.length()).put("mountedRows", mounted))
@@ -74,7 +73,7 @@ class ReleasePaginationTest {
         while (SystemClock.elapsedRealtime() < deadline) {
             var rendered = false
             inspectNativeViews { view ->
-                if (view is TextView && view.isAttachedToWindow && view.text.toString() == title) rendered = true
+                if (view.isAttachedToWindow && nativeText(view) == title) rendered = true
             }
             if (rendered) return
             SystemClock.sleep(25)

@@ -672,7 +672,10 @@ test.describe.serial("Real server workflows", () => {
     await playlists.getByRole("button", { name: "Evening", exact: true }).click();
     const playlistTracks = page.getByRole("list", { name: "Playlist tracks", exact: true });
     await expect(playlistTracks.getByRole("listitem")).toHaveText([/Synthetic Track/]);
-    await page.getByRole("button", { name: "Remove from playlist", exact: true }).click();
+    await playlistTracks
+      .getByRole("button", { name: "More for Synthetic Track", exact: true })
+      .click();
+    await page.getByRole("menuitem", { name: "Remove from playlist", exact: true }).click();
     await expect(playlistTracks.getByRole("listitem")).toHaveCount(0);
     await page.getByRole("button", { name: "Add tracks", exact: true }).click();
     await expect(track.getByRole("button", { name: "Add to playlist", exact: true })).toBeEnabled();
@@ -716,6 +719,15 @@ test.describe.serial("Real server workflows", () => {
     }
     await navigation.getByRole("button", { name: "Queue", exact: true }).click();
     await expect(page.getByLabel("Queue position", { exact: true })).toHaveText("1 / 2");
+    const queuedTracks = async (parameters: string) =>
+      (await page.request.get(`/api/v1/music-queue-tracks?${parameters}`)).json();
+    const firstTracks = await queuedTracks("limit=1");
+    expect(firstTracks.items.map((item: { title: string }) => item.title)).toEqual([
+      "Synthetic Track",
+    ]);
+    const lastTracks = await queuedTracks(`limit=1&cursor=${firstTracks.nextCursor}`);
+    expect(lastTracks.items.map((item: { title: string }) => item.title)).toEqual(["Second Track"]);
+    expect(lastTracks.nextCursor).toBeNull();
     await queue.getByRole("button", { name: "Play queue", exact: true }).click();
     await expect(nowPlaying(page, "Synthetic Track")).toBeVisible();
     await expect(async () => {
@@ -729,6 +741,7 @@ test.describe.serial("Real server workflows", () => {
     });
     await expect(nowPlaying(page, "Second Track")).toBeVisible();
     await expect(page.getByLabel("Queue position", { exact: true })).toHaveText("2 / 2");
+    expect((await queuedTracks("limit=5")).items).toHaveLength(1);
     const queued = await (await page.request.get("/api/v1/music-queues/current")).json();
     const completedTrack = await (
       await page.request.get(`/api/v1/items/${queued.items[0]}`)
@@ -837,7 +850,9 @@ test.describe.serial("Real server workflows", () => {
     const viewerEmail = `${accounts.find((account) => account.name === "e2e-viewer")!.id}@example.test`;
     const viewerLink = await recoveryLink(viewerEmail, "e2e-viewer");
     await signOut(page);
-    await expect(page.getByRole("heading", { name: "Sign in", exact: true })).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: "Sign in to Foxytail", exact: true }),
+    ).toBeVisible();
     await page.goto(viewerLink);
     await expect(page.getByRole("navigation", { name: "Main", exact: true })).toBeVisible();
     const viewer = await (await page.request.get("/api/v1/me")).json();
@@ -858,7 +873,9 @@ test.describe.serial("Real server workflows", () => {
     await requestForm.getByRole("button", { name: "Request", exact: true }).click();
     await expect(page.getByText("Waiting for approval", { exact: true })).toBeVisible();
     await signOut(page);
-    await expect(page.getByRole("heading", { name: "Sign in", exact: true })).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: "Sign in to Foxytail", exact: true }),
+    ).toBeVisible();
     await signIn(page);
     await openScreen(page, "Requests");
     const requested = page.locator("li").filter({

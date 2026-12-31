@@ -24,6 +24,7 @@ export async function installMultiFilterFixtures(page: Page, screen: "Movies" | 
     watched: false,
     protected: false,
     artwork: null,
+    externalIds: {},
     kind: "series",
   }));
   await page.route(`**${base}**`, async (route) => {

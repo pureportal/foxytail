@@ -201,16 +201,27 @@ for (const width of [1440, 768, 390, 320]) {
     await expect(hero.getByRole("button", { name: "Play movie", exact: true })).toBeEnabled();
     await expect(hero.locator(".media-hero-backdrop img")).toBeVisible();
     await fits(page);
-    await openAppearance(page);
-    await appearance(page).getByRole("button", { name: "Daylight", exact: true }).click();
+    const inSettings = width <= 380;
+    const themes = inSettings
+      ? page.getByRole("tabpanel", { name: "Appearance", exact: true })
+      : appearance(page);
+    if (inSettings) await page.goto("/settings/appearance");
+    else await openAppearance(page);
+    await themes.getByRole("button", { name: "Daylight", exact: true }).click();
     await fits(page);
     await page.screenshot({ path: testInfo.outputPath(`appearance-light-${width}.png`) });
     const axe = await new AxeBuilder({ page })
       .withTags(["wcag2a", "wcag2aa", "wcag21aa"])
       .analyze();
     expect(axe.violations).toEqual([]);
-    await appearance(page).getByLabel("Backdrops", { exact: true }).uncheck();
-    await page.keyboard.press("Escape");
+    await themes.getByLabel("Backdrops", { exact: true }).uncheck();
+    if (inSettings) {
+      await openScreen(page, "Movies");
+      await page.getByRole("button", { name: "The Long Journey Home (2025)", exact: true }).click();
+    } else await page.keyboard.press("Escape");
+    await expect(
+      hero.getByRole("heading", { name: "The Long Journey Home", exact: true }),
+    ).toBeVisible();
     await expect(hero.locator(".media-hero-backdrop")).toHaveCount(0);
     await fits(page);
     await openScreen(page, "Series");

@@ -70,7 +70,7 @@ class MusicSleepBackgroundTest {
                 assertEquals(1, music.playerSnapshot().getInt("sleep_minutes"))
             }
             assertTrue("Music did not acquire its CPU wake lock", ownsWakeLock())
-            device.pressHome()
+            moveAppToBackground()
             device.sleep()
             assertFalse(device.isScreenOn)
             SystemClock.sleep(35000)

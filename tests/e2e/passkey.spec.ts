@@ -37,6 +37,7 @@ test("the first owner registers a passkey and signs in with it", async ({ page }
         MEDIA_ALLOW_LOCAL_HTTP: "true",
         MEDIA_AUTO_MIGRATE: "true",
         MEDIA_PASSWORD_BREACH_CHECK: "false",
+        PUREPORTAL_ACCOUNT_URL: "http://127.0.0.1:9",
       },
       windowsHide: true,
       stdio: ["ignore", "pipe", "pipe"],
@@ -102,7 +103,9 @@ test("the first owner registers a passkey and signs in with it", async ({ page }
     expect(credentials[0].rpId).toBe("localhost");
 
     await signOut(page);
-    await expect(page.getByRole("heading", { name: "Sign in", exact: true })).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: "Sign in to Foxytail", exact: true }),
+    ).toBeVisible();
     await page.getByRole("button", { name: "Sign in with passkey", exact: true }).click();
     await expect(page.getByRole("navigation", { name: "Main", exact: true })).toBeVisible();
     const me = await page.request.get(`${origin}/api/v1/me`);

@@ -188,7 +188,29 @@ test("movie, series, album and artist artwork render their own assets in lists a
     await expect(albumCard.locator(".artwork img")).toHaveAttribute("src", /^blob:/);
     await albumCard.getByRole("button", { name: /^Open / }).click();
     await decoded(musicSection.locator(".entity-hero .artwork img"));
-    await page.setViewportSize({ width: 390, height: 844 });
+    await musicSection.getByRole("button", { name: "Play album", exact: true }).click();
+    const dock = page.getByRole("region", { name: "Now playing", exact: true });
+    await decoded(dock.locator(".artwork img"));
+    await expect
+      .poll(() => page.evaluate(() => navigator.mediaSession.metadata?.artwork[0]?.src))
+      .toMatch(/^blob:/);
+    await dock.screenshot({
+      path: testInfo.outputPath("now-playing-cover.png"),
+      animations: "disabled",
+    });
+    for (const width of [1181, 1041, 1040, 901, 601, 390]) {
+      await page.setViewportSize({ width, height: 844 });
+      await expect
+        .poll(() => dock.evaluate((element) => element.scrollWidth <= element.clientWidth), {
+          message: `the player bar fits at ${width}px`,
+        })
+        .toBe(true);
+    }
+    await decoded(dock.locator(".artwork img"));
+    await page.screenshot({
+      path: testInfo.outputPath("now-playing-cover-mobile.png"),
+      animations: "disabled",
+    });
     await expect
       .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
       .toBe(true);

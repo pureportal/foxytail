@@ -133,6 +133,18 @@ test("started movies and the next episode of a followed series lead Home", async
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.setViewportSize({ width: 1280, height: 720 });
 
+  await resume.click({ button: "right" });
+  await expect(page.getByRole("menuitem")).toHaveText([
+    "Resume",
+    "Details",
+    "Remove from Continue watching",
+  ]);
+  await page.getByRole("menuitem", { name: "Details", exact: true }).click();
+  await expect(
+    page.getByRole("heading", { name: "Resume Lab", level: 1, exact: true }),
+  ).toBeVisible();
+  await page.goBack();
+
   await resume.click();
   await expect(player).toBeVisible();
   await expect.poll(() => videoTime(page), { timeout: 65000 }).toBeGreaterThanOrEqual(28);

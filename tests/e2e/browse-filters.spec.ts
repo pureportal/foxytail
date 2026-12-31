@@ -145,7 +145,7 @@ test.describe.serial("Title filters and navigation", () => {
     ).toBeVisible();
     await expect(posters.first()).toContainText(`${token} Gamma`);
     const search = region.getByRole("searchbox", { name: "Search movies", exact: true });
-    await search.fill(`${token} Bet`);
+    await search.fill(`${token} Beta`);
     await expect(posters).toHaveCount(1);
     await search.fill("no-such-title-%_");
     await expect(region.getByRole("heading", { name: "No matching movies" })).toBeVisible();

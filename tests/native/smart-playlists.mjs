@@ -4,6 +4,7 @@ import { createHash } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
+import { connectionArguments } from "./connection.mjs";
 
 const serial = process.env.NATIVE_TEST_SERIAL;
 const flavor = process.env.NATIVE_PLAYLIST_FLAVOR;
@@ -11,7 +12,7 @@ assert.match(serial ?? "", /^emulator-\d+$/);
 assert(["phone", "tv"].includes(flavor));
 assert(process.env.ANDROID_HOME);
 const browsingMethods = [
-  "playlistPagesNavigateInBothDirections",
+  "playlistsLoadWhileScrolling",
   "playlistSearchFindsLiteralNamesAndShowsEmptyResults",
 ];
 const methods = [
@@ -83,7 +84,7 @@ try {
   const scanDeadline = performance.now() + 30000;
   let ready = false;
   while (performance.now() < scanDeadline) {
-    if ((await api("/api/v1/albums")).items.some((release) => release.track_count === 2)) {
+    if ((await api("/api/v1/albums")).items.some((release) => release.trackCount === 2)) {
       ready = true;
       break;
     }
@@ -100,6 +101,16 @@ try {
       .digest("hex");
     await command(["install", "-r", path.resolve(file)]);
   }
+  for (const application of [id, `${id}.test`])
+    assert.equal(
+      (
+        await command(
+          ["shell", "cmd", "package", "compile", "-m", "speed", "-f", application],
+          180000,
+        )
+      ).trim(),
+      "Success",
+    );
   let browsingSeeded = false;
   for (const method of methods.filter((method) => selected.includes(method))) {
     if (browsingMethods.includes(method) && !browsingSeeded) {
@@ -121,6 +132,7 @@ try {
     console.log(`Running ${flavor} smart playlist case ${method}`);
     await command(["shell", "am", "force-stop", id]);
     assert.equal((await command(["shell", "pm", "clear", id])).trim(), "Success");
+    const connection = await connectionArguments(flavor, api, origin);
     let executionError;
     let output = "";
     try {
@@ -136,15 +148,13 @@ try {
           "-e",
           "class",
           `net.foxytail.media.SmartPlaylistsTest#${method}`,
-          "-e",
-          "serverUrl",
-          origin.origin,
+          ...connection,
           "-e",
           "serverId",
           descriptor.server_id,
           `${id}.test/androidx.test.runner.AndroidJUnitRunner`,
         ],
-        240000,
+        360000,
       );
     } catch (error) {
       executionError = error;

@@ -122,7 +122,7 @@ test("failed account saves retain drafts and successful retries reset without du
     else await route.continue();
   });
   await submit.click();
-  await expect(form.getByRole("alert")).toBeVisible();
+  await expect(page.getByRole("alert")).toBeVisible();
   await expect(name).toHaveValue(profileName);
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Keep editing", exact: true }).click();

@@ -51,7 +51,9 @@ test("server sign-out clears playing audio and OS media metadata", async ({ page
         })
       ).ok(),
     ).toBe(true);
-    await expect(page.getByRole("heading", { name: "Sign in", exact: true })).toBeVisible({
+    await expect(
+      page.getByRole("heading", { name: "Sign in to Foxytail", exact: true }),
+    ).toBeVisible({
       timeout: 25000,
     });
     await expect(dock).toHaveCount(0);
@@ -139,7 +141,9 @@ for (const change of ["session expires", "PIN resets"] as const) {
         const relockedIdentity = await relocked.json();
         expect(relockedIdentity.unlocked).toBe(false);
       }
-      await expect(page.getByRole("heading", { name: "Sign in", exact: true })).toBeVisible({
+      await expect(
+        page.getByRole("heading", { name: "Sign in to Foxytail", exact: true }),
+      ).toBeVisible({
         timeout: 25000,
       });
       await expect(page.locator("body")).not.toContainText("Private Fixture");

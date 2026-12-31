@@ -5,8 +5,8 @@ import androidx.test.uiautomator.UiAutomatorTestScope
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.Configurator
-import androidx.test.uiautomator.UiScrollable
 import androidx.test.uiautomator.UiSelector
+import androidx.test.uiautomator.Until
 import androidx.test.uiautomator.StaleObjectException
 import androidx.test.uiautomator.textAsString
 import androidx.test.uiautomator.uiAutomator
@@ -35,7 +35,8 @@ import org.json.JSONObject
 internal fun UiAutomatorTestScope.openAcquisitionClient(keepKeyboard: Boolean = false) {
     Configurator.getInstance().waitForIdleTimeout = 500
     val instrumentation = InstrumentationRegistry.getInstrumentation()
-    val origin = requireNotNull(InstrumentationRegistry.getArguments().getString("serverUrl"))
+    val arguments = InstrumentationRegistry.getArguments()
+    val connection = requireNotNull(arguments.getString("invitation") ?: arguments.getString("serverUrl"))
     val context = instrumentation.targetContext
     val device = UiDevice.getInstance(instrumentation)
     device.executeShellCommand("am start -W -f 0x34000000 -n ${context.packageName}/net.foxytail.media.MainActivity")
@@ -44,8 +45,8 @@ internal fun UiAutomatorTestScope.openAcquisitionClient(keepKeyboard: Boolean = 
         val address = onElement(30000) { contentDescription == "Server URL" }
         check(address.visibleBounds.height() >= 32) { "Server URL input is clipped" }
         if (keepKeyboard) activateNativeControl(address)
-        address.setText(origin)
-        onElement(10000) { contentDescription == "Server URL" && textAsString() == origin }
+        address.setText(connection)
+        onElement(10000) { contentDescription == "Server URL" && textAsString() == connection }
         if (keepKeyboard) showNativeKeyboard() else hideAcquisitionKeyboard()
         acquisitionControl("Connect")
     }
@@ -84,9 +85,8 @@ internal fun acquisitionDiagnostics(name: String) {
             val id = layouts.length()
             val visible = Rect()
             val shown = view.getGlobalVisibleRect(visible)
-            val text = (view as? TextView)?.let {
-                if (it.transformationMethod is PasswordTransformationMethod) "[hidden]" else it.text?.toString()?.take(128)
-            }
+            val hidden = (view as? TextView)?.transformationMethod is PasswordTransformationMethod
+            val text = if (hidden) "[hidden]" else nativeText(view)?.take(128)
             layouts.put(JSONObject().put("id", id).put("parent", parent)
                 .put("class", view.javaClass.simpleName).put("description", view.contentDescription?.toString()?.take(128))
                 .put("text", text).put("attached", view.isAttachedToWindow).put("shown", shown)
@@ -116,7 +116,7 @@ internal fun UiAutomatorTestScope.createAlbumRequest(title: String) {
     acquisitionControl("Home")
     acquisitionControl("Requests")
     onElement(30000) { isVisibleToUser && textAsString() == "Find a title" }
-    UiScrollable(UiSelector().scrollable(true)).scrollIntoView(UiSelector().description("Title"))
+    verticalList().scrollIntoView(UiSelector().description("Title"))
     onElement(30000) { contentDescription == "Title" }.setText(title)
     hideAcquisitionKeyboard()
     acquisitionControl("Type: Movie")
@@ -127,7 +127,7 @@ internal fun UiAutomatorTestScope.createAlbumRequest(title: String) {
 
 internal fun UiAutomatorTestScope.acquisitionOption(menu: String, label: String) {
     val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
-    onElement(10000) { isVisibleToUser && textAsString() == menu }
+    check(device.wait(Until.hasObject(By.text(menu)), 10000)) { "Menu did not open: $menu" }
     activateNativeControl(device.activeWindow().onElement(10000) { isVisibleToUser && contentDescription == label && isEnabled })
     device.waitForIdle()
 }
@@ -142,15 +142,15 @@ internal fun UiAutomatorTestScope.acquisitionText(text: String, timeoutMilliseco
     while (SystemClock.elapsedRealtime() < deadline) {
         try {
             val visible = device.findObjects(By.text(text)).any {
-                (it.className == "android.widget.TextView" || it.className == "android.view.View") && it.visibleBounds.height() >= 8
+                it.className != "android.widget.EditText" && it.visibleBounds.height() >= 8
             }
             if (visible) return
             if (television) {
-                val node = onElementOrNull(250) { (className == "android.widget.TextView" || className == "android.view.View") && textAsString() == text }
+                val node = onElementOrNull(250) { className != "android.widget.EditText" && textAsString() == text }
                 if (node != null) node.accessibilityNodeInfo.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SHOW_ON_SCREEN.id)
                 else UiDevice.getInstance(instrumentation).pressDPadDown()
             } else {
-                val list = UiScrollable(UiSelector().scrollable(true))
+                val list = verticalList()
                 if (++attempt % 8 == 0) list.scrollToBeginning(20) else list.scrollForward()
             }
         } catch (error: StaleObjectException) {

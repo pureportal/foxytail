@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "./fixtures";
+import { discoverDetails } from "./support/discover-details";
 import { designFixture } from "./support/design-fixture";
 
 function movie(id: string, title: string) {
@@ -123,18 +124,11 @@ async function askFixture(page: Page, response: unknown = answer) {
   });
   await page.route("**/api/v1/title-details**", (route) =>
     route.fulfill({
-      json: {
-        overview: null,
-        tagline: null,
-        runtime: null,
-        pages: null,
-        volumes: null,
-        status: null,
-        genres: [],
-        seasons: [],
-        languages: [],
-      },
+      json: discoverDetails(answer.integrationId, { runtime: 116 }),
     }),
+  );
+  await page.route("**/api/v1/genres?**", (route) =>
+    route.fulfill({ json: { items: [], nextCursor: null } }),
   );
   return { unhandled, asked };
 }
@@ -153,8 +147,9 @@ test("Home asks AI for recommendations and refines them", async ({ page }) => {
   await expect(picks.first().getByRole("button", { name: "Play", exact: true })).toBeEnabled();
   await expect(turn.getByRole("link", { name: "Upcoming releases" })).toBeVisible();
   await picks.nth(1).getByRole("button", { name: "Request", exact: true }).click();
-  await expect(page.getByRole("dialog", { name: "Arrival" })).toBeVisible();
-  await page.keyboard.press("Escape");
+  await expect(page.getByRole("heading", { name: "Arrival", level: 1 })).toBeFocused();
+  await page.getByRole("button", { name: "Back", exact: true }).click();
+  await expect(picks).toHaveCount(2);
   await page
     .getByRole("group", { name: "Recommend" })
     .getByRole("button", { name: "Movies", exact: true })
@@ -335,7 +330,7 @@ test("Ask AI reports unclear speech without moving the page", async ({ page }) =
   const after = (await categories.boundingBox())!;
   expect(after.y).toBeCloseTo(before.y, 0);
   expect(after.height).toBeCloseTo(before.height, 0);
-  await page.locator("#ask-question").fill("Something calm");
+  await page.getByRole("textbox", { name: "What are you in the mood for?" }).fill("Something calm");
   await expect(alert).toBeHidden();
   expect(unhandled).toEqual([]);
 });

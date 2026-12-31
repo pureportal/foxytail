@@ -31,13 +31,15 @@ test("web saved-address corruption stays recoverable when storage initially deni
   await expect(page.getByRole("alert")).toHaveCount(0);
   expect(await page.evaluate(() => localStorage.getItem("foxytail.servers"))).toBeNull();
   await page.getByRole("button", { name: "Cancel", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Sign in", exact: true })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Sign in to Foxytail", exact: true }),
+  ).toBeVisible();
 });
 
 test("desktop rejects invalid stored origins before using native credentials", async ({ page }) => {
   const calls: string[] = [];
   await page.exposeFunction("testNativeInvoke", async (command: string) => {
-    if (!command.startsWith("plugin:window|") && !command.startsWith("offline_"))
+    if (!/^(plugin:window\||offline_|windows_updates_available$)/.test(command))
       calls.push(command);
     return null;
   });
@@ -71,7 +73,7 @@ test("a full desktop address list retains its entries and offers a recovery acti
   const serverId = "00000000-0000-4000-8000-000000000004";
   const calls: string[] = [];
   await page.exposeFunction("testNativeInvoke", async (command: string) => {
-    if (!command.startsWith("plugin:window|") && !command.startsWith("offline_"))
+    if (!/^(plugin:window\||offline_|windows_updates_available$)/.test(command))
       calls.push(command);
     if (command === "authorize_in_browser") return new Promise(() => undefined);
     return null;

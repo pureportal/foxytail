@@ -144,7 +144,9 @@ test("reconnecting keeps a saved name when the advertised name changes", async (
   await page
     .getByRole("button", { name: `My library ${new URL(baseURL!).host}`, exact: true })
     .click();
-  await expect(page.getByRole("heading", { name: "Sign in", exact: true })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Sign in to Foxytail", exact: true }),
+  ).toBeVisible();
   expect(
     await page.evaluate(() => JSON.parse(localStorage.getItem("foxytail.servers")!)[0].name),
   ).toBe("My library");

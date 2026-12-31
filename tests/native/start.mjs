@@ -378,7 +378,7 @@ async function prepareMusicBrowsing({ includePlaylists = true } = {}) {
     revision: queue.revision,
     items: [],
     position: 0,
-    repeat_mode: "off",
+    repeatMode: "off",
     shuffle: false,
   });
   const catalog = await createMusicCatalog(schema, api, 260);

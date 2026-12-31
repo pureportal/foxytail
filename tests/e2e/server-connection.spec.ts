@@ -2,12 +2,16 @@ import { test, expect } from "./fixtures";
 
 test("web sign-in and the server chooser show the local address", async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: "Sign in", exact: true })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Sign in to Foxytail", exact: true }),
+  ).toBeVisible();
   await page.getByRole("button", { name: "Change server", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Connect to server" })).toBeVisible();
   await expect(page.getByLabel("Server address")).toHaveValue(/^http:\/\/127\.0\.0\.1:\d+$/);
   await page.getByRole("button", { name: "Cancel", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Sign in", exact: true })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Sign in to Foxytail", exact: true }),
+  ).toBeVisible();
 });
 
 test("local connections and saved connections use the web proxy", async ({ page, baseURL }) => {
@@ -17,7 +21,9 @@ test("local connections and saved connections use the web proxy", async ({ page,
   const discovery = page.waitForRequest("**/.well-known/media-platform");
   await page.getByRole("button", { name: "Connect", exact: true }).click();
   expect(new URL((await discovery).url()).origin).toBe(new URL(baseURL!).origin);
-  await expect(page.getByRole("heading", { name: "Sign in", exact: true })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Sign in to Foxytail", exact: true }),
+  ).toBeVisible();
   await page.reload();
   await page.getByRole("button", { name: "Change server", exact: true }).click();
   const saved = page.getByRole("list", { name: "Saved servers" });
@@ -25,7 +31,9 @@ test("local connections and saved connections use the web proxy", async ({ page,
   const reconnect = page.waitForRequest("**/.well-known/media-platform");
   await saved.getByRole("button").first().click();
   expect(new URL((await reconnect).url()).origin).toBe(new URL(baseURL!).origin);
-  await expect(page.getByRole("heading", { name: "Sign in", exact: true })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Sign in to Foxytail", exact: true }),
+  ).toBeVisible();
   await expect(page.getByRole("alert")).toHaveCount(0);
   await page.getByRole("button", { name: "Change server", exact: true }).click();
   await page.getByRole("button", { name: /^Forget / }).click();
@@ -51,7 +59,9 @@ test("an HTTPS address for the local HTTP server offers an explicit correction",
   await expect(field).toHaveAttribute("aria-invalid", "true");
   expect(requests).toBe(0);
   await page.getByRole("button", { name: "Use HTTP", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Sign in", exact: true })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Sign in to Foxytail", exact: true }),
+  ).toBeVisible();
   expect(requests).toBe(1);
 });
 
@@ -65,7 +75,9 @@ test("failed discovery stays in the form and can be retried", async ({ page }) =
   );
   await expect(page.getByRole("button", { name: "Connect", exact: true })).toBeEnabled();
   await page.getByRole("button", { name: "Connect", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Sign in", exact: true })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Sign in to Foxytail", exact: true }),
+  ).toBeVisible();
 });
 
 test("pending discovery prevents duplicate connections", async ({ page }) => {
@@ -96,7 +108,9 @@ test("pending discovery prevents duplicate connections", async ({ page }) => {
     });
     expect(requests).toBe(1);
     release();
-    await expect(page.getByRole("heading", { name: "Sign in", exact: true })).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: "Sign in to Foxytail", exact: true }),
+    ).toBeVisible();
     expect(requests).toBe(1);
   } finally {
     release();
@@ -166,7 +180,7 @@ for (const outcome of ["denied", "expired"] as const) {
   }) => {
     const calls: string[] = [];
     await page.exposeFunction("testNativePairing", async (command: string) => {
-      if (!command.startsWith("plugin:window|") && !command.startsWith("offline_"))
+      if (!/^(plugin:window\||offline_|windows_updates_available$)/.test(command))
         calls.push(command);
       return null;
     });

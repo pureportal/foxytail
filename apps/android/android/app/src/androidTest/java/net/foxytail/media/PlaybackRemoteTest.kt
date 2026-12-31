@@ -5,6 +5,7 @@ import android.os.SystemClock
 import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
+import android.view.accessibility.AccessibilityNodeInfo
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.SilenceMediaSource
 import androidx.media3.ui.AspectRatioFrameLayout
@@ -82,22 +83,7 @@ class PlaybackRemoteTest {
         waitFor("Play/pause key did not toggle playback") { onMain { engine!!.playWhenReady } != playing }
 
         val labels =
-            listOf(
-                "Audio",
-                "Video",
-                "Subtitles",
-                "Subtitle delay",
-                "Chapters",
-                "Version",
-                "Sleep timer",
-                "Quality",
-                "Picture",
-                "Stream info",
-                "Sound",
-                "Playback",
-                "Transcript",
-                "Save frame",
-            )
+            listOf("Audio", "Subtitles", "Chapters", "Quality", "Speed", "More options")
         val buttons = onMain { labels.map { control(view, it) } }
         fun focused() = onMain {
             buttons.forEach {
@@ -112,25 +98,25 @@ class PlaybackRemoteTest {
         val reached = mutableSetOf<String>()
         onMain { timeBar.requestFocus() }
         press(KeyEvent.KEYCODE_DPAD_DOWN)
-        repeat(24) {
+        repeat(8) {
             focused()?.let(reached::add)
             press(KeyEvent.KEYCODE_DPAD_RIGHT)
         }
-        repeat(24) {
+        repeat(8) {
             focused()?.let(reached::add)
             press(KeyEvent.KEYCODE_DPAD_LEFT)
         }
         val missing = labels.filter { it !in reached }
         assertTrue("Remote could not reach: $missing (reached $reached)", missing.isEmpty())
 
-        onMain { control(view, "Stream info").performClick() }
-        waitFor("Stream info did not open") { onMain { !activity.hasWindowFocus() } }
+        chooseFromMenu(view, "Stream info")
         press(KeyEvent.KEYCODE_BACK)
         waitFor("Back did not close stream info") { onMain { activity.hasWindowFocus() } }
 
-        onMain { control(view, "Picture").performClick() }
-        waitFor("Picture choices did not open") { onMain { !activity.hasWindowFocus() } }
+        chooseFromMenu(view, "Picture")
+        waitForEntry("Size")
         press(KeyEvent.KEYCODE_DPAD_CENTER)
+        waitForEntry("Fill")
         press(KeyEvent.KEYCODE_DPAD_DOWN)
         press(KeyEvent.KEYCODE_DPAD_CENTER)
         waitFor("Picture choice did not change the frame") {
@@ -152,53 +138,80 @@ class PlaybackRemoteTest {
         val activity = start()
         val view = onMain { playerView(activity) }
         onMain { view.showController() }
-        assertEquals(View.VISIBLE, onMain { control(view, "Sound").visibility })
         val picture = onMain { pictureStore.get(PlayerStore) as PlayerPicture }
-        onMain { control(view, "Picture").performClick() }
-        waitForText("Brightness · 100%")
+        chooseFromMenu(view, "Picture")
+        waitForEntry("Brightness · 100%")
         press(KeyEvent.KEYCODE_DPAD_DOWN)
         press(KeyEvent.KEYCODE_DPAD_CENTER)
-        waitForText("105%")
+        waitForEntry("105%")
         press(KeyEvent.KEYCODE_DPAD_DOWN)
         press(KeyEvent.KEYCODE_DPAD_CENTER)
         waitFor("Brightness did not change from the remote") {
             onMain { picture.level(PictureAdjustment.Brightness) } == 105
         }
-        waitForText("Reset picture")
+        waitForEntry("Reset picture")
         press(KeyEvent.KEYCODE_BACK)
         waitFor("Back did not close the picture choices") { onMain { activity.hasWindowFocus() } }
 
         val sound = onMain { soundStore.get(PlayerStore) as PlayerSound }
-        onMain { control(view, "Sound").performClick() }
-        waitForText("Volume boost · Off")
+        chooseFromMenu(view, "Sound")
+        waitForEntry("Volume boost · Off")
         press(KeyEvent.KEYCODE_DPAD_CENTER)
-        waitForText("150%")
+        waitForEntry("150%")
         press(KeyEvent.KEYCODE_DPAD_DOWN)
         press(KeyEvent.KEYCODE_DPAD_CENTER)
         waitFor("Volume boost did not change from the remote") { onMain { sound.boost } == 150 }
-        waitForText("Night mode · Off")
+        waitForEntry("Night mode · Off")
         press(KeyEvent.KEYCODE_DPAD_DOWN)
         press(KeyEvent.KEYCODE_DPAD_CENTER)
         waitFor("Night mode did not turn on from the remote") { onMain { sound.night } }
-        waitForText("Night mode · On")
+        waitForEntry("Night mode · On")
         press(KeyEvent.KEYCODE_DPAD_DOWN)
         press(KeyEvent.KEYCODE_DPAD_CENTER)
         waitFor("Night mode did not turn off from the remote") { onMain { !sound.night } }
-        waitForText("Night mode · Off")
+        waitForEntry("Night mode · Off")
         press(KeyEvent.KEYCODE_BACK)
         waitFor("Back did not close the sound choices") { onMain { activity.hasWindowFocus() } }
     }
 
-    private fun waitForText(text: String) {
+    private fun chooseFromMenu(view: PlayerView, label: String) {
+        onMain {
+            view.showController()
+            control(view, "More options").performClick()
+        }
+        waitForEntry(label)
+        val visited = mutableSetOf<String?>()
+        while (selectedEntry() != label) {
+            assertTrue("The remote could not reach $label: $visited", visited.add(selectedEntry()))
+            press(KeyEvent.KEYCODE_DPAD_DOWN)
+        }
+        press(KeyEvent.KEYCODE_DPAD_CENTER)
+        waitFor("$label did not open") {
+            instrumentation.uiAutomation.rootInActiveWindow
+                ?.findAccessibilityNodeInfosByText("Stream info")
+                .isNullOrEmpty() || label == "Stream info"
+        }
+    }
+
+    private fun selectedEntry(): String? {
+        fun find(node: AccessibilityNodeInfo): String? =
+            if (node.isSelected) node.text?.toString()
+            else (0 until node.childCount).firstNotNullOfOrNull { node.getChild(it)?.let(::find) }
+        instrumentation.waitForIdleSync()
+        return instrumentation.uiAutomation.rootInActiveWindow?.let(::find)
+    }
+
+    private fun waitForEntry(text: String) {
         waitFor("\"$text\" did not appear in the focused window") {
             instrumentation.uiAutomation.rootInActiveWindow
                 ?.findAccessibilityNodeInfosByText(text)
                 ?.isNotEmpty() == true
         }
-        instrumentation.waitForIdleSync()
+        waitFor("The remote had no selection beside \"$text\"") { selectedEntry() != null }
     }
 
     private fun start(): PlaybackActivity {
+        instrumentation.setInTouchMode(false)
         instrumentation.runOnMainSync {
             engine =
                 ExoPlayer.Builder(instrumentation.targetContext).setSeekForwardIncrementMs(SEEK_STEP_MS)

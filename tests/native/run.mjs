@@ -3,6 +3,8 @@ import { createHash } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
+import { androidShellArgument } from "./arguments.mjs";
+import { connectionArguments } from "./connection.mjs";
 
 const serial = process.env.NATIVE_TEST_SERIAL;
 if (!serial || !/^emulator-\d+$/.test(serial))
@@ -15,7 +17,9 @@ const adb = path.join(
 );
 const execute = promisify(execFile);
 async function command(args) {
-  const pending = execute(adb, ["-s", serial, ...args], {
+  const remote =
+    args[0] === "shell" ? ["shell", args.slice(1).map(androidShellArgument).join(" ")] : args;
+  const pending = execute(adb, ["-s", serial, ...remote], {
     timeout: args.some((argument) => argument.startsWith("net.foxytail.media.MusicBrowsingTest"))
       ? 900000
       : 360000,
@@ -68,7 +72,7 @@ const browsingCases = [
 const selectedBrowsingCase = process.env.NATIVE_MUSIC_BROWSING_CASE;
 if (selectedBrowsingCase && !browsingCases.includes(selectedBrowsingCase))
   throw new Error("Invalid native music browsing case");
-const { close, origin, prepareMusicBrowsing, schema, database } = await import("./start.mjs");
+const { api, close, origin, prepareMusicBrowsing, schema, database } = await import("./start.mjs");
 const results = [];
 const artifacts = {};
 const output = path.resolve("test-results", "native-music", schema);
@@ -85,9 +89,7 @@ async function instrument(flavor, test) {
     "-e",
     "class",
     `net.foxytail.media.${test}`,
-    "-e",
-    "serverUrl",
-    origin.origin,
+    ...(await connectionArguments(flavor, api, origin)),
     `${id}.test/androidx.test.runner.AndroidJUnitRunner`,
   ]);
   process.stdout.write(result);

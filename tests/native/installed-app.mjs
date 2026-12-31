@@ -4,6 +4,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
 import { androidShellArgument } from "./arguments.mjs";
+import { connectionArguments } from "./connection.mjs";
 import { actAsPhone, actAsTelevision } from "./remote-devices.mjs";
 
 const cases = {
@@ -77,9 +78,7 @@ async function instrument(method, connection) {
       "-e",
       "class",
       `net.foxytail.media.${method}`,
-      "-e",
-      "serverUrl",
-      connection,
+      ...connection,
       `${id}.test/androidx.test.runner.AndroidJUnitRunner`,
     ],
     600000,
@@ -110,10 +109,7 @@ try {
   await command(["shell", "input", "keyevent", "KEYCODE_WAKEUP"]);
   await command(["shell", "am", "start", "-W", "-n", `${id}/net.foxytail.media.MainActivity`]);
   assert.equal((await command(["shell", "pm", "clear", id])).trim(), "Success");
-  const connection =
-    flavor === "phone"
-      ? (await api("/api/v1/device-invitations", "POST")).invitationUri
-      : origin.origin;
+  const connection = await connectionArguments(flavor, api, origin);
   for (const method of methods) {
     await api(`/api/v1/series/${seriesId}/state`, "PUT", { watched: false });
     if (method === "PersonalFeaturesTest#newsReachesThePhone")

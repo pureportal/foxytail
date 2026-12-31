@@ -222,6 +222,8 @@ export async function layoutFixture(
     },
     "/new-episode-items": emptyPage,
     "/notifications": emptyPage,
+    "/settings/notifications": { ready: true, newEpisode: true, approval: true },
+    "/settings/google-push": { projectId: null },
     "/followed-series": emptyPage,
     "/upcoming-episodes": emptyPage,
     "/people": emptyPage,
@@ -240,6 +242,39 @@ export async function layoutFixture(
       revision: 1,
     },
     "/movies/reviews": emptyPage,
+    "/settings/storage-balance": {
+      disks: [
+        {
+          mount: "/data/media/Media1",
+          totalBytes: 18 * 1024 ** 4,
+          freeBytes: 2 * 1024 ** 4,
+          folders: [
+            {
+              id: "films-folder",
+              kind: "movie",
+              libraryId: "films",
+              libraryName: "Films",
+              path: "/media/films/Movies/TV",
+              balanced: true,
+            },
+          ],
+        },
+      ],
+      moves: [],
+      settings: {
+        enabled: false,
+        strategy: "percentage",
+        tolerancePercent: 5,
+        toleranceGib: 50,
+        runLimitGib: null,
+        days: [1, 2, 3, 4, 5, 6, 7],
+        startMinute: 180,
+        durationMinutes: 120,
+        timezone: "UTC",
+        revision: 1,
+      },
+    },
+    "/storage-balance-runs/plan": { moves: [], count: 0, bytes: 0 },
     "/settings/playback-cache": {
       policy: {
         maxBytes: 8 * 1024 ** 3,

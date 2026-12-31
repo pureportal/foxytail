@@ -122,6 +122,12 @@ export async function installRelatedTitleFixtures(page: Page, screen: "Movies" |
   );
 }
 
+async function failPersonDetails(page: Page) {
+  await page.route("**/api/v1/person-details?**", (route) =>
+    route.fulfill({ status: 502, json: { code: "provider_unavailable" } }),
+  );
+}
+
 export async function checkRelatedTitles(page: Page, screen: "Movies" | "Series") {
   const path = `/${screen.toLowerCase()}`;
   const origin = new URL(page.url()).origin;
@@ -160,10 +166,11 @@ export async function checkRelatedTitles(page: Page, screen: "Movies" | "Series"
   await expect(actorButton).toBeFocused();
   await expect(actorButton).toHaveCSS("outline-style", "solid");
   await expect(actorButton).toHaveCSS("outline-width", "2px");
+  await failPersonDetails(page);
   await actorButton.press("Enter");
   await expect(page.getByRole("heading", { name: actor, exact: true })).toBeVisible();
   await expect(
-    page.getByRole("list", { name: "Titles", exact: true }).getByRole("listitem"),
+    page.getByRole("region", { name: "In your library", exact: true }).getByRole("listitem"),
   ).toHaveCount(2);
   await page.reload();
   await expect(page.getByRole("heading", { name: actor, exact: true })).toBeVisible();

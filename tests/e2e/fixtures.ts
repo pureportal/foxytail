@@ -40,6 +40,10 @@ export async function openScreen(page: Page, name: string) {
   await destination.click();
 }
 
+export function scrollToEnd(page: Page) {
+  return page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+}
+
 export async function playFromCard(page: Page, card: Locator) {
   const play = page.getByRole("menuitem", { name: /^(Play|Resume)$/ });
   await expect(async () => {

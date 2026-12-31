@@ -4,8 +4,6 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import android.os.Bundle
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.UiDevice
-import androidx.test.uiautomator.UiScrollable
-import androidx.test.uiautomator.UiSelector
 import androidx.test.uiautomator.textAsString
 import androidx.test.uiautomator.uiAutomator
 import org.junit.Test
@@ -31,7 +29,7 @@ class VideoImportReviewTest {
             acquisitionControl("Home")
             acquisitionControl("Downloads")
             acquisitionControl("Review import")
-            UiScrollable(UiSelector().scrollable(true)).scrollToBeginning(20)
+            verticalList().scrollToBeginning(20)
             onElement(30000) { isVisibleToUser && textAsString() == title }
             device.pressBack()
             acquisitionControl("Review import")

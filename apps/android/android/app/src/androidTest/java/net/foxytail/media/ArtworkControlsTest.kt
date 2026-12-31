@@ -76,7 +76,7 @@ class ArtworkControlsTest {
         try {
             require(context.packageName in listOf("net.foxytail.media", "net.foxytail.media.tv"))
             device.executeShellCommand("am start -W -f 0x34000000 -n ${context.packageName}/net.foxytail.media.MainActivity")
-            onElement(30000) { contentDescription == "Music" || contentDescription == "Server URL" }
+            onElement(30000) { contentDescription == "Home" || contentDescription == "Server URL" }
             work(origin, device, output)
         } catch (error: Throwable) {
             device.dumpWindowHierarchy(File(output, "artwork-failure.xml"))

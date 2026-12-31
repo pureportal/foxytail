@@ -3,7 +3,7 @@ import { copyFile, mkdir } from "node:fs/promises";
 import path from "node:path";
 import { sectionFolder } from "../support/library-sections";
 import { removeTestLibraries } from "./support/library-cleanup";
-import { expect, openScreen, signInAsAdmin, test, type Page } from "./fixtures";
+import { expect, openScreen, scrollToEnd, signInAsAdmin, test, type Page } from "./fixtures";
 
 const pageSize = 30;
 
@@ -50,7 +50,7 @@ async function openLongWatchlist(page: Page, library: string) {
     .getByRole("button", { name: "Watchlist", exact: true })
     .click();
   for (const loaded of ["Saved 30", "Saved 60"]) {
-    await page.getByRole("button", { name: "More titles", exact: true }).click();
+    await scrollToEnd(page);
     await expect(page.getByRole("button", { name: loaded, exact: true })).toBeVisible();
   }
   const last = page.getByRole("button", { name: "Saved 80", exact: true });
