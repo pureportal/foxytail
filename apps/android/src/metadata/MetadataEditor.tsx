@@ -5,7 +5,9 @@ import type { ArtworkRef, Item } from "@foxytail/contracts";
 import type { Api } from "@foxytail/sdk";
 import { themeMetrics } from "@foxytail/design";
 import { message, metadataKindLabel } from "@foxytail/features";
-import { Chip, ChipRow, listEndPadding, useStyles } from "../controls";
+import { Chip, ChipRow, listEndPadding, Loading, useStyles } from "../controls";
+import { Icon } from "../Icon";
+import { ErrorNotice } from "../Notices";
 import { Text } from "../ThemedText";
 import { ThemedModal } from "../ThemedModal";
 import { useTheme } from "../ThemeProvider";
@@ -64,6 +66,7 @@ export function MetadataEditor({
     await state.load();
     await onSaved?.();
   };
+  const provider = <MetadataProvider api={api} item={item} run={run} onRefresh={refreshed} />;
   const close = () => {
     if (state.busy) return;
     if (!state.changed) {
@@ -83,21 +86,25 @@ export function MetadataEditor({
       closeDisabled={state.busy}
       heading={
         <View style={[styles.row, { flex: 1, gap: 12, flexWrap: "nowrap" }]}>
-          {preview && (
-            <View
-              style={{
-                width: 48,
-                height: item.kind === "music" ? 48 : 72,
-                overflow: "hidden",
-                borderRadius: themeMetrics(theme).radius,
-                backgroundColor: palette.raised,
-              }}
-            >
+          <View
+            style={{
+              width: 48,
+              height: item.kind === "music" ? 48 : 72,
+              alignItems: "center",
+              justifyContent: "center",
+              overflow: "hidden",
+              borderRadius: themeMetrics(theme).radius,
+              backgroundColor: palette.raised,
+            }}
+          >
+            {preview ? (
               <ArtworkImage api={api} artwork={preview} style={artworkFill} />
-            </View>
-          )}
+            ) : (
+              <Icon name="palette" size={20} color={palette.muted} />
+            )}
+          </View>
           <View style={{ flex: 1, gap: 2 }}>
-            <Text accessibilityRole="header" numberOfLines={2} style={styles.section}>
+            <Text accessibilityRole="header" numberOfLines={1} style={styles.section}>
               {state.draft?.title || item.title}
             </Text>
             <Text style={styles.muted}>{metadataKindLabel(item.kind)}</Text>
@@ -110,11 +117,7 @@ export function MetadataEditor({
           <Chip key={value} title={label} selected={tab === value} action={() => setTab(value)} />
         ))}
       </ChipRow>
-      {!!error && (
-        <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={styles.error}>
-          {error}
-        </Text>
-      )}
+      {!!error && <ErrorNotice message={error} />}
       <ScrollView
         style={{ flex: 1 }}
         contentContainerStyle={{ paddingTop: 8, paddingBottom: listEndPadding }}
@@ -124,7 +127,7 @@ export function MetadataEditor({
           (state.record ? (
             <MetadataDetails state={state} />
           ) : (
-            !error && <Text style={styles.muted}>Loading metadata…</Text>
+            !error && <Loading label="Loading metadata" />
           ))}
         {tab === "artwork" && (
           <ArtworkPanel
@@ -142,8 +145,13 @@ export function MetadataEditor({
         )}
         {tab === "provider" && (
           <View style={styles.form}>
-            {movie && <MovieMetadataLinks api={api} id={movie} run={run} onRefresh={refreshed} />}
-            <MetadataProvider api={api} item={item} run={run} onRefresh={refreshed} />
+            {movie ? (
+              <MovieMetadataLinks api={api} id={movie} run={run} onRefresh={refreshed}>
+                {provider}
+              </MovieMetadataLinks>
+            ) : (
+              provider
+            )}
           </View>
         )}
         {tab === "history" && <MetadataHistory state={state} restored={() => setTab("details")} />}

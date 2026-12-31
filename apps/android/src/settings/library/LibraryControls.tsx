@@ -16,7 +16,6 @@ export type LibraryCardProps = {
   library: Library;
   sections: Library[];
   scanning: boolean;
-  scanned: boolean;
   refresh: () => Promise<void>;
   run: Run;
   scan: () => void;
@@ -68,13 +67,12 @@ export function LibraryHeader({
   library,
   sections,
   scanning,
-  scanned,
   scan,
   refresh,
   run,
 }: Pick<
   LibraryCardProps,
-  "api" | "library" | "sections" | "scanning" | "scanned" | "scan" | "refresh" | "run"
+  "api" | "library" | "sections" | "scanning" | "scan" | "refresh" | "run"
 >) {
   const styles = useStyles();
   const palette = usePalette();
@@ -104,11 +102,10 @@ export function LibraryHeader({
       <Text style={styles.muted}>
         {libraryItemsLabel(sections)}
         {!library.available && <Text style={{ color: palette.warning }}> · Offline</Text>}
-        {scanned && " · Scan started"}
       </Text>
       <ActionRow>
         <Button
-          title={scanning ? "Scanning…" : "Scan"}
+          title="Scan"
           icon="refresh"
           label={`Scan ${library.name}`}
           busy={scanning}

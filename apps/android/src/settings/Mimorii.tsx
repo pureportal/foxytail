@@ -18,8 +18,9 @@ import {
   type MimoriiPolicy,
 } from "@foxytail/features";
 import { Button, listEndPadding, useStyles } from "../controls";
-import { FloatingError } from "../FloatingError";
+import { ErrorNotice } from "../Notices";
 import { Text } from "../ThemedText";
+import { textStyles } from "../typography";
 import { MimoriiEnrollment } from "./MimoriiEnrollment";
 import { MimoriiMetrics } from "./MimoriiMetrics";
 
@@ -122,16 +123,19 @@ export function MimoriiSettings({ api, run }: { api: Api; run: Run }) {
         <>
           <Text style={styles.label}>{mimoriiStatusLabel(status)}</Text>
           <Text style={styles.text}>{status.baseUrl}</Text>
-          {status.lastSentAt && (
-            <Text style={styles.muted}>
-              {`Last report: ${new Date(status.lastSentAt).toLocaleString()}`}
-            </Text>
-          )}
-          {status.lastError && (
-            <Text accessibilityRole="alert" style={styles.error}>
-              {mimoriiError(status.lastError, "Health reports could not be sent. Check Mimorii.")}
-            </Text>
-          )}
+          <View style={{ minHeight: textStyles.body.lineHeight * 2 }}>
+            {status.lastError ? (
+              <Text accessibilityRole="alert" style={styles.error}>
+                {mimoriiError(status.lastError, "Health reports could not be sent. Check Mimorii.")}
+              </Text>
+            ) : (
+              status.lastSentAt && (
+                <Text style={styles.muted}>
+                  {`Last report: ${new Date(status.lastSentAt).toLocaleString()}`}
+                </Text>
+              )
+            )}
+          </View>
           <View style={styles.row}>
             <Button title="Disconnect Mimorii" disabled={busy} action={() => disconnect(status)} />
           </View>
@@ -166,13 +170,9 @@ export function MimoriiSettings({ api, run }: { api: Api; run: Run }) {
           run={run}
         />
       )}
-      {error !== "" && (
-        <Text accessibilityRole="alert" style={styles.error}>
-          {error}
-        </Text>
-      )}
+      {error !== "" && <ErrorNotice message={error} dismiss={() => setError("")} />}
       {loadError && status && (
-        <FloatingError
+        <ErrorNotice
           message="Connection status could not be refreshed."
           dismiss={() => setLoadError(false)}
         />

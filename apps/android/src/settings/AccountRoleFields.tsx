@@ -30,6 +30,7 @@ function ChildFields({
 }) {
   const styles = useStyles();
   const birthYear = Number(roles.birthYear);
+  const valid = validBirthYear(roles.birthYear);
   const offset = roles.ratingOffset;
   return (
     <>
@@ -40,34 +41,32 @@ function ChildFields({
         maxLength={4}
         onChangeText={(value) => change({ ...roles, birthYear: value.replace(/\D/g, "") })}
       />
-      {validBirthYear(roles.birthYear) && (
-        <View style={{ gap: 6 }}>
-          <Text style={styles.label}>Allowed ratings</Text>
-          <View style={styles.row}>
+      <View style={{ gap: 6 }}>
+        <Text style={styles.label}>Allowed ratings</Text>
+        <View style={styles.row}>
+          <Button
+            title="−"
+            label="Lower"
+            disabled={!valid || !canLowerRating(birthYear, offset)}
+            action={() => change({ ...roles, ratingOffset: offset - 1 })}
+          />
+          <Text style={[styles.label, { minWidth: 48, textAlign: "center" }]}>
+            {valid ? `${allowedAge(birthYear, offset)}+` : "–"}
+          </Text>
+          <Button
+            title="+"
+            label="Raise"
+            disabled={!valid || !canRaiseRating(birthYear, offset)}
+            action={() => change({ ...roles, ratingOffset: offset + 1 })}
+          />
+          {valid && offset !== 0 && (
             <Button
-              title="−"
-              label="Lower"
-              disabled={!canLowerRating(birthYear, offset)}
-              action={() => change({ ...roles, ratingOffset: offset - 1 })}
+              title={`Match age ${childAge(birthYear)}`}
+              action={() => change({ ...roles, ratingOffset: 0 })}
             />
-            <Text style={[styles.label, { minWidth: 48, textAlign: "center" }]}>
-              {`${allowedAge(birthYear, offset)}+`}
-            </Text>
-            <Button
-              title="+"
-              label="Raise"
-              disabled={!canRaiseRating(birthYear, offset)}
-              action={() => change({ ...roles, ratingOffset: offset + 1 })}
-            />
-            {offset !== 0 && (
-              <Button
-                title={`Match age ${childAge(birthYear)}`}
-                action={() => change({ ...roles, ratingOffset: 0 })}
-              />
-            )}
-          </View>
+          )}
         </View>
-      )}
+      </View>
     </>
   );
 }

@@ -12,6 +12,8 @@ import { Text } from "../ThemedText";
 import { usePalette, type Palette } from "../palette";
 import { textStyles } from "../typography";
 
+const noteHeight = textStyles.small.lineHeight * (Platform.isTV ? 1 : 2);
+
 export function toneColor(palette: Palette, tone: RequestTone) {
   switch (tone) {
     case "active":
@@ -149,7 +151,6 @@ function Steps({
                 !Platform.isTV && { fontSize: 12, lineHeight: 16 },
                 {
                   color: current ? palette.text : palette.muted,
-                  fontWeight: current ? "700" : "400",
                   opacity: done || current ? 1 : 0.6,
                 },
               ]}
@@ -169,6 +170,7 @@ export function RequestProgressView({ request }: { request: MediaRequest }) {
   const note = requestAssistantNote(request);
   const closed = request.status === "cancelled" || request.status === "rejected";
   const measured = progress.tone === "active" || progress.tone === "paused";
+  const changing = !closed && progress.tone !== "done";
   return (
     <View style={{ gap: 8 }}>
       <StatusPill
@@ -183,9 +185,15 @@ export function RequestProgressView({ request }: { request: MediaRequest }) {
           percentage={measured ? progress.percentage : null}
         />
       )}
-      {progress.tone === "active" && <TransferFacts facts={requestTransfer(request.download)} />}
-      {progress.detail && (
-        <Text style={[textStyles.small, { color: palette.muted }]}>{progress.detail}</Text>
+      {(changing || progress.detail) && (
+        <View style={changing && { minHeight: noteHeight }}>
+          {progress.tone === "active" && (
+            <TransferFacts facts={requestTransfer(request.download)} />
+          )}
+          {progress.detail && (
+            <Text style={[textStyles.small, { color: palette.muted }]}>{progress.detail}</Text>
+          )}
+        </View>
       )}
       {note && <Text style={[textStyles.small, { color: palette.accent }]}>{note}</Text>}
     </View>

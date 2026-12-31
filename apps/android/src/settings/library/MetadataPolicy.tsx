@@ -12,7 +12,7 @@ import {
   type MetadataSource,
 } from "@foxytail/features";
 import { Choice } from "../../Choice";
-import { Button, useStyles } from "../../controls";
+import { Button, Loading, useStyles } from "../../controls";
 import { Text } from "../../ThemedText";
 import { Dialog } from "./Dialog";
 
@@ -88,12 +88,14 @@ export function MetadataPolicy({
   return (
     <Dialog
       title="Metadata sources"
+      steady
       close={close}
       busy={busy}
       dirty={policy !== null && original.current !== JSON.stringify(policy)}
       error={error}
     >
       <Text style={styles.muted}>{library.name}</Text>
+      {!policy && !error && <Loading />}
       {policy && (
         <>
           <Text accessibilityRole="header" style={styles.label}>
@@ -150,12 +152,7 @@ export function MetadataPolicy({
               </View>
             </View>
           ))}
-          <Button
-            title={busy ? "Saving…" : "Save metadata sources"}
-            primary
-            busy={busy}
-            action={save}
-          />
+          <Button title="Save metadata sources" primary busy={busy} action={save} />
         </>
       )}
     </Dialog>

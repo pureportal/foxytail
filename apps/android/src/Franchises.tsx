@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
-import { FlatList, Platform, Pressable, ScrollView, View, useWindowDimensions } from "react-native";
+import { FlatList, Platform, Pressable, ScrollView, View } from "react-native";
 import type { Api } from "@foxytail/sdk";
 import type {
   FranchiseDetail,
@@ -9,35 +9,30 @@ import type {
 } from "@foxytail/contracts";
 import { themeMetrics } from "@foxytail/design";
 import {
+  franchiseContinues,
   franchiseCountLabel,
   franchiseDiscoverItem,
   franchiseProgress,
   franchisesWith,
   loadFranchise,
   loadFranchises,
+  loadNextFranchiseTitle,
   nextPart,
   orderedGroups,
   partState,
+  partTitle,
   partYear,
+  type DiscoverTarget,
   type FranchiseMedia,
   type PartState,
-  type TitleTarget,
 } from "@foxytail/features";
+import { useActionMenu, type MenuEntry } from "./ActionMenu";
 import { ArtworkImage, artworkFill } from "./ArtworkImage";
-import {
-  focusInset,
-  pageScroll,
-  Button,
-  Chip,
-  ChipRow,
-  IconButton,
-  useStyles,
-  Loading,
-} from "./controls";
+import { pageScroll, Button, Chip, ChipRow, IconButton, useStyles, Loading } from "./controls";
 import { LibraryViewTabs } from "./LibraryViewTabs";
 import { PageHeading } from "./PageHeading";
 import { DiscoverImage } from "./DiscoverImage";
-import { DiscoverTitle } from "./DiscoverTitle";
+import { useDiscover } from "./discover/DiscoverProvider";
 import { FranchiseAutoRequest } from "./FranchiseAutoRequest";
 import { Icon } from "./Icon";
 import { Hero } from "./MediaPoster";
@@ -47,9 +42,11 @@ import { TitleSection } from "./TitleDetails";
 import { usePalette } from "./palette";
 import { textStyles } from "./typography";
 import { useBack, type ReturnTo } from "./useBack";
+import { useCardColumns } from "./useCardColumns";
 import { KeptScreen } from "./KeptScreen";
 import { useListMemory } from "./useListMemory";
 import { usePullToRefresh } from "./usePullToRefresh";
+import { gridWindow } from "./gridWindow";
 
 const stateLabels: Partial<Record<PartState, string>> = {
   started: "In progress",
@@ -93,39 +90,46 @@ function Tile({
   disabled = false,
   highlighted = false,
   action,
+  entries,
   children,
 }: {
   label: string;
   disabled?: boolean;
   highlighted?: boolean;
   action: () => void;
+  entries: () => MenuEntry[];
   children: ReactNode;
 }) {
   const styles = useStyles();
   const palette = usePalette();
   const [focused, setFocused] = useState(false);
+  const { pressProps, menu } = useActionMenu(label, disabled ? undefined : entries);
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      accessibilityState={{ disabled: Platform.isTV ? undefined : disabled }}
-      disabled={!Platform.isTV && disabled}
-      onFocus={() => setFocused(true)}
-      onBlur={() => setFocused(false)}
-      onPress={() => {
-        if (!disabled) action();
-      }}
-      style={({ pressed }) => [
-        styles.item,
-        { flexDirection: "row", alignItems: "center", gap: 12, marginVertical: 4 },
-        highlighted && { borderColor: palette.accentBorder },
-        focused && styles.focused,
-        pressed && styles.pressed,
-        disabled && styles.disabled,
-      ]}
-    >
-      {children}
-    </Pressable>
+    <>
+      <Pressable
+        {...pressProps}
+        accessibilityRole="button"
+        accessibilityLabel={label}
+        accessibilityState={{ disabled: Platform.isTV ? undefined : disabled }}
+        disabled={!Platform.isTV && disabled}
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
+        onPress={() => {
+          if (!disabled) action();
+        }}
+        style={({ pressed }) => [
+          styles.item,
+          { flexDirection: "row", alignItems: "center", gap: 12, marginVertical: 4 },
+          highlighted && { borderColor: palette.accentBorder },
+          focused && styles.focused,
+          pressed && styles.pressed,
+          disabled && styles.disabled,
+        ]}
+      >
+        {children}
+      </Pressable>
+      {menu}
+    </>
   );
 }
 
@@ -150,9 +154,30 @@ export function FranchiseCard({
   const palette = usePalette();
   const [focused, setFocused] = useState(false);
   const metrics = themeMetrics(theme);
+  const { run, playTitle } = useDiscover();
+  const playNext = () =>
+    void run(async () => {
+      const title = await loadNextFranchiseTitle(api, franchise.id);
+      if (title) await playTitle(title);
+      else open();
+    });
+  const entries = (): MenuEntry[] => [
+    ...(franchiseContinues(franchise)
+      ? [
+          {
+            title: franchise.started ? "Continue" : "Play",
+            icon: "play",
+            action: playNext,
+          } as const,
+        ]
+      : []),
+    { title: "Details", icon: "info", action: open },
+  ];
+  const { pressProps, menu } = useActionMenu(franchise.name, entries);
   return (
     <View style={{ width, padding: metrics.gap / 2 }}>
       <Pressable
+        {...pressProps}
         accessibilityRole="button"
         accessibilityLabel={`${franchise.name}, ${franchiseCountLabel(franchise)}`}
         hasTVPreferredFocus={Platform.isTV && preferredFocus}
@@ -195,6 +220,7 @@ export function FranchiseCard({
         </Text>
         <Progress franchise={franchise} />
       </Pressable>
+      {menu}
     </View>
   );
 }
@@ -208,6 +234,7 @@ function PartRow({
   requestable,
   open,
   play,
+  entries,
 }: {
   api: Api;
   part: FranchisePart;
@@ -217,6 +244,7 @@ function PartRow({
   requestable: boolean;
   open: () => void;
   play: () => void;
+  entries: () => MenuEntry[];
 }) {
   const { theme } = useTheme();
   const palette = usePalette();
@@ -236,6 +264,10 @@ function PartRow({
           highlighted={next}
           disabled={disabled || (!owned && !requestable)}
           action={open}
+          entries={() => [
+            ...(playable ? [{ title: "Play", icon: "play", action: play } as const] : []),
+            ...entries(),
+          ]}
         >
           <Text
             style={[textStyles.label, { width: 28, textAlign: "center", color: palette.muted }]}
@@ -291,10 +323,6 @@ function FranchisePage({
   busy,
   back,
   select,
-  openTitle,
-  playMovie,
-  playSeries,
-  openRequests,
   reload,
 }: {
   api: Api;
@@ -304,10 +332,6 @@ function FranchisePage({
   busy: boolean;
   back: ReturnTo;
   select: (id: string) => void;
-  openTitle: (target: TitleTarget) => void;
-  playMovie: (id: string) => Promise<void>;
-  playSeries: (id: string) => Promise<void>;
-  openRequests: () => void;
   reload: () => void;
 }) {
   const styles = useStyles();
@@ -315,25 +339,26 @@ function FranchisePage({
   const { franchise } = detail;
   const [orderKey, setOrderKey] = useState("release");
   const [ownedOnly, setOwnedOnly] = useState(false);
-  const [requesting, setRequesting] = useState<FranchisePart | null>(null);
-  useBack(back.action, !requesting);
+  const { actions, openDiscovered, openTitle, playTitle } = useDiscover();
+  useBack(back.action);
   const order = detail.orders.find((entry) => entry.key === orderKey) ?? detail.orders[0];
   const key = order?.key ?? "release";
   const groups = orderedGroups(detail, key, ownedOnly);
   const next = nextPart(orderedGroups(detail, key));
   const requestable = !identity.child && Boolean(detail.integrationId);
-  const play = (part: FranchisePart) =>
-    void run(() =>
-      part.movie
-        ? playMovie(part.movie.id)
-        : part.series
-          ? playSeries(part.series.id)
-          : Promise.resolve(),
-    );
+  const discovered = (part: FranchisePart): DiscoverTarget => ({
+    kind: part.entity === "movie" ? "movie" : "series",
+    item: franchiseDiscoverItem(part),
+    integration: detail.integrationId!,
+  });
+  const play = (part: FranchisePart) => {
+    const title = partTitle(part);
+    if (title) void run(() => playTitle(title));
+  };
   const open = (part: FranchisePart) => {
-    if (part.movie) openTitle({ type: "movie", id: part.movie.id });
-    else if (part.series) openTitle({ type: "series", id: part.series.id });
-    else setRequesting(part);
+    const title = partTitle(part);
+    if (title) openTitle(title);
+    else openDiscovered(discovered(part));
   };
   let position = 0;
   return (
@@ -406,6 +431,11 @@ function FranchisePage({
               requestable={requestable}
               open={() => open(part)}
               play={() => play(part)}
+              entries={() =>
+                partTitle(part)
+                  ? [{ title: "Details", icon: "info", action: () => open(part) }]
+                  : actions(discovered(part))
+              }
             />
           );
         });
@@ -419,19 +449,6 @@ function FranchisePage({
           </View>
         );
       })}
-      {requesting && detail.integrationId && (
-        <DiscoverTitle
-          api={api}
-          identity={identity}
-          item={franchiseDiscoverItem(requesting)}
-          integration={detail.integrationId}
-          kind={requesting.entity === "movie" ? "movie" : "series"}
-          run={run}
-          close={() => setRequesting(null)}
-          requested={reload}
-          openRequests={openRequests}
-        />
-      )}
     </ScrollView>
   );
 }
@@ -446,10 +463,6 @@ export function Franchises({
   selected,
   select,
   returnTo,
-  openTitle,
-  playMovie,
-  playSeries,
-  openRequests,
 }: {
   api: Api;
   identity: Identity;
@@ -460,18 +473,13 @@ export function Franchises({
   selected: string | null;
   select: (id: string | null) => void;
   returnTo?: ReturnTo;
-  openTitle: (target: TitleTarget) => void;
-  playMovie: (id: string) => Promise<void>;
-  playSeries: (id: string) => Promise<void>;
-  openRequests: () => void;
 }) {
   const styles = useStyles();
   const [list, setList] = useState<FranchiseSummary[] | null>(null);
   const [detail, setDetail] = useState<FranchiseDetail | null>(null);
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState(false);
-  const window = useWindowDimensions();
-  const [listWidth, setListWidth] = useState(window.width);
+  const columns = useCardColumns(franchiseCardWidth);
   const memory = useListMemory<FranchiseSummary>("franchises");
   const load = useCallback(
     (id: string | null) =>
@@ -486,16 +494,16 @@ export function Franchises({
       }),
     [api, run],
   );
+  const { requested } = useDiscover();
   useEffect(() => {
     void load(selected);
-  }, [load, selected]);
+  }, [load, selected, requested]);
   const pullRefresh = usePullToRefresh(run, async () => setList(await loadFranchises(api)));
   const relevant = list ? franchisesWith(list, media) : null;
   const inProgress = (relevant ?? []).filter(
     (franchise) => franchise.started && franchise.watchedCount < franchise.partCount,
   );
   const shown = progress ? inProgress : (relevant ?? []);
-  const columns = Math.max(1, Math.floor(listWidth / franchiseCardWidth));
   const page =
     selected && detail?.franchise.id === selected ? (
       <FranchisePage
@@ -506,10 +514,6 @@ export function Franchises({
         busy={busy}
         back={returnTo ?? { label: "Back to franchises", action: () => select(null) }}
         select={select}
-        openTitle={openTitle}
-        playMovie={playMovie}
-        playSeries={playSeries}
-        openRequests={openRequests}
         reload={() => void load(selected)}
       />
     ) : null;
@@ -520,7 +524,7 @@ export function Franchises({
       {...memory}
       key={columns}
       numColumns={columns}
-      onLayout={(event) => setListWidth(event.nativeEvent.layout.width - focusInset * 2)}
+      {...gridWindow}
       data={shown}
       keyExtractor={(franchise) => franchise.id}
       refreshControl={pullRefresh}
@@ -540,7 +544,6 @@ export function Franchises({
           {(inProgress.length > 0 || progress) && (
             <ChipRow>
               <Chip
-                icon={progress ? "check" : undefined}
                 title="In progress"
                 selected={progress}
                 action={() => setProgress((value) => !value)}

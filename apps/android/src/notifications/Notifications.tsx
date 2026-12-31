@@ -11,6 +11,7 @@ import {
 } from "@foxytail/features";
 import { IconButton, Loading, useStyles } from "../controls";
 import { PosterEntry } from "../PosterEntry";
+import { ErrorNotice } from "../Notices";
 import { Text } from "../ThemedText";
 import { ThemedModal } from "../ThemedModal";
 import Notifications from "../specs/NativeNotifications";
@@ -38,13 +39,9 @@ function Inbox({
     inbox.open().then(setUnread, (error) => setProblem(message(error)));
   }, [inbox]);
   return (
-    <ThemedModal title="Notifications" close={close}>
-      <ScrollView style={{ flexGrow: 0 }} contentContainerStyle={{ gap: 4 }}>
-        {problem !== "" && (
-          <Text accessibilityRole="alert" style={styles.error}>
-            {problem}
-          </Text>
-        )}
+    <ThemedModal title="Notifications" steady="compact" close={close}>
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ gap: 4 }}>
+        {problem !== "" && <ErrorNotice message={problem} />}
         {entries === null && problem === "" && <Loading />}
         {entries?.length === 0 && <Text style={styles.muted}>No notifications</Text>}
         {entries?.map((entry) => (

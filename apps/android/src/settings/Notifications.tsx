@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Linking, Platform, ScrollView, View } from "react-native";
 import {
   delete_push_subscription,
@@ -17,19 +17,35 @@ import { useForegroundReturn } from "../useForegroundReturn";
 
 type Run = (work: () => Promise<void>) => Promise<void>;
 
-function Choices({ api, identity, run }: { api: Api; identity: Identity; run: Run }) {
+function Choices({
+  api,
+  identity,
+  run,
+  children,
+}: {
+  api: Api;
+  identity: Identity;
+  run: Run;
+  children: ReactNode;
+}) {
   const [choices, setChoices] = useState<NotificationChoices | null>(null);
+  const [settled, setSettled] = useState(false);
   useEffect(() => {
     let current = true;
     void run(async () => {
-      const loaded = await get_notification_choices(api);
-      if (current) setChoices(loaded);
+      try {
+        const loaded = await get_notification_choices(api);
+        if (current) setChoices(loaded);
+      } finally {
+        if (current) setSettled(true);
+      }
     });
     return () => {
       current = false;
     };
   }, [api, run]);
-  if (!choices) return <Loading />;
+  if (!settled) return <Loading />;
+  if (!choices) return children;
   const change = (next: NotificationChoices) => {
     setChoices(next);
     void run(async () => {
@@ -41,14 +57,21 @@ function Choices({ api, identity, run }: { api: Api; identity: Identity; run: Ru
       }
     });
   };
-  return notificationChoicesFor(identity).map(([choice, label]) => (
-    <Check
-      key={choice}
-      label={label}
-      value={choices[choice]}
-      change={(value) => change({ ...choices, [choice]: value })}
-    />
-  ));
+  return (
+    <>
+      <TitleSection title="Notify me about">
+        {notificationChoicesFor(identity).map(([choice, label]) => (
+          <Check
+            key={choice}
+            label={label}
+            value={choices[choice]}
+            change={(value) => change({ ...choices, [choice]: value })}
+          />
+        ))}
+      </TitleSection>
+      {children}
+    </>
+  );
 }
 
 function PhoneNotifications({ api, run }: { api: Api; run: Run }) {
@@ -99,10 +122,9 @@ export function NotificationSettings({
 }) {
   return (
     <ScrollView {...pageScroll}>
-      <TitleSection title="Notify me about">
-        <Choices api={api} identity={identity} run={run} />
-      </TitleSection>
-      {!Platform.isTV && !identity.shared && <PhoneNotifications api={api} run={run} />}
+      <Choices api={api} identity={identity} run={run}>
+        {!Platform.isTV && !identity.shared && <PhoneNotifications api={api} run={run} />}
+      </Choices>
     </ScrollView>
   );
 }

@@ -1,20 +1,25 @@
-import type { ReactNode } from "react";
-import { Platform, View } from "react-native";
+import { useState } from "react";
+import { Platform, Pressable, View } from "react-native";
 import { themeMetrics } from "@foxytail/design";
 import {
   formatBytes,
   languageName,
   releaseFacts,
   requestAge,
+  requestDiscoverTarget,
   requestKindLabels,
   requestOrigin,
   requestRelease,
   resolutionLabel,
   skippedFileText,
+  type RequestCommand,
+  type RequestCommandKey,
 } from "@foxytail/features";
 import type { MediaRequest } from "@foxytail/contracts";
 import type { Api } from "@foxytail/sdk";
-import { ActionRow } from "../controls";
+import { useActionMenu, type MenuEntry } from "../ActionMenu";
+import { ActionRow, Button } from "../controls";
+import { useDiscover } from "../discover/DiscoverProvider";
 import { DiscoverImage } from "../DiscoverImage";
 import { Disclosure } from "../Disclosure";
 import { Text } from "../ThemedText";
@@ -56,13 +61,32 @@ function Tag({ children, highlighted = false }: { children: string; highlighted?
 export function RequestCard({
   api,
   request,
-  children,
+  commands,
+  perform,
 }: {
   api: Api;
   request: MediaRequest;
-  children: ReactNode;
+  commands: RequestCommand[];
+  perform: (key: RequestCommandKey) => void;
 }) {
   const palette = usePalette();
+  const { openDiscovered } = useDiscover();
+  const [focused, setFocused] = useState(false);
+  const discovered = requestDiscoverTarget(request);
+  const openDetails = discovered ? () => openDiscovered(discovered) : undefined;
+  const menuEntries = (): MenuEntry[] => [
+    ...(openDetails ? [{ title: "Details", icon: "info", action: openDetails } as const] : []),
+    ...commands.map(({ key, label, icon, danger }) => ({
+      title: label,
+      icon,
+      destructive: danger,
+      action: () => perform(key),
+    })),
+  ];
+  const { pressProps, menu } = useActionMenu(
+    request.title,
+    openDetails || commands.length ? menuEntries : undefined,
+  );
   const { theme } = useTheme();
   const metrics = themeMetrics(theme);
   const closed = ["cancelled", "rejected"].includes(request.status);
@@ -101,7 +125,24 @@ export function RequestCard({
         opacity: closed ? 0.6 : 1,
       }}
     >
-      <View style={{ flexDirection: "row", gap: 14 }}>
+      <Pressable
+        accessibilityRole={openDetails ? "button" : undefined}
+        accessibilityLabel={openDetails ? `Details for ${request.title}` : undefined}
+        focusable={Boolean(openDetails)}
+        onPress={openDetails}
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
+        {...pressProps}
+        style={{
+          flexDirection: "row",
+          gap: 14,
+          borderRadius: metrics.radius,
+          outlineColor: palette.accent,
+          outlineStyle: "solid",
+          outlineWidth: focused ? 2 : 0,
+          outlineOffset: 6,
+        }}
+      >
         <View
           style={{
             width: poster,
@@ -146,7 +187,7 @@ export function RequestCard({
             {meta}
           </Text>
         </View>
-      </View>
+      </Pressable>
       {skipped.length > 0 && (
         <Disclosure
           label={`${skipped.length} files skipped`}
@@ -168,7 +209,18 @@ export function RequestCard({
           ))}
         </Disclosure>
       )}
-      <ActionRow>{children}</ActionRow>
+      <ActionRow>
+        {commands.map(({ key, label, primary, danger }) => (
+          <Button
+            key={key}
+            title={label}
+            primary={primary}
+            destructive={danger}
+            action={() => perform(key)}
+          />
+        ))}
+      </ActionRow>
+      {menu}
     </View>
   );
 }

@@ -63,10 +63,15 @@ const drawings = {
   warning: require("./assets/icons/warning.png"),
   upload: require("./assets/icons/upload.png"),
   bell: require("./assets/icons/bell.png"),
+  bellRing: require("./assets/icons/bellRing.png"),
   calendar: require("./assets/icons/calendar.png"),
   replay: require("./assets/icons/replay.png"),
   forward: require("./assets/icons/forward.png"),
   volume: require("./assets/icons/volume.png"),
+  repeat: require("./assets/icons/repeat.png"),
+  repeatOne: require("./assets/icons/repeatOne.png"),
+  clock: require("./assets/icons/clock.png"),
+  lyrics: require("./assets/icons/lyrics.png"),
 } as const;
 
 export type IconName = keyof typeof drawings;

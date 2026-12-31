@@ -1,8 +1,8 @@
-import { View } from "react-native";
+import { ScrollView, View } from "react-native";
 import { themeMetrics } from "@foxytail/design";
 import type { components } from "@foxytail/contracts";
 import { Text } from "./ThemedText";
-import { Button } from "./controls";
+import { Button, useStyles } from "./controls";
 import { usePalette } from "./palette";
 import { useTheme } from "./ThemeProvider";
 import { textStyles } from "./typography";
@@ -23,6 +23,9 @@ const vpnNames: Record<Settings["vpn"], string | null> = {
   wireguard: "WireGuard",
 };
 
+const chipPadding = 2;
+const chipHeight = textStyles.small.lineHeight + chipPadding * 2;
+
 function StatusChip({ children }: { children: string }) {
   const palette = usePalette();
   return (
@@ -34,7 +37,7 @@ function StatusChip({ children }: { children: string }) {
           fontWeight: "600",
           fontVariant: ["tabular-nums"],
           paddingHorizontal: 10,
-          paddingVertical: 2,
+          paddingVertical: chipPadding,
           borderRadius: 999,
           backgroundColor: palette.hairline,
         },
@@ -58,6 +61,7 @@ export function DownloaderStatus({
   busy: boolean;
   reconnect: () => void;
 }) {
+  const styles = useStyles();
   const palette = usePalette();
   const { theme } = useTheme();
   const vpn = vpnNames[settings.vpn];
@@ -74,8 +78,8 @@ export function DownloaderStatus({
     <View
       accessibilityLiveRegion="polite"
       style={{
-        gap: 8,
-        padding: themeMetrics(theme).padding,
+        paddingVertical: 8,
+        paddingHorizontal: themeMetrics(theme).padding,
         marginVertical: 6,
         borderRadius: themeMetrics(theme).panelRadius,
         borderWidth: 1,
@@ -83,29 +87,34 @@ export function DownloaderStatus({
         backgroundColor: failed ? `${palette.danger}12` : palette.surface,
       }}
     >
-      <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 10 }}>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-          <Pulse color={color} active={settings.state === "connecting"} />
-          <Text style={[textStyles.label, { color: palette.text }]}>{states[settings.state]}</Text>
-        </View>
-        {vpn && (
-          <StatusChip>
-            {settings.publicAddress ? `${vpn} · ${settings.publicAddress}` : vpn}
-          </StatusChip>
-        )}
-        {speed && <StatusChip>{`↓ ${speed}`}</StatusChip>}
-        {remaining && <StatusChip>{`${remaining} left`}</StatusChip>}
-      </View>
-      {settings.message && (
-        <Text style={[textStyles.small, { color: failed ? palette.danger : palette.muted }]}>
-          {settings.message}
+      <View style={[styles.actions, { gap: 8, flexWrap: "nowrap" }]}>
+        <Pulse color={color} active={settings.state === "connecting"} />
+        <Text numberOfLines={1} style={[textStyles.label, { flex: 1, color: palette.text }]}>
+          {states[settings.state]}
         </Text>
-      )}
-      {failed && (
-        <View style={{ flexDirection: "row" }}>
-          <Button title="Reconnect" disabled={busy} action={reconnect} />
-        </View>
-      )}
+        {failed && <Button title="Reconnect" disabled={busy} action={reconnect} />}
+      </View>
+      <View style={{ minHeight: chipHeight }}>
+        {settings.message ? (
+          <Text style={[textStyles.small, { color: failed ? palette.danger : palette.muted }]}>
+            {settings.message}
+          </Text>
+        ) : (
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={{ gap: 10 }}
+          >
+            {vpn && (
+              <StatusChip>
+                {settings.publicAddress ? `${vpn} · ${settings.publicAddress}` : vpn}
+              </StatusChip>
+            )}
+            {speed && <StatusChip>{`↓ ${speed}`}</StatusChip>}
+            {remaining && <StatusChip>{`${remaining} left`}</StatusChip>}
+          </ScrollView>
+        )}
+      </View>
     </View>
   );
 }

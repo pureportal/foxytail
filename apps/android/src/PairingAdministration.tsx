@@ -9,7 +9,7 @@ import {
   pairingEventLabels,
   type PairingPolicyDraft,
 } from "@foxytail/features";
-import { Button, Check, useStyles } from "./controls";
+import { Button, Check, Loading, useStyles } from "./controls";
 
 export function PairingAdministrationPanel({
   api,
@@ -22,8 +22,9 @@ export function PairingAdministrationPanel({
   const model = useMemo(() => new PairingAdministration(api), [api]);
   const state = useSyncExternalStore(model.subscribe, model.getSnapshot);
   const [draft, setDraft] = useState<PairingPolicyDraft | null>(null);
+  const [settled, setSettled] = useState(false);
   useEffect(() => {
-    void run(() => model.refresh());
+    void run(() => model.refresh()).finally(() => setSettled(true));
     return () => model.clear();
   }, [model, run]);
   useEffect(() => {
@@ -51,11 +52,7 @@ export function PairingAdministrationPanel({
       keyExtractor={(entry) => entry.id}
       ListHeaderComponent={
         <View style={styles.form}>
-          {state.loading && (
-            <Text accessibilityRole="progressbar" style={styles.text}>
-              Loading pairing settings…
-            </Text>
-          )}
+          {!settled && <Loading label="Loading pairing settings" />}
           {draft && state.policy && (
             <>
               <Check
@@ -101,13 +98,11 @@ export function PairingAdministrationPanel({
                     }
                   />
                 ))}
-              {selected.length >= 256 && (
-                <Text style={styles.text}>Choose up to 256 accounts.</Text>
-              )}
               <Button
-                title={state.saving ? "Saving pairing settings…" : "Save pairing settings"}
+                title="Save pairing settings"
+                busy={state.saving}
                 disabled={
-                  busy ||
+                  state.loading ||
                   (draft.approvers.mode === "selected" && !selected.length) ||
                   !pairingPolicyChanged(state.policy, draft)
                 }
@@ -132,16 +127,22 @@ export function PairingAdministrationPanel({
               />
             </>
           )}
-          <Button
-            title="Refresh pairing settings"
-            disabled={busy}
-            action={() => void run(() => model.refresh())}
-          />
-          <Button
-            title={state.historyVisible ? "Hide pairing history" : "Pairing history"}
-            disabled={busy || state.historyLoading}
-            action={() => void run(() => model.showHistory(!state.historyVisible))}
-          />
+          {settled && (
+            <Button
+              title="Refresh pairing settings"
+              busy={state.loading}
+              disabled={state.saving}
+              action={() => void run(() => model.refresh())}
+            />
+          )}
+          {settled && (
+            <Button
+              title={state.historyVisible ? "Hide pairing history" : "Pairing history"}
+              disabled={busy || state.historyLoading}
+              action={() => void run(() => model.showHistory(!state.historyVisible))}
+            />
+          )}
+          {selected.length >= 256 && <Text style={styles.text}>Choose up to 256 accounts.</Text>}
           {state.historyVisible && (
             <Button
               title="Refresh pairing history"
@@ -168,17 +169,17 @@ export function PairingAdministrationPanel({
           {state.historyVisible && !state.historyLoading && !state.history.length && (
             <Text style={styles.text}>No pairing activity.</Text>
           )}
-          {state.historyLoading && (
-            <Text accessibilityRole="progressbar" style={styles.text}>
-              Loading pairing history…
-            </Text>
-          )}
           {state.historyVisible && state.nextCursor !== null && (
             <Button
               title="More pairing activity"
               disabled={busy || state.historyLoading}
               action={() => void run(() => model.loadHistory(true))}
             />
+          )}
+          {state.historyLoading && (
+            <Text accessibilityRole="progressbar" style={styles.text}>
+              Loading pairing history…
+            </Text>
           )}
         </View>
       }

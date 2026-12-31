@@ -23,7 +23,8 @@ export function FiltersButton({
   return (
     <Chip
       icon="filter"
-      title={active > 0 ? `Filters · ${active}` : "Filters"}
+      title="Filters"
+      count={active}
       label={active > 0 ? `Filters, ${active} active` : "Filters"}
       selected={active > 0}
       disabled={disabled}
@@ -44,8 +45,8 @@ export function FilterSheet({
   children: ReactNode;
 }) {
   return (
-    <ThemedModal title="Filters" close={close}>
-      <ScrollView style={{ flexGrow: 0, flexShrink: 1 }} contentContainerStyle={{ gap: 18 }}>
+    <ThemedModal title="Filters" steady close={close}>
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ gap: 18 }}>
         {children}
       </ScrollView>
       <ActionRow>
@@ -59,18 +60,29 @@ export function FilterSheet({
 function FilterSection({
   label,
   count = 0,
+  note = "",
   children,
 }: {
   label: string;
   count?: number;
+  note?: string;
   children: ReactNode;
 }) {
   const palette = usePalette();
   return (
     <View style={{ gap: 8 }}>
-      <Text accessibilityRole="header" style={[textStyles.label, { color: palette.muted }]}>
-        {count > 0 ? `${label} · ${count}` : label}
-      </Text>
+      <View style={{ flexDirection: "row", alignItems: "baseline", gap: 12 }}>
+        <Text accessibilityRole="header" style={[textStyles.label, { color: palette.muted }]}>
+          {count > 0 ? `${label} · ${count}` : label}
+        </Text>
+        <Text
+          accessibilityLiveRegion="polite"
+          numberOfLines={1}
+          style={[textStyles.small, { flex: 1, textAlign: "right", color: palette.muted }]}
+        >
+          {note}
+        </Text>
+      </View>
       {children}
     </View>
   );
@@ -169,17 +181,18 @@ export function MultiFilter({
 }) {
   const palette = usePalette();
   const [query, setQuery] = useState("");
+  const [initial] = useState(values);
   const normalized = query.trim().toLowerCase();
   const all = [
-    ...new Map([...values, ...options].map((value) => [value.toLowerCase(), value])).values(),
+    ...new Map(
+      [...initial, ...options, ...values].map((value) => [value.toLowerCase(), value]),
+    ).values(),
   ];
   const selected = new Set(values.map((value) => value.toLowerCase()));
   const full = values.length >= selectionLimit;
-  const matches = all.filter((value) => value.toLowerCase().includes(normalized));
-  const choices = [
-    ...matches.filter((value) => selected.has(value.toLowerCase())),
-    ...matches.filter((value) => !selected.has(value.toLowerCase())),
-  ].slice(0, Math.max(shownChoices, values.length));
+  const choices = all
+    .filter((value) => value.toLowerCase().includes(normalized))
+    .filter((value, index) => index < shownChoices || selected.has(value.toLowerCase()));
   const custom =
     allowCustom &&
     filterValues([query]).length > 0 &&
@@ -208,7 +221,11 @@ export function MultiFilter({
     />
   );
   return (
-    <FilterSection label={label} count={values.length}>
+    <FilterSection
+      label={label}
+      count={values.length}
+      note={full ? `Up to ${selectionLimit} ${label.toLowerCase()}` : ""}
+    >
       {!Platform.isTV && search}
       <ChoiceWrap>
         {choices.map((value) => {
@@ -216,7 +233,6 @@ export function MultiFilter({
           return (
             <Chip
               key={value}
-              icon={on ? "check" : undefined}
               title={value}
               selected={on}
               disabled={full && !on}
@@ -231,11 +247,6 @@ export function MultiFilter({
       {Platform.isTV && search}
       {!choices.length && !custom && (
         <Text style={[textStyles.small, { color: palette.muted }]}>No matches</Text>
-      )}
-      {full && (
-        <Text accessibilityLiveRegion="polite" style={[textStyles.small, { color: palette.muted }]}>
-          Up to {selectionLimit} {label.toLowerCase()}
-        </Text>
       )}
     </FilterSection>
   );

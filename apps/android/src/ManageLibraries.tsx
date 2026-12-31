@@ -1,25 +1,24 @@
 import { useState } from "react";
 import { ToastAndroid } from "react-native";
 import { scan_library, type Api } from "@foxytail/sdk";
+import type { Library } from "@foxytail/contracts";
 import { Button } from "./controls";
 import { ThemedModal } from "./ThemedModal";
-import { useLibraries } from "./useLibraries";
 
 export function ManageLibraries({
   api,
-  kinds,
+  libraries,
   library,
   run,
   manage,
 }: {
   api: Api;
-  kinds: readonly string[];
+  libraries: readonly Library[];
   library: string;
   run: (work: () => Promise<void>) => Promise<void>;
   manage: () => void;
 }) {
   const [open, setOpen] = useState(false);
-  const libraries = useLibraries(api, kinds);
   const scoped = library ? libraries.filter((entry) => entry.id === library) : libraries;
   return (
     <>

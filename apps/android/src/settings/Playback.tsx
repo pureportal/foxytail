@@ -32,6 +32,7 @@ export function PlaybackFields({
   systemSubtitles?: boolean;
 }) {
   const styles = useStyles();
+  const recommended = bufferLimited && preferences.bufferBehind > 0;
   return (
     <>
       <Choice
@@ -86,14 +87,20 @@ export function PlaybackFields({
           })
         }
       />
-      {bufferLimited && preferences.bufferBehind > 0 && (
-        <View accessibilityRole="alert" style={{ gap: 8 }}>
+      {bufferLimited && (
+        <View
+          accessibilityRole={recommended ? "alert" : undefined}
+          accessibilityElementsHidden={!recommended}
+          importantForAccessibility={recommended ? "auto" : "no-hide-descendants"}
+          style={{ gap: 8, opacity: recommended ? 1 : 0 }}
+        >
           <Text style={styles.text}>
             Playback keeps pausing to buffer because Keep behind uses this device's memory.
           </Text>
           <View style={styles.row}>
             <Button
               primary
+              hidden={!recommended}
               title="Set Keep behind to 0 seconds"
               action={() => change({ ...preferences, bufferBehind: 0 })}
             />
@@ -135,15 +142,16 @@ export function PlaybackSettings({
     });
   return (
     <ScrollView contentContainerStyle={styles.form}>
-      <PlaybackLanguagesFields api={api} run={run} />
-      {preferences && (
-        <PlaybackFields
-          preferences={preferences}
-          change={change}
-          run={run}
-          bufferLimited={Boolean(state?.bufferLimited)}
-        />
-      )}
+      <PlaybackLanguagesFields api={api} run={run}>
+        {preferences && (
+          <PlaybackFields
+            preferences={preferences}
+            change={change}
+            run={run}
+            bufferLimited={Boolean(state?.bufferLimited)}
+          />
+        )}
+      </PlaybackLanguagesFields>
     </ScrollView>
   );
 }

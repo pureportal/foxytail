@@ -22,7 +22,16 @@ import {
   type BookFilters,
 } from "@foxytail/features";
 import { Text } from "./ThemedText";
-import { pageScroll, Button, Chip, ChipRow, SearchField, useStyles, Loading } from "./controls";
+import {
+  pageScroll,
+  Button,
+  Chip,
+  ChipRow,
+  SearchField,
+  useStyles,
+  LoadFailed,
+  Loading,
+} from "./controls";
 import { ManageLibraries } from "./ManageLibraries";
 import { BookBrowsing } from "./BookBrowsing";
 import { EmptyCatalog } from "./EmptyCatalog";
@@ -35,8 +44,11 @@ import { bookActions } from "./catalogActions";
 import { useBack, type ReturnTo } from "./useBack";
 import type { BrowsingMemory } from "./browsingMemory";
 import { KeptScreen } from "./KeptScreen";
+import { useLibraries } from "./useLibraries";
 import { useListMemory } from "./useListMemory";
+import { useEndlessList } from "./useEndlessList";
 import { usePullToRefresh } from "./usePullToRefresh";
+import { gridWindow } from "./gridWindow";
 
 const deviceLanguages = [languageTag(Intl.DateTimeFormat().resolvedOptions().locale)];
 
@@ -109,7 +121,7 @@ export function Books({
 }) {
   const styles = useStyles();
   const { theme } = useTheme();
-  const grid = usePosterColumns();
+  const columns = usePosterColumns();
   const memory = useListMemory<Row>("books");
   const shelfWidth = usePosterWidth();
   const model = useMemo(() => new Model(api), [api]);
@@ -134,6 +146,8 @@ export function Books({
   const [browsing, setBrowsing] = useState<Partial<BookFilters>>({});
   const [restored, setRestored] = useState(false);
   const [listing, setListing] = useState(0);
+  const [shelved, setShelved] = useState<BookCategory | "" | null>(null);
+  const libraries = useLibraries(api, bookKinds);
   const disabled = state.loading || state.busy;
   const browse = (change: Partial<BookFilters>) => {
     setListing((current) => current + 1);
@@ -188,7 +202,7 @@ export function Books({
       await Promise.all([
         model.refresh(search, { ...defaultBookFilters, category, ...browsing }),
         model.loadFacets(category, ""),
-        model.loadReading(category),
+        model.loadReading(category).finally(() => setShelved(category)),
       ]);
     });
   }, [model, run, restored, category, search, browsing]);
@@ -206,12 +220,18 @@ export function Books({
   const back =
     returnTo && listing === 0 ? returnTo : { label: "Back to books", action: () => model.close() };
   useBack(back.action, Boolean(selected));
-  const pullRefresh = usePullToRefresh(run, () =>
-    Promise.all([
+  const reload = async () => {
+    await Promise.all([
       model.refresh(search, { ...defaultBookFilters, category, ...browsing }),
       model.loadFacets(category, ""),
       model.loadReading(category),
-    ]),
+    ]);
+  };
+  const pullRefresh = usePullToRefresh(run, reload);
+  const endless = useEndlessList(
+    Boolean(state.cursor || state.seriesCursor),
+    disabled,
+    () => void run(() => model.more()),
   );
   function openedBook() {
     if (selected && file)
@@ -245,10 +265,9 @@ export function Books({
         <FlatList
           removeClippedSubviews={!Platform.isTV}
           {...pageScroll}
-          key={grid.columns}
-          numColumns={grid.columns}
-          onLayout={grid.onLayout}
-          {...grid.window}
+          key={columns}
+          numColumns={columns}
+          {...gridWindow}
           data={selected.volumes.length > 1 ? selected.volumes : []}
           keyExtractor={(volume) => volume.id}
           ListHeaderComponent={
@@ -391,7 +410,7 @@ export function Books({
               artwork={item.artwork}
               title={item.title}
               meta={meta(item)}
-              columns={grid.columns}
+              columns={columns}
               disabled={item.id === book.id}
               open={() => void run(() => model.select(item.id))}
               actions={() => actions(item)}
@@ -407,9 +426,12 @@ export function Books({
   const filters: BookFilters = { ...defaultBookFilters, category, ...browsing };
   const active = activeBookFilterCount(filters);
   const showSeries = filters.view === "series" && !filters.series;
-  const rows: Row[] = showSeries
-    ? state.series.map((series) => ({ type: "series" as const, series }))
-    : state.books.map((book) => ({ type: "book" as const, book }));
+  const settled = shelved === category;
+  const rows: Row[] = !settled
+    ? []
+    : showSeries
+      ? state.series.map((series) => ({ type: "series" as const, series }))
+      : state.books.map((book) => ({ type: "book" as const, book }));
   const apply = (change: Partial<BookFilters>) =>
     setBrowsing((current) => ({ ...current, ...change }));
   const clear = () =>
@@ -418,22 +440,20 @@ export function Books({
       ...(current.view ? { view: current.view } : {}),
     }));
   const filtered = Boolean(search) || active > 0;
-  const list = (
+  const list = !libraries ? (
+    <Loading label="Loading books" />
+  ) : (
     <FlatList
       removeClippedSubviews={!Platform.isTV}
       {...pageScroll}
       {...memory}
       refreshControl={pullRefresh}
-      key={grid.columns}
-      numColumns={grid.columns}
-      onLayout={grid.onLayout}
-      {...grid.window}
+      key={columns}
+      numColumns={columns}
+      {...gridWindow}
       data={rows}
       keyExtractor={(row) => (row.type === "book" ? row.book.id : `series:${row.series.name}`)}
-      onEndReachedThreshold={1.5}
-      onEndReached={() => {
-        if ((state.cursor || state.seriesCursor) && !disabled) void run(() => model.more());
-      }}
+      {...endless}
       ListHeaderComponent={
         <>
           <PageHeading
@@ -463,14 +483,33 @@ export function Books({
             {admin && (
               <ManageLibraries
                 api={api}
-                kinds={bookKinds}
+                libraries={libraries}
                 library=""
                 run={run}
                 manage={manageLibraries}
               />
             )}
           </PageHeading>
-          {!filtered && state.reading.length > 0 && (
+          <BookBrowsing
+            filters={filters}
+            query={state.query}
+            facets={state.facets}
+            active={active}
+            disabled={disabled}
+            apply={apply}
+            clear={clear}
+            search={
+              <SearchField
+                style={{ flex: 1, minWidth: 200, maxWidth: 480 }}
+                accessibilityLabel="Search books"
+                placeholder="Titles, authors or series"
+                value={query}
+                onChangeText={setQuery}
+                returnKeyType="search"
+              />
+            }
+          />
+          {settled && !filtered && state.reading.length > 0 && (
             <>
               <Text accessibilityRole="header" style={[styles.section, { marginBottom: 8 }]}>
                 Continue reading
@@ -492,30 +531,13 @@ export function Books({
               />
             </>
           )}
-          <BookBrowsing
-            filters={filters}
-            query={state.query}
-            facets={state.facets}
-            active={active}
-            disabled={disabled}
-            apply={apply}
-            clear={clear}
-            search={
-              <SearchField
-                style={{ flex: 1, minWidth: 200, maxWidth: 480 }}
-                accessibilityLabel="Search books"
-                placeholder="Titles, authors or series"
-                value={query}
-                onChangeText={setQuery}
-                returnKeyType="search"
-              />
-            }
-          />
         </>
       }
       ListEmptyComponent={
-        state.loading ? (
+        state.loading || !settled ? (
           <Loading label="Loading books" />
+        ) : state.failed ? (
+          <LoadFailed retry={() => void run(reload)} />
         ) : (
           <EmptyCatalog
             title={filtered ? "No matching books" : showSeries ? "No series yet" : "No books yet"}
@@ -548,7 +570,7 @@ export function Books({
             title={row.book.title}
             meta={meta(row.book)}
             watched={readingPercent(row.book.progress) === 100}
-            columns={grid.columns}
+            columns={columns}
             open={() => void run(() => model.select(row.book.id))}
             actions={() => actions(row.book)}
           />
@@ -563,7 +585,7 @@ export function Books({
             progress={
               row.series.finished > 0 ? row.series.finished / row.series.volumes : undefined
             }
-            columns={grid.columns}
+            columns={columns}
             disabled={disabled}
             open={() => apply({ view: "titles", series: row.series.name })}
           />

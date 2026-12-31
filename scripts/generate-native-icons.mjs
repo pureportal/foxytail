@@ -69,10 +69,15 @@ const icons = {
   warning: "TriangleAlert",
   upload: "Upload",
   bell: "Bell",
+  bellRing: "BellRing",
   calendar: "Calendar",
   replay: "RotateCcw",
   forward: "RotateCw",
   volume: "Volume2",
+  repeat: "Repeat",
+  repeatOne: "Repeat1",
+  clock: "Clock",
+  lyrics: "MicVocal",
 };
 const filled = new Set([
   "play",

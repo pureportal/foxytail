@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { View } from "react-native";
 import type { LanguageDefaults, PlaybackLanguages, SubtitleMode } from "@foxytail/contracts";
 import {
@@ -12,7 +12,7 @@ import {
 } from "@foxytail/features";
 import { get_playback_languages, update_playback_languages, type Api } from "@foxytail/sdk";
 import { Choice } from "../Choice";
-import { Check, Chip, useStyles } from "../controls";
+import { Check, Chip, Loading, useStyles } from "../controls";
 import { Text } from "../ThemedText";
 
 function LanguageList({
@@ -111,22 +111,30 @@ function CategoryLanguages({
 export function PlaybackLanguagesFields({
   api,
   run,
+  children,
 }: {
   api: Api;
   run: (work: () => Promise<void>) => Promise<void>;
+  children: ReactNode;
 }) {
   const [languages, setLanguages] = useState<PlaybackLanguages | null>(null);
+  const [settled, setSettled] = useState(false);
   useEffect(() => {
     let active = true;
     void run(async () => {
-      const loaded = await get_playback_languages(api);
-      if (active) setLanguages(loaded);
+      try {
+        const loaded = await get_playback_languages(api);
+        if (active) setLanguages(loaded);
+      } finally {
+        if (active) setSettled(true);
+      }
     });
     return () => {
       active = false;
     };
   }, [api, run]);
-  if (!languages) return null;
+  if (!settled) return <Loading />;
+  if (!languages) return children;
   return (
     <>
       {languageCategories.map((category) => (
@@ -143,6 +151,7 @@ export function PlaybackLanguagesFields({
           }}
         />
       ))}
+      {children}
     </>
   );
 }

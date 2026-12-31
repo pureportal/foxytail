@@ -1,19 +1,15 @@
-import type { Api } from "@foxytail/sdk";
+import type { Library } from "@foxytail/contracts";
 import { SelectFilter } from "./FilterSheet";
-import { useLibraries } from "./useLibraries";
 
 export function LibraryFilter({
-  api,
-  kinds,
+  libraries,
   value,
   onChange,
 }: {
-  api: Api;
-  kinds: readonly string[];
+  libraries: readonly Library[];
   value: string;
   onChange: (library: string) => void;
 }) {
-  const libraries = useLibraries(api, kinds);
   if (libraries.length < 2 && !value) return null;
   return (
     <SelectFilter

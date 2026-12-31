@@ -43,7 +43,7 @@ export function RequestEpisodes({
   return (
     <FlatList
       removeClippedSubviews={!Platform.isTV}
-      data={loading ? [] : episodes}
+      data={episodes}
       extraData={focused}
       keyExtractor={(episode) => `${episode.season}:${episode.episode}`}
       ListHeaderComponent={
@@ -62,12 +62,14 @@ export function RequestEpisodes({
               action={() => setAttempt((value) => value + 1)}
             />
           </View>
-          {loading && (
-            <Text accessibilityLiveRegion="polite" style={styles.text}>
-              Loading episodes…
-            </Text>
-          )}
         </View>
+      }
+      ListEmptyComponent={
+        loading ? (
+          <Text accessibilityLiveRegion="polite" style={styles.text}>
+            Loading episodes…
+          </Text>
+        ) : undefined
       }
       renderItem={({ item }) => (
         <View

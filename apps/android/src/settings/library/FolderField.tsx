@@ -3,6 +3,7 @@ import { View } from "react-native";
 import { allPages, list_disk_folders, type Api } from "@foxytail/sdk";
 import { childFolder, parentFolder } from "@foxytail/features";
 import { Button, IconButton, Input, useStyles } from "../../controls";
+import { ErrorNotice } from "../../Notices";
 import { Text } from "../../ThemedText";
 
 export function FolderField({
@@ -20,17 +21,20 @@ export function FolderField({
 }) {
   const styles = useStyles();
   const [open, setOpen] = useState(false);
-  const [folders, setFolders] = useState<string[] | null>(null);
+  const [listing, setListing] = useState<{ nested: boolean; folders: string[] } | null>(null);
+  const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   useEffect(() => {
     if (!open) return;
     let active = true;
-    setFolders(null);
+    setLoading(true);
     setError("");
-    allPages((query) => list_disk_folders(api, { disk, path: folder, ...query })).then(
-      (found) => active && setFolders(found),
-      () => active && setError("Folders could not be read."),
-    );
+    allPages((query) => list_disk_folders(api, { disk, path: folder, ...query }))
+      .then(
+        (folders) => active && setListing({ nested: folder !== "", folders }),
+        () => active && setError("Folders could not be read."),
+      )
+      .finally(() => active && setLoading(false));
     return () => {
       active = false;
     };
@@ -57,32 +61,28 @@ export function FolderField({
           action={() => setOpen(!open)}
         />
       </View>
-      {open && (
+      {open && listing && (
         <View style={{ gap: 4 }}>
-          {folder !== "" && (
+          {listing.nested && (
             <Button
               title=".."
               icon="arrowUp"
-              disabled={disabled}
+              disabled={disabled || loading}
               action={() => change(parentFolder(folder))}
             />
           )}
-          {folders?.map((entry) => (
+          {listing.folders.map((entry) => (
             <Button
               key={entry}
               title={entry}
-              disabled={disabled}
+              disabled={disabled || loading}
               action={() => change(childFolder(folder, entry))}
             />
           ))}
-          {folders?.length === 0 && <Text style={styles.muted}>No subfolders</Text>}
-          {error !== "" && (
-            <Text accessibilityRole="alert" style={styles.error}>
-              {error}
-            </Text>
-          )}
+          {listing.folders.length === 0 && <Text style={styles.muted}>No subfolders</Text>}
         </View>
       )}
+      {open && error !== "" && <ErrorNotice message={error} dismiss={() => setError("")} />}
     </View>
   );
 }

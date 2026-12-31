@@ -86,6 +86,8 @@ export function NzbUpload({
             disabled={busy || working}
             change={setRequest}
           />
+        </View>
+        <View style={styles.row}>
           <Button
             preferredFocus={!file}
             title={selection.unlocked ? "Lock and choose NZB" : "Choose NZB"}
@@ -93,8 +95,13 @@ export function NzbUpload({
             action={() => void run(choose)}
           />
         </View>
-        {file && <Text style={styles.text}>{file.name || "NZB selected"}</Text>}
-        {selection.pendingUnlock && <Text style={styles.text}>Unlock to submit the NZB.</Text>}
+        <Text numberOfLines={1} style={styles.text}>
+          {selection.pendingUnlock
+            ? "Unlock to submit the NZB."
+            : file
+              ? file.name || "NZB selected"
+              : ""}
+        </Text>
         <View style={styles.row}>
           <Button
             primary

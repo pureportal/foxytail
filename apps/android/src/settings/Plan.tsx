@@ -15,6 +15,7 @@ import {
   type PlanState,
 } from "@foxytail/features";
 import { Button, listEndPadding, Loading, useStyles } from "../controls";
+import { ErrorNotice } from "../Notices";
 import { Text } from "../ThemedText";
 import { distribution } from "../distribution";
 import { announcePlan } from "../plan/usePlan";
@@ -125,17 +126,13 @@ export function PlanSettings({ api, admin }: { api: Api; admin: boolean }) {
         ))}
       {admin && (
         <View style={styles.row}>
+          <Button title="Restore purchase" disabled={busy} action={() => void restore(plan)} />
           {plan.linked && (
             <Button title="Manage plan" action={() => void Linking.openURL(links.manage)} />
           )}
-          <Button title="Restore purchase" disabled={busy} action={() => void restore(plan)} />
         </View>
       )}
-      {error !== "" && (
-        <Text accessibilityRole="alert" style={styles.error}>
-          {error}
-        </Text>
-      )}
+      {error !== "" && <ErrorNotice message={error} dismiss={() => setError("")} />}
       <View style={styles.row}>
         {links.legal.map((link) => (
           <Button key={link.url} title={link.label} action={() => void Linking.openURL(link.url)} />

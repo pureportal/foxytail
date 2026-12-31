@@ -33,13 +33,17 @@ export function PairingCode({
   }, [url, run]);
   return (
     <View style={[styles.row, { gap: 16 }]}>
-      {image && (
-        <Image
-          source={{ uri: image }}
-          style={{ width: 128, height: 128 }}
-          resizeMode="contain"
-          accessible={false}
-        />
+      {Platform.isTV && (
+        <View style={{ width: 128, height: 128 }}>
+          {image && (
+            <Image
+              source={{ uri: image }}
+              style={{ width: 128, height: 128 }}
+              resizeMode="contain"
+              accessible={false}
+            />
+          )}
+        </View>
       )}
       <View style={{ flex: 1, minWidth: 240 }}>
         <Text

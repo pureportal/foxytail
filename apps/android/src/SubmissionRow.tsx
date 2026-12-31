@@ -4,7 +4,7 @@ import { ApiError, type Api } from "@foxytail/sdk";
 import { message, requestScopeLabel, submissionStatus } from "@foxytail/features";
 import type { MediaRequest, components } from "@foxytail/contracts";
 import { Text } from "./ThemedText";
-import { ActionRow, Button } from "./controls";
+import { Button, useStyles } from "./controls";
 import { DiscoverImage } from "./DiscoverImage";
 import { Pulse } from "./requests/RequestProgress";
 import { usePalette } from "./palette";
@@ -28,6 +28,7 @@ export function SubmissionRow({
   cancel: () => void;
   cancelRequest: () => void;
 }) {
+  const styles = useStyles();
   const palette = usePalette();
   const { theme } = useTheme();
   const metrics = themeMetrics(theme);
@@ -80,14 +81,17 @@ export function SubmissionRow({
               {submissionStatus(submission)}
             </Text>
           </View>
-          {submission.errorCode && (
-            <Text style={[textStyles.small, { color: palette.danger }]}>
-              {message(new ApiError(submission.errorCode, 502))}
-            </Text>
-          )}
+          <Text
+            style={[
+              textStyles.small,
+              { minHeight: textStyles.small.lineHeight, color: palette.danger },
+            ]}
+          >
+            {submission.errorCode ? message(new ApiError(submission.errorCode, 502)) : ""}
+          </Text>
         </View>
       </View>
-      <ActionRow>
+      <View style={styles.actions}>
         {request?.status === "needs_attention" && (
           <Button title="Resume request" disabled={busy} action={resume} />
         )}
@@ -97,7 +101,7 @@ export function SubmissionRow({
         {submission.status === "pending_submission" && (
           <Button title="Cancel submission" destructive disabled={busy} action={cancel} />
         )}
-      </ActionRow>
+      </View>
     </View>
   );
 }

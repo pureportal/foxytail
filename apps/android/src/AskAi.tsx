@@ -1,10 +1,19 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
-import { ActivityIndicator, Keyboard, Linking, Pressable, ScrollView, View } from "react-native";
+import {
+  ActivityIndicator,
+  Keyboard,
+  Linking,
+  Pressable,
+  ScrollView,
+  View,
+  useWindowDimensions,
+} from "react-native";
 import type { Api } from "@foxytail/sdk";
 import type { Identity } from "@foxytail/contracts";
 import { themeMetrics } from "@foxytail/design";
 import {
   RecommendationConversation,
+  recommendationAction,
   recommendationCategories,
   recommendationCategory,
   recommendationTarget,
@@ -16,8 +25,8 @@ import {
 } from "@foxytail/features";
 import { AskPick, AskPlaylist } from "./AskPick";
 import { Button, Chip, ChipRow, Input, useStyles } from "./controls";
-import { DiscoverTitle } from "./DiscoverTitle";
-import { FloatingError } from "./FloatingError";
+import { useDiscover } from "./discover/DiscoverProvider";
+import { ErrorNotice } from "./Notices";
 import { Icon } from "./Icon";
 import { Text } from "./ThemedText";
 import { useTheme } from "./ThemeProvider";
@@ -92,7 +101,6 @@ export function AskAi({
   playMovie,
   playSeries,
   playMusic,
-  openRequests,
   question: initialQuestion,
   questionAsked,
   voice,
@@ -104,23 +112,20 @@ export function AskAi({
   playMovie: (id: string) => Promise<void>;
   playSeries: (id: string) => Promise<void>;
   playMusic: (items: string[], position: number) => Promise<void>;
-  openRequests: () => void;
   question?: string | null;
   questionAsked?: () => void;
   voice: boolean;
 }) {
   const styles = useStyles();
   const palette = usePalette();
+  const { height } = useWindowDimensions();
   const [question, setQuestion] = useState("");
   const conversation = useMemo(() => new RecommendationConversation(api, locale), [api]);
   const { kind, turns, busy } = useSyncExternalStore(
     conversation.subscribe,
     conversation.getSnapshot,
   );
-  const [requesting, setRequesting] = useState<{
-    pick: RecommendedTitle;
-    integration: string;
-  } | null>(null);
+  const { openDiscovered, requested } = useDiscover();
   const category = recommendationCategory(kind);
   useEffect(() => {
     if (!initialQuestion) return;
@@ -147,7 +152,7 @@ export function AskAi({
     void run(() => playMusic(items, position));
   return (
     <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 14 }}>
-      <View style={[styles.row, { justifyContent: "space-between" }]}>
+      <View style={[styles.actions, { justifyContent: "space-between" }]}>
         <Text accessibilityRole="header" style={textStyles.title}>
           Ask AI
         </Text>
@@ -183,10 +188,9 @@ export function AskAi({
           />
         </View>
         {dictation.state.phase === "idle" && dictation.state.error && (
-          <FloatingError
+          <ErrorNotice
             message={dictation.state.error}
             dismiss={() => dictation.dictation.cancel()}
-            style={{ top: "100%", marginTop: 6 }}
           />
         )}
       </View>
@@ -218,7 +222,14 @@ export function AskAi({
         const answer = turn.answer;
         const turnCategory = recommendationCategory(turn.kind);
         return (
-          <View key={turns.length - index} style={{ gap: 10, opacity: index === 0 ? 1 : 0.85 }}>
+          <View
+            key={turns.length - index}
+            style={{
+              gap: 10,
+              minHeight: index === 0 ? height * 0.75 : undefined,
+              opacity: index === 0 ? 1 : 0.85,
+            }}
+          >
             <View
               style={{
                 flexDirection: "row",
@@ -262,13 +273,18 @@ export function AskAi({
                   />
                 ) : (
                   answer.picks.map((pick, pickIndex) => {
-                    const action = conversation.action(
+                    const action = recommendationAction(
                       pick,
                       !identity.child && Boolean(answer.integrationId),
+                      requested,
                     );
                     const target = recommendationTarget(pick);
                     const request = () =>
-                      setRequesting({ pick, integration: answer.integrationId! });
+                      openDiscovered({
+                        kind: pick.kind === "movie" ? "movie" : "series",
+                        item: pick.discover!,
+                        integration: answer.integrationId!,
+                      });
                     return (
                       <AskPick
                         key={`${pickIndex}:${pick.kind}:${pick.title}`}
@@ -318,19 +334,6 @@ export function AskAi({
           </View>
         );
       })}
-      {requesting?.pick.discover && (
-        <DiscoverTitle
-          api={api}
-          identity={identity}
-          item={requesting.pick.discover}
-          integration={requesting.integration}
-          kind={requesting.pick.kind === "movie" ? "movie" : "series"}
-          run={run}
-          close={() => setRequesting(null)}
-          requested={() => conversation.markRequested(requesting.pick)}
-          openRequests={openRequests}
-        />
-      )}
     </ScrollView>
   );
 }

@@ -21,7 +21,10 @@ export function MetadataDetails({ state }: { state: MetadataRecordState }) {
   const titleMissing = !draft.title.trim();
   return (
     <View style={styles.form}>
-      <FieldFrame {...frame("title", "Title")}>
+      <FieldFrame
+        {...frame("title", "Title")}
+        {...(draft.title.trim() ? {} : { error: "Enter a title." })}
+      >
         <Input
           accessibilityLabel="Title"
           style={{ marginVertical: 0 }}
@@ -30,11 +33,6 @@ export function MetadataDetails({ state }: { state: MetadataRecordState }) {
           editable={!busy}
           onChangeText={(title) => state.update({ ...draft, title })}
         />
-        {titleMissing && (
-          <Text accessibilityRole="alert" style={styles.error}>
-            Enter a title.
-          </Text>
-        )}
       </FieldFrame>
       {state.fields.map((field) => (
         <FieldControl
@@ -57,8 +55,9 @@ export function MetadataDetails({ state }: { state: MetadataRecordState }) {
         {state.changed && <Button title="Revert" disabled={busy} action={state.revert} />}
         <Button
           primary
-          title={busy ? "Saving…" : "Save metadata"}
-          disabled={busy || titleMissing}
+          title="Save metadata"
+          busy={busy}
+          disabled={titleMissing}
           action={state.save}
         />
       </View>

@@ -20,6 +20,13 @@ function planOf(api: Api) {
   return current.plan;
 }
 
+export function preparePlan(api: Api) {
+  return planOf(api).then(
+    () => undefined,
+    () => undefined,
+  );
+}
+
 export function announcePlan(api: Api, plan: PlanState) {
   current = { api, plan: Promise.resolve(plan) };
   DeviceEventEmitter.emit(PLAN_CHANGED, plan);

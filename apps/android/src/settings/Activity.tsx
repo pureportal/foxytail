@@ -4,7 +4,7 @@ import type { ActivityOverview, PlaybackRecord, components } from "@foxytail/con
 import { allPages, list_plays, get_active_streams, list_accounts, type Api } from "@foxytail/sdk";
 import { serverHints, streamLabel } from "@foxytail/features";
 import { Choice } from "../Choice";
-import { Button, listEndPadding, useStyles } from "../controls";
+import { Button, listEndPadding, Loading, useStyles } from "../controls";
 import { Icon } from "../Icon";
 import { usePalette } from "../palette";
 import { Text } from "../ThemedText";
@@ -16,6 +16,7 @@ type Account = components["schemas"]["Account"];
 const STREAMS_INTERVAL_MS = 5_000;
 const HISTORY_INTERVAL_MS = 30_000;
 const HISTORY_PAGE = 50;
+const STREAMS_HEIGHT = 340;
 
 function mergeLatest(current: PlaybackRecord[] | null, page: PlaybackRecord[]) {
   const oldest = page.at(-1)?.startedAt;
@@ -50,15 +51,19 @@ function ServerSummary({ server }: { server: ActivityOverview["server"] }) {
   const hints = serverHints(server);
   if (!parts.length && !hints.length) return null;
   return (
-    <View style={[styles.row, { gap: 8 }]}>
-      <Icon name="server" size={16} color={palette.muted} />
-      <Text style={styles.muted}>{parts.join(" · ")}</Text>
+    <View style={{ gap: 4 }}>
       {hints.map((hint) => (
         <View key={hint.code} style={[styles.row, { gap: 6 }]}>
           <Icon name="warning" size={16} color={palette.danger} />
           <Text style={[styles.text, { color: palette.danger }]}>{hint.label}</Text>
         </View>
       ))}
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+        <Icon name="server" size={16} color={palette.muted} />
+        <Text style={[styles.muted, { flex: 1, fontVariant: ["tabular-nums"] }]}>
+          {parts.join(" · ")}
+        </Text>
+      </View>
     </View>
   );
 }
@@ -172,17 +177,25 @@ export function ActivitySettings({ api, run }: { api: Api; run: Run }) {
   };
 
   return (
-    <ScrollView contentContainerStyle={[styles.form, { paddingBottom: listEndPadding }]}>
+    <ScrollView
+      contentContainerStyle={[styles.form, { paddingBottom: listEndPadding }]}
+      maintainVisibleContentPosition={{ minIndexForVisible: 0 }}
+    >
       <Text accessibilityRole="header" style={styles.section}>
         Now playing
       </Text>
-      {overview && <ServerSummary server={overview.server} />}
-      {overview && overview.streams.length === 0 && (
-        <Text style={styles.muted}>Nothing playing.</Text>
-      )}
-      {overview?.streams.map((stream) => (
-        <ActivityStream key={stream.record.id} stream={stream} server={overview.server} />
-      ))}
+      <View style={{ height: STREAMS_HEIGHT, gap: 8 }}>
+        <ScrollView nestedScrollEnabled style={{ flex: 1 }}>
+          {!overview && <Loading />}
+          {overview && overview.streams.length === 0 && (
+            <Text style={styles.muted}>Nothing playing.</Text>
+          )}
+          {overview?.streams.map((stream) => (
+            <ActivityStream key={stream.record.id} stream={stream} server={overview.server} />
+          ))}
+        </ScrollView>
+        {overview && <ServerSummary server={overview.server} />}
+      </View>
       <View style={[styles.row, { justifyContent: "space-between", gap: 8 }]}>
         <Text accessibilityRole="header" style={styles.section}>
           History
@@ -198,6 +211,7 @@ export function ActivitySettings({ api, run }: { api: Api; run: Run }) {
           change={setAccount}
         />
       </View>
+      {!history && <Loading />}
       {history && history.length === 0 && <Text style={styles.muted}>Nothing watched yet.</Text>}
       {history?.map((record) => (
         <HistoryRow key={record.id} record={record} />

@@ -12,6 +12,8 @@ import { RequestPolicyAdministration } from "./RequestPolicy";
 import { Appearance } from "./Appearance";
 import { AssistantSettings } from "./AssistantSettings";
 import { SettingsApproval } from "./SettingsApproval";
+import { KeptScreen } from "./KeptScreen";
+import { LoadRetry } from "./LoadRetry";
 import { AccountSettings } from "./AccountSettings";
 import { NotificationSettings } from "./settings/Notifications";
 import { DownloaderSettings } from "./settings/DownloaderSettings";
@@ -123,14 +125,12 @@ function SettingsLink({
   page,
   icon,
   open,
-  preferredFocus = false,
-  onFocused,
+  preferredFocus,
 }: {
   page: Page;
   icon: IconName;
   open: () => void;
-  preferredFocus?: boolean;
-  onFocused?: () => void;
+  preferredFocus: boolean;
 }) {
   const { theme } = useTheme();
   const palette = usePalette();
@@ -141,10 +141,7 @@ function SettingsLink({
       accessibilityLabel={titles[page]}
       hasTVPreferredFocus={Platform.isTV && preferredFocus}
       onPress={open}
-      onFocus={() => {
-        setFocused(true);
-        onFocused?.();
-      }}
+      onFocus={() => setFocused(true)}
       onBlur={() => setFocused(false)}
       style={({ pressed }) => ({
         flexDirection: "row",
@@ -176,16 +173,14 @@ function SettingsIndex({
   advanced,
   changeAdvanced,
   open,
-  returnTo,
-  returned,
+  focusFirst,
 }: {
   admin: boolean;
   shared: boolean;
   advanced: boolean;
   changeAdvanced: (advanced: boolean) => void;
   open: (page: Page) => void;
-  returnTo: Page | null;
-  returned: () => void;
+  focusFirst: boolean;
 }) {
   const { theme } = useTheme();
   const palette = usePalette();
@@ -204,7 +199,7 @@ function SettingsIndex({
           ),
         }))
         .filter((group) => group.pages.length > 0)
-        .map((group) => (
+        .map((group, groupIndex) => (
           <View key={group.name} style={{ gap: 8 }}>
             <Text
               accessibilityRole="header"
@@ -230,14 +225,13 @@ function SettingsIndex({
                 backgroundColor: palette.surface,
               }}
             >
-              {group.pages.map(([page, icon]) => (
+              {group.pages.map(([page, icon], index) => (
                 <SettingsLink
                   key={page}
                   page={page}
                   icon={icon}
                   open={() => open(page)}
-                  preferredFocus={page === returnTo}
-                  onFocused={page === returnTo ? returned : undefined}
+                  preferredFocus={focusFirst && groupIndex === 0 && index === 0}
                 />
               ))}
             </View>
@@ -271,14 +265,10 @@ export function Settings({
 }) {
   const styles = useStyles();
   const [page, setPage] = useState<Page | null>(initialPage);
-  const [opened, setOpened] = useState<Page | null>(null);
   const [advanced, setAdvanced] = useAdvancedPreference(run);
   const back = useCallback(() => setPage(null), []);
-  const open = (next: Page) => {
-    setOpened(next);
-    setPage(next);
-  };
   const approved = identity.shared ? identity.deviceSettings === "open" : identity.settingsApproved;
+  const [openedLocked] = useState(!approved);
   useBack(back, approved && page !== null);
   useEffect(() => {
     if (!identity.settingsUntil) return;
@@ -305,21 +295,20 @@ export function Settings({
         <Text accessibilityRole="header" style={styles.heading}>
           {page === null || !approved ? "Settings" : titles[page]}
         </Text>
+        <KeptScreen active={approved && page === null}>
+          <SettingsIndex
+            admin={identity.admin}
+            shared={identity.shared}
+            advanced={advanced}
+            changeAdvanced={setAdvanced}
+            open={setPage}
+            focusFirst={openedLocked}
+          />
+        </KeptScreen>
         {!approved ? (
           <SettingsApproval identity={identity} approve={approve} run={run} />
         ) : (
-          <>
-            {page === null && (
-              <SettingsIndex
-                admin={identity.admin}
-                shared={identity.shared}
-                advanced={advanced}
-                changeAdvanced={setAdvanced}
-                open={open}
-                returnTo={opened}
-                returned={() => setOpened(null)}
-              />
-            )}
+          <LoadRetry>
             {page === "account" && (
               <AccountSettings api={api} identity={identity} run={run} update={updateAccount} />
             )}
@@ -359,7 +348,7 @@ export function Settings({
             {page === "libraries" && identity.admin && <LibrarySettings api={api} run={run} />}
             {page === "storage" && identity.admin && <StorageSettings api={api} run={run} />}
             {page === "metadata" && identity.admin && <MetadataSettings api={api} run={run} />}
-          </>
+          </LoadRetry>
         )}
       </View>
     </AdvancedSettingsProvider>

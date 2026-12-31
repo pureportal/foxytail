@@ -15,6 +15,7 @@ import {
   type OfflineLibrary,
 } from "@foxytail/features";
 import type { Api } from "@foxytail/sdk";
+import { ErrorNotice } from "./Notices";
 import { Text } from "./ThemedText";
 import { useTheme } from "./ThemeProvider";
 import { Button, pageScroll, useStyles } from "./controls";
@@ -60,7 +61,16 @@ function Progress({ value }: { value: number }) {
     <View
       accessibilityRole="progressbar"
       accessibilityValue={{ min: 0, max: 100, now: Math.round(value * 100) }}
-      style={{ height: 6, borderRadius: 3, backgroundColor: theme.colors.border, maxWidth: 360 }}
+      style={{
+        position: "absolute",
+        top: "100%",
+        left: 0,
+        right: 0,
+        maxWidth: 360,
+        height: 6,
+        borderRadius: 3,
+        backgroundColor: theme.colors.border,
+      }}
     >
       <View
         style={{
@@ -104,7 +114,7 @@ function Entry({
         </Text>
         {active && <Progress value={offlineTransfer(entry)} />}
       </View>
-      <View style={styles.row}>
+      <View style={[styles.row, local.entryActions]}>
         {entry.state === "ready" && (
           <Button
             primary
@@ -268,11 +278,7 @@ export function Offline({
             {`${formatBytes(storage.used) ?? "0 MB"} used`}
             {storage.free !== null ? ` · ${formatBytes(storage.free)} free` : ""}
           </Text>
-          {snapshot.error !== "" && (
-            <Text accessibilityRole="alert" style={[styles.text, local.failed]}>
-              {snapshot.error}
-            </Text>
-          )}
+          {snapshot.error !== "" && <ErrorNotice message={snapshot.error} />}
           {snapshot.loaded && !groups.length && (
             <Text style={[styles.text, local.muted]}>No downloads</Text>
           )}
@@ -285,21 +291,6 @@ export function Offline({
         <View style={styles.form}>
           {entries.length > 0 && (
             <View style={styles.row}>
-              {watched.length > 0 && (
-                <Button
-                  title="Delete watched"
-                  destructive
-                  action={() =>
-                    void run(() =>
-                      library.remove(
-                        api,
-                        owner,
-                        watched.map((entry) => entry.item_id),
-                      ),
-                    )
-                  }
-                />
-              )}
               <Button
                 title="Delete all downloads"
                 destructive
@@ -320,6 +311,21 @@ export function Offline({
                   })
                 }
               />
+              {watched.length > 0 && (
+                <Button
+                  title="Delete watched"
+                  destructive
+                  action={() =>
+                    void run(() =>
+                      library.remove(
+                        api,
+                        owner,
+                        watched.map((entry) => entry.item_id),
+                      ),
+                    )
+                  }
+                />
+              )}
             </View>
           )}
         </View>
@@ -343,6 +349,7 @@ function useLocalStyles() {
           borderTopWidth: StyleSheet.hairlineWidth,
           borderTopColor: theme.colors.border,
         },
+        entryActions: { minWidth: 200, marginLeft: "auto", justifyContent: "flex-end" },
         heading: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 12 },
         title: { fontSize: Platform.isTV ? 24 : 18, fontWeight: "700" },
         muted: { color: theme.colors.muted },

@@ -65,7 +65,7 @@ export function CreateAccount({
   const [busy, submit] = useSubmit(run, close);
   const ready = name.trim() !== "" && rolesReady(roles);
   return (
-    <ThemedModal title="Create account" close={close}>
+    <ThemedModal title="Create account" steady="compact" close={close}>
       <ScrollView contentContainerStyle={styles.form} keyboardShouldPersistTaps="handled">
         <Field label="Name" value={name} maxLength={64} onChangeText={setName} />
         <AccountRoleFields roles={roles} change={setRoles} />
@@ -114,7 +114,7 @@ export function EditAccount({
   const [busy, submit] = useSubmit(run, close);
   const trimmedName = name.trim();
   return (
-    <ThemedModal title={account.name} close={close}>
+    <ThemedModal title={account.name} steady="compact" close={close}>
       <ScrollView contentContainerStyle={styles.form} keyboardShouldPersistTaps="handled">
         <ProfilePhoto
           api={api}
@@ -148,8 +148,8 @@ export function EditAccount({
         </View>
         {!own && (
           <View style={[styles.row, { marginTop: 8 }]}>
-            {account.pin && <Button icon="unlock" title="Remove PIN" action={clearPin} />}
             <Button destructive icon="trash" title="Delete account" action={remove} />
+            {account.pin && <Button icon="unlock" title="Remove PIN" action={clearPin} />}
           </View>
         )}
       </ScrollView>

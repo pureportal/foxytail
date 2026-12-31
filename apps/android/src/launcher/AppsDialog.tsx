@@ -7,9 +7,11 @@ import {
   TVFocusGuideView,
   View,
 } from "react-native";
-import { Button } from "../controls";
+import { themeMetrics } from "@foxytail/design";
+import { Button, useStyles } from "../controls";
 import { Text } from "../ThemedText";
-import { ThemedModal } from "../ThemedModal";
+import { ThemedModal, usePanelContentWidth } from "../ThemedModal";
+import { useTheme } from "../ThemeProvider";
 import { usePalette } from "../palette";
 import { textStyles } from "../typography";
 import { useDeviceEvent } from "../useDeviceEvent";
@@ -33,7 +35,8 @@ function PinnedOrder({
   setMoving: (packageName: string | null) => void;
   move: (packageName: string, position: number) => void;
 }) {
-  if (!apps.length) return null;
+  const { theme } = useTheme();
+  const palette = usePalette();
   return (
     <View style={styles.pinned}>
       <Text accessibilityRole="header" style={textStyles.label}>
@@ -44,6 +47,18 @@ function PinnedOrder({
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={{ gap, padding: focusRoom }}
       >
+        {!apps.length && (
+          <View
+            style={[
+              styles.slot,
+              {
+                width,
+                borderRadius: themeMetrics(theme).radius,
+                borderColor: palette.hairlineStrong,
+              },
+            ]}
+          />
+        )}
         {apps.map((app, position) => (
           <AppTile
             key={position}
@@ -76,24 +91,26 @@ function PinnedOrder({
 
 export function AppsDialog({ close }: { close: () => void }) {
   const palette = usePalette();
+  const controls = useStyles();
   const { loaded, home, apps, pinnedApps, pinnedPosition, togglePinned, movePinned } =
     useLauncher();
   const [editing, setEditing] = useState(false);
   const [moving, setMoving] = useState<string | null>(null);
-  const [width, setWidth] = useState(0);
+  const width = usePanelContentWidth("wide");
   useDeviceEvent("foxytailHome", close);
   const tileWidth = Math.floor((width - focusRoom * 2 - gap * (columns - 1)) / columns);
   return (
     <ThemedModal
       title="Apps"
       size="wide"
+      steady
       close={moving ? () => setMoving(null) : close}
       heading={
         <View style={styles.heading}>
           <Text accessibilityRole="header" style={textStyles.section}>
             {editing ? "Home apps" : "Apps"}
           </Text>
-          <View style={styles.actions}>
+          <View style={[controls.actions, styles.actions]}>
             {loaded && !home && !editing && (
               <Button title="Set as home app" icon="home" action={requestHomeRole} />
             )}
@@ -109,58 +126,52 @@ export function AppsDialog({ close }: { close: () => void }) {
         </View>
       }
     >
-      <TVFocusGuideView
-        autoFocus
-        style={styles.list}
-        onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
-      >
+      <TVFocusGuideView autoFocus style={styles.list}>
         {!loaded ? (
           <ActivityIndicator style={styles.status} color={palette.accent} />
         ) : apps.length === 0 ? (
           <Text style={[styles.status, { color: palette.muted }]}>No apps found.</Text>
         ) : (
-          tileWidth > 0 && (
-            <FlatList
-              data={apps}
-              numColumns={columns}
-              keyExtractor={(app) => app.package}
-              removeClippedSubviews={false}
-              columnWrapperStyle={{ gap }}
-              contentContainerStyle={{ gap: gap + 4, padding: focusRoom }}
-              ListHeaderComponent={
-                editing ? (
-                  <PinnedOrder
-                    apps={pinnedApps}
-                    width={tileWidth}
-                    moving={moving}
-                    setMoving={setMoving}
-                    move={movePinned}
-                  />
-                ) : undefined
-              }
-              renderItem={({ item, index }) => {
-                const position = pinnedPosition(item.package);
-                return (
-                  <AppTile
-                    app={item}
-                    width={tileWidth}
-                    checked={editing ? position >= 0 : undefined}
-                    badge={editing && position >= 0 ? position + 1 : undefined}
-                    dimmed={editing && position < 0}
-                    focusable={moving === null}
-                    preferredFocus={!editing && index === 0}
-                    action={() => {
-                      if (editing) togglePinned(item.package);
-                      else {
-                        close();
-                        launchApp(item.package);
-                      }
-                    }}
-                  />
-                );
-              }}
-            />
-          )
+          <FlatList
+            data={apps}
+            numColumns={columns}
+            keyExtractor={(app) => app.package}
+            removeClippedSubviews={false}
+            columnWrapperStyle={{ gap }}
+            contentContainerStyle={{ gap: gap + 4, padding: focusRoom }}
+            ListHeaderComponent={
+              editing ? (
+                <PinnedOrder
+                  apps={pinnedApps}
+                  width={tileWidth}
+                  moving={moving}
+                  setMoving={setMoving}
+                  move={movePinned}
+                />
+              ) : undefined
+            }
+            renderItem={({ item, index }) => {
+              const position = pinnedPosition(item.package);
+              return (
+                <AppTile
+                  app={item}
+                  width={tileWidth}
+                  checked={editing ? position >= 0 : undefined}
+                  badge={editing && position >= 0 ? position + 1 : undefined}
+                  dimmed={editing && position < 0}
+                  focusable={moving === null}
+                  preferredFocus={!editing && index === 0}
+                  action={() => {
+                    if (editing) togglePinned(item.package);
+                    else {
+                      close();
+                      launchApp(item.package);
+                    }
+                  }}
+                />
+              );
+            }}
+          />
         )}
       </TVFocusGuideView>
     </ThemedModal>
@@ -175,8 +186,14 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     gap: 12,
   },
-  actions: { flexDirection: "row", gap: 8 },
-  list: { flexShrink: 1, minHeight: 0 },
+  actions: { gap: 8 },
+  list: { flex: 1, minHeight: 0 },
   status: { paddingVertical: 48, textAlign: "center" },
   pinned: { gap: 4, marginHorizontal: -focusRoom, marginBottom: 8 },
+  slot: {
+    aspectRatio: 16 / 9,
+    marginBottom: 8 + textStyles.label.lineHeight,
+    borderWidth: 1,
+    borderStyle: "dashed",
+  },
 });

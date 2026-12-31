@@ -519,7 +519,7 @@ function createNavigationStyles(theme: Theme) {
       outlineColor: palette.accent,
       outlineStyle: "solid",
       outlineWidth: 2,
-      outlineOffset: 1,
+      outlineOffset: -2,
     },
     pressed: { transform: [{ scale: 0.98 }] },
     indicator: {

@@ -1,4 +1,5 @@
 import { useCallback, useState } from "react";
+import type { DiscoverKind, DiscoverTarget } from "@foxytail/features";
 import type { NativeTab } from "./Navigation";
 
 type Destination = {
@@ -7,13 +8,20 @@ type Destination = {
   franchises: boolean;
   franchise: string | null;
   person: string | null;
+  discovered: DiscoverTarget | null;
+  tag: { kind: DiscoverKind; keyword: string } | null;
   collection: string | null;
+  musicQueue: boolean;
   focusViewTabs: boolean;
 };
 
 export type Place = Destination & { id: number; returned: boolean };
 
 let places = 0;
+
+export function coversTab({ person, discovered, tag }: Place) {
+  return Boolean(person || discovered || tag);
+}
 
 function place(tab: NativeTab, details: Partial<Destination> = {}): Place {
   return {
@@ -23,7 +31,10 @@ function place(tab: NativeTab, details: Partial<Destination> = {}): Place {
     franchises: false,
     franchise: null,
     person: null,
+    discovered: null,
+    tag: null,
     collection: null,
+    musicQueue: false,
     focusViewTabs: false,
     returned: false,
     ...details,
@@ -52,8 +63,18 @@ export function useTrail() {
   const closeTitles = useCallback(() => {
     setTrail((current) => {
       const last = current.at(-1)!;
-      if (current.length === 1 && !last.title && !last.franchise && !last.person) return current;
-      return [{ ...last, title: null, franchise: null, person: null }];
+      if (current.length === 1 && !last.title && !last.franchise && !coversTab(last))
+        return current;
+      return [
+        {
+          ...last,
+          title: null,
+          franchise: null,
+          person: null,
+          discovered: null,
+          tag: null,
+        },
+      ];
     });
   }, []);
   return {

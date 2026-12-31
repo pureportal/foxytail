@@ -81,6 +81,15 @@ export function BookBrowsing({
     <View style={{ gap: 4, marginBottom: 8 }}>
       <View style={{ flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 6 }}>
         {search}
+        <Tabs
+          options={[
+            ["titles", "Titles"],
+            ["series", "Series"],
+          ]}
+          value={showSeries ? "series" : "titles"}
+          disabled={disabled}
+          change={(view) => apply({ view, series: "" })}
+        />
         {!showSeries && (
           <Choice
             icon="sort"
@@ -93,15 +102,6 @@ export function BookBrowsing({
             change={(sort) => apply({ sort })}
           />
         )}
-        <Tabs
-          options={[
-            ["titles", "Titles"],
-            ["series", "Series"],
-          ]}
-          value={showSeries ? "series" : "titles"}
-          disabled={disabled}
-          change={(view) => apply({ view, series: "" })}
-        />
       </View>
       <ChipRow>
         <FiltersButton active={active} disabled={disabled} open={() => setSheet(true)} />

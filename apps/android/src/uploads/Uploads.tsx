@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
-import { View } from "react-native";
+import { ScrollView, View } from "react-native";
 import type { DiscoverItem, Identity, UploadTarget } from "@foxytail/contracts";
 import {
   UploadQueue,
@@ -14,6 +14,7 @@ import { ApiError, discover_titles, type Api } from "@foxytail/sdk";
 import { Button, Field, IconButton, useStyles } from "../controls";
 import { ProgressBar } from "../ProgressBar";
 import { SettingsApproval } from "../SettingsApproval";
+import { ErrorNotice } from "../Notices";
 import { Text } from "../ThemedText";
 import { ThemedModal } from "../ThemedModal";
 import Media from "../specs/NativeMedia";
@@ -51,7 +52,12 @@ function uploadTarget(kind: VideoKind, item: DiscoverItem): UploadTarget {
   };
 }
 
-type PickedDocument = { uri: string; name: string; size: number; modified: number };
+type PickedDocument = {
+  uri: string;
+  name: string;
+  size: number;
+  modified: number;
+};
 
 async function pickFiles(kind: "video" | "book"): Promise<UploadFile[]> {
   const picked = await Media.pickUploadFiles(kind);
@@ -74,12 +80,13 @@ function remaining(seconds: number) {
 function status(entry: UploadEntry) {
   switch (entry.state) {
     case "sending": {
+      const percentage = `${Math.floor(uploadProgress(entry) * 100)}%`;
+      if (entry.error === "connection_retrying") return `${percentage} · ${message(entry.error)}`;
       const left = uploadRemaining(entry);
       return [
-        `${Math.floor(uploadProgress(entry) * 100)}%`,
+        percentage,
         entry.rate > 0 ? `${formatBytes(entry.rate)}/s` : null,
         left === null ? null : remaining(left),
-        entry.error === "connection_retrying" ? message(entry.error) : null,
       ]
         .filter(Boolean)
         .join(" · ");
@@ -150,24 +157,26 @@ function UploadRow({
     <View style={styles.item}>
       <Text style={styles.label}>{entry.title}</Text>
       {entry.title !== entry.name && <Text style={styles.muted}>{entry.name}</Text>}
-      {!finished && <ProgressBar value={uploadProgress(entry)} />}
+      <View style={finished && { opacity: 0 }}>
+        <ProgressBar value={uploadProgress(entry)} />
+      </View>
       <Text accessibilityLiveRegion="polite" style={styles.muted}>
         {status(entry)}
       </Text>
       {entry.state === "needs_attention" && entry.error === "episode_required" && (
         <EpisodeAnswer queue={queue} entry={entry} run={run} />
       )}
-      <View style={styles.row}>
-        {entry.state === "paused" && !entry.attached && <Button title="Resume" action={reattach} />}
-        {entry.attached && ["paused", "failed"].includes(entry.state) && (
-          <Button title="Resume" action={() => queue.retry(entry.id)} />
-        )}
+      <View style={styles.actions}>
         {cancellable && (
           <Button
             title="Cancel"
             icon="close"
             action={() => void run(() => queue.cancel(entry.id))}
           />
+        )}
+        {entry.state === "paused" && !entry.attached && <Button title="Resume" action={reattach} />}
+        {entry.attached && ["paused", "failed"].includes(entry.state) && (
+          <Button title="Resume" action={() => queue.retry(entry.id)} />
         )}
         {finished && <Button title="Dismiss" icon="check" action={() => queue.dismiss(entry.id)} />}
       </View>
@@ -190,7 +199,10 @@ function TitlePicker({
 }) {
   const styles = useStyles();
   const [query, setQuery] = useState("");
-  const [found, setFound] = useState<{ query: string; items: DiscoverItem[] } | null>(null);
+  const [found, setFound] = useState<{
+    query: string;
+    items: DiscoverItem[];
+  } | null>(null);
   const [error, setError] = useState("");
   const text = query.trim();
   useEffect(() => {
@@ -214,7 +226,7 @@ function TitlePicker({
   return (
     <View style={styles.form}>
       <Field label="Title" value={query} autoFocus onChangeText={setQuery} />
-      {error !== "" && <Text style={styles.error}>{error}</Text>}
+      {error !== "" && <ErrorNotice message={error} />}
       {text !== "" && !items && error === "" && <Text style={styles.muted}>Searching…</Text>}
       {items?.length === 0 && <Text style={styles.muted}>No matches</Text>}
       {items?.map((item) => (
@@ -325,8 +337,12 @@ export function Uploads({
         action={() => setOpen(true)}
       />
       {open && (
-        <ThemedModal title="Upload" close={() => setOpen(false)}>
-          <View style={styles.form}>
+        <ThemedModal title="Upload" steady="compact" close={() => setOpen(false)}>
+          <ScrollView
+            style={{ flex: 1 }}
+            contentContainerStyle={styles.form}
+            keyboardShouldPersistTaps="handled"
+          >
             {blocked ? (
               <SettingsApproval
                 identity={identity}
@@ -355,7 +371,7 @@ export function Uploads({
             {entries.map((entry) => (
               <UploadRow key={entry.id} queue={queue} entry={entry} run={run} />
             ))}
-          </View>
+          </ScrollView>
         </ThemedModal>
       )}
     </>

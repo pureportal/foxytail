@@ -17,8 +17,9 @@ import {
   type CatalogImportKind,
 } from "@foxytail/features";
 import { Choice } from "./Choice";
-import { Button, Field, useStyles } from "./controls";
+import { Button, Field, Loading, useStyles } from "./controls";
 import { Disclosure } from "./Disclosure";
+import { ErrorNotice } from "./Notices";
 import { Text } from "./ThemedText";
 import { ThemedModal } from "./ThemedModal";
 
@@ -162,19 +163,15 @@ function CatalogImport({
     }
   }
   return (
-    <ThemedModal title="Add title" close={close} closeDisabled={adding !== null}>
+    <ThemedModal title="Add title" steady close={close} closeDisabled={adding !== null}>
       <ScrollView
-        style={{ flexGrow: 0, flexShrink: 1 }}
+        style={{ flex: 1 }}
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={styles.form}
       >
-        {!!error && (
-          <Text accessibilityRole="alert" style={styles.error}>
-            {error}
-          </Text>
-        )}
+        {!!error && <ErrorNotice message={error} />}
         {loading ? (
-          <Text style={styles.muted}>Loading…</Text>
+          <Loading />
         ) : !libraries.length ? (
           !error && (
             <Text style={styles.text}>
@@ -241,7 +238,7 @@ function CatalogImport({
             <View style={styles.row}>
               <Button
                 primary
-                title={state.searching ? "Searching…" : "Search titles"}
+                title="Search titles"
                 busy={state.searching}
                 disabled={busy || saved || !query.trim()}
                 action={() => void find()}
@@ -266,7 +263,7 @@ function CatalogImport({
                 )}
                 <View style={styles.row}>
                   <Button
-                    title={adding === hit.reference.id ? "Adding…" : "Add title"}
+                    title="Add title"
                     label={`Add ${hit.title}`}
                     busy={adding === hit.reference.id}
                     disabled={busy || saved}

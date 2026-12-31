@@ -3,8 +3,8 @@ import { ScrollView } from "react-native";
 import type { ArtworkKind, ArtworkRef } from "@foxytail/contracts";
 import type { Api } from "@foxytail/sdk";
 import { message } from "@foxytail/features";
-import { Button, listEndPadding, useStyles } from "./controls";
-import { Text } from "./ThemedText";
+import { Button, listEndPadding } from "./controls";
+import { ErrorNotice } from "./Notices";
 import { ThemedModal } from "./ThemedModal";
 import { ArtworkPanel } from "./artwork/ArtworkPanel";
 
@@ -36,7 +36,6 @@ export function ArtworkDialog({
   onChange,
   close,
 }: ArtworkTarget & { close: () => void }) {
-  const styles = useStyles();
   const [error, setError] = useState("");
   const run = (work: () => Promise<void>) =>
     report(async () => {
@@ -49,11 +48,7 @@ export function ArtworkDialog({
     });
   return (
     <ThemedModal title="Artwork" size="full" close={close}>
-      {!!error && (
-        <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={styles.error}>
-          {error}
-        </Text>
-      )}
+      {!!error && <ErrorNotice message={error} dismiss={() => setError("")} />}
       <ScrollView
         style={{ flex: 1 }}
         contentContainerStyle={{ paddingBottom: listEndPadding }}

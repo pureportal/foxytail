@@ -94,7 +94,7 @@ export function DownloaderVpn({
             placeholder={keep ? "Unchanged" : "[Interface]\nPrivateKey = …"}
             editable={!disabled}
             returnKeyType={Platform.isTV ? "done" : undefined}
-            submitBehavior={Platform.isTV ? "blurAndSubmit" : "newline"}
+            submitBehavior={Platform.isTV ? "submit" : "newline"}
             style={{ minHeight: 160, maxHeight: 320, textAlignVertical: "top" }}
           />
           {documents && (

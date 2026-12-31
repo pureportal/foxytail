@@ -5,10 +5,9 @@ import type { Item } from "@foxytail/contracts";
 import { seriesEpisode } from "@foxytail/features";
 import { themeMetrics } from "@foxytail/design";
 import { ArtworkImage, artworkFill } from "./ArtworkImage";
-import { Button } from "./controls";
-import { Icon, type IconName } from "./Icon";
+import { useActionMenu, type MenuEntry } from "./ActionMenu";
+import { Icon } from "./Icon";
 import { Text } from "./ThemedText";
-import { ThemedModal } from "./ThemedModal";
 import { useTheme } from "./ThemeProvider";
 import { usePalette } from "./palette";
 import { ArtworkProgress } from "./ProgressBar";
@@ -24,26 +23,24 @@ export const PlayCard = memo(function PlayCard({
   playLabel,
   episodePrefix = "",
   play,
-  action,
+  actions,
 }: {
   api: Api;
   item: Item;
   playLabel: string;
   episodePrefix?: string;
   play: (item: Item) => void;
-  action?: {
-    title: string;
-    icon: IconName;
-    destructive?: boolean;
-    run: (item: Item) => void;
-  };
+  actions?: (item: Item) => MenuEntry[];
 }) {
   const { theme } = useTheme();
   const palette = usePalette();
   const [focused, setFocused] = useState(false);
-  const [menu, setMenu] = useState(false);
   const metrics = themeMetrics(theme);
   const { series, episode } = seriesEpisode(item);
+  const { pressProps, menu } = useActionMenu(series ?? item.title, () => [
+    { title: playLabel, icon: "play", action: () => play(item) },
+    ...(actions?.(item) ?? []),
+  ]);
   const progress = playedShare(item);
   const width = Platform.isTV ? 188 : 240;
   return (
@@ -51,12 +48,8 @@ export const PlayCard = memo(function PlayCard({
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`${playLabel} ${series ? `${series}, ` : ""}${item.title}`}
-        accessibilityActions={[{ name: "longpress", label: "More actions" }]}
-        onAccessibilityAction={(event) => {
-          if (event.nativeEvent.actionName === "longpress") setMenu(true);
-        }}
+        {...pressProps}
         onPress={() => play(item)}
-        onLongPress={() => setMenu(true)}
         onFocus={() => setFocused(true)}
         onBlur={() => setFocused(false)}
         style={({ pressed }) => ({
@@ -129,29 +122,7 @@ export const PlayCard = memo(function PlayCard({
           </Text>
         )}
       </Pressable>
-      {menu && (
-        <ThemedModal title={series ?? item.title} close={() => setMenu(false)}>
-          <Button
-            title={playLabel}
-            icon="play"
-            action={() => {
-              setMenu(false);
-              play(item);
-            }}
-          />
-          {action && (
-            <Button
-              destructive={action.destructive}
-              title={action.title}
-              icon={action.icon}
-              action={() => {
-                setMenu(false);
-                action.run(item);
-              }}
-            />
-          )}
-        </ThemedModal>
-      )}
+      {menu}
     </View>
   );
 });

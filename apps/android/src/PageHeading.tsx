@@ -1,5 +1,15 @@
-import { useState, type ReactNode } from "react";
-import { Platform, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import {
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  View,
+  type LayoutChangeEvent,
+  type LayoutRectangle,
+  type ScrollViewInstance,
+} from "react-native";
+import { useStyles } from "./controls";
 import { Text } from "./ThemedText";
 import { usePalette, type Palette } from "./palette";
 import { fontFamily, textStyles } from "./typography";
@@ -16,8 +26,9 @@ export function PageHeading({
   children?: ReactNode;
 }) {
   const palette = usePalette();
+  const { minHeight } = useStyles().actions;
   return (
-    <View style={styles.heading}>
+    <View style={[styles.heading, (tabs !== undefined || children !== undefined) && { minHeight }]}>
       <Text accessibilityRole="header" style={[styles.title, { color: palette.text }]}>
         {title}
       </Text>
@@ -33,6 +44,7 @@ function Tab({
   disabled,
   preferredFocus,
   action,
+  onLayout,
   palette,
 }: {
   title: string;
@@ -40,6 +52,7 @@ function Tab({
   disabled: boolean;
   preferredFocus: boolean;
   action: () => void;
+  onLayout: (event: LayoutChangeEvent) => void;
   palette: Palette;
 }) {
   const [focused, setFocused] = useState(false);
@@ -52,6 +65,7 @@ function Tab({
       hasTVPreferredFocus={Platform.isTV && preferredFocus}
       onFocus={() => setFocused(true)}
       onBlur={() => setFocused(false)}
+      onLayout={onLayout}
       onPress={() => {
         if (!disabled) action();
       }}
@@ -86,9 +100,27 @@ export function Tabs<Value extends string>({
   preferredFocus?: boolean;
 }) {
   const palette = usePalette();
+  const scroll = useRef<ScrollViewInstance>(null);
+  const visibleWidth = useRef(0);
+  const layouts = useRef(new Map<Value, LayoutRectangle>());
+  const revealSelected = useCallback(
+    (animated: boolean) => {
+      const selected = value && layouts.current.get(value);
+      if (!selected || !visibleWidth.current) return;
+      const margin = (visibleWidth.current - selected.width) / 2;
+      scroll.current?.scrollTo({ x: Math.max(0, selected.x - margin), animated });
+    },
+    [value],
+  );
+  useEffect(() => revealSelected(true), [revealSelected]);
   return (
     <ScrollView
+      ref={scroll}
       horizontal
+      onLayout={({ nativeEvent }) => {
+        visibleWidth.current = nativeEvent.layout.width;
+        revealSelected(false);
+      }}
       showsHorizontalScrollIndicator={false}
       style={styles.tabScroll}
       contentContainerStyle={[
@@ -104,6 +136,10 @@ export function Tabs<Value extends string>({
           disabled={disabled}
           preferredFocus={preferredFocus && id === value}
           action={() => change(id)}
+          onLayout={({ nativeEvent }) => {
+            layouts.current.set(id, nativeEvent.layout);
+            if (id === value) revealSelected(false);
+          }}
           palette={palette}
         />
       ))}

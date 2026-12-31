@@ -8,12 +8,21 @@ import {
   type ComponentRef,
   type ReactNode,
 } from "react";
-import { ActivityIndicator, AppState, Image, Platform, ScrollView, View } from "react-native";
+import {
+  ActivityIndicator,
+  AppState,
+  Image,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  View,
+} from "react-native";
 import { themeMetrics } from "@foxytail/design";
 import type { DeviceChallenge, SavedServer } from "@foxytail/sdk";
 import { message, ServerDiscovery, type DevicePairingState } from "@foxytail/features";
 import Media from "./specs/NativeMedia";
 import { Button, IconButton, Input, useStyles } from "./controls";
+import { ErrorNotice } from "./Notices";
 import { PairingCode } from "./PairingCode";
 import { SavedServerOptions } from "./SavedServerOptions";
 import { ServerTile } from "./ServerTile";
@@ -119,6 +128,9 @@ export function Connection({
     if (Platform.isTV && firstVisit) addressRow.current?.requestTVFocus();
   }, [firstVisit]);
   const pairingActive = challenge !== null || browserSignIn;
+  const codeShown = !["cancelling", "saving", "connecting", "retry", "cancel_retry"].includes(
+    pairing.phase,
+  );
   const searchable = loaded && !failed && !pairingActive;
   useEffect(() => {
     if (searchable) void discovery.search();
@@ -142,7 +154,7 @@ export function Connection({
         (saved) => saved.server_id === server.server_id || saved.origin === server.origin,
       ),
   );
-  const unavailable = !loaded || failed || busy;
+  const unavailable = failed || busy;
   const panel = {
     gap: 14,
     padding: Platform.isTV ? 20 : 18,
@@ -203,29 +215,51 @@ export function Connection({
             <Text style={[styles.muted, { textAlign: "center" }]}>
               {origin.replace(/^https?:\/\//, "")}
             </Text>
-            {pairing.error !== null && (
-              <Text accessibilityRole="alert" style={[styles.text, { color: palette.danger }]}>
-                {message(pairing.error)}
-              </Text>
+            {codeShown && pairing.error !== null && (
+              <ErrorNotice message={message(pairing.error)} />
             )}
-            {pairing.phase === "cancelling" ? (
-              <ActivityIndicator color={palette.accent} accessibilityLabel="Cancelling pairing" />
-            ) : pairing.phase === "saving" || pairing.phase === "connecting" ? (
-              <ActivityIndicator color={palette.accent} accessibilityLabel="Connecting" />
-            ) : pairing.phase === "retry" ? (
-              <Button primary preferredFocus title="Retry connection" action={retryPairing} />
-            ) : pairing.phase === "cancel_retry" ? null : (
-              <PairingCode challenge={challenge} run={run} />
-            )}
+            <View>
+              <View
+                importantForAccessibility={codeShown ? "auto" : "no-hide-descendants"}
+                style={!codeShown && { opacity: 0 }}
+              >
+                <PairingCode challenge={challenge} run={run} />
+              </View>
+              {!codeShown && (
+                <View style={[StyleSheet.absoluteFill, { justifyContent: "center", gap: 14 }]}>
+                  {pairing.error !== null && (
+                    <Text
+                      accessibilityRole="alert"
+                      style={[styles.text, { color: palette.danger }]}
+                    >
+                      {message(pairing.error)}
+                    </Text>
+                  )}
+                  {pairing.phase === "retry" ? (
+                    <Button primary preferredFocus title="Retry connection" action={retryPairing} />
+                  ) : (
+                    pairing.phase !== "cancel_retry" && (
+                      <ActivityIndicator
+                        color={palette.accent}
+                        accessibilityLabel={
+                          pairing.phase === "cancelling" ? "Cancelling pairing" : "Connecting"
+                        }
+                      />
+                    )
+                  )}
+                </View>
+              )}
+            </View>
             <Button
               title={pairing.phase === "cancel_retry" ? "Retry cancellation" : "Cancel"}
               disabled={busy}
               action={cancelPairing}
             />
           </View>
+        ) : !loaded ? (
+          <ActivityIndicator color={palette.accent} />
         ) : (
           <>
-            {!loaded && <ActivityIndicator color={palette.accent} />}
             {failed && (
               <View style={panel}>
                 <Text accessibilityRole="alert" style={styles.text}>
@@ -253,16 +287,67 @@ export function Connection({
                 ))}
               </Section>
             )}
-            {loaded && !failed && (
+            <Section title="Server URL">
+              <View
+                ref={addressRow}
+                collapsable={false}
+                style={{
+                  flexDirection: "row",
+                  flexWrap: "wrap",
+                  alignItems: "center",
+                  gap: 8,
+                  marginRight: -4,
+                }}
+              >
+                <Input
+                  style={{ flex: 1, minWidth: 220, marginVertical: 0 }}
+                  accessibilityLabel="Server URL"
+                  placeholder="https://media.example.com"
+                  value={origin}
+                  onChangeText={changeOrigin}
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  keyboardType="url"
+                  returnKeyType="go"
+                  editable={!busy}
+                  onSubmitEditing={() => {
+                    if (origin.trim() && !unavailable) open(origin.trim());
+                  }}
+                />
+                <Button
+                  primary
+                  title="Connect"
+                  busy={busy && target === origin.trim()}
+                  disabled={unavailable || !origin.trim()}
+                  action={() => open(origin.trim())}
+                />
+              </View>
+              {canScan && (
+                <View style={{ marginHorizontal: -4 }}>
+                  <Button
+                    title="Scan QR code"
+                    disabled={unavailable}
+                    action={() => {
+                      if (discovered.searching) void discovery.cancel();
+                      scan();
+                    }}
+                  />
+                </View>
+              )}
+            </Section>
+            {offline && <Button icon="offline" title="Play offline" action={offline} />}
+            {!failed && (
               <Section
                 title="On this network"
                 trailing={
                   discovered.searching || discovered.cancelling ? (
-                    <ActivityIndicator
-                      size="small"
-                      color={palette.muted}
-                      accessibilityLabel="Searching"
-                    />
+                    <View style={styles.iconButton}>
+                      <ActivityIndicator
+                        size={20}
+                        color={palette.muted}
+                        accessibilityLabel="Searching"
+                      />
+                    </View>
                   ) : (
                     <IconButton
                       icon="refresh"
@@ -296,47 +381,6 @@ export function Connection({
                 )}
               </Section>
             )}
-            <Section title="Server URL">
-              <View
-                ref={addressRow}
-                collapsable={false}
-                style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8 }}
-              >
-                <Input
-                  style={{ flex: 1, minWidth: 220, marginVertical: 0 }}
-                  accessibilityLabel="Server URL"
-                  placeholder="https://media.example.com"
-                  value={origin}
-                  onChangeText={changeOrigin}
-                  autoCapitalize="none"
-                  autoCorrect={false}
-                  keyboardType="url"
-                  returnKeyType="go"
-                  editable={!busy}
-                  onSubmitEditing={() => {
-                    if (origin.trim() && !unavailable) open(origin.trim());
-                  }}
-                />
-                <Button
-                  primary
-                  title="Connect"
-                  busy={busy && target === origin.trim()}
-                  disabled={unavailable || !origin.trim()}
-                  action={() => open(origin.trim())}
-                />
-              </View>
-              {canScan && (
-                <Button
-                  title="Scan QR code"
-                  disabled={unavailable}
-                  action={() => {
-                    if (discovered.searching) void discovery.cancel();
-                    scan();
-                  }}
-                />
-              )}
-            </Section>
-            {offline && <Button icon="offline" title="Play offline" action={offline} />}
           </>
         )}
       </View>

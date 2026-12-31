@@ -136,7 +136,7 @@ export function ReleaseReview({
     }
   }
   const progress = submitting.running ? (
-    <>
+    <View style={[styles.actions, { gap: 12 }]}>
       <Text accessibilityLiveRegion="polite" style={styles.text}>
         Preparing download
       </Text>
@@ -146,7 +146,7 @@ export function ReleaseReview({
         disabled={submitting.cancelling}
         action={() => void run(cancel)}
       />
-    </>
+    </View>
   ) : null;
   if (editingSchedule)
     return (
@@ -175,9 +175,10 @@ export function ReleaseReview({
         }
       />
     );
-  return (
+  const list = (
     <FlatList
       removeClippedSubviews={!Platform.isTV}
+      style={{ flex: 1 }}
       data={visible}
       keyExtractor={(candidate) => candidate.id}
       ListHeaderComponent={
@@ -219,47 +220,51 @@ export function ReleaseReview({
                 disabled={busy}
                 kind={request.kind}
               />
-              <Button
-                title={searching.running ? "Searching..." : "Search releases"}
-                disabled={busy || !selectedIndexer}
-                action={() =>
-                  void run(async () => {
-                    await acceptSearch(
-                      await search.search(releaseSearchInput(selectedIndexer, filters)),
-                    );
-                  })
-                }
-              />
-              {searching.running && (
+              <View style={styles.actions}>
                 <Button
-                  destructive
-                  title="Cancel search"
-                  disabled={searching.cancelling}
+                  title="Search releases"
+                  busy={searching.running}
+                  disabled={busy || !selectedIndexer}
                   action={() =>
                     void run(async () => {
-                      await acceptSearch(await search.cancel());
+                      await acceptSearch(
+                        await search.search(releaseSearchInput(selectedIndexer, filters)),
+                      );
                     })
                   }
                 />
-              )}
-              {releases.search?.nextOffset != null && (
+                {searching.running && (
+                  <Button
+                    destructive
+                    title="Cancel search"
+                    disabled={searching.cancelling}
+                    action={() =>
+                      void run(async () => {
+                        await acceptSearch(await search.cancel());
+                      })
+                    }
+                  />
+                )}
+              </View>
+              <View style={styles.actions}>
                 <Button
-                  title="Find more releases"
-                  disabled={busy}
-                  action={() => {
-                    const source = releases.search!;
-                    void run(async () => {
-                      await acceptSearch(await search.more(source.id, source.nextOffset!));
-                    });
-                  }}
+                  title="Search schedule"
+                  disabled={busy || (!selectedIndexer && !scheduleState.monitor)}
+                  action={() => setEditingSchedule(true)}
                 />
-              )}
-              <Button
-                title="Search schedule"
-                disabled={busy || (!selectedIndexer && !scheduleState.monitor)}
-                action={() => setEditingSchedule(true)}
-              />
-              {progress}
+                {releases.search?.nextOffset != null && (
+                  <Button
+                    title="Find more releases"
+                    disabled={busy}
+                    action={() => {
+                      const source = releases.search!;
+                      void run(async () => {
+                        await acceptSearch(await search.more(source.id, source.nextOffset!));
+                      });
+                    }}
+                  />
+                )}
+              </View>
               <RejectionFilter
                 eligible={ranked.filter((candidate) => candidate.assessment.eligible).length}
                 summary={summary}
@@ -296,5 +301,11 @@ export function ReleaseReview({
         />
       )}
     />
+  );
+  return (
+    <View style={{ flex: 1 }}>
+      {list}
+      {progress}
+    </View>
   );
 }

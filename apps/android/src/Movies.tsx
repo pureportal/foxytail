@@ -1,7 +1,7 @@
 import { showDialog } from "./ConfirmDialog";
 import { Text } from "./ThemedText";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
-import { FlatList, View, Platform } from "react-native";
+import { FlatList, ScrollView, View, Platform } from "react-native";
 import type { Api } from "@foxytail/sdk";
 import type { Movie, MovieReview, ExtraType, MoviePlaybackInput } from "@foxytail/contracts";
 import {
@@ -25,16 +25,30 @@ import { CategoryTabs, TitleBrowsing } from "./TitleBrowsing";
 import { PageHeading } from "./PageHeading";
 import { KeptScreen } from "./KeptScreen";
 import { LibraryViewTabs } from "./LibraryViewTabs";
-import { pageScroll, Button, IconButton, Input, SearchField, useStyles, Loading } from "./controls";
+import {
+  pageScroll,
+  ActionRow,
+  Button,
+  IconButton,
+  Input,
+  SearchField,
+  useStyles,
+  LoadFailed,
+  Loading,
+} from "./controls";
 import { AddCatalogTitle } from "./AddCatalogTitle";
 import { ManageLibraries } from "./ManageLibraries";
+import { ThemedModal } from "./ThemedModal";
+import { useLibraries } from "./useLibraries";
 import { ArtworkDialog } from "./ArtworkEditor";
 import { movieActions } from "./catalogActions";
 import { useBack, type ReturnTo } from "./useBack";
 import type { BrowsingMemory } from "./browsingMemory";
 import { useListMemory } from "./useListMemory";
+import { useEndlessList } from "./useEndlessList";
 import { usePullToRefresh } from "./usePullToRefresh";
 import { useForegroundReturn } from "./useForegroundReturn";
+import { gridWindow } from "./gridWindow";
 
 const movieKinds = ["movie"] as const;
 const categoryLabels = { standard: "Movies", anime: "Anime", adult: "Adult" } as const;
@@ -71,7 +85,7 @@ export function Movies({
   browsingMemory: BrowsingMemory;
 }) {
   const styles = useStyles();
-  const grid = usePosterColumns();
+  const posterColumns = usePosterColumns();
   const model = useMemo(
     () => (initialMovie ? new Model(api) : library),
     [api, initialMovie, library],
@@ -90,6 +104,8 @@ export function Movies({
   const memory = useListMemory<Row>("movies");
   const [loadedModel, setLoadedModel] = useState<Model | null>(null);
   const restored = loadedModel === model;
+  const [prepared, setPrepared] = useState(false);
+  const libraries = useLibraries(api, movieKinds);
   const [listing, setListing] = useState(0);
   const [opening, setOpening] = useState(initialMovie ?? null);
   const openMovie = (id: string) => {
@@ -107,7 +123,9 @@ export function Movies({
       const filters = await browsingMemory.restore("movies", defaultMovieFilters, titleSorts);
       if (disposed) return;
       setLoadedModel(model);
-      const list = Promise.all([model.refresh("", filters), model.loadFacets()]);
+      const list = Promise.all([model.refresh("", filters), model.loadFacets()]).finally(() =>
+        setPrepared(true),
+      );
       await Promise.all([
         list,
         initialMovie ? model.select(initialMovie).finally(() => setOpening(null)) : null,
@@ -142,8 +160,14 @@ export function Movies({
       }),
     );
   };
-  const pullRefresh = usePullToRefresh(run, () =>
-    Promise.all([model.refresh(query, state.filters), model.loadFacets()]),
+  const reload = async () => {
+    await Promise.all([model.refresh(query, state.filters), model.loadFacets()]);
+  };
+  const pullRefresh = usePullToRefresh(run, reload);
+  const endless = useEndlessList(
+    Boolean(state.movieCursor) && !reviewing,
+    disabled,
+    () => void run(() => model.more("movies")),
   );
   const active = activeFilterCount(state.filters);
   const keep = {
@@ -187,324 +211,324 @@ export function Movies({
   const rows: Row[] = reviewing
     ? state.reviews.map((review) => ({ type: "review" as const, review }))
     : state.movies.map((movie) => ({ type: "movie" as const, movie }));
-  const columns = reviewing ? 1 : grid.columns;
-  const list = (
-    <FlatList
-      removeClippedSubviews={!Platform.isTV}
-      {...pageScroll}
-      {...memory}
-      refreshControl={pullRefresh}
-      key={columns}
-      numColumns={columns}
-      onLayout={grid.onLayout}
-      {...grid.window}
-      data={rows}
-      onEndReachedThreshold={1.5}
-      onEndReached={() => {
-        if (state.movieCursor && !reviewing && !disabled) void run(() => model.more("movies"));
-      }}
-      keyExtractor={(row) =>
-        row.type === "movie" ? `movie:${row.movie.id}` : `review:${row.review.item.id}`
-      }
-      ListHeaderComponent={
-        <>
-          {reviewing ? (
-            <>
-              <View style={styles.row}>
-                <Button preferredFocus icon="back" title="Back to movies" action={closeReview} />
-              </View>
-              <Text style={styles.heading}>Movie matches</Text>
-              {!state.loading && state.reviews.length === 0 && <Text>No movies to match</Text>}
-            </>
-          ) : (
-            <>
-              <PageHeading
-                title="Movies"
-                tabs={
-                  <>
-                    <LibraryViewTabs
-                      franchises={false}
-                      focused={focusViewTabs}
-                      showLibrary={() => undefined}
-                      showFranchises={openFranchises}
-                    />
-                    <CategoryTabs
-                      value={state.filters.category}
-                      categories={state.facets.categories}
-                      labels={categoryLabels}
-                      disabled={state.busy}
-                      change={(category) => apply({ category })}
-                    />
-                  </>
-                }
-              />
-              <TitleBrowsing
-                filters={state.filters}
-                facets={state.facets}
-                unit="movie"
-                sorts={titleSortChoices(state.filters, state.query)}
-                matched={sortedByMatch(state.filters, state.query)}
-                active={active}
-                disabled={state.busy}
-                apply={apply}
-                clear={clearFilters}
-                search={
-                  <SearchField
-                    style={{ flex: 1, minWidth: 200, maxWidth: 480 }}
-                    accessibilityLabel="Search movies"
-                    placeholder="Titles or tags"
-                    value={query}
-                    maxLength={200}
-                    editable={!state.busy}
-                    onChangeText={setQuery}
-                    returnKeyType="search"
-                    onSubmitEditing={() => {
-                      setResultFocus(true);
-                      void run(() => model.refresh(query));
-                    }}
-                  />
-                }
-                actions={
-                  <>
-                    <IconButton
-                      icon="refresh"
-                      label="Refresh movies"
-                      disabled={state.busy}
-                      action={() => void run(() => model.refresh(query))}
-                    />
-                    {admin && (
-                      <Button
-                        title="Matches"
-                        label="Review movie matches"
-                        disabled={disabled}
-                        action={() =>
-                          void run(async () => {
-                            await model.reviews();
-                            setReviewing(true);
-                          })
-                        }
+  const columns = reviewing ? 1 : posterColumns;
+  const list =
+    !prepared || !libraries ? (
+      <Loading label="Loading movies" />
+    ) : (
+      <FlatList
+        removeClippedSubviews={!Platform.isTV}
+        {...pageScroll}
+        {...memory}
+        refreshControl={pullRefresh}
+        key={columns}
+        numColumns={columns}
+        {...gridWindow}
+        data={rows}
+        {...endless}
+        keyExtractor={(row) =>
+          row.type === "movie" ? `movie:${row.movie.id}` : `review:${row.review.item.id}`
+        }
+        ListHeaderComponent={
+          <>
+            {reviewing ? (
+              <>
+                <View style={styles.row}>
+                  <Button preferredFocus icon="back" title="Back to movies" action={closeReview} />
+                </View>
+                <Text style={styles.heading}>Movie matches</Text>
+                {!state.loading && state.reviews.length === 0 && <Text>No movies to match</Text>}
+              </>
+            ) : (
+              <>
+                <PageHeading
+                  title="Movies"
+                  tabs={
+                    <>
+                      <LibraryViewTabs
+                        franchises={false}
+                        focused={focusViewTabs}
+                        showLibrary={() => undefined}
+                        showFranchises={openFranchises}
                       />
-                    )}
-                    {admin && (
-                      <ManageLibraries
-                        api={api}
-                        kinds={movieKinds}
-                        library={state.filters.library}
-                        run={run}
-                        manage={manageLibraries}
+                      <CategoryTabs
+                        value={state.filters.category}
+                        categories={state.facets.categories}
+                        labels={categoryLabels}
+                        disabled={state.busy}
+                        change={(category) => apply({ category })}
                       />
-                    )}
-                    {admin && (
-                      <AddCatalogTitle
-                        api={api}
-                        kind="movie"
-                        onAdded={async () => {
-                          await model.refresh(query, state.filters);
-                          await model.loadFacets();
-                        }}
-                      />
-                    )}
-                  </>
-                }
-                library={
-                  <LibraryFilter
-                    api={api}
-                    kinds={movieKinds}
-                    value={state.filters.library}
-                    onChange={(library) => apply({ library })}
-                  />
-                }
-              />
-            </>
-          )}
-          {review && (
-            <View style={styles.form}>
-              <Text style={styles.text}>{review.item.title}</Text>
-              <Text>Movie</Text>
-              <View style={styles.row}>
-                {choices.map((item, index) => (
-                  <Button
-                    key={item.id}
-                    preferredFocus={index === 0}
-                    title={item.year ? `${item.title} (${item.year})` : item.title}
-                    selected={movie === item.id}
-                    disabled={disabled}
-                    action={() => setMovie(item.id)}
-                  />
-                ))}
-              </View>
-              <Text>Type</Text>
-              <View style={styles.row}>
-                <Button
-                  title="Feature"
-                  selected={!extra}
-                  disabled={disabled}
-                  action={() => setExtra("")}
+                    </>
+                  }
                 />
-                {Object.entries(extraTypes).map(([value, label]) => (
-                  <Button
-                    key={value}
-                    title={label}
-                    selected={extra === value}
-                    disabled={disabled}
-                    action={() => setExtra(value as ExtraType)}
-                  />
-                ))}
-              </View>
-              {!extra && (
-                <>
-                  <Text>Edition</Text>
-                  <Input
-                    accessibilityLabel="Edition"
-                    maxLength={120}
-                    style={styles.input}
-                    value={edition}
-                    editable={!disabled}
-                    onChangeText={setEdition}
-                  />
-                </>
-              )}
-              <Button
-                title="Save movie match"
-                disabled={disabled || !movie}
-                action={() =>
-                  void run(async () => {
-                    await model.match(review.item.id, {
-                      movieId: movie,
-                      edition: extra ? null : edition.trim() || null,
-                      extraType: extra || null,
-                    });
-                    setReview(null);
-                  })
-                }
-              />
-              <Button title="Cancel match" action={() => setReview(null)} />
-            </View>
-          )}
-        </>
-      }
-      ListEmptyComponent={
-        reviewing ? undefined : state.loading ? (
-          <Loading label="Loading movies" />
-        ) : (
-          <EmptyCatalog
-            title={state.query || active > 0 ? "No matching movies" : "No movies yet"}
-            clear={state.query || active > 0 ? resetBrowsing : undefined}
-          />
-        )
-      }
-      renderItem={({ item: row, index }) =>
-        row.type === "movie" ? (
-          <MediaPoster
-            api={api}
-            artwork={row.movie.artwork}
-            ratings={row.movie.ratings}
-            title={row.movie.title}
-            meta={[row.movie.year, row.movie.genres[0]].filter(Boolean).join(" · ") || undefined}
-            watched={row.movie.watched}
-            unavailable={row.movie.availableCount === 0}
-            columns={columns}
-            open={() => openMovie(row.movie.id)}
-            {...(resultFocus && !state.loading && index === 0
-              ? { preferredFocus: true, onFocused: () => setResultFocus(false) }
-              : {})}
-            actions={() =>
-              movieActions({
-                admin,
-                run,
-                available: row.movie.availableCount > 0,
-                state: {
-                  favorite: row.movie.favorite,
-                  watched: row.movie.watched,
-                  started: false,
-                  setFavorite: (favorite) => model.setFavorite(row.movie.id, favorite),
-                  setWatched: (watched) => model.setWatched(row.movie.id, watched),
-                },
-                watchlist: {
-                  watchlisted: row.movie.watchlisted,
-                  setWatchlisted: (watchlisted) => model.setWatchlisted(row.movie.id, watchlisted),
-                },
-                open: () => openMovie(row.movie.id),
-                play: () =>
-                  void run(() =>
-                    play(row.movie.id, {
-                      editionId: null,
-                      fileId: null,
-                      expectedFingerprint: null,
-                      resume: true,
-                      startPosition: null,
-                    }),
-                  ),
-                editArtwork: () => setArtworkMovie(row.movie),
-                deleteFiles:
-                  row.movie.versionCount > 0
-                    ? () =>
-                        showDialog(
-                          "Delete files?",
-                          `All files of ${row.movie.title} will be permanently deleted from disk.`,
-                          [
-                            { text: "Cancel", style: "cancel" },
-                            {
-                              text: "Delete",
-                              style: "destructive",
-                              onPress: () => void run(() => model.deleteFiles(row.movie.id)),
-                            },
-                          ],
-                        )
-                    : undefined,
-              })
-            }
-          />
-        ) : (
-          <View style={styles.item}>
-            <Text style={styles.text}>{row.review.item.title}</Text>
-            <Button
-              title="Match movie"
-              disabled={disabled}
-              action={() => {
-                setReview(row.review);
-                setMovie("");
-                setEdition("");
-                setExtra("");
-                setChoices([]);
-                void run(async () =>
-                  setChoices(await model.movieChoices(row.review.item.libraryId)),
-                );
-              }}
+                <TitleBrowsing
+                  filters={state.filters}
+                  facets={state.facets}
+                  unit="movie"
+                  sorts={titleSortChoices(state.filters, state.query)}
+                  matched={sortedByMatch(state.filters, state.query)}
+                  active={active}
+                  disabled={state.busy}
+                  apply={apply}
+                  clear={clearFilters}
+                  search={
+                    <SearchField
+                      style={{ flex: 1, minWidth: 200, maxWidth: 480 }}
+                      accessibilityLabel="Search movies"
+                      placeholder="Titles or tags"
+                      value={query}
+                      maxLength={200}
+                      editable={!state.busy}
+                      onChangeText={setQuery}
+                      returnKeyType="search"
+                      onSubmitEditing={() => {
+                        setResultFocus(true);
+                        void run(() => model.refresh(query));
+                      }}
+                    />
+                  }
+                  actions={
+                    <>
+                      <IconButton
+                        icon="refresh"
+                        label="Refresh movies"
+                        disabled={state.busy}
+                        action={() => void run(() => model.refresh(query))}
+                      />
+                      {admin && (
+                        <Button
+                          title="Matches"
+                          label="Review movie matches"
+                          disabled={disabled}
+                          action={() =>
+                            void run(async () => {
+                              await model.reviews();
+                              setReviewing(true);
+                            })
+                          }
+                        />
+                      )}
+                      {admin && (
+                        <ManageLibraries
+                          api={api}
+                          libraries={libraries}
+                          library={state.filters.library}
+                          run={run}
+                          manage={manageLibraries}
+                        />
+                      )}
+                      {admin && (
+                        <AddCatalogTitle
+                          api={api}
+                          kind="movie"
+                          onAdded={async () => {
+                            await model.refresh(query, state.filters);
+                            await model.loadFacets();
+                          }}
+                        />
+                      )}
+                    </>
+                  }
+                  library={
+                    <LibraryFilter
+                      libraries={libraries}
+                      value={state.filters.library}
+                      onChange={(library) => apply({ library })}
+                    />
+                  }
+                />
+              </>
+            )}
+          </>
+        }
+        ListEmptyComponent={
+          reviewing ? undefined : state.loading ? (
+            <Loading label="Loading movies" />
+          ) : state.failed ? (
+            <LoadFailed retry={() => void run(reload)} />
+          ) : (
+            <EmptyCatalog
+              title={state.query || active > 0 ? "No matching movies" : "No movies yet"}
+              clear={state.query || active > 0 ? resetBrowsing : undefined}
             />
-          </View>
-        )
-      }
-      ListFooterComponent={
-        <>
-          {state.reviewCursor && reviewing && (
-            <Button
-              title="More reviews"
-              disabled={disabled}
-              action={() => void run(() => model.more("reviews"))}
-            />
-          )}
-          {artworkMovie && (
-            <ArtworkDialog
+          )
+        }
+        renderItem={({ item: row, index }) =>
+          row.type === "movie" ? (
+            <MediaPoster
               api={api}
-              kind="movie"
-              id={artworkMovie.id}
-              title={artworkMovie.title}
-              run={run}
-              onChange={() => model.refresh(query, state.filters)}
-              close={() => setArtworkMovie(null)}
+              artwork={row.movie.artwork}
+              ratings={row.movie.ratings}
+              title={row.movie.title}
+              meta={[row.movie.year, row.movie.genres[0]].filter(Boolean).join(" · ") || undefined}
+              watched={row.movie.watched}
+              unavailable={row.movie.availableCount === 0}
+              columns={columns}
+              open={() => openMovie(row.movie.id)}
+              {...(resultFocus && !state.loading && index === 0
+                ? { preferredFocus: true, onFocused: () => setResultFocus(false) }
+                : {})}
+              actions={() =>
+                movieActions({
+                  admin,
+                  run,
+                  available: row.movie.availableCount > 0,
+                  state: {
+                    favorite: row.movie.favorite,
+                    watched: row.movie.watched,
+                    started: false,
+                    setFavorite: (favorite) => model.setFavorite(row.movie.id, favorite),
+                    setWatched: (watched) => model.setWatched(row.movie.id, watched),
+                  },
+                  watchlist: {
+                    watchlisted: row.movie.watchlisted,
+                    setWatchlisted: (watchlisted) =>
+                      model.setWatchlisted(row.movie.id, watchlisted),
+                  },
+                  open: () => openMovie(row.movie.id),
+                  play: () =>
+                    void run(() =>
+                      play(row.movie.id, {
+                        editionId: null,
+                        fileId: null,
+                        expectedFingerprint: null,
+                        resume: true,
+                        startPosition: null,
+                      }),
+                    ),
+                  editArtwork: () => setArtworkMovie(row.movie),
+                  deleteFiles:
+                    row.movie.versionCount > 0
+                      ? () =>
+                          showDialog(
+                            "Delete files?",
+                            `All files of ${row.movie.title} will be permanently deleted from disk.`,
+                            [
+                              { text: "Cancel", style: "cancel" },
+                              {
+                                text: "Delete",
+                                style: "destructive",
+                                onPress: () => void run(() => model.deleteFiles(row.movie.id)),
+                              },
+                            ],
+                          )
+                      : undefined,
+                })
+              }
             />
-          )}
-        </>
-      }
-    />
-  );
+          ) : (
+            <View style={styles.item}>
+              <Text style={styles.text}>{row.review.item.title}</Text>
+              <Button
+                title="Match movie"
+                disabled={disabled}
+                action={() => {
+                  setMovie("");
+                  setEdition("");
+                  setExtra("");
+                  void run(async () => {
+                    setChoices(await model.movieChoices(row.review.item.libraryId));
+                    setReview(row.review);
+                  });
+                }}
+              />
+            </View>
+          )
+        }
+        ListFooterComponent={
+          <>
+            {state.reviewCursor && reviewing && (
+              <Button
+                title="More reviews"
+                disabled={disabled}
+                action={() => void run(() => model.more("reviews"))}
+              />
+            )}
+            {artworkMovie && (
+              <ArtworkDialog
+                api={api}
+                kind="movie"
+                id={artworkMovie.id}
+                title={artworkMovie.title}
+                run={run}
+                onChange={() => model.refresh(query, state.filters)}
+                close={() => setArtworkMovie(null)}
+              />
+            )}
+          </>
+        }
+      />
+    );
   return (
     <>
       <KeptScreen key={listing} active={!detail}>
         {list}
       </KeptScreen>
       {detail}
+      {review && (
+        <ThemedModal steady title={review.item.title} close={() => setReview(null)}>
+          <ScrollView style={{ flex: 1 }} keyboardShouldPersistTaps="handled">
+            <Text>Movie</Text>
+            <View style={styles.row}>
+              {choices.map((item, index) => (
+                <Button
+                  key={item.id}
+                  preferredFocus={index === 0}
+                  title={item.year ? `${item.title} (${item.year})` : item.title}
+                  selected={movie === item.id}
+                  disabled={disabled}
+                  action={() => setMovie(item.id)}
+                />
+              ))}
+            </View>
+            <Text>Type</Text>
+            <View style={styles.row}>
+              <Button
+                title="Feature"
+                selected={!extra}
+                disabled={disabled}
+                action={() => setExtra("")}
+              />
+              {Object.entries(extraTypes).map(([value, label]) => (
+                <Button
+                  key={value}
+                  title={label}
+                  selected={extra === value}
+                  disabled={disabled}
+                  action={() => setExtra(value as ExtraType)}
+                />
+              ))}
+            </View>
+            <Text>Edition</Text>
+            <Input
+              accessibilityLabel="Edition"
+              maxLength={120}
+              style={styles.input}
+              value={edition}
+              editable={!disabled && !extra}
+              onChangeText={setEdition}
+            />
+          </ScrollView>
+          <ActionRow>
+            <Button
+              primary
+              title="Save movie match"
+              disabled={disabled || !movie}
+              action={() =>
+                void run(async () => {
+                  await model.match(review.item.id, {
+                    movieId: movie,
+                    edition: extra ? null : edition.trim() || null,
+                    extraType: extra || null,
+                  });
+                  setReview(null);
+                })
+              }
+            />
+            <Button title="Cancel match" action={() => setReview(null)} />
+          </ActionRow>
+        </ThemedModal>
+      )}
     </>
   );
 }

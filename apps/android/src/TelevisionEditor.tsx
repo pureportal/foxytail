@@ -64,10 +64,11 @@ export function TelevisionEditor({
     setHistory(null);
     const value = id ? await model.definition(id) : { name: "", revision: 0, entries: [] };
     if (generation !== epoch.current || !value) return;
+    await model.choices();
+    if (generation !== epoch.current) return;
     clearEntry();
     setChoicePage(0);
     setDraft({ kind: "order", id, value });
-    await model.choices();
   }
   const entries: (TelevisionOrderEntry | TelevisionExpectedEpisode)[] = draft
     ? draft.kind === "order"
@@ -259,6 +260,27 @@ export function TelevisionEditor({
                   setDraft(null);
                 }}
               />
+              {draft.kind === "order" && draft.id && (
+                <Button
+                  destructive
+                  title="Delete order"
+                  disabled={state.loading}
+                  action={() =>
+                    showDialog(`Delete ${draft.value.name}?`, undefined, [
+                      { text: "Cancel", style: "cancel" },
+                      {
+                        text: "Delete",
+                        style: "destructive",
+                        onPress: () =>
+                          void run(async () => {
+                            await model.deleteOrder(draft.id!);
+                            close();
+                          }),
+                      },
+                    ])
+                  }
+                />
+              )}
               {(draft.kind === "expected" || draft.id) && (
                 <>
                   <Button
@@ -320,27 +342,6 @@ export function TelevisionEditor({
                     />
                   )}
                 </>
-              )}
-              {draft.kind === "order" && draft.id && (
-                <Button
-                  destructive
-                  title="Delete order"
-                  disabled={state.loading}
-                  action={() =>
-                    showDialog(`Delete ${draft.value.name}?`, undefined, [
-                      { text: "Cancel", style: "cancel" },
-                      {
-                        text: "Delete",
-                        style: "destructive",
-                        onPress: () =>
-                          void run(async () => {
-                            await model.deleteOrder(draft.id!);
-                            close();
-                          }),
-                      },
-                    ])
-                  }
-                />
               )}
             </View>
           )}

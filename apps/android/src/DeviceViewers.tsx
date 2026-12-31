@@ -1,11 +1,11 @@
 import { useEffect, useState } from "react";
-import { View } from "react-native";
+import { ScrollView, View } from "react-native";
 import { allPages, list_accounts, update_device, type Api } from "@foxytail/sdk";
 import type { Device, components } from "@foxytail/contracts";
 import { message } from "@foxytail/features";
-import { Button, useStyles } from "./controls";
+import { Button, Loading, useStyles } from "./controls";
 import { ThemedModal } from "./ThemedModal";
-import { Text } from "./ThemedText";
+import { ErrorNotice } from "./Notices";
 
 type Account = components["schemas"]["Account"];
 
@@ -53,8 +53,13 @@ export function DeviceViewers({
     }
   }
   return (
-    <ThemedModal title={`Viewers on ${device.name}`} close={close} closeDisabled={saving}>
-      <View style={[styles.row, { gap: 8 }]}>
+    <ThemedModal
+      title={`Viewers on ${device.name}`}
+      steady="compact"
+      close={close}
+      closeDisabled={saving}
+    >
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={[styles.row, { gap: 8 }]}>
         {accounts?.map((account) => (
           <Button
             key={account.id}
@@ -70,12 +75,9 @@ export function DeviceViewers({
             }
           />
         ))}
-      </View>
-      {error !== "" && (
-        <Text accessibilityRole="alert" style={styles.error}>
-          {error}
-        </Text>
-      )}
+        {!accounts && error === "" && <Loading label="Loading accounts" />}
+      </ScrollView>
+      {error !== "" && <ErrorNotice message={error} dismiss={() => setError("")} />}
       <View style={styles.row}>
         <Button
           primary

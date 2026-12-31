@@ -53,17 +53,19 @@ export function MimoriiEnrollment({
           maxLength={2048}
         />
       )}
-      {enrollmentUrl &&
-        (Platform.isTV ? (
-          <Text style={styles.muted}>{enrollmentUrl}</Text>
-        ) : (
-          <View style={styles.row}>
-            <Button
-              title="Get enrollment code"
-              action={() => void run(() => Linking.openURL(enrollmentUrl))}
-            />
-          </View>
-        ))}
+      {Platform.isTV ? (
+        <Text style={styles.muted}>{enrollmentUrl}</Text>
+      ) : (
+        <View style={styles.row}>
+          <Button
+            title="Get enrollment code"
+            disabled={!enrollmentUrl}
+            action={() => {
+              if (enrollmentUrl) void run(() => Linking.openURL(enrollmentUrl));
+            }}
+          />
+        </View>
+      )}
       <Field
         label="Enrollment code"
         value={code}
@@ -83,7 +85,7 @@ export function MimoriiEnrollment({
       <View style={styles.row}>
         <Button
           primary
-          title={busy ? "Connecting…" : "Connect Mimorii"}
+          title="Connect Mimorii"
           busy={busy}
           disabled={!code.trim() || !enrollmentUrl}
           action={() =>

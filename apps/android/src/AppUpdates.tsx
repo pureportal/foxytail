@@ -1,7 +1,8 @@
 import { useSyncExternalStore } from "react";
 import { ActivityIndicator, AppState, View } from "react-native";
 import Media from "./specs/NativeMedia";
-import { Button, Check, useStyles } from "./controls";
+import { Button, Check, IconButton, useStyles } from "./controls";
+import { ErrorNotice } from "./Notices";
 import { Text } from "./ThemedText";
 import { usePalette } from "./palette";
 import { textStyles } from "./typography";
@@ -54,7 +55,9 @@ const snapshot = () => state;
 export const updateRequired = () => state.required;
 
 export async function automaticUpdates() {
-  const updates = JSON.parse(await Media.appUpdateState()) as { automatic: boolean };
+  const updates = JSON.parse(await Media.appUpdateState()) as {
+    automatic: boolean;
+  };
   return updates.automatic;
 }
 
@@ -166,9 +169,11 @@ export function AppUpdateButton() {
   const update = useSyncExternalStore(subscribe, snapshot);
   if (update.status !== "ready" && update.status !== "confirmation") return null;
   return (
-    <Button
+    <IconButton
+      icon="download"
+      active
       disabled={update.playback}
-      title={
+      label={
         update.playback
           ? "Stop playback to update"
           : update.permission
@@ -198,18 +203,17 @@ export function AppUpdateSettings() {
           })
         }
       />
-      <Button
-        title="Check for updates"
-        busy={label !== undefined}
-        action={() => void run(() => checkForUpdate(false))}
-      />
-      {label && <Text style={styles.text}>{label}</Text>}
-      {update.status === "current" && <Text style={styles.text}>Up to date</Text>}
-      {update.error && (
-        <Text accessibilityRole="alert" style={styles.text}>
-          {update.error}
+      <View style={[styles.row, { flexWrap: "nowrap", gap: 12 }]}>
+        <Button
+          title="Check for updates"
+          busy={label !== undefined}
+          action={() => void run(() => checkForUpdate(false))}
+        />
+        <Text accessibilityLiveRegion="polite" numberOfLines={2} style={[styles.text, { flex: 1 }]}>
+          {label ?? (update.status === "current" ? "Up to date" : "")}
         </Text>
-      )}
+      </View>
+      {update.error && <ErrorNotice message={update.error} />}
     </View>
   );
 }

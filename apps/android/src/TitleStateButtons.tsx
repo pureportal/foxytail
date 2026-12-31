@@ -32,14 +32,6 @@ export function TitleStateButtons({
         disabled={disabled}
         action={() => onWatched(!watched)}
       />
-      {started && !watched && (
-        <Button
-          label={labels.reset}
-          icon="refresh"
-          disabled={disabled}
-          action={() => onWatched(false)}
-        />
-      )}
       <Button
         label={favorite ? "Remove from favorites" : "Add to favorites"}
         icon={favorite ? "favoriteFilled" : "favorite"}
@@ -54,6 +46,14 @@ export function TitleStateButtons({
           selected={watchlisted}
           disabled={disabled}
           action={() => onWatchlisted(!watchlisted)}
+        />
+      )}
+      {started && !watched && (
+        <Button
+          label={labels.reset}
+          icon="refresh"
+          disabled={disabled}
+          action={() => onWatched(false)}
         />
       )}
     </>

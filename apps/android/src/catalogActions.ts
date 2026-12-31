@@ -1,5 +1,5 @@
 import { titleStateChoices, type StatefulTitle } from "@foxytail/features";
-import type { PosterAction } from "./MediaPoster";
+import type { MenuEntry } from "./ActionMenu";
 
 type Run = (work: () => Promise<void>) => Promise<void>;
 
@@ -26,9 +26,10 @@ type Common = {
   editArtwork?: () => void;
 };
 
-function stateEntries(type: StatefulTitle["type"], run: Run, state: TitleState): PosterAction[] {
+function stateEntries(type: StatefulTitle["type"], run: Run, state: TitleState): MenuEntry[] {
   return titleStateChoices(type, state).map((choice) => ({
     title: choice.label,
+    icon: choice.kind === "favorite" ? "favorite" : choice.value ? "check" : "replay",
     action: () =>
       void run(() =>
         choice.kind === "favorite"
@@ -38,29 +39,48 @@ function stateEntries(type: StatefulTitle["type"], run: Run, state: TitleState):
   }));
 }
 
-function shared(type: "movie" | "series", options: Common): PosterAction[] {
+function shared(type: "movie" | "series", options: Common): MenuEntry[] {
   const { run, state, watchlist } = options;
   return [
     ...stateEntries(type, run, state),
     {
       title: watchlist.watchlisted ? "Remove from watchlist" : "Add to watchlist",
+      icon: "watchlist",
       action: () => void run(() => watchlist.setWatchlisted(!watchlist.watchlisted)),
     },
     ...(options.admin && options.editArtwork
-      ? [{ title: "Change artwork", action: options.editArtwork }]
+      ? [
+          {
+            title: "Change artwork",
+            icon: "palette" as const,
+            action: options.editArtwork,
+          },
+        ]
       : []),
   ];
 }
 
 export function movieActions(
   options: Common & { play: () => void; deleteFiles?: () => void },
-): PosterAction[] {
+): MenuEntry[] {
   return [
-    { title: "Play", disabled: !options.available, action: options.play },
-    { title: "Details", action: options.open },
+    {
+      title: "Play",
+      icon: "play",
+      disabled: !options.available,
+      action: options.play,
+    },
+    { title: "Details", icon: "movies", action: options.open },
     ...shared("movie", options),
     ...(options.admin && options.deleteFiles
-      ? [{ title: "Delete files", destructive: true, action: options.deleteFiles }]
+      ? [
+          {
+            title: "Delete files",
+            icon: "trash" as const,
+            destructive: true,
+            action: options.deleteFiles,
+          },
+        ]
       : []),
   ];
 }
@@ -69,18 +89,31 @@ export function bookActions(options: {
   run: Run;
   state: TitleState;
   open: () => void;
-}): PosterAction[] {
+}): MenuEntry[] {
   const { run, state } = options;
-  return [{ title: "Details", action: options.open }, ...stateEntries("book", run, state)];
+  return [
+    { title: "Details", icon: "book", action: options.open },
+    ...stateEntries("book", run, state),
+  ];
 }
 
 export function seriesActions(
   options: Common & { playNext: () => void; shuffle: () => void },
-): PosterAction[] {
+): MenuEntry[] {
   return [
-    { title: "Play next", disabled: !options.available, action: options.playNext },
-    { title: "Shuffle", disabled: !options.available, action: options.shuffle },
-    { title: "Episodes", action: options.open },
+    {
+      title: "Play next",
+      icon: "play",
+      disabled: !options.available,
+      action: options.playNext,
+    },
+    {
+      title: "Shuffle",
+      icon: "shuffle",
+      disabled: !options.available,
+      action: options.shuffle,
+    },
+    { title: "Episodes", icon: "series", action: options.open },
     ...shared("series", options),
   ];
 }

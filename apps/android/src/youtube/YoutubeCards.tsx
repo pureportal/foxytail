@@ -1,5 +1,5 @@
 import { memo, useState, type ReactNode } from "react";
-import { FlatList, Image, Platform, Pressable, View, useWindowDimensions } from "react-native";
+import { FlatList, Image, Platform, Pressable, View } from "react-native";
 import type { YoutubeChannel, YoutubePlaylist, YoutubeVideo } from "@foxytail/contracts";
 import { themeMetrics } from "@foxytail/design";
 import {
@@ -10,36 +10,32 @@ import {
   youtubeVideoCount,
   type YoutubeView,
 } from "@foxytail/features";
-import { Button } from "../controls";
+import { useActionMenu } from "../ActionMenu";
 import { Icon } from "../Icon";
-import { ThemedModal } from "../ThemedModal";
 import { Text } from "../ThemedText";
 import { useTheme } from "../ThemeProvider";
 import { usePalette } from "../palette";
 import { textStyles } from "../typography";
+import { gridWindow } from "../gridWindow";
+import { useCardColumns } from "../useCardColumns";
 
 export type OpenView = (view: YoutubeView) => void;
 
 const tv = Platform.isTV;
-export const cardWidth = tv ? 236 : 248;
-
-export function useCardColumns() {
-  const { width } = useWindowDimensions();
-  const available = width - (tv ? 240 : 32);
-  return Math.max(1, Math.floor(available / (cardWidth + 16)));
-}
+const cardWidth = tv ? 236 : 248;
+export const cardSpace = cardWidth + 16;
 
 function FocusCard({
   label,
   width,
   action,
-  menu,
+  pressProps,
   children,
 }: {
   label: string;
   width: number;
   action: () => void;
-  menu?: () => void;
+  pressProps?: ReturnType<typeof useActionMenu>["pressProps"];
   children: (focused: boolean) => ReactNode;
 }) {
   const [focused, setFocused] = useState(false);
@@ -47,12 +43,8 @@ function FocusCard({
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
-      accessibilityActions={menu ? [{ name: "longpress", label: "More actions" }] : undefined}
-      onAccessibilityAction={(event) => {
-        if (event.nativeEvent.actionName === "longpress") menu?.();
-      }}
+      {...pressProps}
       onPress={action}
-      onLongPress={menu}
       onFocus={() => setFocused(true)}
       onBlur={() => setFocused(false)}
       style={({ pressed }) => ({
@@ -141,7 +133,28 @@ export const VideoCard = memo(function VideoCard({
   dismiss?: (video: YoutubeVideo) => void;
 }) {
   const palette = usePalette();
-  const [menu, setMenu] = useState(false);
+  const { pressProps, menu } = useActionMenu(video.title, () => [
+    {
+      title: progress !== null ? "Resume" : "Play",
+      icon: "play",
+      action: watch,
+    },
+    {
+      title: "Go to channel",
+      icon: "youtube",
+      action: () => open({ kind: "channel", channel: video.channelId, tab: "videos" }),
+    },
+    ...(dismiss
+      ? [
+          {
+            title: "Remove from Continue watching",
+            icon: "close" as const,
+            destructive: true,
+            action: () => dismiss(video),
+          },
+        ]
+      : []),
+  ]);
   const progress = youtubeProgress(video);
   const watch = () => open({ kind: "watch", video: video.id, list: null, start: null });
   const badge =
@@ -156,7 +169,7 @@ export const VideoCard = memo(function VideoCard({
         label={`${video.title}, ${video.channelTitle}`}
         width={width}
         action={watch}
-        menu={() => setMenu(true)}
+        pressProps={pressProps}
       >
         {(focused) => (
           <>
@@ -196,36 +209,7 @@ export const VideoCard = memo(function VideoCard({
           </>
         )}
       </FocusCard>
-      {menu && (
-        <ThemedModal title={video.title} close={() => setMenu(false)}>
-          <Button
-            title={progress !== null ? "Resume" : "Play"}
-            icon="play"
-            action={() => {
-              setMenu(false);
-              watch();
-            }}
-          />
-          <Button
-            title="Go to channel"
-            action={() => {
-              setMenu(false);
-              open({ kind: "channel", channel: video.channelId, tab: "videos" });
-            }}
-          />
-          {dismiss && (
-            <Button
-              destructive
-              title="Remove from Continue watching"
-              icon="close"
-              action={() => {
-                setMenu(false);
-                dismiss(video);
-              }}
-            />
-          )}
-        </ThemedModal>
-      )}
+      {menu}
     </>
   );
 });
@@ -416,15 +400,14 @@ export function VideoGrid({
   footer?: ReactNode;
   more?: () => void;
 }) {
-  const columns = useCardColumns();
+  const columns = useCardColumns(cardSpace);
   return (
     <FlatList
       key={columns}
       data={videos}
       numColumns={columns}
       keyExtractor={(video) => video.id}
-      initialNumToRender={columns * 3}
-      windowSize={7}
+      {...gridWindow}
       removeClippedSubviews={!Platform.isTV}
       onEndReached={more}
       onEndReachedThreshold={0.6}

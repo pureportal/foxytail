@@ -17,6 +17,7 @@ import { useTheme } from "./ThemeProvider";
 import { textStyles } from "./typography";
 
 const measurable: readonly DownloadTone[] = ["active", "paused", "waiting", "stale"];
+const notesHeight = textStyles.small.lineHeight * (Platform.isTV ? 1 : 2);
 
 function toneColor(palette: Palette, tone: DownloadTone) {
   switch (tone) {
@@ -118,7 +119,9 @@ export function DownloadRow({
                 textStyles.small,
                 {
                   color,
+                  minWidth: Platform.isTV ? 88 : 108,
                   fontWeight: "700",
+                  textAlign: "center",
                   paddingHorizontal: 10,
                   paddingVertical: 2,
                   borderRadius: 999,
@@ -155,23 +158,33 @@ export function DownloadRow({
                   }}
                 />
               </View>
-              {percentage !== null && percentage > 0 && (
-                <Text
-                  style={[textStyles.small, { color: palette.text, fontVariant: ["tabular-nums"] }]}
-                >
-                  {Math.floor(percentage)}%
-                </Text>
-              )}
+              <Text
+                style={[
+                  textStyles.small,
+                  {
+                    minWidth: 40,
+                    textAlign: "right",
+                    color: palette.text,
+                    fontVariant: ["tabular-nums"],
+                  },
+                ]}
+              >
+                {percentage !== null && percentage > 0 ? `${Math.floor(percentage)}%` : ""}
+              </Text>
             </View>
           )}
-          {details !== "" && (
-            <Text
-              style={[textStyles.small, { color: palette.muted, fontVariant: ["tabular-nums"] }]}
-            >
-              {details}
-            </Text>
-          )}
-          {download.error && <Text style={styles.error}>{download.error}</Text>}
+          <View style={{ minHeight: notesHeight }}>
+            {details !== "" && (
+              <Text
+                style={[textStyles.small, { color: palette.muted, fontVariant: ["tabular-nums"] }]}
+              >
+                {details}
+              </Text>
+            )}
+            {download.error && (
+              <Text style={[textStyles.small, { color: palette.danger }]}>{download.error}</Text>
+            )}
+          </View>
         </View>
       </View>
       {importable && !libraries.length && <Text style={styles.muted}>No matching library.</Text>}

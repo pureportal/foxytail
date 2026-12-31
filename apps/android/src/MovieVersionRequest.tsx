@@ -2,45 +2,54 @@ import { useEffect, useState } from "react";
 import { allPages, get_movie_metadata_links, list_integrations, type Api } from "@foxytail/sdk";
 import type { DiscoverVersion, Movie } from "@foxytail/contracts";
 import { heldVersions, message, requestFromProvider } from "@foxytail/features";
-import { useStyles } from "./controls";
 import { RequestVersions } from "./RequestVersions";
-import { Text } from "./ThemedText";
+import { ErrorNotice } from "./Notices";
 
 type Source = { integration: string; tmdb: string };
+
+export function useMovieVersionSource(
+  api: Api,
+  movie: string | null,
+  run: (work: () => Promise<void>) => Promise<void>,
+) {
+  const [source, setSource] = useState<Source | null>();
+  useEffect(() => {
+    if (!movie) {
+      setSource(null);
+      return;
+    }
+    let active = true;
+    let loaded: Source | null = null;
+    setSource(undefined);
+    void run(async () => {
+      const [links, integrations] = await Promise.all([
+        get_movie_metadata_links(api, { id: movie }),
+        allPages((query) => list_integrations(api, query)),
+      ]);
+      const tmdb = integrations.find((entry) => entry.kind === "tmdb" && entry.enabled);
+      if (links.tmdbId && tmdb) loaded = { integration: tmdb.id, tmdb: links.tmdbId };
+    }).then(() => active && setSource(loaded));
+    return () => {
+      active = false;
+    };
+  }, [api, movie, run]);
+  return source;
+}
 
 export function MovieVersionRequest({
   api,
   movie,
+  source,
   resolutions,
-  run,
 }: {
   api: Api;
   movie: Movie;
+  source: Source;
   resolutions: readonly number[];
-  run: (work: () => Promise<void>) => Promise<void>;
 }) {
-  const styles = useStyles();
-  const [source, setSource] = useState<Source | null>(null);
   const [requested, setRequested] = useState<number[]>([]);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
-  useEffect(() => {
-    let active = true;
-    setSource(null);
-    setRequested([]);
-    void run(async () => {
-      const [links, integrations] = await Promise.all([
-        get_movie_metadata_links(api, { id: movie.id }),
-        allPages((query) => list_integrations(api, query)),
-      ]);
-      const tmdb = integrations.find((entry) => entry.kind === "tmdb" && entry.enabled);
-      if (active && links.tmdbId && tmdb) setSource({ integration: tmdb.id, tmdb: links.tmdbId });
-    });
-    return () => {
-      active = false;
-    };
-  }, [api, movie.id, run]);
-  if (!source) return null;
   const versions: DiscoverVersion[] = [
     ...heldVersions(resolutions),
     ...requested.map((resolution) => ({ resolution, held: false, request: null })),
@@ -74,11 +83,7 @@ export function MovieVersionRequest({
   return (
     <>
       <RequestVersions versions={versions} skip={[]} busy={busy} request={request} />
-      {problem !== "" && (
-        <Text accessibilityRole="alert" style={styles.error}>
-          {problem}
-        </Text>
-      )}
+      {problem !== "" && <ErrorNotice message={problem} dismiss={() => setProblem("")} />}
     </>
   );
 }

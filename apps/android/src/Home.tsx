@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { ScrollView, ToastAndroid, View, Platform } from "react-native";
 import {
   add_favorite,
+  dismiss_continue_watching,
   mark_watched,
   remove_favorite,
   save_watchlist_entry,
@@ -21,6 +22,7 @@ import {
   titleStateChoices,
   titleTargetLabels,
   volumeLabel,
+  withoutContinueWatching,
   type HomeContent,
   type HomeRowContent,
   type StatefulTitle,
@@ -31,7 +33,8 @@ import {
 import { Button, pageScroll, IconButton, SearchField } from "./controls";
 import { CatalogSearch } from "./CatalogSearch";
 import { EmptyCatalog } from "./EmptyCatalog";
-import { MediaPoster, usePosterWidth, type PosterAction } from "./MediaPoster";
+import type { MenuEntry } from "./ActionMenu";
+import { MediaPoster, usePosterWidth } from "./MediaPoster";
 import { bookActions } from "./catalogActions";
 import { MetadataEditor } from "./metadata/MetadataEditor";
 import { ContinueWatching } from "./ContinueWatching";
@@ -136,7 +139,7 @@ export function Home({
 }) {
   const posterWidth = usePosterWidth();
   const anchors = useScrollAnchors();
-  const { pinnedApps } = useLauncher();
+  const { loaded: appsLoaded, pinnedApps } = useLauncher();
   const [browsingApps, setBrowsingApps] = useState(false);
   const launcher = Platform.isTV && !identity.child;
   const [content, setContent] = useState<HomeContent | null>(() =>
@@ -163,7 +166,7 @@ export function Home({
       await work();
       setVersion((value) => value + 1);
     });
-  const itemActions = (item: Item, target: TitleTarget | null): PosterAction[] => {
+  const itemActions = (item: Item, target: TitleTarget | null): MenuEntry[] => {
     const playable = !titleOnly(target);
     const watchTarget =
       target?.type === "movie" || target?.type === "series"
@@ -174,20 +177,31 @@ export function Home({
         ? [
             {
               title: item.position && !item.watched ? "Resume" : "Play",
+              icon: "play" as const,
               disabled: item.available === false,
               action: () => void run(() => play(item)),
             },
           ]
         : []),
-      ...(target ? [{ title: titleTargetLabels[target.type], action: () => open(target) }] : []),
-      ...stateChoices(item, target).map((choice) => ({
+      ...(target
+        ? [
+            {
+              title: titleTargetLabels[target.type],
+              icon: "info" as const,
+              action: () => open(target),
+            },
+          ]
+        : []),
+      ...stateChoices(item, target).map((choice): MenuEntry => ({
         title: choice.label,
+        icon: choice.kind === "favorite" ? "favorite" : choice.value ? "check" : "replay",
         action: () => change(() => applyChoice(api, item, target, choice)),
       })),
       ...(watchTarget
         ? [
             {
               title: item.watchlisted ? "Remove from watchlist" : "Add to watchlist",
+              icon: "watchlist" as const,
               action: () =>
                 change(async () => {
                   const saved = !item.watchlisted;
@@ -200,7 +214,15 @@ export function Home({
             },
           ]
         : []),
-      ...(identity.admin ? [{ title: "Edit metadata", action: () => setEditing(item) }] : []),
+      ...(identity.admin
+        ? [
+            {
+              title: "Edit metadata",
+              icon: "edit" as const,
+              action: () => setEditing(item),
+            },
+          ]
+        : []),
     ];
   };
   const poster = (item: Item) => {
@@ -262,6 +284,15 @@ export function Home({
       }
     />
   );
+  const dismiss = (item: Item) =>
+    void run(async () => {
+      setContent((current) => current && withoutContinueWatching(current, item.id));
+      try {
+        await dismiss_continue_watching(api, { id: item.id });
+      } finally {
+        setVersion((value) => value + 1);
+      }
+    });
   const homeRow = ({ row, items, books }: HomeRowContent, index: number) => {
     const key = homeRowKey(row);
     const anchor = anchors.row(key);
@@ -271,10 +302,11 @@ export function Home({
           <ContinueWatching
             key={key}
             api={api}
-            version={version}
+            items={items}
             leading={index === 0}
-            run={run}
             anchor={anchor}
+            open={open}
+            dismiss={dismiss}
             play={(item) =>
               void run(() => (item.seriesId ? playSeries(item.seriesId) : play(item)))
             }
@@ -304,14 +336,16 @@ export function Home({
                   item={item}
                   playLabel="Play"
                   play={playEpisode}
-                  action={
-                    item.seriesId
-                      ? {
-                          title: "Open series",
-                          icon: "series",
-                          run: () => open({ type: "series", id: item.seriesId! }),
-                        }
-                      : undefined
+                  actions={({ seriesId }) =>
+                    seriesId
+                      ? [
+                          {
+                            title: titleTargetLabels.series,
+                            icon: "series",
+                            action: () => open({ type: "series", id: seriesId }),
+                          },
+                        ]
+                      : []
                   }
                 />
               </View>
@@ -381,7 +415,7 @@ export function Home({
           openFranchise={openFranchise}
           openPerson={openPerson}
           ask={ask}
-          discover={identity.child ? undefined : { identity, openRequests: () => show("requests") }}
+          discover={!identity.child}
         />
       ) : (
         <ScrollView ref={anchors.scroll} {...pageScroll} refreshControl={pullRefresh}>
@@ -402,25 +436,28 @@ export function Home({
               )}
             />
           )}
-          {content?.requests && (
-            <RequestStatus
-              summary={content.requests}
-              open={() => show("requests")}
-              anchor={anchors.row("requests")}
-            />
-          )}
-          {content?.rows.map(homeRow)}
-          {content?.empty && (
-            <EmptyCatalog title="Your library is empty">
-              {identity.admin && (
-                <Button icon="plus" title="Add a library" action={() => show("settings")} />
+          {content && (appsLoaded || !launcher) && (
+            <>
+              {content.requests && (
+                <RequestStatus
+                  summary={content.requests}
+                  open={() => show("requests")}
+                  anchor={anchors.row("requests")}
+                />
               )}
-            </EmptyCatalog>
-          )}
-          {content && !content.empty && (
-            <View style={{ flexDirection: "row" }}>
-              <Button icon="settings" title="Edit Home" action={() => setArranging(true)} />
-            </View>
+              {content.rows.map(homeRow)}
+              {content.empty ? (
+                <EmptyCatalog title="Your library is empty">
+                  {identity.admin && (
+                    <Button icon="plus" title="Add a library" action={() => show("settings")} />
+                  )}
+                </EmptyCatalog>
+              ) : (
+                <View style={{ flexDirection: "row" }}>
+                  <Button icon="settings" title="Edit Home" action={() => setArranging(true)} />
+                </View>
+              )}
+            </>
           )}
         </ScrollView>
       )}

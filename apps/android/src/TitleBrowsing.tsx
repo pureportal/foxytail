@@ -235,18 +235,25 @@ export function TitleBrowsing<Sort extends string>({
           disabled={disabled}
           change={(sort) => apply({ sort, order: sorts[sort].order })}
         />
-        {!matched && (
-          <IconButton
-            icon={filters.order === "asc" ? "arrowUp" : "arrowDown"}
-            label={sorts[filters.sort].directions[filters.order]}
-            disabled={disabled}
-            action={() => apply({ order: filters.order === "asc" ? "desc" : "asc" })}
-          />
-        )}
+        <IconButton
+          icon={filters.order === "asc" ? "arrowUp" : "arrowDown"}
+          label={sorts[filters.sort].directions[filters.order]}
+          disabled={disabled || matched}
+          action={() => apply({ order: filters.order === "asc" ? "desc" : "asc" })}
+        />
         {actions}
       </View>
       <FilterRow>
         <FiltersButton active={active} disabled={disabled} open={() => setSheet(true)} />
+        {toggles.map((toggle) => (
+          <Chip
+            key={toggle.key}
+            title={toggle.label}
+            selected={toggle.pressed}
+            disabled={disabled}
+            action={() => apply(toggle.change)}
+          />
+        ))}
         {selections(filters, unit).map((selection) => (
           <Chip
             key={selection.key}
@@ -256,16 +263,6 @@ export function TitleBrowsing<Sort extends string>({
             label={`Remove ${selection.label}`}
             disabled={disabled}
             action={() => apply(selection.change)}
-          />
-        ))}
-        {toggles.map((toggle) => (
-          <Chip
-            key={toggle.key}
-            icon={toggle.pressed ? "check" : undefined}
-            title={toggle.label}
-            selected={toggle.pressed}
-            disabled={disabled}
-            action={() => apply(toggle.change)}
           />
         ))}
         {active > 0 && <Chip title="Clear all" disabled={disabled} action={clear} />}

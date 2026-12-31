@@ -12,6 +12,7 @@ import {
 import type { Book, BookFile } from "@foxytail/contracts";
 import { bookFileUrl, bookPageUrl, message } from "@foxytail/features";
 import Media from "../specs/NativeMedia";
+import { usePalette } from "../palette";
 import { Text } from "../ThemedText";
 import type { ReaderEngine, ReaderLocation } from "./readerEngine";
 
@@ -24,6 +25,7 @@ function PageImage({
   width: number;
   height: number;
 }) {
+  const palette = usePalette();
   const [uri, setUri] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
@@ -43,7 +45,7 @@ function PageImage({
       ) : failed ? (
         <Text style={{ color: "#c9c9c9" }}>Page unavailable</Text>
       ) : (
-        <ActivityIndicator size="large" />
+        <ActivityIndicator size="large" color={palette.accent} />
       )}
     </View>
   );
@@ -72,6 +74,7 @@ export function ImagePages({
   onMenu: () => void;
   onError: (error: string) => void;
 }) {
+  const palette = usePalette();
   const { width, height } = useWindowDimensions();
   const pdf = file.reader === "pdf";
   const version = `${file.id}:${file.size}`;
@@ -147,7 +150,7 @@ export function ImagePages({
     [book.id, file.id, pdf, version, width],
   );
   const pages = useMemo(() => Array.from({ length: count }, (_, value) => value), [count]);
-  if (!count) return <ActivityIndicator size="large" style={{ flex: 1 }} />;
+  if (!count) return <ActivityIndicator size="large" color={palette.accent} style={{ flex: 1 }} />;
   return (
     <FlatList
       removeClippedSubviews={!Platform.isTV}

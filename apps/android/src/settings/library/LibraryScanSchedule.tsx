@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { ToastAndroid } from "react-native";
 import { get_scan_schedule, update_scan_schedule, type Api } from "@foxytail/sdk";
 import type { Library, ScanSchedule } from "@foxytail/contracts";
 import { message } from "@foxytail/features";
@@ -26,7 +27,6 @@ export function LibraryScanSchedule({
   const [schedule, setSchedule] = useState<ScanSchedule | null>(null);
   const [loadError, setLoadError] = useState("");
   const [minutes, setMinutes] = useState("1440");
-  const [saved, setSaved] = useState(false);
   useEffect(() => {
     let active = true;
     get_scan_schedule(api, { id: library.id }).then(
@@ -54,43 +54,32 @@ export function LibraryScanSchedule({
       <Field
         label="Interval (minutes)"
         value={minutes}
-        onChangeText={(value) => {
-          setMinutes(value);
-          setSaved(false);
-        }}
+        onChangeText={setMinutes}
         keyboardType="number-pad"
         maxLength={5}
         editable={schedule !== null && !busy}
       />
       <Button
-        title={busy ? "Saving…" : "Save scan schedule"}
+        title="Save scan schedule"
         primary
         busy={busy}
         disabled={!schedule || !validMinutes(minutes)}
         action={() =>
           void act(async () => {
             if (!schedule) return;
-            setSaved(false);
             const value = await update_scan_schedule(
               api,
               { id: library.id },
               { revision: schedule.revision, intervalSeconds: Number(minutes) * 60 },
             );
             setSchedule(value);
-            setSaved(true);
+            ToastAndroid.show("Scan schedule saved", ToastAndroid.SHORT);
           })
         }
       />
-      {saved && (
-        <Text accessibilityRole="alert" style={styles.text}>
-          Scan schedule saved.
-        </Text>
-      )}
-      {schedule && (
-        <Text style={styles.muted}>
-          {`Next scan: ${new Date(schedule.nextScanAt).toLocaleString()}`}
-        </Text>
-      )}
+      <Text style={styles.muted}>
+        {schedule ? `Next scan: ${new Date(schedule.nextScanAt).toLocaleString()}` : "Next scan: …"}
+      </Text>
     </Dialog>
   );
 }

@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { ActivityIndicator, Platform, Pressable, View } from "react-native";
+import { useState, type ReactNode } from "react";
+import { ActivityIndicator, Platform, Pressable, ScrollView, View } from "react-native";
 import type { ArtworkKind, ArtworkRef, components } from "@foxytail/contracts";
 import type { Api } from "@foxytail/sdk";
 import { themeMetrics } from "@foxytail/design";
@@ -16,10 +16,11 @@ import {
   type ArtworkCandidates,
   type ArtworkVariant,
 } from "@foxytail/features";
-import { Button, Chip, ChipRow, IconButton, useStyles } from "../controls";
+import { Button, Chip, ChipRow, focusInset, IconButton, Loading, useStyles } from "../controls";
 import { DiscoverImage } from "../DiscoverImage";
 import { Icon } from "../Icon";
 import { Text } from "../ThemedText";
+import { ThemedModal } from "../ThemedModal";
 import { useTheme } from "../ThemeProvider";
 import { usePalette } from "../palette";
 import { ArtworkImage, artworkFill } from "../ArtworkImage";
@@ -44,11 +45,11 @@ function Slot({
   artwork,
   busy,
   disabled,
-  browsing,
   gallery,
   browse,
   upload,
   remove,
+  children,
 }: {
   api: Api;
   variant: ArtworkVariant;
@@ -56,18 +57,18 @@ function Slot({
   artwork: ArtworkRef | null;
   busy: boolean;
   disabled: boolean;
-  browsing: boolean;
   gallery: boolean;
   browse: () => void;
   upload?: () => void;
   remove?: () => void;
+  children?: ReactNode;
 }) {
   const styles = useStyles();
   const palette = usePalette();
   const { theme } = useTheme();
   const shown = variant === "backdrop" ? artwork?.backdropFingerprint : artwork?.fingerprint;
   return (
-    <View style={[styles.row, { gap: 12 }]}>
+    <View style={{ flexDirection: "row", gap: 12 }}>
       <View
         style={{
           ...frame(variant),
@@ -103,7 +104,6 @@ function Slot({
               icon="discover"
               title="Browse"
               label={`Browse ${label.toLowerCase()} choices`}
-              selected={browsing}
               disabled={disabled}
               action={browse}
             />
@@ -116,15 +116,17 @@ function Slot({
               action={upload}
             />
           )}
-          {remove && shown && (
+          {remove && (
             <IconButton
               icon="trash"
               label={`Remove ${label.toLowerCase()}`}
+              hidden={!shown}
               disabled={disabled}
               action={remove}
             />
           )}
         </View>
+        {children}
       </View>
     </View>
   );
@@ -266,6 +268,7 @@ export function ArtworkImages({
   square,
   uploads,
   disabled,
+  note,
   run,
   onChange,
 }: {
@@ -273,6 +276,7 @@ export function ArtworkImages({
   kind: ArtworkKind;
   id: string;
   selection: Selection;
+  note: ReactNode;
   square: boolean;
   uploads: boolean;
   disabled: boolean;
@@ -296,12 +300,20 @@ export function ArtworkImages({
       } finally {
         setBusy(null);
         setChoosing(null);
+        setBrowsing(null);
       }
     });
   const browse = (variant: ArtworkVariant) => {
-    setBrowsing(browsing === variant ? null : variant);
-    if (!candidates && source)
-      void run(async () => setCandidates(await loadArtworkCandidates(api, kind, id, source)));
+    setBrowsing(variant);
+    if (candidates || !source) return;
+    void run(async () => {
+      try {
+        setCandidates(await loadArtworkCandidates(api, kind, id, source));
+      } catch (error) {
+        setBrowsing(null);
+        throw error;
+      }
+    });
   };
   const upload = (variant: ArtworkVariant) =>
     void run(async () => {
@@ -322,7 +334,6 @@ export function ArtworkImages({
           artwork={artwork}
           busy={busy === variant}
           disabled={locked || (variant === "backdrop" && !artwork)}
-          browsing={browsing === variant}
           gallery={Boolean(source)}
           browse={() => browse(variant)}
           upload={uploads ? () => upload(variant) : undefined}
@@ -331,29 +342,40 @@ export function ArtworkImages({
               ? () => change(variant, () => removeArtworkImage(api, kind, id))
               : undefined
           }
-        />
+        >
+          {variant === "poster" && note}
+        </Slot>
       ))}
-      {browsing &&
-        source &&
-        (candidates ? (
-          <Gallery
-            key={browsing}
-            api={api}
-            variant={browsing}
-            candidates={candidates}
-            choosing={choosing}
-            disabled={locked}
-            choose={(file) =>
-              change(
-                browsing,
-                () => chooseArtworkImage(api, kind, id, browsing, source, file),
-                file,
-              )
-            }
-          />
-        ) : (
-          <Text style={styles.muted}>Loading images…</Text>
-        ))}
+      {browsing && source && (
+        <ThemedModal
+          title={square ? "Cover" : variantLabels[browsing]}
+          size="wide"
+          steady
+          close={() => setBrowsing(null)}
+          closeDisabled={busy !== null}
+        >
+          <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: focusInset }}>
+            {candidates ? (
+              <Gallery
+                api={api}
+                variant={browsing}
+                candidates={candidates}
+                choosing={choosing}
+                disabled={locked}
+                choose={(file) =>
+                  change(
+                    browsing,
+                    () => chooseArtworkImage(api, kind, id, browsing, source, file),
+                    file,
+                  )
+                }
+              />
+            ) : (
+              <Loading label="Loading images" />
+            )}
+          </ScrollView>
+        </ThemedModal>
+      )}
     </View>
   );
 }

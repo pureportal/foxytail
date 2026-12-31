@@ -15,6 +15,7 @@ import {
   type DeviceSettingsSections,
 } from "@foxytail/features";
 import { Check, Loading, useStyles } from "./controls";
+import { ErrorNotice } from "./Notices";
 import { Text } from "./ThemedText";
 import { ThemedModal } from "./ThemedModal";
 import { OfflineSettingsFields } from "./offline/OfflineSettingsFields";
@@ -110,11 +111,7 @@ export function RemoteDeviceSettings({
             />
           </>
         )}
-        {error !== "" && (
-          <Text accessibilityRole="alert" style={styles.text}>
-            {error}
-          </Text>
-        )}
+        {error !== "" && <ErrorNotice message={error} dismiss={() => setError("")} />}
       </ScrollView>
     </ThemedModal>
   );

@@ -192,8 +192,8 @@ export function ReaderAssistant({
   };
   const quote = selection?.text ?? "";
   return (
-    <ThemedModal title="AI" close={close}>
-      <ScrollView style={{ flexGrow: 0 }} contentContainerStyle={{ gap: 12 }}>
+    <ThemedModal title="AI" steady="compact" close={close}>
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ gap: 12 }}>
         {selection && (
           <Text
             numberOfLines={4}

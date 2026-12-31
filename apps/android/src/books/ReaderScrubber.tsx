@@ -75,10 +75,9 @@ export function ReaderScrubber({
     </>
   );
   return (
-    <View style={{ flexDirection: "row", alignItems: "center", gap: 14 }}>
-      <Text style={[textStyles.small, { color: palette.muted, minWidth: 64 }]}>{position}</Text>
+    <View>
       {Platform.isTV ? (
-        <TVFocusGuideView trapFocusLeft trapFocusRight style={{ flex: 1 }}>
+        <TVFocusGuideView trapFocusLeft trapFocusRight>
           <Pressable
             accessibilityRole="adjustable"
             accessibilityLabel="Position"
@@ -103,16 +102,19 @@ export function ReaderScrubber({
           onResponderGrant={(event) => setPending(at(event.nativeEvent.locationX))}
           onResponderMove={(event) => setPending(at(event.nativeEvent.locationX))}
           onResponderRelease={(event) => commit(at(event.nativeEvent.locationX))}
-          style={[trackStyle, { flex: 1 }]}
+          style={trackStyle}
         >
           {track}
         </View>
       )}
-      <Text style={[textStyles.small, { color: palette.muted, minWidth: 44, textAlign: "right" }]}>
-        {pending === null && timeLeft
-          ? `${Math.round(shown * 100)}% · ${timeLeft}`
-          : `${Math.round(shown * 100)}%`}
-      </Text>
+      <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
+        <Text style={[textStyles.small, { color: palette.muted }]}>{position}</Text>
+        <Text style={[textStyles.small, { color: palette.muted }]}>
+          {pending === null && timeLeft
+            ? `${timeLeft} · ${Math.round(shown * 100)}%`
+            : `${Math.round(shown * 100)}%`}
+        </Text>
+      </View>
     </View>
   );
 }

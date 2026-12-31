@@ -10,6 +10,8 @@ import { textStyles } from "./typography";
 
 const repeatInterval = 70;
 const commitDelay = 250;
+const accelerateAfter = 12;
+const fastSteps = 5;
 
 export function Stepper({
   label,
@@ -19,6 +21,9 @@ export function Stepper({
   step = 1,
   format = String,
   change,
+  mark,
+  immediate = false,
+  submit,
   preferredFocus = false,
 }: {
   label: string;
@@ -28,6 +33,9 @@ export function Stepper({
   step?: number;
   format?: (value: number) => string;
   change: (value: number) => void;
+  mark?: string;
+  immediate?: boolean;
+  submit?: () => void;
   preferredFocus?: boolean;
 }) {
   const { theme } = useTheme();
@@ -48,10 +56,11 @@ export function Stepper({
     },
     [],
   );
-  const nudge = (direction: number) => {
-    const next = Math.min(maximum, Math.max(minimum, latest.current + direction * step));
+  const nudge = (steps: number) => {
+    const next = Math.min(maximum, Math.max(minimum, latest.current + steps * step));
     if (next === latest.current) return;
     latest.current = next;
+    if (immediate) return change(next);
     setPending(next);
     clearTimeout(commitTimer.current);
     commitTimer.current = setTimeout(() => {
@@ -70,8 +79,13 @@ export function Stepper({
     if (!direction) return;
     if (event.eventType === "left" || event.eventType === "right") return nudge(direction);
     stopRepeat();
-    if (Number(event.eventKeyAction) === 0)
-      repeatTimer.current = setInterval(() => nudge(direction), repeatInterval);
+    if (Number(event.eventKeyAction) !== 0) return;
+    const spacious = (maximum - minimum) / step > accelerateAfter * fastSteps;
+    let repeats = 0;
+    repeatTimer.current = setInterval(() => {
+      repeats += 1;
+      nudge(direction * (spacious && repeats > accelerateAfter ? fastSteps : 1));
+    }, repeatInterval);
   });
   const display = (
     <Text
@@ -88,9 +102,13 @@ export function Stepper({
       {format(shown)}
     </Text>
   );
+  const marker = mark && (
+    <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: mark }} />
+  );
   if (!Platform.isTV)
     return (
       <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+        {marker}
         <Text style={[textStyles.label, { flex: 1, color: palette.text }]}>{label}</Text>
         <IconButton
           icon="arrowDown"
@@ -126,6 +144,7 @@ export function Stepper({
           text: format(shown),
         }}
         hasTVPreferredFocus={preferredFocus}
+        onPress={submit}
         onFocus={() => setFocused(true)}
         onBlur={() => {
           setFocused(false);
@@ -147,6 +166,7 @@ export function Stepper({
           outlineOffset: 2,
         }}
       >
+        {marker}
         <Text
           style={[textStyles.label, { flex: 1, color: focused ? palette.text : palette.muted }]}
         >

@@ -33,13 +33,14 @@ function PolicyEditor({
     void run(() => model.refresh());
     return () => model.clear();
   }, [model, run]);
+  if (!state.policy && state.loading)
+    return (
+      <Text accessibilityRole="progressbar" style={styles.text}>
+        Loading request policy
+      </Text>
+    );
   return (
     <View style={styles.form}>
-      {state.loading && (
-        <Text accessibilityRole="progressbar" style={styles.text}>
-          Loading request policy
-        </Text>
-      )}
       {state.policy && (
         <>
           <Check
@@ -104,6 +105,7 @@ export function RequestPolicyAdministration({
     [api, identity.profileId, identity.profileName],
   );
   const state = useSyncExternalStore(directory.subscribe, directory.getSnapshot);
+  const [settled, setSettled] = useState(false);
   const [privateScope, setPrivateScope] = useState(false);
   const protectedRequests = privateScope && identity.unlocked;
   const selectedProfile = state.selected.id;
@@ -111,9 +113,15 @@ export function RequestPolicyAdministration({
     ? state.items
     : [state.selected, ...state.items];
   useEffect(() => {
-    void run(() => directory.refresh());
+    void run(() => directory.refresh()).finally(() => setSettled(true));
     return () => directory.clear();
   }, [directory, run]);
+  if (!settled)
+    return (
+      <Text accessibilityRole="progressbar" style={styles.text}>
+        Loading accounts
+      </Text>
+    );
   return (
     <ScrollView contentContainerStyle={styles.form} keyboardShouldPersistTaps="handled">
       {(state.nextCursor || state.hasPrevious || state.query) && (
@@ -143,15 +151,10 @@ export function RequestPolicyAdministration({
               action={() => void run(() => directory.next())}
             />
           </View>
+          <Text accessibilityLiveRegion="polite" style={styles.text}>
+            {state.loading ? "Loading accounts" : state.items.length ? "" : "No accounts"}
+          </Text>
         </>
-      )}
-      {state.loading && (
-        <Text accessibilityRole="progressbar" style={styles.text}>
-          Loading accounts
-        </Text>
-      )}
-      {!state.loading && state.query && !state.items.length && (
-        <Text style={styles.text}>No accounts</Text>
       )}
       <Button
         title="Refresh accounts"

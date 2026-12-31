@@ -23,7 +23,7 @@ export const textStyles = {
   },
   display: {
     fontSize: 32,
-    lineHeight: tv ? 37 : 38,
+    lineHeight: 39,
     fontWeight: "800",
     letterSpacing: -0.8,
   },

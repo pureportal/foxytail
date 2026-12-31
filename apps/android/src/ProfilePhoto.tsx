@@ -2,10 +2,12 @@ import { useEffect, useState } from "react";
 import { View } from "react-native";
 import type { Api } from "@foxytail/sdk";
 import { loadAvatar, removeAvatar, uploadAvatar } from "@foxytail/features";
-import { Button, useStyles } from "./controls";
+import { Button, IconButton, useStyles } from "./controls";
 import { ViewerAvatar } from "./ViewerAvatar";
 import { useDocumentPicking } from "./useDocumentPicking";
 import Media from "./specs/NativeMedia";
+
+const photoLabels = ["Change photo", "Add photo"];
 
 export function ProfilePhoto({
   api,
@@ -46,6 +48,7 @@ export function ProfilePhoto({
         <Button
           icon="edit"
           title={avatar ? "Change photo" : "Add photo"}
+          alternatives={photoLabels}
           disabled={busy}
           action={() =>
             change(async () => {
@@ -57,9 +60,9 @@ export function ProfilePhoto({
         />
       )}
       {avatar && (
-        <Button
+        <IconButton
           icon="trash"
-          title="Remove photo"
+          label="Remove photo"
           disabled={busy}
           action={() =>
             change(async () => {

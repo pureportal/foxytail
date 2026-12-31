@@ -51,7 +51,7 @@ export function RequestComposer({
     };
   }, [api, run, attempt]);
   return (
-    <ThemedModal title="Request a title" close={close}>
+    <ThemedModal title="Request a title" steady="compact" close={close}>
       {!providers ? (
         loading ? (
           <Loading label="Loading request options" />
@@ -65,7 +65,7 @@ export function RequestComposer({
       ) : (
         <>
           {providers.length > 0 && <Tabs options={methods} value={method} change={setMethod} />}
-          <ScrollView style={{ flexGrow: 0 }} keyboardShouldPersistTaps="handled">
+          <ScrollView style={{ flex: 1 }} keyboardShouldPersistTaps="handled">
             {method === "find" ? (
               <ProviderRequestForm api={api} providers={providers} run={run} created={created} />
             ) : (

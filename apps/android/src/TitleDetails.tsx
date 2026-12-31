@@ -28,7 +28,10 @@ import { useMinuteClock } from "./useMinuteClock";
 
 type Browse = (filter: RelatedTitleFilter) => void;
 type OpenPerson = (name: string) => void;
-type Ending = { duration?: number; resume?: { position: number; duration: number } | null };
+type Ending = {
+  duration?: number;
+  resume?: { position: number; duration: number } | null;
+};
 
 function EndsAt({ duration, ending }: { duration: number; ending: Ending }) {
   const palette = usePalette();
@@ -98,17 +101,21 @@ export function TitleSection({ title, children }: { title: string; children: Rea
   );
 }
 
+const factSeparatorWidth = 28;
+
 export function TitleFacts({
   details,
   year,
   genres,
   extra = [],
+  watched,
   ending,
 }: {
   details?: TitleDetails | null;
   year?: number | null;
   genres: string[];
   extra?: string[];
+  watched?: { label: string; shown: boolean };
   ending?: Ending;
 }) {
   const palette = usePalette();
@@ -118,7 +125,7 @@ export function TitleFacts({
     genres.length ? genres.slice(0, 3).join(", ") : null,
     ...extra,
   ].filter((value): value is string => Boolean(value));
-  const entries: { key: string; node: ReactNode }[] = [
+  const entries: { key: string; hidden?: boolean; node: ReactNode }[] = [
     ...(details?.certification
       ? [
           {
@@ -194,25 +201,56 @@ export function TitleFacts({
         ),
       };
     }),
+    ...(watched
+      ? [
+          {
+            key: "watched",
+            hidden: !watched.shown,
+            node: (
+              <Text
+                style={[
+                  textStyles.label,
+                  { color: palette.text, fontVariant: ["tabular-nums" as const] },
+                ]}
+              >
+                {watched.label}
+              </Text>
+            ),
+          },
+        ]
+      : []),
   ];
   return (
-    <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", rowGap: 6 }}>
-      {entries.map((entry, index) => (
-        <View key={entry.key} style={{ flexDirection: "row", alignItems: "center" }}>
-          {index > 0 && (
+    <View style={{ overflow: "hidden" }}>
+      <View
+        style={{
+          flexDirection: "row",
+          flexWrap: "wrap",
+          alignItems: "center",
+          rowGap: 6,
+          marginLeft: -factSeparatorWidth,
+        }}
+      >
+        {entries.map((entry) => (
+          <View
+            key={entry.key}
+            accessibilityElementsHidden={entry.hidden}
+            importantForAccessibility={entry.hidden ? "no-hide-descendants" : undefined}
+            style={{ flexDirection: "row", alignItems: "center", opacity: entry.hidden ? 0 : 1 }}
+          >
             <View
               style={{
                 width: 4,
                 height: 4,
                 borderRadius: 2,
-                marginHorizontal: 12,
+                marginHorizontal: (factSeparatorWidth - 4) / 2,
                 backgroundColor: palette.muted,
               }}
             />
-          )}
-          {entry.node}
-        </View>
-      ))}
+            {entry.node}
+          </View>
+        ))}
+      </View>
     </View>
   );
 }
@@ -311,22 +349,25 @@ export function TitleAbout({
   tag,
 }: {
   details?: TitleDetails | null;
-  browse: Browse;
+  browse?: Browse;
   openPerson: OpenPerson;
   tag: (tag: string) => void;
 }) {
   const palette = usePalette();
   if (!details) return null;
   const crew = crewByRole(details.crew).filter(([role]) => !keyRoles.includes(role));
-  const links = (field: RelatedTitleFilter["field"], values: string[]) =>
-    values.length ? (
+  const links = (field: RelatedTitleFilter["field"], values: string[]) => {
+    const labels = values.map((value) => relatedTitleText({ field, value }));
+    if (!values.length || !browse) return labels.join(", ");
+    return (
       <LinkChips
-        links={values.map((value) => ({
-          label: relatedTitleText({ field, value }),
+        links={values.map((value, index) => ({
+          label: labels[index]!,
           action: () => browse({ field, value }),
         }))}
       />
-    ) : null;
+    );
+  };
   const facts: [string, ReactNode][] = [
     ["Released", releaseDateLabel(details.releaseDate)],
     ["Original title", details.originalTitle ?? ""],

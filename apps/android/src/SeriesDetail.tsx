@@ -16,7 +16,8 @@ import {
 import { ArtworkEditor } from "./ArtworkEditor";
 import { Button, Loading, pageScroll, useStyles } from "./controls";
 import { EpisodeRow } from "./EpisodeRow";
-import { HeroOverview, MediaHero } from "./MediaPoster";
+import { MediaHero } from "./MediaPoster";
+import { OverviewText } from "./OverviewText";
 import { DownloadAction } from "./offline/DownloadAction";
 import { RememberedLanguages } from "./RememberedLanguages";
 import { SegmentEditor } from "./SegmentEditor";
@@ -118,14 +119,13 @@ export function SeriesDetail({
               genres={show.genres}
               extra={[
                 show.episodeCount > 0 ? `${show.episodeCount} episodes` : "",
-                show.watchedCount > 0 ? `${show.watchedCount} watched` : "",
                 show.availableCount < show.episodeCount ? `${show.availableCount} available` : "",
               ]}
+              watched={{ label: `${show.watchedCount} watched`, shown: show.watchedCount > 0 }}
             />
             <TitleTagline details={details} />
-            {overview !== "" && <HeroOverview text={overview} />}
+            {overview !== "" && <OverviewText text={overview} />}
             <KeyCrew details={details} openPerson={openPerson} />
-            <RememberedLanguages api={api} title={{ kind: "series", id: show.id }} run={run} />
             {show.availableCount === 0 && <Text style={styles.muted}>Not on disk</Text>}
             <View style={styles.row}>
               <Button
@@ -142,6 +142,17 @@ export function SeriesDetail({
                 disabled={state.loading || playback.busy || show.availableCount === 0}
                 action={() => void run(() => playNext(show.id, { shuffle: true }))}
               />
+              {canFollowSeries(show, child) && (
+                <Button
+                  icon="bell"
+                  title={show.followed ? "Following" : "Follow"}
+                  alternatives={["Following"]}
+                  selected={show.followed}
+                  disabled={state.loading}
+                  action={() => void run(() => model.setFollowed(show, !show.followed))}
+                />
+              )}
+              <TrailerButton details={details} run={run} />
               <TitleStateButtons
                 type="series"
                 favorite={show.favorite}
@@ -155,45 +166,36 @@ export function SeriesDetail({
                   void run(() => model.setWatchlisted(show.id, watchlisted))
                 }
               />
-              {canFollowSeries(show, child) && (
-                <Button
-                  icon="bell"
-                  title={show.followed ? "Following" : "Follow"}
-                  selected={show.followed}
-                  disabled={state.loading}
-                  action={() => void run(() => model.setFollowed(show, !show.followed))}
-                />
-              )}
-              <TrailerButton details={details} run={run} />
             </View>
           </MediaHero>
-          {playback.queue?.series?.id === show.id && (
-            <>
-              {playback.queue.status !== "complete" && (
-                <View style={styles.row}>
+          <RememberedLanguages api={api} title={{ kind: "series", id: show.id }} run={run}>
+            {playback.queue?.series?.id === show.id && (
+              <>
+                {playback.queue.status !== "complete" && (
                   <Button
                     icon="play"
                     title="Resume queue"
                     disabled={playback.busy || playback.queue.status === "blocked"}
                     action={() => void run(() => playNext())}
                   />
-                </View>
-              )}
-              {playback.queue.status === "complete" && <Text>Queue finished.</Text>}
-              {playback.queue.reason === "episode_unavailable" && (
-                <Text>
-                  Episode {playback.queue.current?.number ?? playback.queue.current?.absoluteNumber}{" "}
-                  is unavailable.
-                </Text>
-              )}
-              {playback.queue.reason === "order_changed" && (
-                <Text>The episode order changed. Play next to rebuild the queue.</Text>
-              )}
-              {playback.queue.reason === "library_unavailable" && (
-                <Text>The library is unavailable. Check its folder and scan it again.</Text>
-              )}
-            </>
-          )}
+                )}
+                {playback.queue.status === "complete" && <Text>Queue finished.</Text>}
+                {playback.queue.reason === "episode_unavailable" && (
+                  <Text>
+                    Episode{" "}
+                    {playback.queue.current?.number ?? playback.queue.current?.absoluteNumber} is
+                    unavailable.
+                  </Text>
+                )}
+                {playback.queue.reason === "order_changed" && (
+                  <Text>The episode order changed. Play next to rebuild the queue.</Text>
+                )}
+                {playback.queue.reason === "library_unavailable" && (
+                  <Text>The library is unavailable. Check its folder and scan it again.</Text>
+                )}
+              </>
+            )}
+          </RememberedLanguages>
           <TitleSection title="Episodes">
             <View style={styles.row}>
               {(["aired", "absolute"] as const).map((order) => (
@@ -238,6 +240,13 @@ export function SeriesDetail({
             )}
             {season && seasonText && state.episodes.some((episode) => episode.versions.length) && (
               <View style={styles.row}>
+                <Button
+                  icon={season.watched ? "refresh" : "check"}
+                  title={seasonText.watched}
+                  alternatives={[seasonLabels({ ...season, watched: !season.watched }).watched]}
+                  disabled={state.loading}
+                  action={() => void run(() => model.seasonWatched(season.number, !season.watched))}
+                />
                 {seasonItems.length > 1 && (
                   <DownloadAction
                     items={seasonItems}
@@ -245,12 +254,6 @@ export function SeriesDetail({
                     label={seasonText.download}
                   />
                 )}
-                <Button
-                  icon={season.watched ? "refresh" : "check"}
-                  title={seasonText.watched}
-                  disabled={state.loading}
-                  action={() => void run(() => model.seasonWatched(season.number, !season.watched))}
-                />
               </View>
             )}
           </TitleSection>
@@ -287,13 +290,9 @@ export function SeriesDetail({
             />
           )}
           <TitleCast api={api} details={details} openPerson={openPerson} />
-          <TitleFranchises
-            api={api}
-            run={run}
-            filter={{ seriesId: show.id }}
-            open={openFranchise}
-          />
-          <TitleAbout details={details} browse={browse} openPerson={openPerson} tag={tag} />
+          <TitleFranchises api={api} run={run} filter={{ seriesId: show.id }} open={openFranchise}>
+            <TitleAbout details={details} browse={browse} openPerson={openPerson} tag={tag} />
+          </TitleFranchises>
           {segmentsOf && (
             <SegmentEditor api={api} item={segmentsOf} close={() => setSegmentsOf(null)} />
           )}

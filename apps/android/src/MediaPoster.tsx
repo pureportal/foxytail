@@ -7,32 +7,19 @@ import {
   type TitleRating,
 } from "@foxytail/features";
 import { memo, useState, type ReactNode } from "react";
-import {
-  Platform,
-  Pressable,
-  View,
-  useWindowDimensions,
-  type LayoutChangeEvent,
-} from "react-native";
+import { Platform, Pressable, View, useWindowDimensions } from "react-native";
 import type { Api } from "@foxytail/sdk";
 import type { ArtworkRef } from "@foxytail/contracts";
 import { themeMetrics } from "@foxytail/design";
 import { Text } from "./ThemedText";
 import { ArtworkImage, artworkFill } from "./ArtworkImage";
+import { useContentWidth } from "./contentWidth";
 import { useTheme } from "./ThemeProvider";
-import { ThemedModal } from "./ThemedModal";
-import { Button, focusInset } from "./controls";
+import { useActionMenu, type MenuEntry } from "./ActionMenu";
 import { Icon } from "./Icon";
 import { ArtworkProgress } from "./ProgressBar";
 import { usePalette, type Palette } from "./palette";
 import { textStyles } from "./typography";
-
-export type PosterAction = {
-  title: string;
-  action: () => void;
-  disabled?: boolean;
-  destructive?: boolean;
-};
 
 const artworkStyle = { height: "100%" } as const;
 
@@ -46,13 +33,10 @@ export function usePosterWidth(shape: "poster" | "square" = "poster") {
   return Platform.isTV ? shaped : Math.min(shaped, width * 0.42);
 }
 
-let measuredGridWidth: number | null = null;
-
 export function usePosterColumns(shape: "poster" | "square" = "poster") {
-  const { width, fontScale } = useWindowDimensions();
+  const { fontScale } = useWindowDimensions();
   const { theme } = useTheme();
-  const [available, setAvailable] = useState(measuredGridWidth);
-  const contentWidth = available ?? width - 48;
+  const contentWidth = useContentWidth();
   const minimumColumns =
     contentWidth >= 280 && contentWidth < 600 && fontScale <= 1.3 && theme.layout.posterWidth < 200
       ? 2
@@ -61,19 +45,7 @@ export function usePosterColumns(shape: "poster" | "square" = "poster") {
     (Platform.isTV ? themeMetrics(theme).posterWidth * 0.6 : themeMetrics(theme).posterWidth) *
     Math.max(1, fontScale);
   const posterWidth = shape === "square" ? preferredWidth * 1.15 : preferredWidth;
-  const columns = Math.max(minimumColumns, Math.floor(contentWidth / posterWidth));
-  return {
-    columns,
-    onLayout: ({ nativeEvent: { layout } }: LayoutChangeEvent) => {
-      measuredGridWidth = layout.width - focusInset * 2;
-      setAvailable(measuredGridWidth);
-    },
-    window: {
-      initialNumToRender: columns * 3,
-      maxToRenderPerBatch: columns * 2,
-      windowSize: 7,
-    },
-  };
+  return Math.max(minimumColumns, Math.floor(contentWidth / posterWidth));
 }
 
 export const MediaPoster = memo(function MediaPoster({
@@ -114,7 +86,7 @@ export const MediaPoster = memo(function MediaPoster({
   width?: number;
   shape?: "poster" | "square";
   accessibilityLabel?: string;
-  actions?: () => PosterAction[];
+  actions?: () => MenuEntry[];
   preferredFocus?: boolean;
   onFocused?: () => void;
   children?: ReactNode;
@@ -122,7 +94,7 @@ export const MediaPoster = memo(function MediaPoster({
   const { theme } = useTheme();
   const palette = usePalette();
   const [focused, setFocused] = useState(false);
-  const [menu, setMenu] = useState<PosterAction[] | null>(null);
+  const { open: openMenu, pressProps, menu } = useActionMenu(title, disabled ? undefined : actions);
   const metrics = themeMetrics(theme);
   const choice = theme.layout.rating;
   const badge = ratings && choice !== "off" ? ratingBadge(ratings, choice) : null;
@@ -144,12 +116,8 @@ export const MediaPoster = memo(function MediaPoster({
         accessibilityState={{ disabled: Platform.isTV ? undefined : disabled, selected }}
         disabled={!Platform.isTV && disabled}
         hasTVPreferredFocus={Platform.isTV && preferredFocus}
-        onPress={disabled ? undefined : (open ?? (actions ? () => setMenu(actions()) : undefined))}
-        onLongPress={!disabled && actions ? () => setMenu(actions()) : undefined}
-        accessibilityActions={actions ? [{ name: "longpress", label: "More actions" }] : undefined}
-        onAccessibilityAction={(event) => {
-          if (actions && event.nativeEvent.actionName === "longpress") setMenu(actions());
-        }}
+        onPress={disabled ? undefined : (open ?? openMenu)}
+        {...pressProps}
         onFocus={() => {
           setFocused(true);
           onFocused?.();
@@ -265,35 +233,63 @@ export const MediaPoster = memo(function MediaPoster({
         )}
       </Pressable>
       {children}
-      {menu && (
-        <ThemedModal title={title} close={() => setMenu(null)}>
-          {menu.map((entry) => (
-            <Button
-              key={entry.title}
-              title={entry.title}
-              disabled={entry.disabled}
-              destructive={entry.destructive}
-              action={() => {
-                setMenu(null);
-                entry.action();
-              }}
-            />
-          ))}
-        </ThemedModal>
-      )}
+      {menu}
     </View>
   );
 });
 
-function heroTextShadow(palette: Palette) {
+export function heroTextShadow(palette: Palette) {
   return { textShadowColor: palette.shade, textShadowRadius: 10 };
 }
 
-export function HeroOverview({ text }: { text: string }) {
+export function HeroBackdrop({
+  framed = true,
+  children,
+}: {
+  framed?: boolean;
+  children: ReactNode;
+}) {
+  const palette = usePalette();
+  const gradients = framed
+    ? [
+        `linear-gradient(90deg, ${palette.shade} 0%, ${palette.scrim} 50%, ${palette.haze} 80%, ${palette.clear} 100%)`,
+        `linear-gradient(0deg, ${palette.background} 0%, ${palette.shade} 18%, ${palette.haze} 50%, ${palette.clear} 75%)`,
+      ]
+    : [
+        `linear-gradient(90deg, ${palette.shade} 0%, ${palette.scrim} 38%, ${palette.haze} 62%, ${palette.clear} 80%, ${palette.scrim} 100%)`,
+        `linear-gradient(0deg, ${palette.background} 0%, ${palette.shade} 16%, ${palette.haze} 48%, ${palette.clear} 74%, ${palette.scrim} 100%)`,
+      ];
+  return (
+    <>
+      {children}
+      {gradients.map((gradient) => (
+        <View
+          key={gradient}
+          style={{
+            position: "absolute",
+            top: 0,
+            left: 0,
+            right: 0,
+            bottom: 0,
+            backgroundImage: gradient,
+          }}
+        />
+      ))}
+    </>
+  );
+}
+
+export function HeroOverview({
+  text,
+  lines = Platform.isTV ? 4 : 6,
+}: {
+  text: string;
+  lines?: number;
+}) {
   const palette = usePalette();
   return (
     <Text
-      numberOfLines={Platform.isTV ? 4 : 6}
+      numberOfLines={lines}
       style={{ color: palette.text, opacity: 0.9, ...heroTextShadow(palette) }}
     >
       {text}
@@ -309,6 +305,7 @@ export function Hero({
   overview,
   shape = "poster",
   framed = true,
+  align = "end",
   children,
 }: {
   poster?: ReactNode;
@@ -318,26 +315,54 @@ export function Hero({
   overview?: string;
   shape?: "poster" | "square";
   framed?: boolean;
+  align?: "start" | "end";
   children?: ReactNode;
 }) {
   const { theme } = useTheme();
   const palette = usePalette();
   const { width } = useWindowDimensions();
   const metrics = themeMetrics(theme);
-  const posterWidth = Platform.isTV ? (framed ? 116 : 136) : width < 600 ? 96 : 140;
-  const gradients = framed
-    ? [
-        `linear-gradient(90deg, ${palette.shade} 0%, ${palette.scrim} 50%, ${palette.haze} 80%, ${palette.clear} 100%)`,
-        `linear-gradient(0deg, ${palette.background} 0%, ${palette.shade} 18%, ${palette.haze} 50%, ${palette.clear} 75%)`,
-      ]
-    : [
-        `linear-gradient(90deg, ${palette.shade} 0%, ${palette.scrim} 38%, ${palette.haze} 62%, ${palette.clear} 80%, ${palette.scrim} 100%)`,
-        `linear-gradient(0deg, ${palette.background} 0%, ${palette.shade} 16%, ${palette.haze} 48%, ${palette.clear} 74%, ${palette.scrim} 100%)`,
-      ];
+  const narrow = !Platform.isTV && width < 600;
+  const posterWidth = Platform.isTV ? (framed ? 116 : 136) : narrow ? 96 : 140;
+  const cover = poster && (
+    <View
+      style={{
+        width: posterWidth,
+        height: shape === "square" ? posterWidth : posterWidth * 1.5,
+        borderRadius: metrics.radius,
+        borderWidth: 1,
+        borderColor: palette.hairlineStrong,
+        backgroundColor: palette.raised,
+        overflow: "hidden",
+      }}
+    >
+      {poster}
+    </View>
+  );
+  const heading = (
+    <>
+      <Text
+        accessibilityRole="header"
+        numberOfLines={3}
+        style={[
+          textStyles.display,
+          !framed && Platform.isTV && { fontSize: 42, lineHeight: 51, letterSpacing: -1.4 },
+          heroTextShadow(palette),
+        ]}
+      >
+        {title}
+      </Text>
+      {meta && (
+        <Text style={[textStyles.label, { color: palette.text }, heroTextShadow(palette)]}>
+          {meta}
+        </Text>
+      )}
+    </>
+  );
   return (
     <View
       style={[
-        { overflow: "hidden", marginVertical: metrics.gap / 2, justifyContent: "flex-end" },
+        { overflow: "hidden", marginVertical: metrics.gap / 2, justifyContent: `flex-${align}` },
         framed
           ? {
               borderRadius: metrics.panelRadius,
@@ -346,68 +371,32 @@ export function Hero({
               borderColor: palette.hairline,
               minHeight: backdrop ? (Platform.isTV ? 300 : 320) : undefined,
             }
-          : { minHeight: backdrop ? (Platform.isTV ? 360 : 380) : undefined },
+          : {
+              minHeight: backdrop ? (Platform.isTV ? 360 : 380) : undefined,
+              borderRadius: backdrop ? metrics.panelRadius : 0,
+            },
       ]}
     >
-      {backdrop && (
-        <>
-          {backdrop}
-          {gradients.map((gradient) => (
-            <View
-              key={gradient}
-              style={{
-                position: "absolute",
-                top: 0,
-                left: 0,
-                right: 0,
-                bottom: 0,
-                backgroundImage: gradient,
-              }}
-            />
-          ))}
-        </>
-      )}
+      {backdrop && <HeroBackdrop framed={framed}>{backdrop}</HeroBackdrop>}
       <View
         style={{
-          flexDirection: "row",
-          alignItems: "flex-end",
-          gap: Platform.isTV ? (framed ? 20 : 28) : 18,
+          flexDirection: narrow ? "column" : "row",
+          alignItems: narrow ? "stretch" : `flex-${align}`,
+          gap: Platform.isTV ? (framed ? 20 : 28) : narrow ? 14 : 18,
           padding: Platform.isTV ? 20 : metrics.padding,
-          paddingHorizontal: framed ? undefined : 0,
+          paddingHorizontal: framed || backdrop ? undefined : 0,
         }}
       >
-        {poster && (
-          <View
-            style={{
-              width: posterWidth,
-              height: shape === "square" ? posterWidth : posterWidth * 1.5,
-              borderRadius: metrics.radius,
-              borderWidth: 1,
-              borderColor: palette.hairlineStrong,
-              backgroundColor: palette.raised,
-              overflow: "hidden",
-            }}
-          >
-            {poster}
+        {narrow && cover ? (
+          <View style={{ flexDirection: "row", alignItems: "flex-end", gap: 14 }}>
+            {cover}
+            <View style={{ flex: 1, minWidth: 0, gap: 8 }}>{heading}</View>
           </View>
+        ) : (
+          cover
         )}
-        <View style={{ flex: 1, minWidth: 0, gap: 10 }}>
-          <Text
-            accessibilityRole="header"
-            numberOfLines={3}
-            style={[
-              textStyles.display,
-              !framed && Platform.isTV && { fontSize: 42, lineHeight: 46, letterSpacing: -1.4 },
-              heroTextShadow(palette),
-            ]}
-          >
-            {title}
-          </Text>
-          {meta && (
-            <Text style={[textStyles.label, { color: palette.text }, heroTextShadow(palette)]}>
-              {meta}
-            </Text>
-          )}
+        <View style={narrow ? { gap: 10 } : { flex: 1, minWidth: 0, gap: 10 }}>
+          {!(narrow && cover) && heading}
           {overview && <HeroOverview text={overview} />}
           {children}
         </View>

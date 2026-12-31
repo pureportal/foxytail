@@ -1,17 +1,18 @@
 import { useCallback, useEffect, useState } from "react";
 import { ScrollView, View } from "react-native";
 import type { Api } from "@foxytail/sdk";
-import type { FollowedSeries } from "@foxytail/contracts";
+import type { FollowedSeries, UpcomingEpisode } from "@foxytail/contracts";
 import {
   loadComingUp,
   message,
+  seriesDiscoverTarget,
   setSeriesFollowed,
   upcomingDays,
   upcomingEpisodeLabel,
   type ComingUp as Content,
-  type TitleTarget,
 } from "@foxytail/features";
 import { Button, Loading, pageScroll, useStyles } from "./controls";
+import { useDiscover } from "./discover/DiscoverProvider";
 import { EmptyCatalog } from "./EmptyCatalog";
 import { PageHeading } from "./PageHeading";
 import { PosterEntry } from "./PosterEntry";
@@ -22,15 +23,14 @@ import { usePullToRefresh } from "./usePullToRefresh";
 export function ComingUp({
   api,
   run,
-  openTitle,
   discover,
 }: {
   api: Api;
   run: (work: () => Promise<void>) => Promise<void>;
-  openTitle: (target: TitleTarget) => void;
   discover: () => void;
 }) {
   const styles = useStyles();
+  const { openDiscovered, openTitle } = useDiscover();
   const [content, setContent] = useState<Content | null>(null);
   const [unfollowing, setUnfollowing] = useState<string | null>(null);
   const load = useCallback(async () => setContent(await loadComingUp(api)), [api]);
@@ -45,8 +45,10 @@ export function ComingUp({
       await load();
     }).finally(() => setUnfollowing(null));
   };
-  const open = (series: string | null | undefined) =>
-    series ? () => openTitle({ type: "series", id: series }) : undefined;
+  const open = (series: FollowedSeries | UpcomingEpisode) => {
+    if (series.seriesId) openTitle({ type: "series", id: series.seriesId });
+    else openDiscovered(seriesDiscoverTarget(series));
+  };
   return (
     <ScrollView {...pageScroll} refreshControl={pullRefresh}>
       <PageHeading title="Coming up" />
@@ -72,7 +74,7 @@ export function ComingUp({
                     icon="series"
                     title={episode.title}
                     detail={upcomingEpisodeLabel(episode)}
-                    open={open(episode.seriesId)}
+                    open={() => open(episode)}
                   />
                 ))}
               </View>
@@ -90,7 +92,16 @@ export function ComingUp({
                     poster={series.poster}
                     icon="series"
                     title={series.title}
-                    open={open(series.seriesId)}
+                    open={() => open(series)}
+                    menu={() => [
+                      { title: "Details", icon: "info", action: () => open(series) },
+                      {
+                        title: "Unfollow",
+                        icon: "bell",
+                        disabled: unfollowing !== null,
+                        action: () => unfollow(series),
+                      },
+                    ]}
                   >
                     {series.error && <Text style={styles.error}>{message(series.error)}</Text>}
                   </PosterEntry>

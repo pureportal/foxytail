@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ScrollView, View } from "react-native";
+import { ScrollView, ToastAndroid, View } from "react-native";
 import {
   get_naming_settings,
   preview_naming_scheme,
@@ -8,8 +8,9 @@ import {
 } from "@foxytail/sdk";
 import type { NamingPreview, NamingScheme, NamingSettings as Settings } from "@foxytail/contracts";
 import { message, namingKindLabels, namingProblemText, withNamingToken } from "@foxytail/features";
-import { Button, Chip, ChipRow, Field, listEndPadding, useStyles } from "../controls";
+import { Button, Chip, ChipRow, Field, listEndPadding, Loading, useStyles } from "../controls";
 import { usePalette } from "../palette";
+import { ErrorNotice } from "../Notices";
 import { Text } from "../ThemedText";
 
 type NameField = "folder" | "file";
@@ -29,7 +30,7 @@ export function NamingSettings({
   const [names, setNames] = useState<Record<NameField, string>>({ folder: "", file: "" });
   const [preview, setPreview] = useState<NamingPreview | null>(null);
   const [problem, setProblem] = useState("");
-  const [saved, setSaved] = useState(false);
+
   const [busy, setBusy] = useState(false);
   const focused = useRef<NameField>("file");
   const selections = useRef<Record<NameField, Selection | null>>({ folder: null, file: null });
@@ -39,7 +40,6 @@ export function NamingSettings({
     if (!scheme) return;
     selections.current = { folder: null, file: null };
     setNames({ folder: scheme.folder, file: scheme.file });
-    setSaved(false);
   }, []);
   const load = useCallback(async () => {
     const value = await get_naming_settings(api);
@@ -74,10 +74,8 @@ export function NamingSettings({
     Boolean(scheme) && folder === scheme!.standardFolder && file === scheme!.standardFile;
   const issue = preview?.problem;
   const tokens = settings?.tokens.filter((token) => kind !== "movie" || !token.episodic) ?? [];
-  const change = (field: NameField, value: string) => {
+  const change = (field: NameField, value: string) =>
     setNames((current) => ({ ...current, [field]: value }));
-    setSaved(false);
-  };
   const insert = (token: string) => {
     const field = focused.current;
     const value = names[field];
@@ -92,7 +90,7 @@ export function NamingSettings({
       try {
         await update_naming_scheme(api, { kind }, { folder, file });
         await load();
-        setSaved(true);
+        ToastAndroid.show("Names saved", ToastAndroid.SHORT);
       } finally {
         setBusy(false);
       }
@@ -117,6 +115,7 @@ export function NamingSettings({
       onChangeText={(value) => change(field, value)}
     />
   );
+  if (!settings) return <Loading />;
   return (
     <ScrollView
       contentContainerStyle={[styles.form, { paddingBottom: listEndPadding }]}
@@ -131,7 +130,7 @@ export function NamingSettings({
             action={() => {
               setKind(value);
               setPreview(null);
-              adopt(settings?.schemes.find((entry) => entry.kind === value));
+              adopt(settings.schemes.find((entry) => entry.kind === value));
             }}
           />
         ))}
@@ -143,29 +142,28 @@ export function NamingSettings({
           <Chip key={token.name} title={`{${token.name}}`} action={() => insert(token.name)} />
         ))}
       </View>
-      <Text style={styles.muted}>
-        Text inside &lt; &gt; disappears when a token in it has no value. Use / in the file name to
-        add a subfolder.
-      </Text>
-      {issue && (
-        <Text accessibilityLiveRegion="assertive" style={styles.error}>
-          {namingProblemText[issue.code]?.(issue.detail) ?? issue.code}
+      <View>
+        <Text
+          accessibilityElementsHidden={Boolean(issue)}
+          importantForAccessibility={issue ? "no" : "auto"}
+          style={[styles.muted, { opacity: issue ? 0 : 1 }]}
+        >
+          Text inside {"< >"} disappears when a token in it has no value. Use / in the file name to
+          add a subfolder.
         </Text>
-      )}
-      {problem !== "" && (
-        <Text accessibilityLiveRegion="assertive" style={styles.error}>
-          {problem}
-        </Text>
-      )}
-      {preview && preview.samples.length > 0 && (
-        <View accessibilityLabel="Preview" style={[styles.item, { gap: 4 }]}>
-          {preview.samples.map((sample) => (
-            <Text key={sample.path} style={styles.muted}>
-              {sample.path}
-            </Text>
-          ))}
-        </View>
-      )}
+        {issue && (
+          <Text
+            accessibilityRole="alert"
+            style={[
+              styles.muted,
+              { position: "absolute", left: 0, right: 0, color: palette.danger },
+            ]}
+          >
+            {namingProblemText[issue.code]?.(issue.detail) ?? issue.code}
+          </Text>
+        )}
+      </View>
+      {problem !== "" && <ErrorNotice message={problem} dismiss={() => setProblem("")} />}
       <View style={styles.row}>
         <Button
           title="Save names"
@@ -181,15 +179,18 @@ export function NamingSettings({
             if (!scheme) return;
             selections.current = { folder: null, file: null };
             setNames({ folder: scheme.standardFolder, file: scheme.standardFile });
-            setSaved(false);
           }}
         />
-        {saved && (
-          <Text accessibilityLiveRegion="polite" style={styles.muted}>
-            Saved
-          </Text>
-        )}
       </View>
+      {preview && preview.samples.length > 0 && (
+        <View accessibilityLabel="Preview" style={[styles.item, { gap: 4 }]}>
+          {preview.samples.map((sample) => (
+            <Text key={sample.path} style={styles.muted}>
+              {sample.path}
+            </Text>
+          ))}
+        </View>
+      )}
     </ScrollView>
   );
 }

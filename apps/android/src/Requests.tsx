@@ -4,7 +4,6 @@ import { AppState, FlatList, Platform, View } from "react-native";
 import {
   ManualRequestDraft,
   ReleaseSubmission,
-  isBookKind,
   isVideoKind,
   itemTitles,
   openRequestGroups,
@@ -12,14 +11,15 @@ import {
   requestGroupLabels,
   requestKindLabels,
   requestActions,
+  requestCommands,
   requestList,
   requestQuotaMessage,
   requestSettled,
   requestSortLabels,
+  type RequestCommandKey,
   type RequestGroup,
   type RequestSort,
   type TitleTarget,
-  offersReleaseChoice,
 } from "@foxytail/features";
 import {
   allPages,
@@ -57,8 +57,6 @@ import { RequestImport } from "./requests/RequestImport";
 import { showDialog } from "./ConfirmDialog";
 import { KeptScreen } from "./KeptScreen";
 import { useListMemory } from "./useListMemory";
-
-type RequestView = "episodes" | "media" | "searches" | "releases" | "files";
 
 const allGroups = Object.keys(requestGroupLabels) as RequestGroup[];
 
@@ -352,7 +350,6 @@ export function Requests({
               close={() => setComposing(false)}
             />
           )}
-          <DownloadActivity api={api} requests={requests} reveal={reveal} />
           {requests.length > 0 && (
             <View style={{ gap: 4 }}>
               <SearchField
@@ -362,17 +359,15 @@ export function Requests({
                 onChangeText={setQuery}
               />
               <ChipRow>
-                {allGroups
-                  .filter((group) => counts[group] > 0 || groups.includes(group))
-                  .map((group) => (
-                    <Chip
-                      key={group}
-                      title={`${requestGroupLabels[group]}  ${counts[group]}`}
-                      label={`${requestGroupLabels[group]}, ${counts[group]}`}
-                      selected={groups.includes(group)}
-                      action={() => setGroups((current) => toggled(current, group))}
-                    />
-                  ))}
+                {allGroups.map((group) => (
+                  <Chip
+                    key={group}
+                    title={`${requestGroupLabels[group]}  ${counts[group]}`}
+                    label={`${requestGroupLabels[group]}, ${counts[group]}`}
+                    selected={groups.includes(group)}
+                    action={() => setGroups((current) => toggled(current, group))}
+                  />
+                ))}
               </ChipRow>
               {availableKinds.length > 1 && (
                 <ChipRow>
@@ -419,95 +414,42 @@ export function Requests({
         )
       }
       renderItem={({ item }) => {
-        const opened = (view: RequestView) => () => {
-          if (view === "episodes") setEpisodes(item.id);
-          if (view === "media") setAvailable(item.id);
-          if (view === "searches") setSearches(item.id);
-          if (view === "releases") setReview(item.id);
-          if (view === "files") setFiles(item.id);
+        const perform: Record<RequestCommandKey, () => void> = {
+          approve: () => void run(() => transition(item.id, approve_request)),
+          reject: () =>
+            void run(() =>
+              transition(item.id, (api, parameters) => reject_request(api, parameters, {})),
+            ),
+          reviewFiles: () => setFiles(item.id),
+          checkAgain: () => void run(() => checkAgain(item)),
+          retry: () => void run(() => transition(item.id, retry_request)),
+          searchAgain: () => searchAgain(item),
+          media: () => {
+            if (isVideoKind(item.kind)) setAvailable(item.id);
+            else void run(() => openRequestTitle(item.id));
+          },
+          chooseRelease: () => setReview(item.id),
+          episodes: () => setEpisodes(item.id),
+          searches: () => setSearches(item.id),
+          cancel: () => cancel(item),
         };
-        const actions = requestActions(item);
         return (
-          <RequestCard api={api} request={item}>
-            {identity.admin && item.status === "awaiting_approval" && (
-              <Button
-                title="Approve"
-                primary
-                action={() => void run(() => transition(item.id, approve_request))}
-              />
-            )}
-            {identity.admin && offersReleaseChoice(item) && (
-              <Button title="Choose release" primary action={opened("releases")} />
-            )}
-            {identity.admin && actions.reviewFiles && (
-              <Button title="Review files" primary action={opened("files")} />
-            )}
-            {identity.admin && actions.checkAgain && (
-              <Button
-                title="Check again"
-                primary={!actions.reviewFiles}
-                action={() => void run(() => checkAgain(item))}
-              />
-            )}
-            {identity.admin && actions.retryImport && (
-              <Button
-                title="Retry import"
-                primary
-                action={() => void run(() => transition(item.id, retry_request))}
-              />
-            )}
-            {identity.admin && actions.searchAgain && (
-              <Button
-                title="Search again"
-                primary={!actions.checkAgain && item.status !== "monitoring"}
-                action={() => searchAgain(item)}
-              />
-            )}
-            {(item.status === "available" ||
-              ["episodes_pending", "media_pending", "languages_pending"].includes(
-                item.reason ?? "",
-              )) &&
-              (isVideoKind(item.kind) ? (
-                <Button title="View media" icon="movies" action={opened("media")} />
-              ) : (
-                <Button
-                  title={isBookKind(item.kind) ? "Open book" : "Open album"}
-                  icon={isBookKind(item.kind) ? "book" : "music"}
-                  action={() => void run(() => openRequestTitle(item.id))}
-                />
-              ))}
-            {(item.scope.type === "season" || item.episodeSummary) && (
-              <Button
-                title="View episodes"
-                label={`View episodes for ${item.title}`}
-                action={opened("episodes")}
-              />
-            )}
-            {identity.admin && item.activity?.lastSearchAt && (
-              <Button title="Search history" action={opened("searches")} />
-            )}
-            {identity.admin && item.status === "awaiting_approval" && (
-              <Button
-                title="Reject"
-                destructive
-                action={() =>
-                  void run(() =>
-                    transition(item.id, (api, parameters) => reject_request(api, parameters, {})),
-                  )
-                }
-              />
-            )}
-            {["awaiting_approval", "monitoring", "needs_attention"].includes(item.status) && (
-              <Button title="Cancel request" destructive action={() => cancel(item)} />
-            )}
-          </RequestCard>
+          <RequestCard
+            api={api}
+            request={item}
+            commands={requestCommands(item, identity.admin)}
+            perform={(key) => perform[key]()}
+          />
         );
       }}
     />
   );
   return (
     <>
-      <KeptScreen active={!view}>{list}</KeptScreen>
+      <KeptScreen active={!view}>
+        {list}
+        <DownloadActivity api={api} requests={requests} reveal={reveal} />
+      </KeptScreen>
       {view}
     </>
   );

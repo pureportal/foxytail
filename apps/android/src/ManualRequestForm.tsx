@@ -1,3 +1,4 @@
+import { ErrorNotice } from "./Notices";
 import { Text } from "./ThemedText";
 import { useState, useSyncExternalStore } from "react";
 import { View } from "react-native";
@@ -107,15 +108,11 @@ export function ManualRequestForm({
           )}
         </>
       )}
-      {(state.error || state.scopeError) && (
-        <Text accessibilityRole="alert" accessibilityLiveRegion="assertive" style={styles.error}>
-          {state.error || state.scopeError}
-        </Text>
-      )}
-      <View style={styles.row}>
+      {!!state.error && <ErrorNotice message={state.error} />}
+      <View style={[styles.row, { gap: 12 }]}>
         <Button
           primary
-          title={state.busy ? "Requesting…" : "Request"}
+          title="Request"
           disabled={!state.canSubmit && !state.busy}
           busy={state.busy}
           action={() =>
@@ -127,6 +124,11 @@ export function ManualRequestForm({
             })
           }
         />
+        {!!state.scopeError && (
+          <Text accessibilityRole="alert" style={[styles.error, { flex: 1 }]}>
+            {state.scopeError}
+          </Text>
+        )}
       </View>
     </View>
   );

@@ -4,6 +4,7 @@ import { View } from "react-native";
 import { delete_integration, set_integration_enabled, type Api } from "@foxytail/sdk";
 import type { Integration } from "@foxytail/contracts";
 import { IntegrationCheck, message, type IntegrationDiagnostic } from "@foxytail/features";
+import { ErrorNotice } from "../Notices";
 import { Text } from "../ThemedText";
 import { ActionRow, Button, Check, useStyles } from "../controls";
 
@@ -81,13 +82,17 @@ export function IntegrationCard({
   return (
     <View style={[styles.item, { gap: 8 }]}>
       <View style={{ gap: 2 }}>
-        <Text style={styles.section}>{integration.name}</Text>
+        <View
+          style={[styles.row, { flexWrap: "nowrap", gap: 12, justifyContent: "space-between" }]}
+        >
+          <Text style={[styles.section, { flexShrink: 1 }]}>{integration.name}</Text>
+          {status && (
+            <Text accessibilityLiveRegion="polite" style={styles.label}>
+              {status}
+            </Text>
+          )}
+        </View>
         <Text style={styles.muted}>{detail}</Text>
-        {status && (
-          <Text accessibilityLiveRegion="polite" style={styles.label}>
-            {status}
-          </Text>
-        )}
       </View>
       <Check
         label="Enabled"
@@ -95,28 +100,27 @@ export function IntegrationCard({
         disabled={enabledDraft !== null}
         change={toggle}
       />
-      {integration.enabled && current?.failure && (
-        <Text style={styles.error}>{current.failure}</Text>
-      )}
+      {integration.enabled && current?.failure && <ErrorNotice message={current.failure} />}
       <ActionRow>
         {actions}
-        {integration.enabled && (
+        {state.running ? (
           <Button
-            title={state.running ? "Testing…" : "Test connection"}
-            busy={state.running}
-            action={test}
-          />
-        )}
-        {state.running && (
-          <Button
-            title={state.cancelling ? "Cancelling…" : "Cancel test"}
-            disabled={state.cancelling}
+            title="Cancel test"
+            alternatives={["Test connection"]}
+            busy={state.cancelling}
             action={() =>
               void run(async () => {
                 const diagnostic = await check.cancel();
                 if (diagnostic) setOutcome({ check, diagnostic, failure: "" });
               })
             }
+          />
+        ) : (
+          <Button
+            title="Test connection"
+            alternatives={["Cancel test"]}
+            disabled={!integration.enabled}
+            action={test}
           />
         )}
         <Button

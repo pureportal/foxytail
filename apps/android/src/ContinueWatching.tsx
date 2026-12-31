@@ -1,13 +1,15 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback } from "react";
 import { FlatList, Platform, View } from "react-native";
-import { dismiss_continue_watching, type Api } from "@foxytail/sdk";
+import type { Api } from "@foxytail/sdk";
 import type { Item } from "@foxytail/contracts";
 import {
-  cachedContinueWatching,
   homeRowLabels,
-  loadContinueWatching,
+  itemTitle,
   seriesEpisode,
+  titleTargetLabels,
+  type TitleTarget,
 } from "@foxytail/features";
+import type { MenuEntry } from "./ActionMenu";
 import { themeMetrics } from "@foxytail/design";
 import { ArtworkImage, artworkFill } from "./ArtworkImage";
 import { Button } from "./controls";
@@ -93,60 +95,46 @@ function Feature({ api, item, play }: { api: Api; item: Item; play: () => void }
 
 export function ContinueWatching({
   api,
-  version,
+  items,
   leading,
-  run,
   play,
+  open,
+  dismiss,
   anchor,
 }: {
   api: Api;
-  version: unknown;
+  items: Item[];
   leading: boolean;
-  run: (work: () => Promise<void>) => Promise<void>;
   play: (item: Item) => void;
+  open: (target: TitleTarget) => void;
+  dismiss: (item: Item) => void;
   anchor?: RowAnchor;
 }) {
   const { theme } = useTheme();
   const metrics = themeMetrics(theme);
-  const [items, setItems] = useState<Item[]>(() => cachedContinueWatching(api));
-  const generation = useRef(0);
-  const reload = useCallback(async () => {
-    const requested = ++generation.current;
-    const result = await loadContinueWatching(api);
-    if (requested === generation.current) setItems(result);
-  }, [api]);
-  useEffect(() => {
-    const timer = setTimeout(() => void run(reload), 150);
-    return () => {
-      clearTimeout(timer);
-      generation.current++;
-    };
-  }, [reload, version, run]);
-  const dismiss = useCallback(
-    (item: Item) =>
-      void run(async () => {
-        generation.current++;
-        setItems(items.filter((entry) => entry.id !== item.id));
-        try {
-          await dismiss_continue_watching(api, { id: item.id });
-        } catch (error) {
-          setItems(items);
-          throw error;
-        }
-        await reload();
-      }),
-    [api, run, items, reload],
+  const actions = useCallback(
+    (item: Item): MenuEntry[] => {
+      const target = itemTitle(item);
+      return [
+        ...(target
+          ? [
+              {
+                title: titleTargetLabels[target.type],
+                icon: "info" as const,
+                action: () => open(target),
+              },
+            ]
+          : []),
+        {
+          title: "Remove from Continue watching",
+          icon: "close",
+          destructive: true,
+          action: () => dismiss(item),
+        },
+      ];
+    },
+    [open, dismiss],
   );
-  const remove = useMemo(
-    () => ({
-      title: "Remove from Continue watching",
-      icon: "close" as const,
-      destructive: true,
-      run: dismiss,
-    }),
-    [dismiss],
-  );
-  if (items.length === 0) return null;
   const featured = leading ? items.find((item) => item.artwork?.backdropFingerprint) : undefined;
   return (
     <>
@@ -175,7 +163,7 @@ export function ContinueWatching({
                 playLabel={started(item) ? "Resume" : "Play next"}
                 episodePrefix={started(item) ? "" : "Next: "}
                 play={play}
-                action={remove}
+                actions={actions}
               />
             )}
           />

@@ -12,6 +12,7 @@ import {
 } from "@foxytail/features";
 import { ActionRow, Button, Check, useStyles } from "../../controls";
 import { usePalette } from "../../palette";
+import { ErrorNotice } from "../../Notices";
 import { Text } from "../../ThemedText";
 import { ProviderEdit, ProviderSetup } from "./MetadataProviderForm";
 import type { Run } from "./actions";
@@ -23,13 +24,28 @@ type Outcome = {
   failure: string;
 };
 
-function ProviderTitle({ name, detail }: { name: string; detail: string }) {
+function ProviderTitle({
+  name,
+  detail,
+  status,
+}: {
+  name: string;
+  detail: string;
+  status?: { label: string; color: string } | null;
+}) {
   const styles = useStyles();
   return (
     <View style={{ gap: 2 }}>
-      <Text accessibilityRole="header" style={styles.section}>
-        {name}
-      </Text>
+      <View style={[styles.row, { flexWrap: "nowrap", gap: 12, justifyContent: "space-between" }]}>
+        <Text accessibilityRole="header" style={[styles.section, { flexShrink: 1 }]}>
+          {name}
+        </Text>
+        {status && (
+          <Text accessibilityLiveRegion="polite" style={[styles.muted, { color: status.color }]}>
+            {status.label}
+          </Text>
+        )}
+      </View>
       <Text style={styles.muted}>{detail}</Text>
     </View>
   );
@@ -90,13 +106,8 @@ export function ConfiguredProvider({
           : null;
   return (
     <View style={[styles.item, { gap: 8 }]}>
-      <ProviderTitle name={integration.name} detail={provider.detail} />
-      {status && <Text style={[styles.muted, { color: status.color }]}>{status.label}</Text>}
-      {current?.failure && !state.running && (
-        <Text accessibilityRole="alert" style={styles.error}>
-          {current.failure}
-        </Text>
-      )}
+      <ProviderTitle name={integration.name} detail={provider.detail} status={status} />
+      {current?.failure && !state.running && <ErrorNotice message={current.failure} />}
       <Check
         label="Enabled"
         value={enabledDraft ?? integration.enabled}
@@ -112,23 +123,24 @@ export function ConfiguredProvider({
             action={() => setEditing(true)}
           />
         )}
-        {integration.enabled && (
+        {state.running ? (
           <Button
-            title={state.running ? "Testing…" : "Test connection"}
-            disabled={state.running}
-            action={test}
-          />
-        )}
-        {state.running && (
-          <Button
-            title={state.cancelling ? "Cancelling…" : "Cancel test"}
-            disabled={state.cancelling}
+            title="Cancel test"
+            alternatives={["Test connection"]}
+            busy={state.cancelling}
             action={() =>
               void run(async () => {
                 const diagnostic = await check.cancel();
                 if (diagnostic) setOutcome({ check, diagnostic, failure: "" });
               })
             }
+          />
+        ) : (
+          <Button
+            title="Test connection"
+            alternatives={["Cancel test"]}
+            disabled={!integration.enabled}
+            action={test}
           />
         )}
       </ActionRow>
@@ -180,16 +192,16 @@ export function UnconfiguredProvider({
     <View style={[styles.item, { gap: 8 }]}>
       <ProviderTitle name={provider.name} detail={provider.detail} />
       <Check label="Enabled" value={saving || asking} disabled={saving} change={enable} />
-      {advanced && (
-        <ActionRow>
+      <ActionRow>
+        {advanced && (
           <Button
             title="Edit"
             icon="edit"
             label={`Edit ${provider.name}`}
             action={() => setEditing(true)}
           />
-        </ActionRow>
-      )}
+        )}
+      </ActionRow>
       {asking && (
         <ProviderSetup
           api={api}

@@ -11,6 +11,7 @@ import {
 import { Button, Check, Chip, Field, useStyles } from "../../controls";
 import { Text } from "../../ThemedText";
 import { Advanced } from "../advanced";
+import { DraftStatus } from "../DraftStatus";
 
 const deviceTimezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
@@ -133,8 +134,7 @@ export function StorageBalancing({
             if (input) void save(input);
           }}
         />
-        {dirty && <Button title="Discard changes" disabled={busy} action={() => setDraft(saved)} />}
-        {confirmed && !dirty && <Text style={styles.muted}>Saved</Text>}
+        <DraftStatus dirty={dirty} saved={confirmed} busy={busy} discard={() => setDraft(saved)} />
       </View>
     </View>
   );

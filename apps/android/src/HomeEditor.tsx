@@ -10,8 +10,8 @@ import {
   movedHomeRow,
   saveHomeRows,
 } from "@foxytail/features";
-import { Button, Check, IconButton, Loading, useStyles } from "./controls";
-import { Text } from "./ThemedText";
+import { Button, Check, IconButton, Loading } from "./controls";
+import { ErrorNotice } from "./Notices";
 import { ThemedModal } from "./ThemedModal";
 
 export function HomeEditor({
@@ -23,7 +23,6 @@ export function HomeEditor({
   close: () => void;
   saved: () => void;
 }) {
-  const styles = useStyles();
   const [stored, setStored] = useState<HomeRow[] | null>(null);
   const [rows, setRows] = useState<HomeRow[]>([]);
   const [busy, setBusy] = useState(false);
@@ -55,11 +54,11 @@ export function HomeEditor({
     }
   }
   return (
-    <ThemedModal title="Edit Home" close={close} closeDisabled={busy}>
+    <ThemedModal title="Edit Home" steady="compact" close={close} closeDisabled={busy}>
       {stored === null && !problem && <Loading />}
       {stored !== null && (
         <>
-          <ScrollView style={{ flexGrow: 0 }} contentContainerStyle={{ padding: 4, gap: 4 }}>
+          <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 4, gap: 4 }}>
             {rows.map((row, index) => {
               const label = homeRowLabel(row);
               return (
@@ -103,11 +102,7 @@ export function HomeEditor({
           />
         </>
       )}
-      {problem !== "" && (
-        <Text accessibilityRole="alert" style={styles.error}>
-          {problem}
-        </Text>
-      )}
+      {problem !== "" && <ErrorNotice message={problem} dismiss={() => setProblem("")} />}
     </ThemedModal>
   );
 }

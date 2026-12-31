@@ -4,7 +4,7 @@ import { allPages, add_library_folder, create_library, list_disks, type Api } fr
 import type { Library, StorageDisk } from "@foxytail/contracts";
 import { diskLabel } from "@foxytail/features";
 import { Choice } from "../../Choice";
-import { Button, Field, IconButton, useStyles } from "../../controls";
+import { Button, Field, IconButton, Loading, useStyles } from "../../controls";
 import { Text } from "../../ThemedText";
 import { Dialog } from "./Dialog";
 import { FolderField } from "./FolderField";
@@ -84,11 +84,13 @@ export function LibraryForm({
   return (
     <Dialog
       title="Add library"
+      steady
       close={close}
       busy={busy}
       dirty={name !== "Media" || (rows?.some((row) => row.folder !== "") ?? false)}
       error={diskError || error}
     >
+      {!disks && !diskError && <Loading />}
       {disks && !disks.length && (
         <Text accessibilityRole="alert" style={styles.error}>
           No disks found in the server's media folders.
@@ -173,11 +175,13 @@ export function AddDisk({
   return (
     <Dialog
       title="Add disk"
+      steady
       close={close}
       busy={busy}
       dirty={Boolean(row?.folder)}
       error={diskError || error}
     >
+      {!disks && !diskError && <Loading />}
       {disks && row && (
         <>
           <DiskFields api={api} disks={disks} row={row} change={setRow} disabled={busy} />

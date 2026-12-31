@@ -18,8 +18,10 @@ import {
 import { Button, Loading, useStyles } from "../controls";
 import { Text } from "../ThemedText";
 import { textStyles } from "../typography";
-import { Empty, PlaylistCard, VideoGrid, useCardColumns, type OpenView } from "./YoutubeCards";
-import { watchUrl } from "./YoutubeWatch";
+import { Empty, PlaylistCard, VideoGrid, cardSpace, type OpenView } from "./YoutubeCards";
+import { subscribeLabels, watchUrl } from "./YoutubeWatch";
+import { gridWindow } from "../gridWindow";
+import { useCardColumns } from "../useCardColumns";
 
 type Run = (work: () => Promise<void>) => Promise<void>;
 
@@ -71,6 +73,7 @@ function ChannelHeader({
           selected={page.subscribed}
           disabled={busy}
           title={page.subscribed ? "Subscribed" : "Subscribe"}
+          alternatives={subscribeLabels}
           action={subscribe}
         />
       </View>
@@ -99,13 +102,14 @@ function PlaylistGrid({
   header: ReactNode;
   more: () => void;
 }) {
-  const columns = useCardColumns();
+  const columns = useCardColumns(cardSpace);
   return (
     <FlatList
       removeClippedSubviews={!Platform.isTV}
       key={columns}
       data={playlists}
       numColumns={columns}
+      {...gridWindow}
       keyExtractor={(playlist) => playlist.id}
       onEndReached={more}
       onEndReachedThreshold={0.6}

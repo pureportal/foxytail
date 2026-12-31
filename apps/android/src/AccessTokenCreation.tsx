@@ -4,6 +4,7 @@ import { create_access_token, type Api } from "@foxytail/sdk";
 import { message } from "@foxytail/features";
 import { Button, Chip, ChipRow, Field, useStyles } from "./controls";
 import Media from "./specs/NativeMedia";
+import { ErrorNotice } from "./Notices";
 import { Text } from "./ThemedText";
 import { ThemedModal } from "./ThemedModal";
 
@@ -13,6 +14,8 @@ const GRANTABLE: { scope: GrantableScope; title: string }[] = [
   { scope: "mcp:write", title: "Create and change data" },
   { scope: "mcp:execute", title: "Send messages, spend money and share data" },
 ];
+
+const copyLabels = ["Copy token", "Token copied"];
 
 const EXPIRY = [
   { days: 30, title: "30 days" },
@@ -70,6 +73,7 @@ export function AccessTokenCreation({ api, close }: { api: Api; close: () => voi
               <Button
                 primary
                 title={copied ? "Token copied" : "Copy token"}
+                alternatives={copyLabels}
                 action={() =>
                   void Media.copyText(token).then(
                     () => setCopied(true),
@@ -124,11 +128,7 @@ export function AccessTokenCreation({ api, close }: { api: Api; close: () => voi
             </View>
           </>
         )}
-        {error !== "" && (
-          <Text accessibilityRole="alert" style={styles.error}>
-            {error}
-          </Text>
-        )}
+        {error !== "" && <ErrorNotice message={error} dismiss={() => setError("")} />}
       </View>
     </ThemedModal>
   );

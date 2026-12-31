@@ -11,9 +11,12 @@ import { message } from "@foxytail/features";
 import { Button, useStyles } from "../controls";
 import { Icon } from "../Icon";
 import Media from "../specs/NativeMedia";
+import { ErrorNotice } from "../Notices";
 import { Text } from "../ThemedText";
 import { usePalette } from "../palette";
 import { textStyles } from "../typography";
+
+const copyLabels = ["Copy code", "Code copied"];
 
 export function YoutubeSignIn({
   api,
@@ -84,13 +87,17 @@ export function YoutubeSignIn({
       {pending ? (
         <View style={{ alignItems: "center", gap: 12 }}>
           <View style={[styles.row, { gap: 24, justifyContent: "center" }]}>
-            {qr !== "" && (
-              <Image
-                source={{ uri: qr }}
-                style={{ width: 180, height: 180 }}
-                resizeMode="contain"
-                accessible={false}
-              />
+            {Platform.isTV && (
+              <View style={{ width: 180, height: 180 }}>
+                {qr !== "" && (
+                  <Image
+                    source={{ uri: qr }}
+                    style={{ width: 180, height: 180 }}
+                    resizeMode="contain"
+                    accessible={false}
+                  />
+                )}
+              </View>
             )}
             <View style={{ alignItems: "center", gap: 8 }}>
               <Text style={[textStyles.body, { color: palette.muted }]}>
@@ -110,6 +117,7 @@ export function YoutubeSignIn({
               />
               <Button
                 title={copied ? "Code copied" : "Copy code"}
+                alternatives={copyLabels}
                 action={() =>
                   void Media.copyText(pending.code).then(
                     () => setCopied(true),
@@ -139,11 +147,7 @@ export function YoutubeSignIn({
           action={() => void start()}
         />
       )}
-      {error !== "" && (
-        <Text accessibilityRole="alert" style={styles.error}>
-          {error}
-        </Text>
-      )}
+      {error !== "" && <ErrorNotice message={error} dismiss={() => setError("")} />}
     </View>
   );
 }

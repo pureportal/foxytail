@@ -40,13 +40,18 @@ export function VoiceInput({
       },
     ]);
   return (
-    <View style={[styles.row, { gap: 12 }]}>
+    <View style={[styles.row, { flexWrap: "nowrap", gap: 12 }]}>
       <Check label="Voice input" value={speechEnabled(status)} change={change} />
       {label && (
         <Text
+          numberOfLines={2}
           style={[
             styles.muted,
-            { color: status.state === "failed" ? palette.danger : palette.muted },
+            {
+              flex: 1,
+              color: status.state === "failed" ? palette.danger : palette.muted,
+              fontVariant: ["tabular-nums"],
+            },
           ]}
         >
           {label}

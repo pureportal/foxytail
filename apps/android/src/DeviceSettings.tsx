@@ -4,7 +4,7 @@ import { FlatList, Platform, ScrollView, View } from "react-native";
 import { allPages, list_devices, sign_out_device, type Api } from "@foxytail/sdk";
 import type { Device } from "@foxytail/contracts";
 import { AccessTokenCreation } from "./AccessTokenCreation";
-import { Button, Chip, ChipRow, useStyles } from "./controls";
+import { Button, Chip, ChipRow, Loading, useStyles } from "./controls";
 import { DeviceApproval } from "./DeviceApproval";
 import { DeviceInvitation } from "./DeviceInvitation";
 import { DeviceRow } from "./DeviceRow";
@@ -27,6 +27,7 @@ export function DeviceSettings({
   const reading = useRef(0);
   const inFlight = useRef(false);
   const [devices, setDevices] = useState<Device[]>([]);
+  const [settled, setSettled] = useState(false);
   const [busy, setBusy] = useState(false);
   const [editing, setEditing] = useState<Device | null>(null);
   const [configuring, setConfiguring] = useState<Device | null>(null);
@@ -50,7 +51,7 @@ export function DeviceSettings({
       setDevices(devices.filter((device) => !device.revoked));
   }, [api]);
   useEffect(() => {
-    void run(refresh);
+    void run(refresh).finally(() => setSettled(true));
     return () => {
       generation.current++;
     };
@@ -133,24 +134,32 @@ export function DeviceSettings({
           />
         )}
         ListFooterComponent={
-          <View style={styles.form}>
-            <Text accessibilityRole="header" style={styles.section}>
-              Access tokens
-            </Text>
-            <View style={styles.row}>
-              <Button
-                icon="plus"
-                title="Create token"
-                disabled={busy}
-                action={() => setCreatingToken(true)}
-              />
+          settled ? (
+            <View style={styles.form}>
+              <Text accessibilityRole="header" style={styles.section}>
+                Access tokens
+              </Text>
+              <View style={styles.row}>
+                <Button
+                  icon="plus"
+                  title="Create token"
+                  disabled={busy}
+                  action={() => setCreatingToken(true)}
+                />
+              </View>
             </View>
-          </View>
+          ) : (
+            <Loading />
+          )
         }
       />
       {pairing && (
-        <ThemedModal title="Pair device" close={() => setPairing(false)}>
-          <ScrollView contentContainerStyle={styles.form} keyboardShouldPersistTaps="handled">
+        <ThemedModal title="Pair device" steady="compact" close={() => setPairing(false)}>
+          <ScrollView
+            style={{ flex: 1 }}
+            contentContainerStyle={styles.form}
+            keyboardShouldPersistTaps="handled"
+          >
             {admin && (
               <ChipRow>
                 <Chip

@@ -163,7 +163,7 @@ export function BookReader({
             <Button title="Close" preferredFocus action={close} />
           </View>
         ) : !preferences || (textual && !text) ? (
-          <ActivityIndicator size="large" style={{ flex: 1 }} />
+          <ActivityIndicator size="large" color={palette.accent} style={{ flex: 1 }} />
         ) : text ? (
           <TextPages
             book={text}
@@ -223,13 +223,6 @@ export function BookReader({
                 </Text>
               )}
             </View>
-            {chapters.length > 1 && (
-              <IconButton
-                icon="requests"
-                label="Contents"
-                action={() => setPanel({ kind: "contents" })}
-              />
-            )}
             {scope.reading && textual && (
               <IconButton
                 icon="sparkles"
@@ -242,6 +235,13 @@ export function BookReader({
                     page: engine.current?.passage() ?? null,
                   })
                 }
+              />
+            )}
+            {chapters.length > 1 && (
+              <IconButton
+                icon="requests"
+                label="Contents"
+                action={() => setPanel({ kind: "contents" })}
               />
             )}
             {displayable && (

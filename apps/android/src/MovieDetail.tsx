@@ -18,9 +18,10 @@ import {
 import { MetadataEditor } from "./metadata/MetadataEditor";
 import { TitleStateButtons } from "./TitleStateButtons";
 import { pageScroll, Button, Chip, useStyles } from "./controls";
-import { HeroOverview, MediaHero } from "./MediaPoster";
-import { MovieVersionRequest } from "./MovieVersionRequest";
+import { MediaHero } from "./MediaPoster";
+import { MovieVersionRequest, useMovieVersionSource } from "./MovieVersionRequest";
 import { DownloadAction } from "./offline/DownloadAction";
+import { OverviewText } from "./OverviewText";
 import { Text } from "./ThemedText";
 import { ThemedModal } from "./ThemedModal";
 import {
@@ -185,6 +186,11 @@ export function MovieDetail({
   const movie = selected.movie;
   const details = selected.details;
   const metadata = selected.metadata;
+  const versionSource = useMovieVersionSource(
+    api,
+    admin && state.versions.length > 0 ? movie.id : null,
+    run,
+  );
   const disabled = state.loading || state.busy;
   const overview =
     typeof metadata?.overview === "string" ? metadata.overview : (details?.overview ?? "");
@@ -272,13 +278,12 @@ export function MovieDetail({
           details={details}
           year={movie.year}
           genres={genres}
-          extra={movie.watched ? ["Watched"] : []}
+          watched={{ label: "Watched", shown: movie.watched }}
           ending={{ duration: offlineVersion?.duration, resume: edition?.resume }}
         />
         <TitleTagline details={details} />
-        {overview !== "" && <HeroOverview text={overview} />}
+        {overview !== "" && <OverviewText text={overview} />}
         <KeyCrew details={details} openPerson={openPerson} />
-        <RememberedLanguages api={api} title={{ kind: "movie", id: movie.id }} run={run} />
         {movie.availableCount === 0 && <Text style={styles.muted}>Not on disk</Text>}
         {selected.editions.length > 1 && (
           <View style={styles.row}>
@@ -293,8 +298,8 @@ export function MovieDetail({
             ))}
           </View>
         )}
-        {resolutions.length > 1 && chosenResolution !== null && (
-          <View accessibilityLabel="Resolution" style={[styles.row, { gap: 6 }]}>
+        {selected.editions.some((item) => item.resolutions.length > 1) && (
+          <View accessibilityLabel="Resolution" style={[styles.actions, { gap: 6 }]}>
             {resolutions.map((entry) => (
               <Chip
                 key={entry}
@@ -325,6 +330,7 @@ export function MovieDetail({
               compact
             />
           )}
+          <TrailerButton details={details} run={run} />
           <TitleStateButtons
             type="movie"
             favorite={movie.favorite}
@@ -338,44 +344,50 @@ export function MovieDetail({
               void run(() => model.setWatchlisted(movie.id, watchlisted))
             }
           />
-          <TrailerButton details={details} run={run} />
         </View>
       </MediaHero>
+      <RememberedLanguages api={api} title={{ kind: "movie", id: movie.id }} run={run} />
       <TitleCast api={api} details={details} openPerson={openPerson} />
-      <TitleFranchises api={api} run={run} filter={{ movieId: movie.id }} open={openFranchise} />
-      {state.versions.length > 0 && (
-        <TitleSection title={state.versions.length > 1 ? "Versions" : "File"}>
-          {versions(state.versions)}
-          {admin && (
-            <MovieVersionRequest
-              api={api}
-              movie={movie}
-              resolutions={selected.editions.flatMap((item) => item.resolutions)}
-              run={run}
-            />
-          )}
-          {state.versionCursor && (
-            <Button
-              title="More versions"
-              disabled={disabled}
-              action={() => void run(() => model.more("versions"))}
-            />
-          )}
-        </TitleSection>
-      )}
-      {selected.extraCount > 0 && (
-        <TitleSection title="Extras">
-          {versions(state.extras)}
-          {state.extraCursor && (
-            <Button
-              title="More extras"
-              disabled={disabled}
-              action={() => void run(() => model.more("extras"))}
-            />
-          )}
-        </TitleSection>
-      )}
-      <TitleAbout details={details} browse={browse} openPerson={openPerson} tag={tag} />
+      <TitleFranchises api={api} run={run} filter={{ movieId: movie.id }} open={openFranchise}>
+        {versionSource !== undefined && (
+          <>
+            {state.versions.length > 0 && (
+              <TitleSection title={state.versions.length > 1 ? "Versions" : "File"}>
+                {versions(state.versions)}
+                {versionSource && (
+                  <MovieVersionRequest
+                    key={movie.id}
+                    api={api}
+                    movie={movie}
+                    source={versionSource}
+                    resolutions={selected.editions.flatMap((item) => item.resolutions)}
+                  />
+                )}
+                {state.versionCursor && (
+                  <Button
+                    title="More versions"
+                    disabled={disabled}
+                    action={() => void run(() => model.more("versions"))}
+                  />
+                )}
+              </TitleSection>
+            )}
+            {selected.extraCount > 0 && (
+              <TitleSection title="Extras">
+                {versions(state.extras)}
+                {state.extraCursor && (
+                  <Button
+                    title="More extras"
+                    disabled={disabled}
+                    action={() => void run(() => model.more("extras"))}
+                  />
+                )}
+              </TitleSection>
+            )}
+            <TitleAbout details={details} browse={browse} openPerson={openPerson} tag={tag} />
+          </>
+        )}
+      </TitleFranchises>
       {chapterVersion && (
         <ThemedModal title="Chapters" close={() => setChapterVersion(null)}>
           <FlatList

@@ -1,4 +1,4 @@
-import { View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import type { StorageBalance } from "@foxytail/contracts";
 import {
   activeMove,
@@ -14,21 +14,28 @@ import { useStyles } from "../../controls";
 import { ProgressBar } from "../../ProgressBar";
 import { Text } from "../../ThemedText";
 
+const layout = StyleSheet.create({
+  box: { minHeight: 152, justifyContent: "center" },
+  idle: { gap: 4, marginVertical: 6 },
+});
+
 export function StorageStatus({ balance, running }: { balance: StorageBalance; running: boolean }) {
   const styles = useStyles();
   const move = activeMove(balance);
   const totals = balance.run ? runTotals(balance.run) : null;
   if (running)
     return (
-      <View accessibilityLiveRegion="polite" style={[styles.item, { gap: 6 }]}>
+      <View accessibilityLiveRegion="polite" style={[styles.item, layout.box, { gap: 6 }]}>
         {move ? (
           <>
-            <Text style={styles.label}>{move.name}</Text>
+            <Text numberOfLines={1} style={styles.label}>
+              {move.name}
+            </Text>
             <Text
               style={styles.text}
             >{`${moveStatus(move)} · ${percentLabel(move.progress)}`}</Text>
             <ProgressBar value={move.progress} />
-            <Text style={styles.muted}>
+            <Text numberOfLines={1} style={styles.muted}>
               {`${formatBytes(move.bytes)} · ${shortPath(move.source)} → ${shortPath(move.destination)}`}
             </Text>
           </>
@@ -39,9 +46,8 @@ export function StorageStatus({ balance, running }: { balance: StorageBalance; r
       </View>
     );
   const outcome = runOutcome(balance.run);
-  if (!outcome && !balance.nextRunAt) return null;
   return (
-    <View style={{ gap: 4 }}>
+    <View style={[layout.box, layout.idle]}>
       {outcome && balance.run?.finishedAt && (
         <Text style={styles.text}>
           <Text style={styles.label}>{outcome}</Text>

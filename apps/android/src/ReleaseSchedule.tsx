@@ -71,6 +71,27 @@ export function ReleaseSchedule({
           {!libraries.length && <Text style={styles.text}>Add a library first.</Text>}
         </>
       )}
+      <Button
+        title="Save search schedule"
+        busy={state.saving}
+        disabled={busy || !state.loaded || state.conflict || !value.indexer}
+        action={() =>
+          void run(async () => {
+            if (await model.save()) {
+              await updated();
+              close();
+            }
+          })
+        }
+      />
+      {state.monitor?.enabled && (
+        <Text style={styles.text}>
+          Next search: {new Date(state.monitor.nextSearchAt).toLocaleString()}
+        </Text>
+      )}
+      {state.monitor?.lastError && (
+        <Text style={styles.text}>{message(new ApiError(state.monitor.lastError, 502))}</Text>
+      )}
       {state.conflict && (
         <>
           <Button
@@ -92,26 +113,6 @@ export function ReleaseSchedule({
             }
           />
         </>
-      )}
-      <Button
-        title={state.saving ? "Saving schedule?" : "Save search schedule"}
-        disabled={busy || !state.loaded || state.conflict || !value.indexer}
-        action={() =>
-          void run(async () => {
-            if (await model.save()) {
-              await updated();
-              close();
-            }
-          })
-        }
-      />
-      {state.monitor?.enabled && (
-        <Text style={styles.text}>
-          Next search: {new Date(state.monitor.nextSearchAt).toLocaleString()}
-        </Text>
-      )}
-      {state.monitor?.lastError && (
-        <Text style={styles.text}>{message(new ApiError(state.monitor.lastError, 502))}</Text>
       )}
     </ScrollView>
   );

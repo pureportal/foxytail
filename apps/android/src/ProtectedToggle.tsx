@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { message } from "@foxytail/features";
-import { Button, IconButton, Input, useStyles } from "./controls";
-import { Text } from "./ThemedText";
+import { Button, IconButton, Input } from "./controls";
+import { ErrorNotice } from "./Notices";
 import { ThemedModal } from "./ThemedModal";
 
 export function ProtectedToggle({
@@ -13,7 +13,6 @@ export function ProtectedToggle({
   hide: () => void;
   unlock: (pin: string) => Promise<void>;
 }) {
-  const styles = useStyles();
   const [open, setOpen] = useState(false);
   const [pin, setPin] = useState("");
   const [busy, setBusy] = useState(false);
@@ -26,6 +25,7 @@ export function ProtectedToggle({
     setError("");
   }
   async function submit() {
+    if (!pin || busy) return;
     setBusy(true);
     setError("");
     try {
@@ -53,11 +53,7 @@ export function ProtectedToggle({
             editable={!busy}
             onSubmitEditing={() => void submit()}
           />
-          {error !== "" && (
-            <Text accessibilityRole="alert" style={styles.error}>
-              {error}
-            </Text>
-          )}
+          {error !== "" && <ErrorNotice message={error} dismiss={() => setError("")} />}
           <Button primary title="Unlock" busy={busy} disabled={!pin} action={() => void submit()} />
         </ThemedModal>
       )}

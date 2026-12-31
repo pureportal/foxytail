@@ -125,11 +125,25 @@ export function ActivityStream({ stream, server }: { stream: ActiveStream; serve
         <View style={{ flex: 1 }}>
           <ProgressBar value={record.duration ? record.position / record.duration : 0} />
         </View>
-        <Text style={styles.muted}>
+        <Text style={[styles.muted, { fontVariant: ["tabular-nums"] }]}>
           {trackDuration(record.position)}
           {record.duration ? ` / ${trackDuration(record.duration)}` : ""}
         </Text>
       </View>
+      {facts.length > 0 && (
+        <View style={[styles.row, { columnGap: 12, rowGap: 6 }]}>
+          {facts.map(([label, value]) => (
+            <View key={label} style={{ gap: 2, width: 140 }}>
+              <Text numberOfLines={1} style={styles.muted}>
+                {label}
+              </Text>
+              <Text numberOfLines={1} style={[styles.text, { fontVariant: ["tabular-nums"] }]}>
+                {value}
+              </Text>
+            </View>
+          ))}
+        </View>
+      )}
       {hints.map((hint) => (
         <View key={hint.code} style={[styles.row, { gap: 6 }]}>
           <Icon name="warning" size={16} color={palette.danger} />
@@ -137,16 +151,6 @@ export function ActivityStream({ stream, server }: { stream: ActiveStream; serve
           {hint.detail && <Text style={styles.muted}>{hint.detail}</Text>}
         </View>
       ))}
-      {facts.length > 0 && (
-        <View style={[styles.row, { columnGap: 20, rowGap: 6 }]}>
-          {facts.map(([label, value]) => (
-            <View key={label} style={{ gap: 2 }}>
-              <Text style={styles.muted}>{label}</Text>
-              <Text style={styles.text}>{value}</Text>
-            </View>
-          ))}
-        </View>
-      )}
     </View>
   );
 }

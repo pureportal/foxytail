@@ -27,6 +27,8 @@ import { textStyles } from "../typography";
 import { Shelf, VideoRow, type OpenView } from "./YoutubeCards";
 
 const tv = Platform.isTV;
+const shareLabels = ["Share", "Copied"];
+export const subscribeLabels = ["Subscribe", "Subscribed"];
 
 export function watchUrl(video: string, start: number | null, list: string | null) {
   const params = new URLSearchParams({ v: video });
@@ -97,6 +99,7 @@ export function YoutubeWatch({
   const palette = usePalette();
   const [detail, setDetail] = useState<YoutubeVideoDetail | null>(null);
   const [queue, setQueue] = useState<YoutubePlaylistPage | null>(null);
+  const [queueSettled, setQueueSettled] = useState(list === null);
   const [busy, setBusy] = useState(false);
   const [shared, setShared] = useState(false);
   useEffect(() => {
@@ -105,8 +108,17 @@ export function YoutubeWatch({
     void run(async () => setDetail(await get_youtube_video(api, { id: video })));
   }, [api, run, video]);
   useEffect(() => {
+    let active = true;
     setQueue(null);
-    if (list) void run(async () => setQueue(await get_youtube_playlist(api, { id: list })));
+    setQueueSettled(list === null);
+    if (list)
+      void run(async () => {
+        const found = await get_youtube_playlist(api, { id: list });
+        if (active) setQueue(found);
+      }).finally(() => active && setQueueSettled(true));
+    return () => {
+      active = false;
+    };
   }, [api, run, list]);
   if (!detail) return <Loading />;
   const resume = start ?? youtubeResume(detail.video);
@@ -130,7 +142,7 @@ export function YoutubeWatch({
       return {
         ...detail,
         rating: next,
-        like_count:
+        likeCount:
           likes === null || likes === undefined
             ? likes
             : likes + (next === "like" ? 1 : 0) - (detail.rating === "like" ? 1 : 0),
@@ -213,6 +225,7 @@ export function YoutubeWatch({
             />
             <Button
               title={detail.subscribed ? "Subscribed" : "Subscribe"}
+              alternatives={subscribeLabels}
               selected={detail.subscribed}
               disabled={busy}
               action={() => void subscribe()}
@@ -225,7 +238,9 @@ export function YoutubeWatch({
               action={() => void rate("like")}
             />
             {detail.likeCount !== null && detail.likeCount !== undefined && (
-              <Text style={styles.muted}>{youtubeCount(detail.likeCount)}</Text>
+              <Text style={[styles.muted, { minWidth: 36, fontVariant: ["tabular-nums"] }]}>
+                {youtubeCount(detail.likeCount)}
+              </Text>
             )}
             <IconButton
               icon="thumbsDown"
@@ -234,7 +249,11 @@ export function YoutubeWatch({
               disabled={busy}
               action={() => void rate("dislike")}
             />
-            <Button title={shared ? "Copied" : "Share"} action={share} />
+            <Button
+              title={shared ? "Copied" : "Share"}
+              alternatives={tv ? shareLabels : []}
+              action={share}
+            />
           </View>
           {detail.channel.subscriberCount ? (
             <Text style={styles.muted}>{youtubeSubscribers(detail.channel.subscriberCount)}</Text>
@@ -251,7 +270,7 @@ export function YoutubeWatch({
           />
         </Shelf>
       )}
-      {detail.moreFromChannel.length > 0 && (
+      {queueSettled && detail.moreFromChannel.length > 0 && (
         <Shelf title={`More from ${detail.channel.title}`}>
           <VideoRow videos={detail.moreFromChannel} open={open} />
         </Shelf>

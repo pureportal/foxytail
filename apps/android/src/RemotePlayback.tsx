@@ -3,6 +3,7 @@ import { ScrollView } from "react-native";
 import type { RemoteCommand, RemoteReceiver } from "@foxytail/contracts";
 import type { Api } from "@foxytail/sdk";
 import { RemoteControl, message } from "@foxytail/features";
+import { ErrorNotice } from "./Notices";
 import { Text } from "./ThemedText";
 import { Button, IconButton, Loading, useStyles } from "./controls";
 import { RemoteControls } from "./RemoteControls";
@@ -52,24 +53,9 @@ function RemotePanel({ api, target, choose, continueHere, close }: Props & { clo
     void control.send(receiver.id, command).catch(setSendError);
   };
   return (
-    <ThemedModal title={active?.playback ? active.name : "Play on"} close={close}>
-      <ScrollView style={{ flexGrow: 0 }} contentContainerStyle={{ gap: 8 }}>
-        {problem !== null && (
-          <Text accessibilityRole="alert" style={styles.error}>
-            {message(problem)}
-          </Text>
-        )}
-        {active?.playback && (
-          <RemoteControls
-            receiver={active}
-            readAt={readAt}
-            send={(command) => send(active, command)}
-            continueHere={() => {
-              close();
-              continueHere(active);
-            }}
-          />
-        )}
+    <ThemedModal title={active?.playback ? active.name : "Play on"} steady="compact" close={close}>
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ gap: 8 }}>
+        {problem !== null && <ErrorNotice message={message(problem)} />}
         <Button icon="devices" title="This device" selected={!target} action={() => pick(null)} />
         {receivers?.map((receiver) => (
           <Button
@@ -84,6 +70,17 @@ function RemotePanel({ api, target, choose, continueHere, close }: Props & { clo
           <Loading label="Finding TVs" />
         ) : (
           receivers.length === 0 && <Text style={styles.muted}>No TVs available</Text>
+        )}
+        {active?.playback && (
+          <RemoteControls
+            receiver={active}
+            readAt={readAt}
+            send={(command) => send(active, command)}
+            continueHere={() => {
+              close();
+              continueHere(active);
+            }}
+          />
         )}
       </ScrollView>
     </ThemedModal>

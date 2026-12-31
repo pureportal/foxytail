@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactElement } from "react";
 import { FlatList, Platform, ScrollView, View } from "react-native";
 import type { Api } from "@foxytail/sdk";
-import type { ArtworkRef, Identity, PersonSummary } from "@foxytail/contracts";
+import type { ArtworkRef, PersonSummary } from "@foxytail/contracts";
 import {
   catalogSearchScopes,
   emptyUnownedTitles,
@@ -13,12 +13,10 @@ import {
   type CatalogSearchResults,
   type CatalogSearchScope,
   type TitleTarget,
-  type UnownedTitle,
   type UnownedTitles,
 } from "@foxytail/features";
 import { Button, Chip, ChipRow, pageScroll, useStyles } from "./controls";
-import { DiscoverCard, useRailCardWidth } from "./DiscoverCard";
-import { DiscoverTitle } from "./DiscoverTitle";
+import { DiscoverRail } from "./discover/DiscoverRail";
 import { FranchiseCard, franchiseCardWidth } from "./Franchises";
 import { MediaPoster, usePosterWidth } from "./MediaPoster";
 import { PersonCard } from "./PersonPhoto";
@@ -39,46 +37,12 @@ type Entry = {
   target: TitleTarget;
 };
 
-type Found = CatalogSearchResults & { query: string; scope: CatalogSearchScope };
+type Found = CatalogSearchResults & {
+  query: string;
+  scope: CatalogSearchScope;
+};
 
 type Unowned = UnownedTitles & { query: string; scope: CatalogSearchScope };
-
-function UnownedRail({
-  api,
-  titles,
-  open,
-}: {
-  api: Api;
-  titles: UnownedTitle[];
-  open: (title: UnownedTitle) => void;
-}) {
-  const width = useRailCardWidth();
-  return (
-    <View style={{ marginBottom: 20 }}>
-      <Text accessibilityRole="header" style={textStyles.section}>
-        Not in library
-      </Text>
-      <FlatList
-        removeClippedSubviews={!Platform.isTV}
-        horizontal
-        data={titles}
-        keyExtractor={({ kind, item }) => `${kind}:${item.id}`}
-        showsHorizontalScrollIndicator={false}
-        style={{ marginHorizontal: -12 }}
-        contentContainerStyle={{ paddingHorizontal: 6, paddingVertical: 6 }}
-        renderItem={({ item: title }) => (
-          <DiscoverCard
-            api={api}
-            kind={title.kind}
-            item={title.item}
-            width={width}
-            open={() => open(title)}
-          />
-        )}
-      />
-    </View>
-  );
-}
 
 function PeopleRail({
   api,
@@ -226,7 +190,7 @@ export function CatalogSearch({
   openFranchise,
   openPerson,
   ask,
-  discover,
+  discover = false,
 }: {
   api: Api;
   query: string;
@@ -237,18 +201,14 @@ export function CatalogSearch({
   openFranchise: (id: string) => void;
   openPerson: (name: string) => void;
   ask?: (question: string) => void;
-  discover?: { identity: Identity; openRequests: () => void };
+  discover?: boolean;
 }) {
   const styles = useStyles();
   const [scope, setScope] = useState<CatalogSearchScope>("all");
   const [found, setFound] = useState<Found | null>(null);
   const text = query.trim();
   const [unowned, setUnowned] = useState<Unowned | null>(null);
-  const [requesting, setRequesting] = useState<{
-    title: UnownedTitle;
-    integration: string;
-  } | null>(null);
-  const discovering = Boolean(discover) && unownedKinds(scope).length > 0;
+  const discovering = discover && unownedKinds(scope).length > 0;
   useEffect(() => {
     if (!discovering || text.length < minimumQuery) return;
     let current = true;
@@ -265,13 +225,17 @@ export function CatalogSearch({
     };
   }, [api, text, scope, discovering]);
   const unownedTitles =
-    discovering && unowned?.query === text && unowned.scope === scope
+    discovering && unowned?.scope === scope
       ? scope === "all"
         ? unowned.titles.slice(0, mixedUnownedLimit)
         : unowned.titles
       : [];
   useEffect(() => {
-    if (text.length < minimumQuery) return;
+    if (text.length < minimumQuery) {
+      setFound(null);
+      setUnowned(null);
+      return;
+    }
     let current = true;
     const timer = setTimeout(
       () =>
@@ -286,7 +250,8 @@ export function CatalogSearch({
       clearTimeout(timer);
     };
   }, [api, run, text, scope]);
-  const results = found?.query === text && found.scope === scope ? found : null;
+  const results = found?.scope === scope ? found : null;
+  const searching = found?.query !== text || (discovering && unowned?.query !== text);
   const rails = results ? groups(results).filter(([, entries]) => entries.length > 0) : [];
   const empty =
     results !== null &&
@@ -307,15 +272,20 @@ export function CatalogSearch({
           />
         ))}
       </ChipRow>
-      {ask && scope === "all" && text.length >= askMinimum && (
+      {ask && scope === "all" && (
         <View style={[styles.row, { marginVertical: 8 }]}>
-          <Button icon="sparkles" title={`Ask AI: ${text}`} action={() => ask(text)} />
+          <Button
+            icon="sparkles"
+            title={`Ask AI: ${text}`}
+            disabled={text.length < askMinimum}
+            action={() => ask(text)}
+          />
         </View>
       )}
-      {text.length < minimumQuery ? null : results === null ? (
-        <Text style={[styles.muted, { marginVertical: 12 }]}>Searching</Text>
-      ) : empty ? (
-        <Text style={[styles.muted, { marginVertical: 12 }]}>No results</Text>
+      {text.length < minimumQuery ? null : results === null || empty ? (
+        <Text style={[styles.muted, { marginVertical: 12 }]}>
+          {results === null || searching ? "Searching" : "No results"}
+        </Text>
       ) : (
         <View style={{ marginTop: 8 }}>
           {results.franchises.length > 0 && (
@@ -358,28 +328,16 @@ export function CatalogSearch({
             <PeopleRail api={api} people={results.people} open={openPerson} />
           )}
           {unowned && unownedTitles.length > 0 && (
-            <UnownedRail
+            <DiscoverRail
               api={api}
-              titles={unownedTitles}
-              open={(title) => setRequesting({ title, integration: unowned.integration })}
+              title="Not in library"
+              targets={unownedTitles.map((title) => ({
+                ...title,
+                integration: unowned.integration,
+              }))}
             />
           )}
         </View>
-      )}
-      {discover && requesting && (
-        <DiscoverTitle
-          api={api}
-          identity={discover.identity}
-          item={requesting.title.item}
-          integration={requesting.integration}
-          kind={requesting.title.kind}
-          run={run}
-          close={() => setRequesting(null)}
-          openRequests={() => {
-            setRequesting(null);
-            discover.openRequests();
-          }}
-        />
       )}
     </ScrollView>
   );

@@ -64,17 +64,7 @@ export function TitleFilterSheet({
         options={facets.genres}
         change={(genres) => apply({ genres })}
       />
-      {filters.genres.length > 1 && (
-        <SelectFilter
-          label="Genre match"
-          value={filters.anyGenre ? "any" : "all"}
-          options={[
-            ["all", "All selected genres"],
-            ["any", "Any selected genre"],
-          ]}
-          change={(match) => apply({ anyGenre: match === "any" })}
-        />
-      )}
+
       <MultiFilter
         label="Exclude genres"
         values={filters.excludedGenres}
@@ -113,14 +103,12 @@ export function TitleFilterSheet({
         ]}
         change={(rating) => apply({ ratingMin: rating ? Number(rating) : null })}
       />
-      {filters.ratingMin !== null && (
-        <SelectFilter
-          label="Rated by"
-          value={filters.ratingSource}
-          options={ratingSourceChoices}
-          change={(ratingSource) => apply({ ratingSource })}
-        />
-      )}
+      <SelectFilter
+        label="Rated by"
+        value={filters.ratingSource}
+        options={ratingSourceChoices}
+        change={(ratingSource) => apply({ ratingSource })}
+      />
       <SelectFilter<TitleRefinement["runtime"]>
         label="Length"
         value={filters.runtime}
@@ -159,6 +147,17 @@ export function TitleFilterSheet({
           label="On disk"
           value={filters.available}
           change={(available) => apply({ available })}
+        />
+      )}
+      {filters.genres.length > 1 && (
+        <SelectFilter
+          label="Genre match"
+          value={filters.anyGenre ? "any" : "all"}
+          options={[
+            ["all", "All selected genres"],
+            ["any", "Any selected genre"],
+          ]}
+          change={(match) => apply({ anyGenre: match === "any" })}
         />
       )}
     </FilterSheet>

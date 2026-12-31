@@ -11,10 +11,10 @@ import {
 } from "@foxytail/sdk";
 import type { BalancePlan, BalanceSettings, StorageBalance } from "@foxytail/contracts";
 import { balanceRunning, balanceableLibraries, message, planFeatures } from "@foxytail/features";
-import { Button, Check, listEndPadding, useStyles } from "../../controls";
+import { Button, Check, listEndPadding, Loading, useStyles } from "../../controls";
 import { UpgradeButton } from "../../plan/UpgradeButton";
-import { useLocked } from "../../plan/usePlan";
-import { FloatingError } from "../../FloatingError";
+import { preparePlan, useLocked } from "../../plan/usePlan";
+import { ErrorNotice } from "../../Notices";
 import { Text } from "../../ThemedText";
 import { StorageBalancing } from "./StorageBalancing";
 import { StorageDisks } from "./StorageDisks";
@@ -27,6 +27,7 @@ export function StorageSettings({ api, run }: { api: Api; run: Run }) {
   const [balance, setBalance] = useState<StorageBalance | null>(null);
   const locked = useLocked(api, planFeatures.storageBalancing);
   const [plan, setPlan] = useState<BalancePlan | null>(null);
+  const [ready, setReady] = useState(false);
   const [busy, setBusy] = useState(false);
   const [pollError, setPollError] = useState("");
   const [savedRevision, setSavedRevision] = useState<number | null>(null);
@@ -38,9 +39,13 @@ export function StorageSettings({ api, run }: { api: Api; run: Run }) {
   }, [api]);
   useEffect(() => {
     void run(async () => {
-      await Promise.all([load(), loadPlan()]);
+      try {
+        await Promise.all([load(), loadPlan(), preparePlan(api)]);
+      } finally {
+        setReady(true);
+      }
     });
-  }, [run, load, loadPlan]);
+  }, [api, run, load, loadPlan]);
   const running = balance !== null && balanceRunning(balance);
   const wasRunning = useRef(false);
   useEffect(() => {
@@ -79,12 +84,7 @@ export function StorageSettings({ api, run }: { api: Api; run: Run }) {
       await update_library(api, { id: library }, { balanced });
       await Promise.all([load(), loadPlan()]);
     });
-  if (!balance)
-    return (
-      <Text accessibilityRole="progressbar" style={styles.text}>
-        Loading…
-      </Text>
-    );
+  if (!balance || !ready) return <Loading />;
   const libraries = balanceableLibraries(balance);
   return (
     <ScrollView
@@ -127,7 +127,7 @@ export function StorageSettings({ api, run }: { api: Api; run: Run }) {
         )}
       </View>
       <StorageStatus balance={balance} running={running} />
-      {pollError !== "" && <FloatingError message={pollError} dismiss={() => setPollError("")} />}
+      {pollError !== "" && <ErrorNotice message={pollError} dismiss={() => setPollError("")} />}
       {!locked && (
         <>
           <StorageBalancing

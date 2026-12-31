@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { Keyboard, Linking, Platform, View } from "react-native";
+import { useEffect, useState, type ReactNode } from "react";
+import { Keyboard, Linking, Platform, ToastAndroid, View } from "react-native";
 import {
   reset_movie_metadata_links,
   update_movie_metadata_links,
@@ -8,7 +8,7 @@ import {
 } from "@foxytail/sdk";
 import type { components } from "@foxytail/contracts";
 import { movieMetadataLinkUrls, movieMetadataLinksInput } from "@foxytail/features";
-import { Button, Field, useStyles } from "../controls";
+import { Button, Field, Loading, useStyles } from "../controls";
 import { Text } from "../ThemedText";
 
 type Links = components["schemas"]["MovieMetadataLinks"];
@@ -18,18 +18,20 @@ export function MovieMetadataLinks({
   id,
   run,
   onRefresh,
+  children,
 }: {
   api: Api;
   id: string;
   run: (work: () => Promise<void>) => Promise<void>;
   onRefresh: () => Promise<void>;
+  children: ReactNode;
 }) {
   const styles = useStyles();
   const [links, setLinks] = useState<Links | null>(null);
   const [tmdb, setTmdb] = useState("");
   const [imdb, setImdb] = useState("");
   const [busy, setBusy] = useState(false);
-  const [saved, setSaved] = useState(false);
+
   const [failed, setFailed] = useState(false);
   const show = (next: Links) => {
     setLinks(next);
@@ -40,7 +42,6 @@ export function MovieMetadataLinks({
     run(async () => {
       Keyboard.dismiss();
       setBusy(true);
-      setSaved(false);
       try {
         await task();
       } finally {
@@ -62,16 +63,19 @@ export function MovieMetadataLinks({
   }, [api, id]);
   if (!links)
     return failed ? (
-      <Button title="Retry" action={() => void load()} />
+      <>
+        <Button title="Retry" action={() => void load()} />
+        {children}
+      </>
     ) : (
-      <Text style={styles.muted}>Loading metadata links…</Text>
+      <Loading label="Loading metadata links" />
     );
   return (
     <View style={styles.form}>
       <Text accessibilityRole="header" style={styles.section}>
         Metadata providers
       </Text>
-      <View style={[styles.row, { gap: 8 }]}>
+      <View style={[styles.actions, { gap: 8 }]}>
         {!Platform.isTV &&
           movieMetadataLinkUrls(links).map((link) => (
             <Button
@@ -88,10 +92,7 @@ export function MovieMetadataLinks({
         maxLength={10}
         editable={!busy}
         keyboardType="number-pad"
-        onChangeText={(value) => {
-          setTmdb(value);
-          setSaved(false);
-        }}
+        onChangeText={setTmdb}
       />
       <Field
         label="IMDb ID"
@@ -101,10 +102,7 @@ export function MovieMetadataLinks({
         placeholder="tt0133093"
         autoCapitalize="none"
         autoCorrect={false}
-        onChangeText={(value) => {
-          setImdb(value);
-          setSaved(false);
-        }}
+        onChangeText={setImdb}
       />
       <View style={[styles.row, { gap: 8 }]}>
         <Button
@@ -115,30 +113,25 @@ export function MovieMetadataLinks({
               const input = movieMetadataLinksInput(tmdb, imdb);
               await update_movie_metadata_links(api, { id }, input);
               show({ ...input, manual: true });
-              setSaved(true);
+              ToastAndroid.show("Saved", ToastAndroid.SHORT);
               await onRefresh();
             })
           }
         />
-        {links.manual && (
-          <Button
-            title="Use automatic matching"
-            disabled={busy}
-            action={() =>
-              void work(async () => {
-                await reset_movie_metadata_links(api, { id });
-                show(await get_movie_metadata_links(api, { id }));
-                await onRefresh();
-              })
-            }
-          />
-        )}
-        {saved && (
-          <Text accessibilityLiveRegion="polite" style={styles.muted}>
-            Saved.
-          </Text>
-        )}
+        <Button
+          title="Use automatic matching"
+          hidden={!links.manual}
+          disabled={busy}
+          action={() =>
+            void work(async () => {
+              await reset_movie_metadata_links(api, { id });
+              show(await get_movie_metadata_links(api, { id }));
+              await onRefresh();
+            })
+          }
+        />
       </View>
+      {children}
     </View>
   );
 }

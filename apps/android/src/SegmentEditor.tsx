@@ -12,8 +12,8 @@ import {
   type SegmentField,
   type SegmentTimes,
 } from "@foxytail/features";
-import { Button, Field, Loading, useStyles } from "./controls";
-import { Text } from "./ThemedText";
+import { Button, Field, useStyles } from "./controls";
+import { ErrorNotice } from "./Notices";
 import { ThemedModal } from "./ThemedModal";
 
 const fields = Object.entries(segmentFieldLabels) as [SegmentField, string][];
@@ -55,54 +55,44 @@ export function SegmentEditor({ api, item, close }: { api: Api; item: Item; clos
   return (
     <ThemedModal title="Intro and credits" close={close}>
       <ScrollView style={{ flexGrow: 0 }} contentContainerStyle={{ gap: 12 }}>
-        {!saved && problem === "" && <Loading />}
-        {saved && times && (
-          <>
-            {fields.map(([field, label]) => (
-              <Field
-                key={field}
-                label={label}
-                value={times[field]}
-                placeholder="00:00:00"
-                autoComplete="off"
-                autoCorrect={false}
-                editable={!busy}
-                onChangeText={(value) => setTimes({ ...times, [field]: value })}
-              />
-            ))}
-            <View style={styles.row}>
-              <Button
-                primary
-                title="Save"
-                busy={busy}
-                disabled={times === saved.times}
-                action={() =>
-                  finish(
-                    () => saveEpisodeSegments(api, saved.fileId, times),
-                    "Intro and credits saved",
-                  )
-                }
-              />
-              {saved.corrected && (
-                <Button
-                  title="Detect automatically"
-                  disabled={busy}
-                  action={() =>
-                    finish(
-                      () => detectEpisodeSegments(api, saved.fileId),
-                      "Detecting intro and credits",
-                    )
-                  }
-                />
-              )}
-            </View>
-          </>
-        )}
-        {problem !== "" && (
-          <Text accessibilityRole="alert" style={styles.error}>
-            {problem}
-          </Text>
-        )}
+        {fields.map(([field, label]) => (
+          <Field
+            key={field}
+            label={label}
+            value={times?.[field] ?? ""}
+            placeholder="00:00:00"
+            autoComplete="off"
+            autoCorrect={false}
+            editable={!busy && times !== null}
+            onChangeText={(value) => times && setTimes({ ...times, [field]: value })}
+          />
+        ))}
+        <View style={styles.row}>
+          <Button
+            primary
+            title="Save"
+            busy={busy}
+            disabled={!saved || !times || times === saved.times}
+            action={() =>
+              saved &&
+              times &&
+              finish(() => saveEpisodeSegments(api, saved.fileId, times), "Intro and credits saved")
+            }
+          />
+          {saved?.corrected && (
+            <Button
+              title="Detect automatically"
+              disabled={busy}
+              action={() =>
+                finish(
+                  () => detectEpisodeSegments(api, saved.fileId),
+                  "Detecting intro and credits",
+                )
+              }
+            />
+          )}
+        </View>
+        {problem !== "" && <ErrorNotice message={problem} dismiss={() => setProblem("")} />}
       </ScrollView>
     </ThemedModal>
   );

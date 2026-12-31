@@ -10,6 +10,7 @@ import {
 } from "@foxytail/features";
 import { Button, Field, listEndPadding, useStyles } from "../controls";
 import { Text } from "../ThemedText";
+import { DraftStatus } from "./DraftStatus";
 import { QualityFeatures, YesNo } from "./QualityFeatures";
 import { QualityVersions } from "./QualityVersions";
 
@@ -124,12 +125,7 @@ export function QualitySettings({
       )}
       <View style={styles.row}>
         <Button title="Save" primary disabled={!dirty} busy={busy} action={save} />
-        {dirty && <Button title="Discard changes" disabled={busy} action={() => accept(stored)} />}
-        {saved && !dirty && (
-          <Text accessibilityLiveRegion="polite" style={styles.muted}>
-            Saved
-          </Text>
-        )}
+        <DraftStatus dirty={dirty} saved={saved} busy={busy} discard={() => accept(stored)} />
       </View>
     </ScrollView>
   );

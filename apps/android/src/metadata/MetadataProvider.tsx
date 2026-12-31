@@ -92,30 +92,35 @@ export function MetadataProvider({
         onChangeText={setLocale}
       />
       <View style={styles.row}>
-        <Button
-          icon="refresh"
-          title={state.running ? "Refreshing…" : "Refresh metadata"}
-          disabled={locked || !metadataMatchValid(integration.kind, reference, locale)}
-          action={() =>
-            void run(async () => {
-              Keyboard.dismiss();
-              if (
-                await refresh.refresh({
-                  integrationId: integration.id,
-                  reference: { entity, id: reference.trim(), locale },
-                })
-              )
-                await onRefresh();
-            })
-          }
-        />
-        {state.running && (
+        {state.running ? (
           <Button
-            title={state.cancelling ? "Cancelling…" : "Cancel refresh"}
-            disabled={state.cancelling}
+            icon="close"
+            title="Cancel refresh"
+            alternatives={["Refresh metadata"]}
+            busy={state.cancelling}
             action={() =>
               void run(async () => {
                 if (await refresh.cancel()) await onRefresh();
+              })
+            }
+          />
+        ) : (
+          <Button
+            icon="refresh"
+            title="Refresh metadata"
+            alternatives={["Cancel refresh"]}
+            busy={state.cancelling}
+            disabled={!metadataMatchValid(integration.kind, reference, locale)}
+            action={() =>
+              void run(async () => {
+                Keyboard.dismiss();
+                if (
+                  await refresh.refresh({
+                    integrationId: integration.id,
+                    reference: { entity, id: reference.trim(), locale },
+                  })
+                )
+                  await onRefresh();
               })
             }
           />

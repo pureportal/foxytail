@@ -12,9 +12,9 @@ import {
 import type { MediaRequest } from "@foxytail/contracts";
 import { AssistantHistory } from "../AssistantHistory";
 import { Disclosure } from "../Disclosure";
-import { FloatingError } from "../FloatingError";
+import { ErrorNotice } from "../Notices";
 import { Text } from "../ThemedText";
-import { Button, pageScroll, useStyles } from "../controls";
+import { Button, Loading, pageScroll, useStyles } from "../controls";
 import { usePalette } from "../palette";
 import { textStyles } from "../typography";
 import { useBack } from "../useBack";
@@ -175,13 +175,14 @@ export function RequestSearches({
         <Text style={{ color: palette.text, fontWeight: "600" }}>{progress.label}</Text>
         {progress.detail ? `  ·  ${progress.detail}` : ""}
       </Text>
-      {error !== "" && searches && <FloatingError message={error} dismiss={() => setError("")} />}
+      {error !== "" && searches && <ErrorNotice message={error} dismiss={() => setError("")} />}
+      {!searches && error === "" && <Loading />}
       {error !== "" && !searches && <Text style={styles.error}>{error}</Text>}
       {searches?.length === 0 && <Text style={styles.muted}>No searches yet.</Text>}
       {searches?.map((search, index) => (
         <SearchEntry key={search.id} search={search} open={index === 0} />
       ))}
-      <AssistantHistory api={api} request={request.id} title="AI" />
+      {(searches || error !== "") && <AssistantHistory api={api} request={request.id} title="AI" />}
     </ScrollView>
   );
 }

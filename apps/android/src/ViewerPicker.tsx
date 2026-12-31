@@ -3,8 +3,9 @@ import { Platform, Pressable, ScrollView, View } from "react-native";
 import type { Api } from "@foxytail/sdk";
 import type { Identity, components } from "@foxytail/contracts";
 import { message } from "@foxytail/features";
+import { ErrorNotice } from "./Notices";
 import { Text } from "./ThemedText";
-import { Button, useStyles } from "./controls";
+import { Button, Loading, useStyles } from "./controls";
 import { Icon } from "./Icon";
 import { usePalette } from "./palette";
 import { ViewerAvatar } from "./ViewerAvatar";
@@ -128,13 +129,19 @@ export function ViewerChoices({
       active = false;
     };
   }, [api]);
+  if (!viewers)
+    return error === "" ? (
+      <Loading />
+    ) : (
+      <ErrorNotice message={error} dismiss={() => setError("")} />
+    );
   return (
     <>
       <View
         collapsable={false}
         style={[styles.row, { justifyContent: "center", gap: 24, paddingVertical: 8 }]}
       >
-        {viewers?.map((viewer, index) => {
+        {viewers.map((viewer, index) => {
           const chosen = selected.includes(viewer.id);
           return (
             <ViewerTile
@@ -153,18 +160,13 @@ export function ViewerChoices({
           );
         })}
       </View>
-      {error !== "" && (
-        <Text accessibilityRole="alert" style={styles.error}>
-          {error}
-        </Text>
-      )}
+      {error !== "" && <ErrorNotice message={error} dismiss={() => setError("")} />}
       <View style={{ alignItems: "center" }}>
         <Button
           title={submitLabel}
           primary
           busy={busy}
           disabled={
-            !viewers ||
             busy ||
             (selected.length === initial.length && selected.every((id) => initial.includes(id))) ||
             (!allowEmpty && selected.length === 0)

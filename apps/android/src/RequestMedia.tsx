@@ -77,11 +77,6 @@ export function RequestMedia({
               action={() => setAttempt((value) => value + 1)}
             />
           </View>
-          {loading && (
-            <Text accessibilityLiveRegion="polite" style={styles.text}>
-              Loading media...
-            </Text>
-          )}
         </View>
       }
       renderItem={({ item: row }) => (
@@ -90,7 +85,11 @@ export function RequestMedia({
           <Button title={row.label} action={row.action} />
         </View>
       )}
-      ListEmptyComponent={!loading ? <Text style={styles.text}>No media.</Text> : undefined}
+      ListEmptyComponent={
+        <Text accessibilityLiveRegion="polite" style={styles.text}>
+          {loading ? "Loading media..." : "No media."}
+        </Text>
+      }
     />
   );
 }

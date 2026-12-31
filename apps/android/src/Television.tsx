@@ -20,7 +20,16 @@ import {
 } from "@foxytail/features";
 import { ArtworkDialog } from "./ArtworkEditor";
 import { seriesActions } from "./catalogActions";
-import { pageScroll, Button, IconButton, Input, SearchField, useStyles, Loading } from "./controls";
+import {
+  pageScroll,
+  Button,
+  IconButton,
+  Input,
+  SearchField,
+  useStyles,
+  LoadFailed,
+  Loading,
+} from "./controls";
 import { AddCatalogTitle } from "./AddCatalogTitle";
 import { ManageLibraries } from "./ManageLibraries";
 import { EmptyCatalog } from "./EmptyCatalog";
@@ -34,8 +43,11 @@ import { PageHeading } from "./PageHeading";
 import { LibraryViewTabs } from "./LibraryViewTabs";
 import { useBack, type ReturnTo } from "./useBack";
 import type { BrowsingMemory } from "./browsingMemory";
+import { useLibraries } from "./useLibraries";
 import { useListMemory } from "./useListMemory";
+import { useEndlessList } from "./useEndlessList";
 import { usePullToRefresh } from "./usePullToRefresh";
+import { gridWindow } from "./gridWindow";
 
 const seriesKinds = ["series", "anime"] as const;
 const categoryLabels = { standard: "Series", anime: "Anime", adult: "Adult" } as const;
@@ -76,7 +88,7 @@ export function Television({
   browsingMemory: BrowsingMemory;
 }) {
   const styles = useStyles();
-  const grid = usePosterColumns();
+  const columns = usePosterColumns();
   const [editingCatalog, setEditingCatalog] = useState(false);
   const model = useMemo(
     () => (initialSeries ? new TelevisionLibrary(api, admin) : library),
@@ -96,6 +108,8 @@ export function Television({
   const [absolute, setAbsolute] = useState("");
   const [loadedModel, setLoadedModel] = useState<TelevisionLibrary | null>(null);
   const restored = loadedModel === model;
+  const [prepared, setPrepared] = useState(false);
+  const libraries = useLibraries(api, seriesKinds);
   const [listing, setListing] = useState(0);
   const [opening, setOpening] = useState(initialSeries ?? null);
   useEffect(() => {
@@ -105,7 +119,9 @@ export function Television({
       const filters = await browsingMemory.restore("series", defaultSeriesFilters, titleSorts);
       if (disposed) return;
       setLoadedModel(model);
-      const list = Promise.all([model.refresh("", filters), model.loadFacets()]);
+      const list = Promise.all([model.refresh("", filters), model.loadFacets()]).finally(() =>
+        setPrepared(true),
+      );
       await Promise.all([
         list,
         initialSeries ? model.select(initialSeries).finally(() => setOpening(null)) : null,
@@ -161,8 +177,14 @@ export function Television({
       }),
     );
   };
-  const pullRefresh = usePullToRefresh(run, () =>
-    Promise.all([model.refresh(query, state.filters), model.loadFacets()]),
+  const reload = async () => {
+    await Promise.all([model.refresh(query, state.filters), model.loadFacets()]);
+  };
+  const pullRefresh = usePullToRefresh(run, reload);
+  const endless = useEndlessList(
+    Boolean(state.seriesCursor) && !filesOpen,
+    state.loading,
+    () => void run(() => model.moreSeries()),
   );
   const active = activeFilterCount(state.filters);
   const clearFilters = () =>
@@ -208,311 +230,310 @@ export function Television({
     ) : opening ? (
       <Loading label="Loading series" />
     ) : null;
-  const list = (
-    <FlatList
-      removeClippedSubviews={!Platform.isTV}
-      {...pageScroll}
-      {...memory}
-      refreshControl={pullRefresh}
-      key={grid.columns}
-      numColumns={grid.columns}
-      onLayout={grid.onLayout}
-      {...grid.window}
-      data={filesOpen ? [] : state.series}
-      keyExtractor={(series) => series.id}
-      onEndReachedThreshold={1.5}
-      onEndReached={() => {
-        if (!filesOpen && state.seriesCursor && !state.loading) void run(() => model.moreSeries());
-      }}
-      ListHeaderComponent={
-        filesOpen ? (
-          <Button
-            preferredFocus
-            icon="back"
-            title="Back to series"
-            action={() => {
-              setFilesOpen(false);
-              setReview(null);
-            }}
-          />
-        ) : (
-          <>
-            <PageHeading
-              title="Series"
-              tabs={
-                <>
-                  <LibraryViewTabs
-                    franchises={false}
-                    focused={focusViewTabs}
-                    showLibrary={() => undefined}
-                    showFranchises={openFranchises}
-                  />
-                  <CategoryTabs
-                    value={state.filters.category}
-                    categories={state.facets.categories}
-                    labels={categoryLabels}
-                    change={(category) => apply({ category })}
-                  />
-                </>
-              }
+  const list =
+    !prepared || !libraries ? (
+      <Loading label="Loading series" />
+    ) : (
+      <FlatList
+        removeClippedSubviews={!Platform.isTV}
+        {...pageScroll}
+        {...memory}
+        refreshControl={pullRefresh}
+        key={columns}
+        numColumns={columns}
+        {...gridWindow}
+        data={filesOpen ? [] : state.series}
+        keyExtractor={(series) => series.id}
+        {...endless}
+        ListHeaderComponent={
+          filesOpen ? (
+            <Button
+              preferredFocus
+              icon="back"
+              title="Back to series"
+              action={() => {
+                setFilesOpen(false);
+                setReview(null);
+              }}
             />
-            <TitleBrowsing
-              filters={state.filters}
-              facets={state.facets}
-              unit="episode"
-              sorts={titleSortChoices(state.filters, state.query)}
-              matched={sortedByMatch(state.filters, state.query)}
-              active={active}
-              apply={apply}
-              clear={clearFilters}
-              search={
-                <SearchField
-                  style={{ flex: 1, minWidth: 200, maxWidth: 480 }}
-                  accessibilityLabel="Search series"
-                  placeholder="Titles or tags"
-                  value={query}
-                  onChangeText={setQuery}
-                  maxLength={200}
-                  returnKeyType="search"
-                  onSubmitEditing={() => {
-                    setResultFocus(true);
-                    void run(() => model.refresh(query));
-                  }}
-                />
-              }
-              actions={
-                <>
-                  <IconButton
-                    icon="refresh"
-                    label="Refresh series"
-                    action={() => void run(() => model.refresh(query))}
-                  />
-                  {admin && (
-                    <Button
-                      title="Unmatched"
-                      label="Unmatched files"
-                      disabled={state.loading}
-                      action={() => {
-                        setFilesOpen(true);
-                        void run(() => model.reviews());
-                      }}
-                    />
-                  )}
-                  {admin && (
-                    <ManageLibraries
-                      api={api}
-                      kinds={seriesKinds}
-                      library={state.filters.library}
-                      run={run}
-                      manage={manageLibraries}
-                    />
-                  )}
-                  {admin && (
-                    <AddCatalogTitle
-                      api={api}
-                      kind="series"
-                      onAdded={async () => {
-                        await model.refresh(query, state.filters);
-                        await model.loadFacets();
-                      }}
-                    />
-                  )}
-                </>
-              }
-              library={
-                <LibraryFilter
-                  api={api}
-                  kinds={seriesKinds}
-                  value={state.filters.library}
-                  onChange={(library) => apply({ library })}
-                />
-              }
-            />
-          </>
-        )
-      }
-      ListEmptyComponent={
-        filesOpen ? undefined : state.loading ? (
-          <Loading label="Loading series" />
-        ) : (
-          <EmptyCatalog
-            title={state.query || active > 0 ? "No matching series" : "No series yet"}
-            clear={state.query || active > 0 ? resetBrowsing : undefined}
-          />
-        )
-      }
-      renderItem={({ item, index }) => (
-        <MediaPoster
-          api={api}
-          icon="series"
-          artwork={item.artwork}
-          ratings={item.ratings}
-          title={item.title}
-          columns={grid.columns}
-          meta={seriesCardMeta(item)}
-          watched={item.episodeCount > 0 && item.watchedCount === item.episodeCount}
-          progress={item.episodeCount > 0 ? item.watchedCount / item.episodeCount : 0}
-          unavailable={item.availableCount === 0}
-          open={() => {
-            setReview(null);
-            openSeries(item.id);
-          }}
-          {...(resultFocus && !state.loading && index === 0
-            ? { preferredFocus: true, onFocused: () => setResultFocus(false) }
-            : {})}
-          actions={() =>
-            seriesActions({
-              admin,
-              run,
-              available: item.availableCount > 0,
-              state: {
-                favorite: item.favorite,
-                watched: item.episodeCount > 0 && item.watchedCount === item.episodeCount,
-                started: item.watchedCount > 0,
-                setFavorite: (favorite) => model.setFavorite(item.id, favorite),
-                setWatched: (watched) => model.setWatched(item.id, watched),
-              },
-              watchlist: {
-                watchlisted: item.watchlisted,
-                setWatchlisted: (watchlisted) => model.setWatchlisted(item.id, watchlisted),
-              },
-              open: () => openSeries(item.id),
-              playNext: () => void run(() => playNext(item.id)),
-              shuffle: () => void run(() => playNext(item.id, { shuffle: true })),
-              editArtwork: () => setArtworkSeries(item),
-            })
-          }
-        />
-      )}
-      ListFooterComponent={
-        filesOpen ? (
-          <>
-            {state.loading && <Text style={styles.text}>Loading unmatched files</Text>}
-            {!state.loading && state.reviews.length === 0 && (
-              <Text style={styles.text}>No files need matching.</Text>
-            )}
-            {state.reviews.length > 0 && <Text style={styles.heading}>Match files</Text>}
-            {state.reviews.map((entry) => (
-              <View key={entry.item.id}>
-                <Text style={styles.text}>{entry.item.title}</Text>
-                <Button
-                  title="Match"
-                  action={() => {
-                    setReview(entry);
-                    setSeries("");
-                    setTitle("");
-                    setSeason("");
-                    setEpisodes("");
-                    setAbsolute("");
-                  }}
-                />
-              </View>
-            ))}
-            {state.reviewCursor && (
-              <Button
-                title="More files"
-                disabled={state.loading}
-                action={() => void run(() => model.moreReviews())}
-              />
-            )}
-            {review && (
-              <View style={styles.item}>
-                <Text style={styles.heading}>{review.item.title}</Text>
-                <Button
-                  preferredFocus
-                  title="New series"
-                  selected={!series}
-                  action={() => setSeries("")}
-                />
-                {state.series
-                  .filter(
-                    (entry) =>
-                      entry.libraryId === review.item.libraryId && entry.kind === review.item.kind,
-                  )
-                  .map((entry) => (
-                    <Button
-                      key={entry.id}
-                      title={entry.title}
-                      selected={series === entry.id}
-                      action={() => setSeries(entry.id)}
-                    />
-                  ))}
-                {!series && (
+          ) : (
+            <>
+              <PageHeading
+                title="Series"
+                tabs={
                   <>
-                    <Text style={styles.text}>Series title</Text>
-                    <Input
-                      style={styles.input}
-                      accessibilityLabel="Series title"
-                      value={title}
-                      onChangeText={setTitle}
-                      maxLength={300}
+                    <LibraryViewTabs
+                      franchises={false}
+                      focused={focusViewTabs}
+                      showLibrary={() => undefined}
+                      showFranchises={openFranchises}
+                    />
+                    <CategoryTabs
+                      value={state.filters.category}
+                      categories={state.facets.categories}
+                      labels={categoryLabels}
+                      change={(category) => apply({ category })}
                     />
                   </>
-                )}
-                <Text style={styles.text}>Season</Text>
-                <Input
-                  style={styles.input}
-                  accessibilityLabel="Season"
-                  value={season}
-                  onChangeText={setSeason}
-                  keyboardType="number-pad"
-                />
-                <Text style={styles.text}>Episodes</Text>
-                <Input
-                  style={styles.input}
-                  accessibilityLabel="Episodes"
-                  value={episodes}
-                  onChangeText={setEpisodes}
-                />
-                <Text style={styles.text}>Absolute episodes</Text>
-                <Input
-                  style={styles.input}
-                  accessibilityLabel="Absolute episodes"
-                  value={absolute}
-                  onChangeText={setAbsolute}
-                />
-                <Button
-                  title="Save match"
-                  disabled={state.loading}
-                  action={() =>
-                    void run(async () => {
-                      const numbers = (value: string) => {
-                        if (!value.trim()) return [];
-                        if (!/^\d+(\s*,\s*\d+)*$/.test(value.trim()))
-                          throw new Error("Enter episode numbers separated by commas.");
-                        return value.split(",").map(Number);
-                      };
-                      if (season !== "" && !/^\d+$/.test(season))
-                        throw new Error("Enter a season number.");
-                      await model.assign(review.item.id, {
-                        seriesId: series || null,
-                        seriesTitle: series ? null : title,
-                        season: season === "" ? null : Number(season),
-                        episodeNumbers: numbers(episodes),
-                        absoluteEpisodeNumbers: numbers(absolute),
-                      });
-                      setReview(null);
-                    })
-                  }
-                />
-                <Button title="Cancel" action={() => setReview(null)} />
-              </View>
-            )}
-          </>
-        ) : artworkSeries ? (
-          <ArtworkDialog
+                }
+              />
+              <TitleBrowsing
+                filters={state.filters}
+                facets={state.facets}
+                unit="episode"
+                sorts={titleSortChoices(state.filters, state.query)}
+                matched={sortedByMatch(state.filters, state.query)}
+                active={active}
+                apply={apply}
+                clear={clearFilters}
+                search={
+                  <SearchField
+                    style={{ flex: 1, minWidth: 200, maxWidth: 480 }}
+                    accessibilityLabel="Search series"
+                    placeholder="Titles or tags"
+                    value={query}
+                    onChangeText={setQuery}
+                    maxLength={200}
+                    returnKeyType="search"
+                    onSubmitEditing={() => {
+                      setResultFocus(true);
+                      void run(() => model.refresh(query));
+                    }}
+                  />
+                }
+                actions={
+                  <>
+                    <IconButton
+                      icon="refresh"
+                      label="Refresh series"
+                      action={() => void run(() => model.refresh(query))}
+                    />
+                    {admin && (
+                      <Button
+                        title="Unmatched"
+                        label="Unmatched files"
+                        disabled={state.loading}
+                        action={() => {
+                          setFilesOpen(true);
+                          void run(() => model.reviews());
+                        }}
+                      />
+                    )}
+                    {admin && (
+                      <ManageLibraries
+                        api={api}
+                        libraries={libraries}
+                        library={state.filters.library}
+                        run={run}
+                        manage={manageLibraries}
+                      />
+                    )}
+                    {admin && (
+                      <AddCatalogTitle
+                        api={api}
+                        kind="series"
+                        onAdded={async () => {
+                          await model.refresh(query, state.filters);
+                          await model.loadFacets();
+                        }}
+                      />
+                    )}
+                  </>
+                }
+                library={
+                  <LibraryFilter
+                    libraries={libraries}
+                    value={state.filters.library}
+                    onChange={(library) => apply({ library })}
+                  />
+                }
+              />
+            </>
+          )
+        }
+        ListEmptyComponent={
+          filesOpen ? undefined : state.loading ? (
+            <Loading label="Loading series" />
+          ) : state.failed ? (
+            <LoadFailed retry={() => void run(reload)} />
+          ) : (
+            <EmptyCatalog
+              title={state.query || active > 0 ? "No matching series" : "No series yet"}
+              clear={state.query || active > 0 ? resetBrowsing : undefined}
+            />
+          )
+        }
+        renderItem={({ item, index }) => (
+          <MediaPoster
             api={api}
-            kind="series"
-            id={artworkSeries.id}
-            title={artworkSeries.title}
-            run={run}
-            onChange={() => model.refresh(query, state.filters)}
-            close={() => setArtworkSeries(null)}
+            icon="series"
+            artwork={item.artwork}
+            ratings={item.ratings}
+            title={item.title}
+            columns={columns}
+            meta={seriesCardMeta(item)}
+            watched={item.episodeCount > 0 && item.watchedCount === item.episodeCount}
+            progress={item.episodeCount > 0 ? item.watchedCount / item.episodeCount : 0}
+            unavailable={item.availableCount === 0}
+            open={() => {
+              setReview(null);
+              openSeries(item.id);
+            }}
+            {...(resultFocus && !state.loading && index === 0
+              ? { preferredFocus: true, onFocused: () => setResultFocus(false) }
+              : {})}
+            actions={() =>
+              seriesActions({
+                admin,
+                run,
+                available: item.availableCount > 0,
+                state: {
+                  favorite: item.favorite,
+                  watched: item.episodeCount > 0 && item.watchedCount === item.episodeCount,
+                  started: item.watchedCount > 0,
+                  setFavorite: (favorite) => model.setFavorite(item.id, favorite),
+                  setWatched: (watched) => model.setWatched(item.id, watched),
+                },
+                watchlist: {
+                  watchlisted: item.watchlisted,
+                  setWatchlisted: (watchlisted) => model.setWatchlisted(item.id, watchlisted),
+                },
+                open: () => openSeries(item.id),
+                playNext: () => void run(() => playNext(item.id)),
+                shuffle: () => void run(() => playNext(item.id, { shuffle: true })),
+                editArtwork: () => setArtworkSeries(item),
+              })
+            }
           />
-        ) : undefined
-      }
-    />
-  );
+        )}
+        ListFooterComponent={
+          filesOpen ? (
+            <>
+              {state.reviews.length === 0 && (
+                <Text style={styles.text}>
+                  {state.loading ? "Loading unmatched files" : "No files need matching."}
+                </Text>
+              )}
+              {state.reviews.length > 0 && <Text style={styles.heading}>Match files</Text>}
+              {state.reviews.map((entry) => (
+                <View key={entry.item.id}>
+                  <Text style={styles.text}>{entry.item.title}</Text>
+                  <Button
+                    title="Match"
+                    action={() => {
+                      setReview(entry);
+                      setSeries("");
+                      setTitle("");
+                      setSeason("");
+                      setEpisodes("");
+                      setAbsolute("");
+                    }}
+                  />
+                </View>
+              ))}
+              {state.reviewCursor && (
+                <Button
+                  title="More files"
+                  disabled={state.loading}
+                  action={() => void run(() => model.moreReviews())}
+                />
+              )}
+              {review && (
+                <View style={styles.item}>
+                  <Text style={styles.heading}>{review.item.title}</Text>
+                  <Button
+                    preferredFocus
+                    title="New series"
+                    selected={!series}
+                    action={() => setSeries("")}
+                  />
+                  {state.series
+                    .filter(
+                      (entry) =>
+                        entry.libraryId === review.item.libraryId &&
+                        entry.kind === review.item.kind,
+                    )
+                    .map((entry) => (
+                      <Button
+                        key={entry.id}
+                        title={entry.title}
+                        selected={series === entry.id}
+                        action={() => setSeries(entry.id)}
+                      />
+                    ))}
+                  <Text style={styles.text}>Series title</Text>
+                  <Input
+                    style={styles.input}
+                    accessibilityLabel="Series title"
+                    value={title}
+                    editable={!series}
+                    onChangeText={setTitle}
+                    maxLength={300}
+                  />
+                  <Text style={styles.text}>Season</Text>
+                  <Input
+                    style={styles.input}
+                    accessibilityLabel="Season"
+                    value={season}
+                    onChangeText={setSeason}
+                    keyboardType="number-pad"
+                  />
+                  <Text style={styles.text}>Episodes</Text>
+                  <Input
+                    style={styles.input}
+                    accessibilityLabel="Episodes"
+                    value={episodes}
+                    onChangeText={setEpisodes}
+                  />
+                  <Text style={styles.text}>Absolute episodes</Text>
+                  <Input
+                    style={styles.input}
+                    accessibilityLabel="Absolute episodes"
+                    value={absolute}
+                    onChangeText={setAbsolute}
+                  />
+                  <Button
+                    title="Save match"
+                    disabled={state.loading}
+                    action={() =>
+                      void run(async () => {
+                        const numbers = (value: string) => {
+                          if (!value.trim()) return [];
+                          if (!/^\d+(\s*,\s*\d+)*$/.test(value.trim()))
+                            throw new Error("Enter episode numbers separated by commas.");
+                          return value.split(",").map(Number);
+                        };
+                        if (season !== "" && !/^\d+$/.test(season))
+                          throw new Error("Enter a season number.");
+                        await model.assign(review.item.id, {
+                          seriesId: series || null,
+                          seriesTitle: series ? null : title,
+                          season: season === "" ? null : Number(season),
+                          episodeNumbers: numbers(episodes),
+                          absoluteEpisodeNumbers: numbers(absolute),
+                        });
+                        setReview(null);
+                      })
+                    }
+                  />
+                  <Button title="Cancel" action={() => setReview(null)} />
+                </View>
+              )}
+            </>
+          ) : artworkSeries ? (
+            <ArtworkDialog
+              api={api}
+              kind="series"
+              id={artworkSeries.id}
+              title={artworkSeries.title}
+              run={run}
+              onChange={() => model.refresh(query, state.filters)}
+              close={() => setArtworkSeries(null)}
+            />
+          ) : undefined
+        }
+      />
+    );
   return (
     <>
       <KeptScreen key={listing} active={!detail}>

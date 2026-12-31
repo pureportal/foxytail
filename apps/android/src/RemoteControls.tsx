@@ -58,6 +58,7 @@ export function RemoteControls({
   const { playback } = receiver;
   if (!playback) return null;
   const position = receiverPosition(playback, Math.max(0, now - readAt));
+  const duration = playback.duration ?? 0;
   const { back, forward } = remoteSkipSeconds;
   const queued = playback.hasNext || playback.hasPrevious;
   const button = (icon: IconName, label: string, command: RemoteCommand, disabled = false) => (
@@ -66,37 +67,34 @@ export function RemoteControls({
   return (
     <View accessibilityLabel={`Controls for ${receiver.name}`} style={{ gap: 12 }}>
       <View style={{ gap: 2 }}>
-        <Text numberOfLines={2} style={[textStyles.section, { color: palette.text }]}>
+        <Text numberOfLines={1} style={[textStyles.section, { color: palette.text }]}>
           {playback.title}
         </Text>
-        {playback.subtitle && (
-          <Text numberOfLines={2} style={[textStyles.body, { color: palette.muted }]}>
-            {playback.subtitle}
-          </Text>
-        )}
+        <Text numberOfLines={1} style={[textStyles.body, { color: palette.muted }]}>
+          {playback.subtitle}
+        </Text>
       </View>
-      {playback.duration != null && playback.duration > 0 && (
-        <View>
-          <View style={{ flexDirection: "row" }}>
-            <Slider
-              label="Position"
-              value={position}
-              max={playback.duration}
-              step={forward}
-              text={chapterTime}
-              commit={(value) => send({ type: "seek", position: value })}
-            />
-          </View>
-          <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
-            <Text style={[textStyles.small, { color: palette.muted }]}>
-              {chapterTime(position)}
-            </Text>
-            <Text style={[textStyles.small, { color: palette.muted }]}>
-              {chapterTime(playback.duration)}
-            </Text>
-          </View>
+      <View
+        pointerEvents={duration > 0 ? "auto" : "none"}
+        accessibilityElementsHidden={duration <= 0}
+        importantForAccessibility={duration > 0 ? "auto" : "no-hide-descendants"}
+        style={{ opacity: duration > 0 ? 1 : 0 }}
+      >
+        <View style={{ flexDirection: "row" }}>
+          <Slider
+            label="Position"
+            value={position}
+            max={duration}
+            step={forward}
+            text={chapterTime}
+            commit={(value) => send({ type: "seek", position: value })}
+          />
         </View>
-      )}
+        <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
+          <Text style={[textStyles.small, { color: palette.muted }]}>{chapterTime(position)}</Text>
+          <Text style={[textStyles.small, { color: palette.muted }]}>{chapterTime(duration)}</Text>
+        </View>
+      </View>
       <View
         style={{ flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8 }}
       >
@@ -125,6 +123,10 @@ export function RemoteControls({
         </View>
       )}
       <View style={{ flexDirection: "row", flexWrap: "wrap" }}>
+        <Button icon="devices" title="Continue on this device" action={continueHere} />
+        <Button icon="stop" title="Stop" action={() => send({ type: "stop" })} />
+      </View>
+      <View style={{ flexDirection: "row", flexWrap: "wrap" }}>
         <TrackChoice
           label="Audio"
           tracks={playback.audio}
@@ -136,10 +138,6 @@ export function RemoteControls({
           off
           choose={(track) => send({ type: "subtitles", track: track || null })}
         />
-      </View>
-      <View style={{ flexDirection: "row", flexWrap: "wrap" }}>
-        <Button icon="devices" title="Continue on this device" action={continueHere} />
-        <Button icon="stop" title="Stop" action={() => send({ type: "stop" })} />
       </View>
     </View>
   );

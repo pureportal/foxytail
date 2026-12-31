@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { Image, Linking, Platform, View } from "react-native";
 import type { Api } from "@foxytail/sdk";
 import type {
@@ -13,8 +13,8 @@ import type {
   ReasoningEffort,
 } from "@pureportal/ai/contract";
 import { Choice } from "./Choice";
-import { Button, Field, useStyles } from "./controls";
-import { FloatingError } from "./FloatingError";
+import { Button, Field, Loading, useStyles } from "./controls";
+import { ErrorNotice } from "./Notices";
 import { usePalette } from "./palette";
 import Media from "./specs/NativeMedia";
 import { Text } from "./ThemedText";
@@ -74,7 +74,7 @@ function TaskSelection({
   const options = providers.filter((view) =>
     task.needs.every((need) => view.capabilities.includes(need)),
   );
-  const chosen = options.find((view) => view.provider === provider);
+  const efforts = options.find((view) => view.provider === provider)?.efforts ?? [];
   const save = (selection: AiSelectionView | null) =>
     void run(async () =>
       update(
@@ -106,20 +106,18 @@ function TaskSelection({
         options={models.map((model) => ({ id: model.id, label: model.label }))}
         change={(model) => draft && setDraft({ ...draft, model })}
       />
-      {chosen && chosen.efforts.length > 0 && (
-        <Choice<string>
-          label="Effort"
-          value={draft?.effort ?? ""}
-          options={[
-            { id: "", label: "Default" },
-            ...chosen.efforts.map((effort) => ({ id: effort, label: effortNames[effort] })),
-          ]}
-          change={(id) =>
-            draft &&
-            setDraft({ ...draft, effort: chosen.efforts.find((effort) => effort === id) ?? null })
-          }
-        />
-      )}
+      <Choice<string>
+        label="Effort"
+        value={draft?.effort ?? ""}
+        disabled={!efforts.length}
+        options={[
+          { id: "", label: "Default" },
+          ...efforts.map((effort) => ({ id: effort, label: effortNames[effort] })),
+        ]}
+        change={(id) =>
+          draft && setDraft({ ...draft, effort: efforts.find((effort) => effort === id) ?? null })
+        }
+      />
       <View style={[styles.row, { gap: 8 }]}>
         <Button primary title="Save" disabled={!draft?.model} action={() => save(draft)} />
         {task.selection && <Button title="Remove" action={() => save(null)} />}
@@ -160,13 +158,17 @@ function SignInPrompt({
   return (
     <View style={styles.form}>
       <View style={[styles.row, { gap: 16 }]}>
-        {qr !== "" && (
-          <Image
-            source={{ uri: qr }}
-            style={{ width: 160, height: 160 }}
-            resizeMode="contain"
-            accessible={false}
-          />
+        {Platform.isTV && (
+          <View style={{ width: 160, height: 160 }}>
+            {qr !== "" && (
+              <Image
+                source={{ uri: qr }}
+                style={{ width: 160, height: 160 }}
+                resizeMode="contain"
+                accessible={false}
+              />
+            )}
+          </View>
         )}
         <View style={{ flex: 1, minWidth: 220, gap: 6 }}>
           {signIn.code && (
@@ -353,10 +355,12 @@ export function AiSettings({
   api,
   run,
   changed,
+  children,
 }: {
   api: Api;
   run: Run;
   changed: () => Promise<void>;
+  children: ReactNode;
 }) {
   const styles = useStyles();
   const [overview, setOverview] = useState<AiSettingsOverview | null>(null);
@@ -381,16 +385,11 @@ export function AiSettings({
     const timer = setInterval(() => void load().catch(() => setStale(true)), 3_000);
     return () => clearInterval(timer);
   }, [load, signingIn]);
-  if (!overview)
-    return (
-      <Text accessibilityRole="progressbar" style={styles.text}>
-        Loading…
-      </Text>
-    );
+  if (!overview) return <Loading />;
   return (
     <>
       {stale && (
-        <FloatingError message="Status could not be refreshed." dismiss={() => setStale(false)} />
+        <ErrorNotice message="Status could not be refreshed." dismiss={() => setStale(false)} />
       )}
       {overview.tasks.map((task) => (
         <TaskSelection
@@ -408,6 +407,7 @@ export function AiSettings({
       {overview.providers.map((view) => (
         <ProviderCard key={view.provider} api={api} run={run} view={view} update={update} />
       ))}
+      {children}
     </>
   );
 }

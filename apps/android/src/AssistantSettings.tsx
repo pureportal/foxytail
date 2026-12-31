@@ -4,7 +4,7 @@ import { ai_autopilot, ai_overview, type Api } from "@foxytail/sdk";
 import type { AssistantOverview } from "@foxytail/features";
 import { AiSettings } from "./AiSettings";
 import { AssistantHistory } from "./AssistantHistory";
-import { FloatingError } from "./FloatingError";
+import { ErrorNotice } from "./Notices";
 import { Check, useStyles } from "./controls";
 import { VoiceInput } from "./VoiceInput";
 
@@ -32,25 +32,26 @@ export function AssistantSettings({ api, run }: { api: Api; run: Run }) {
   return (
     <ScrollView contentContainerStyle={[styles.form, { paddingBottom: 32 }]}>
       {stale && (
-        <FloatingError message="Status could not be refreshed." dismiss={() => setStale(false)} />
+        <ErrorNotice message="Status could not be refreshed." dismiss={() => setStale(false)} />
       )}
-      <AiSettings api={api} run={run} changed={refresh} />
-      {overview?.ready && (
-        <>
-          <Check
-            label="Autopilot"
-            value={overview.autopilot}
-            change={(enabled) =>
-              void run(async () => {
-                await ai_autopilot(api, { enabled });
-                await refresh();
-              })
-            }
-          />
-          <VoiceInput api={api} run={run} status={overview.speech} refresh={refresh} />
-          <AssistantHistory api={api} />
-        </>
-      )}
+      <AiSettings api={api} run={run} changed={refresh}>
+        {overview?.ready && (
+          <>
+            <Check
+              label="Autopilot"
+              value={overview.autopilot}
+              change={(enabled) =>
+                void run(async () => {
+                  await ai_autopilot(api, { enabled });
+                  await refresh();
+                })
+              }
+            />
+            <VoiceInput api={api} run={run} status={overview.speech} refresh={refresh} />
+            <AssistantHistory api={api} />
+          </>
+        )}
+      </AiSettings>
     </ScrollView>
   );
 }

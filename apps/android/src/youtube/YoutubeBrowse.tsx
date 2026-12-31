@@ -40,11 +40,14 @@ function deviceRegion() {
 export function YoutubeHome({ api, open, run }: { api: Api; open: OpenView; run: Run }) {
   const [home, setHome] = useState<Home | null>(null);
   const [feed, setFeed] = useState<YoutubeVideo[] | null>(null);
+  const [settled, setSettled] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const styles = useStyles();
   useEffect(() => {
-    void run(async () => setHome(await get_youtube_home(api, { region: deviceRegion() })));
-    void run(async () => setFeed((await list_youtube_feed(api)).items));
+    void Promise.all([
+      run(async () => setHome(await get_youtube_home(api, { region: deviceRegion() }))),
+      run(async () => setFeed((await list_youtube_feed(api)).items)),
+    ]).then(() => setSettled(true));
   }, [api, run]);
   const dismiss = (video: YoutubeVideo) =>
     void run(async () => {
@@ -53,11 +56,11 @@ export function YoutubeHome({ api, open, run }: { api: Api; open: OpenView; run:
         (current) =>
           current && {
             ...current,
-            continue_watching: current.continueWatching.filter((item) => item.id !== video.id),
+            continueWatching: current.continueWatching.filter((item) => item.id !== video.id),
           },
       );
     });
-  if (!home && !feed) return <Loading />;
+  if (!settled) return <Loading />;
   return (
     <ScrollView contentContainerStyle={{ paddingBottom: 32 }}>
       {home && home.continueWatching.length > 0 && (

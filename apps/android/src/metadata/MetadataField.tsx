@@ -2,6 +2,7 @@ import { useState, type ReactNode } from "react";
 import { View } from "react-native";
 import { addListValue, type MetadataField } from "@foxytail/features";
 import { Button, Chip, IconButton, Input, useStyles } from "../controls";
+import { usePalette } from "../palette";
 import { Text } from "../ThemedText";
 
 export type FieldFrameProps = {
@@ -12,6 +13,7 @@ export type FieldFrameProps = {
   disabled: boolean;
   onLock: (locked: boolean) => void;
   onReset: () => void;
+  error?: string;
 };
 
 export function FieldFrame({
@@ -22,15 +24,31 @@ export function FieldFrame({
   disabled,
   onLock,
   onReset,
+  error,
   children,
 }: FieldFrameProps & { children: ReactNode }) {
   const styles = useStyles();
+  const palette = usePalette();
   return (
     <View style={{ gap: 4 }}>
-      <View style={[styles.row, { gap: 8 }]}>
-        <Text style={[styles.label, { flexShrink: 1 }]}>{label}</Text>
-        {source && <Text style={styles.muted}>{source}</Text>}
-        <View style={[styles.row, { marginLeft: "auto" }]}>
+      <View style={[styles.actions, { flexWrap: "nowrap", gap: 8 }]}>
+        <Text style={styles.label}>{label}</Text>
+        {error !== undefined ? (
+          <Text
+            accessibilityRole="alert"
+            numberOfLines={1}
+            style={[styles.muted, { flexShrink: 1, color: palette.danger }]}
+          >
+            {error}
+          </Text>
+        ) : (
+          source && (
+            <Text numberOfLines={1} style={[styles.muted, { flexShrink: 1 }]}>
+              {source}
+            </Text>
+          )
+        )}
+        <View style={{ flexDirection: "row", alignItems: "center", marginLeft: "auto" }}>
           {canReset && (
             <Button
               title="Reset"

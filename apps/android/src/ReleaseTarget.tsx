@@ -38,7 +38,6 @@ export function ReleaseTarget({
           {releaseProblems(release).map(releaseReasonText).join(" · ")}
         </Text>
       )}
-      {progress}
       <Check
         label="Confirm release identity"
         value={confirmed}
@@ -51,6 +50,7 @@ export function ReleaseTarget({
         action={submit}
       />
       {!libraries.length && <Text style={styles.text}>Add a library in Settings.</Text>}
+      {progress}
     </ScrollView>
   );
 }

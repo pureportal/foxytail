@@ -13,6 +13,7 @@ import {
   type Theme,
 } from "@foxytail/design";
 import { Button, Check, Input, useStyles } from "./controls";
+import { ErrorNotice } from "./Notices";
 import { Text } from "./ThemedText";
 import { Choice } from "./Choice";
 import { useTheme } from "./ThemeProvider";
@@ -238,7 +239,7 @@ export function Appearance() {
               autoCapitalize="none"
               autoCorrect={false}
               returnKeyType={Platform.isTV ? "done" : undefined}
-              submitBehavior={Platform.isTV ? "blurAndSubmit" : "newline"}
+              submitBehavior={Platform.isTV ? "submit" : "newline"}
               onSubmitEditing={Platform.isTV ? applyTheme : undefined}
               style={{
                 minHeight: 160,
@@ -247,11 +248,7 @@ export function Appearance() {
                 fontFamily: "monospace",
               }}
             />
-            {(invalid || error) && (
-              <Text accessibilityRole="alert" style={styles.error}>
-                {invalid || error}
-              </Text>
-            )}
+            {(invalid || error) && <ErrorNotice message={invalid || error} />}
           </ScrollView>
           <View style={styles.row}>
             <Button title="Apply theme" disabled={disabled} action={applyTheme} />
@@ -273,11 +270,7 @@ export function Appearance() {
           </View>
         </ThemedModal>
       )}
-      {!editing && error && (
-        <Text accessibilityRole="alert" style={styles.error}>
-          {error}
-        </Text>
-      )}
+      {!editing && error && <ErrorNotice message={error} />}
     </ScrollView>
   );
 }

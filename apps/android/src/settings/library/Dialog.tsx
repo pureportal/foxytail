@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { ScrollView } from "react-native";
 import { useStyles } from "../../controls";
 import { ThemedModal } from "../../ThemedModal";
-import { Text } from "../../ThemedText";
+import { ErrorNotice } from "../../Notices";
 
 export function Dialog({
   title,
@@ -11,6 +11,7 @@ export function Dialog({
   busy = false,
   dirty = false,
   error = "",
+  steady = false,
   children,
 }: {
   title: string;
@@ -18,6 +19,7 @@ export function Dialog({
   busy?: boolean;
   dirty?: boolean;
   error?: string;
+  steady?: boolean;
   children: ReactNode;
 }) {
   const styles = useStyles();
@@ -33,17 +35,13 @@ export function Dialog({
     ]);
   };
   return (
-    <ThemedModal title={title} close={requestClose}>
+    <ThemedModal title={title} steady={steady && "compact"} close={requestClose}>
       <ScrollView
-        style={{ flexGrow: 0 }}
+        style={steady ? { flex: 1 } : { flexGrow: 0 }}
         contentContainerStyle={styles.form}
         keyboardShouldPersistTaps="handled"
       >
-        {error !== "" && (
-          <Text accessibilityRole="alert" style={styles.error}>
-            {error}
-          </Text>
-        )}
+        {error !== "" && <ErrorNotice message={error} />}
         {children}
       </ScrollView>
     </ThemedModal>

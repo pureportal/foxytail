@@ -11,7 +11,7 @@ import {
   patternMatches,
   providerReferencePattern,
 } from "@foxytail/features";
-import { Button, Chip, ChipRow, Field, useStyles } from "../controls";
+import { Button, Chip, ChipRow, Field, Loading, useStyles } from "../controls";
 import { Choice } from "../Choice";
 import { Text } from "../ThemedText";
 import { useDocumentPicking } from "../useDocumentPicking";
@@ -122,13 +122,13 @@ export function ArtworkPanel({
         ...(selection.providers.length || mode === "provider"
           ? ([["provider", "Provider"]] as [Mode, string][])
           : []),
-        ...(mode === "custom" ? ([["custom", "Chosen images"]] as [Mode, string][]) : []),
+        ...(selection.mode === "custom" ? ([["custom", "Chosen images"]] as [Mode, string][]) : []),
         ["none", "None"],
       ]
     : [];
   return (
     <View style={styles.form}>
-      {state.loading && <Text style={styles.muted}>Loading artwork…</Text>}
+      {state.loading && !selection && <Loading label="Loading artwork" />}
       {selection && (
         <>
           <ArtworkImages
@@ -139,25 +139,31 @@ export function ArtworkPanel({
             square={square}
             uploads={uploads}
             disabled={disabled}
+            note={
+              selection.artwork &&
+              selection.refreshedAt && (
+                <>
+                  <Text style={styles.muted}>{artworkRefreshedLabel(selection.refreshedAt)}</Text>
+                  {selection.refreshes && (
+                    <View style={styles.row}>
+                      <Button
+                        icon="refresh"
+                        title="Update artwork"
+                        busy={state.saving}
+                        disabled={disabled}
+                        action={() => void run(async () => publish(await model.refresh()))}
+                      />
+                    </View>
+                  )}
+                </>
+              )
+            }
             run={run}
             onChange={async (artwork) => {
               await model.load();
               await onChange(artwork);
             }}
           />
-          {selection.artwork && selection.refreshedAt && (
-            <View style={[styles.row, { gap: 8 }]}>
-              <Text style={styles.muted}>{artworkRefreshedLabel(selection.refreshedAt)}</Text>
-              {selection.refreshes && (
-                <Button
-                  icon="refresh"
-                  title={state.saving ? "Updating…" : "Update artwork"}
-                  disabled={disabled}
-                  action={() => void run(async () => publish(await model.refresh()))}
-                />
-              )}
-            </View>
-          )}
           <Text style={styles.label}>Artwork source</Text>
           <ChipRow>
             {modes.map(([value, label]) => (
@@ -243,20 +249,22 @@ export function ArtworkPanel({
                         disabled={disabled || !query.trim() || !localeValid}
                         action={() => void search()}
                       />
-                      {provider.references.some(
-                        (reference) => reference.entity === entity && reference.id === referenceId,
-                      ) && (
-                        <Button
-                          title="Use matched artwork"
-                          disabled={disabled}
-                          action={() => void apply()}
-                        />
-                      )}
                       <Button
                         title="Provider ID"
                         selected={manual}
                         disabled={disabled}
                         action={() => setManual((value) => !value)}
+                      />
+                      <Button
+                        title="Use matched artwork"
+                        hidden={
+                          !provider.references.some(
+                            (reference) =>
+                              reference.entity === entity && reference.id === referenceId,
+                          )
+                        }
+                        disabled={disabled}
+                        action={() => void apply()}
                       />
                     </View>
                     {manual && (
@@ -323,13 +331,8 @@ export function ArtworkPanel({
             ))}
           {(mode === "local" || mode === "none") && (
             <Button
-              title={
-                mode === "local"
-                  ? scanning
-                    ? "Scanning artwork…"
-                    : "Use local artwork"
-                  : "Hide artwork"
-              }
+              title={mode === "local" ? "Use local artwork" : "Hide artwork"}
+              busy={scanning}
               disabled={disabled}
               action={() => void apply()}
             />
@@ -338,15 +341,15 @@ export function ArtworkPanel({
       )}
       {state.running && (
         <Button
-          title={state.cancelling ? "Cancelling…" : "Cancel artwork"}
-          disabled={state.cancelling}
+          title="Cancel artwork"
+          busy={state.cancelling}
           action={() => void run(async () => publish(await model.cancel()))}
         />
       )}
       {state.searching && (
         <Button
-          title={state.cancellingSearch ? "Cancelling…" : "Cancel artwork search"}
-          disabled={state.cancellingSearch}
+          title="Cancel artwork search"
+          busy={state.cancellingSearch}
           action={() => void run(() => model.cancelSearch())}
         />
       )}

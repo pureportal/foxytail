@@ -11,6 +11,7 @@ import {
 } from "@foxytail/features";
 import { Button, Field, useStyles } from "../controls";
 import { Text } from "../ThemedText";
+import { DraftStatus } from "./DraftStatus";
 
 type CacheStatus = components["schemas"]["CacheStatus"];
 type Run = (work: () => Promise<void>) => Promise<void>;
@@ -103,18 +104,12 @@ export function PlaybackCache({ api, run }: { api: Api; run: Run }) {
             });
           }}
         />
-        {dirty && (
-          <Button
-            title="Discard changes"
-            disabled={busy}
-            action={() => setDraft(playbackCacheDraft(status.policy))}
-          />
-        )}
-        {saved && (
-          <Text accessibilityRole="alert" style={styles.text}>
-            Saved
-          </Text>
-        )}
+        <DraftStatus
+          dirty={dirty}
+          saved={saved}
+          busy={busy}
+          discard={() => setDraft(playbackCacheDraft(status.policy))}
+        />
       </View>
     </View>
   );

@@ -4,9 +4,11 @@ import type { Api } from "@foxytail/sdk";
 import { DeviceInvitations, deviceInvitationStatusLabels, message } from "@foxytail/features";
 import { Button, useStyles } from "./controls";
 import Media from "./specs/NativeMedia";
+import { ErrorNotice } from "./Notices";
 import { Text } from "./ThemedText";
 
 const terminalStates = ["consumed", "denied", "cancelled", "expired"];
+const copyLabels = ["Copy invitation", "Invitation copied"];
 
 export function DeviceInvitation({
   api,
@@ -71,11 +73,7 @@ export function DeviceInvitation({
         <View style={styles.row}>
           <Button title="Create invitation" busy={state.busy} action={() => void model.create()} />
         </View>
-        {state.error !== null && (
-          <Text accessibilityRole="alert" style={styles.error}>
-            {message(state.error)}
-          </Text>
-        )}
+        {state.error !== null && <ErrorNotice message={message(state.error)} />}
       </View>
     );
   return (
@@ -88,18 +86,26 @@ export function DeviceInvitation({
             minute: "2-digit",
           })}`}
       </Text>
-      {image !== "" && (
-        <Image
-          source={{ uri: image }}
-          style={{ width: 220, height: 220 }}
-          resizeMode="contain"
-          accessibilityLabel="Device invitation QR code"
-        />
-      )}
+      <View style={{ width: 220, height: 220 }}>
+        {image !== "" && (
+          <Image
+            source={{ uri: image }}
+            style={{ width: 220, height: 220 }}
+            resizeMode="contain"
+            accessibilityLabel="Device invitation QR code"
+          />
+        )}
+      </View>
       <View style={styles.row}>
+        {terminal ? (
+          <Button title="Close invitation" action={() => model.clear()} />
+        ) : (
+          <Button title="Cancel invitation" busy={state.busy} action={() => void model.cancel()} />
+        )}
         {uri !== "" && (
           <Button
             title={copied ? "Invitation copied" : "Copy invitation"}
+            alternatives={copyLabels}
             disabled={state.busy}
             action={() =>
               void Media.copyText(uri).then(
@@ -108,11 +114,6 @@ export function DeviceInvitation({
               )
             }
           />
-        )}
-        {terminal ? (
-          <Button title="Close invitation" action={() => model.clear()} />
-        ) : (
-          <Button title="Cancel invitation" busy={state.busy} action={() => void model.cancel()} />
         )}
         {state.error !== null && (
           <Button
@@ -123,9 +124,7 @@ export function DeviceInvitation({
         )}
       </View>
       {(problem !== "" || state.error !== null) && (
-        <Text accessibilityRole="alert" style={styles.error}>
-          {problem || message(state.error)}
-        </Text>
+        <ErrorNotice message={problem || message(state.error)} />
       )}
     </View>
   );

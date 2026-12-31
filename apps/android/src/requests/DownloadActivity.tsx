@@ -86,9 +86,11 @@ function CurrentDownload({
             }}
           />
         </View>
-        {progress.tone === "active" && (
-          <TransferFacts facts={requestTransfer(request.request.download)} />
-        )}
+        <View style={{ minHeight: textStyles.small.lineHeight }}>
+          {progress.tone === "active" && (
+            <TransferFacts facts={requestTransfer(request.request.download)} />
+          )}
+        </View>
       </View>
     </Pressable>
   );
@@ -136,6 +138,7 @@ export function DownloadActivity({
       style={{
         gap: 8,
         padding: 8,
+        marginVertical: 8,
         borderRadius: themeMetrics(theme).panelRadius,
         borderWidth: 1,
         borderColor: activity.blocked ? `${palette.warning}66` : palette.hairline,

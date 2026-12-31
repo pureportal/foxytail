@@ -76,28 +76,33 @@ export function ThemeColorsEditor() {
           </View>
         ))}
       </View>
-      {(malformed || issue) && (
-        <Text accessibilityRole="alert" style={styles.error}>
-          {malformed
-            ? `${labels[malformed]} needs a six-digit hex color like #1a2b3c.`
-            : `${labels[issue!.foreground]} on ${labels[issue!.background].toLowerCase()} is ${contrastRatio(
-                draft.colors[issue!.foreground],
-                draft.colors[issue!.background],
-              ).toFixed(1)}:1. Use at least 4.5:1.`}
-        </Text>
-      )}
-      <Button
-        title="Apply colors"
-        disabled={pending || Boolean(malformed || issue) || !draft.name.trim()}
-        action={() =>
-          void update((current) => ({
-            ...current,
-            name: draft.name.trim(),
-            mode: draft.mode,
-            colors: { ...draft.colors },
-          }))
-        }
-      />
+      <View style={[styles.row, { flexWrap: "nowrap", gap: 12, minHeight: 60 }]}>
+        <Button
+          title="Apply colors"
+          disabled={pending || Boolean(malformed || issue) || !draft.name.trim()}
+          action={() =>
+            void update((current) => ({
+              ...current,
+              name: draft.name.trim(),
+              mode: draft.mode,
+              colors: { ...draft.colors },
+            }))
+          }
+        />
+        {(malformed || issue) && (
+          <Text
+            accessibilityRole="alert"
+            style={[styles.muted, { flex: 1, color: theme.colors.danger }]}
+          >
+            {malformed
+              ? `${labels[malformed]} needs a six-digit hex color like #1a2b3c.`
+              : `${labels[issue!.foreground]} on ${labels[issue!.background].toLowerCase()} is ${contrastRatio(
+                  draft.colors[issue!.foreground],
+                  draft.colors[issue!.background],
+                ).toFixed(1)}:1. Use at least 4.5:1.`}
+          </Text>
+        )}
+      </View>
     </View>
   );
 }

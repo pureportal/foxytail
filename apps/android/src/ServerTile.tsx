@@ -79,7 +79,7 @@ export function ServerTile({
           </Text>
         </View>
         {connecting ? (
-          <ActivityIndicator color={palette.accent} accessibilityLabel="Connecting" />
+          <ActivityIndicator size={18} color={palette.accent} accessibilityLabel="Connecting" />
         ) : (
           <Icon name="chevronRight" size={18} color={focused ? palette.text : palette.muted} />
         )}

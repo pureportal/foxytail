@@ -1,5 +1,5 @@
 import { Text } from "./ThemedText";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from "react";
 import { useTheme } from "./ThemeProvider";
 import { themeMetrics, type Theme } from "@foxytail/design";
 import {
@@ -10,19 +10,42 @@ import {
   View,
   Platform,
   ActivityIndicator,
+  useWindowDimensions,
+  type StyleProp,
   type TextInputProps,
+  type TextStyle,
 } from "react-native";
 import { themePalette, usePalette } from "./palette";
 import { fontFamily, textStyles, themeText } from "./typography";
 import { Icon, type IconName } from "./Icon";
+import { useFailedLoad } from "./LoadRetry";
+import Media from "./specs/NativeMedia";
 
-export function Input({ style, onFocus, onBlur, ...props }: TextInputProps) {
+export function Input({
+  style,
+  onFocus,
+  onBlur,
+  onChangeText,
+  onSubmitEditing,
+  editable = true,
+  multiline = false,
+  submitBehavior = Platform.isTV && !multiline ? "submit" : undefined,
+  ...props
+}: TextInputProps) {
   const styles = useStyles();
   const palette = usePalette();
   const [focused, setFocused] = useState(false);
   return (
     <TextInput
       {...props}
+      editable={editable || (Platform.isTV && focused)}
+      onChangeText={editable ? onChangeText : undefined}
+      multiline={multiline}
+      submitBehavior={submitBehavior}
+      onSubmitEditing={(event) => {
+        if (Platform.isTV) Media.closeKeyboard(event.nativeEvent.target);
+        if (editable) onSubmitEditing?.(event);
+      }}
       style={[styles.input, style, focused && styles.inputFocused]}
       placeholderTextColor={palette.muted}
       onFocus={(event) => {
@@ -68,11 +91,34 @@ export function SearchField({ style, ...props }: TextInputProps) {
   );
 }
 
-export function Field({ label, ...props }: TextInputProps & { label: string }) {
+export function Field({
+  label,
+  error,
+  action,
+  ...props
+}: TextInputProps & { label: string; error?: string | undefined; action?: ReactNode }) {
   const styles = useStyles();
   return (
     <View style={{ gap: 6 }}>
-      <Text style={styles.label}>{label}</Text>
+      <View
+        style={
+          action === undefined
+            ? { flexDirection: "row", alignItems: "baseline", gap: 12 }
+            : [styles.actions, { flexWrap: "nowrap", justifyContent: "space-between", gap: 12 }]
+        }
+      >
+        <Text style={styles.label}>{label}</Text>
+        {!!error && (
+          <Text
+            accessibilityRole="alert"
+            numberOfLines={1}
+            style={[styles.muted, styles.fieldError]}
+          >
+            {error}
+          </Text>
+        )}
+        {action}
+      </View>
       <Input accessibilityLabel={label} {...props} style={[{ marginVertical: 0 }, props.style]} />
     </View>
   );
@@ -124,6 +170,48 @@ export function Check({
   );
 }
 
+type LabelSide = "left" | "right";
+
+function useFocusLabel() {
+  const { width } = useWindowDimensions();
+  const target = useRef<ComponentRef<typeof View>>(null);
+  const [side, setSide] = useState<LabelSide | null>(null);
+  return {
+    target,
+    side,
+    reveal: () => {
+      if (Platform.isTV)
+        target.current?.measureInWindow((x) => setSide(x > width / 2 ? "left" : "right"));
+    },
+    hide: () => setSide(null),
+  };
+}
+
+function FocusLabel({ side, icon, label }: { side: LabelSide; icon: IconName; label: string }) {
+  const styles = useStyles();
+  const palette = usePalette();
+  return (
+    <View
+      pointerEvents="none"
+      style={[styles.focusLabel, side === "left" ? styles.focusLabelLeft : styles.focusLabelRight]}
+    >
+      <Icon name={icon} size={18} color={palette.text} />
+      <Text numberOfLines={1} style={styles.label}>
+        {label}
+      </Text>
+    </View>
+  );
+}
+
+function hiddenProps(hidden: boolean) {
+  return {
+    focusable: !hidden,
+    pointerEvents: hidden ? "none" : "auto",
+    accessibilityElementsHidden: hidden,
+    importantForAccessibility: hidden ? "no-hide-descendants" : "auto",
+  } as const;
+}
+
 export function Button({
   title,
   action,
@@ -135,9 +223,13 @@ export function Button({
   icon,
   preferredFocus = false,
   destructive = false,
+  alternatives = [],
+  hidden = false,
   onFocused,
 }: {
   title?: string;
+  alternatives?: readonly string[];
+  hidden?: boolean;
   action: () => void;
   disabled?: boolean;
   selected?: boolean;
@@ -162,8 +254,7 @@ export function Button({
     return () => cancelAnimationFrame(frame);
   }, [available]);
   const claimFocus = available && settled && !claimed;
-  const revealed = !title && Boolean(label) && focused && Platform.isTV;
-  const text = title ?? (revealed ? label : undefined);
+  const { target, side, reveal, hide } = useFocusLabel();
   const foreground = primary
     ? palette.onAccent
     : destructive
@@ -171,8 +262,15 @@ export function Button({
       : selected
         ? palette.accent
         : palette.text;
+  const labelStyle = [
+    styles.label,
+    { color: primary || destructive ? foreground : palette.text },
+    primary && { fontWeight: "700" as const },
+  ];
   return (
     <Pressable
+      ref={target}
+      {...hiddenProps(hidden)}
       hasTVPreferredFocus={claimFocus}
       hitSlop={touchSlop(styles.button.minHeight)}
       accessibilityRole="button"
@@ -186,16 +284,19 @@ export function Button({
       onFocus={() => {
         setFocused(true);
         setClaimed(true);
+        if (!title) reveal();
         onFocused?.();
       }}
-      onBlur={() => setFocused(false)}
+      onBlur={() => {
+        setFocused(false);
+        hide();
+      }}
       onPress={() => {
         if (!disabled && !busy) action();
       }}
       style={({ pressed }) => [
         styles.button,
-        !title && !revealed && styles.iconOnly,
-        revealed && styles.iconRevealed,
+        !title && styles.iconOnly,
         selected && styles.selected,
         destructive && styles.destructive,
         focused && styles.focused,
@@ -203,26 +304,49 @@ export function Button({
         focused && primary && styles.primaryFocused,
         pressed && styles.pressed,
         (disabled || busy) && styles.disabled,
+        hidden && styles.hidden,
       ]}
     >
-      {busy ? (
-        <ActivityIndicator size="small" color={foreground} />
-      ) : (
-        icon && <Icon name={icon} size={18} color={foreground} />
+      {busy && (
+        <ActivityIndicator
+          size={18}
+          color={foreground}
+          style={icon ? undefined : StyleSheet.absoluteFill}
+        />
       )}
-      {text && (
-        <Text
-          numberOfLines={1}
-          style={[
-            styles.label,
-            { color: primary || destructive ? foreground : palette.text },
-            primary && { fontWeight: "700" },
-          ]}
-        >
-          {text}
-        </Text>
+      {icon && !busy && <Icon name={icon} size={18} color={foreground} />}
+      {title && (
+        <View style={styles.labelBox}>
+          <Text numberOfLines={1} style={[labelStyle, busy && !icon && { opacity: 0 }]}>
+            {title}
+          </Text>
+          {alternatives.map((alternative) => (
+            <Text
+              key={alternative}
+              accessibilityElementsHidden
+              importantForAccessibility="no-hide-descendants"
+              numberOfLines={1}
+              style={[labelStyle, styles.labelReserve]}
+            >
+              {alternative}
+            </Text>
+          ))}
+        </View>
+      )}
+      {focused && !busy && side && icon && label && (
+        <FocusLabel side={side} icon={icon} label={label} />
       )}
     </Pressable>
+  );
+}
+
+function Count({ value, style }: { value: number; style?: StyleProp<TextStyle> }) {
+  const styles = useStyles();
+  if (value === 0) return null;
+  return (
+    <Text accessibilityElementsHidden importantForAccessibility="no" style={[styles.count, style]}>
+      {value}
+    </Text>
   );
 }
 
@@ -233,6 +357,7 @@ export function IconButton({
   disabled = false,
   active = false,
   count = 0,
+  hidden = false,
 }: {
   icon: IconName;
   label: string;
@@ -240,19 +365,29 @@ export function IconButton({
   disabled?: boolean;
   active?: boolean;
   count?: number;
+  hidden?: boolean;
 }) {
   const styles = useStyles();
   const palette = usePalette();
   const [focused, setFocused] = useState(false);
+  const { target, side, reveal, hide } = useFocusLabel();
   return (
     <Pressable
+      ref={target}
+      {...hiddenProps(hidden)}
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityState={{ disabled: Platform.isTV ? undefined : disabled }}
       hitSlop={touchSlop(styles.iconButton.height)}
       disabled={!Platform.isTV && disabled}
-      onFocus={() => setFocused(true)}
-      onBlur={() => setFocused(false)}
+      onFocus={() => {
+        setFocused(true);
+        reveal();
+      }}
+      onBlur={() => {
+        setFocused(false);
+        hide();
+      }}
       onPress={() => {
         if (!disabled) action();
       }}
@@ -260,9 +395,9 @@ export function IconButton({
         styles.iconButton,
         active && { backgroundColor: palette.accentSoft },
         focused && styles.iconFocused,
-        focused && Platform.isTV && styles.iconLabelled,
         pressed && styles.pressed,
         disabled && styles.disabled,
+        hidden && styles.hidden,
       ]}
     >
       <Icon
@@ -270,16 +405,8 @@ export function IconButton({
         size={20}
         color={active ? palette.accent : focused ? palette.text : palette.muted}
       />
-      {focused && Platform.isTV && (
-        <Text numberOfLines={1} style={[styles.label, { color: palette.text }]}>
-          {label}
-        </Text>
-      )}
-      {count > 0 && (
-        <Text accessibilityElementsHidden importantForAccessibility="no" style={styles.iconCount}>
-          {count}
-        </Text>
-      )}
+      {focused && side && <FocusLabel side={side} icon={icon} label={label} />}
+      <Count value={count} />
     </Pressable>
   );
 }
@@ -291,6 +418,7 @@ export function Chip({
   disabled = false,
   icon,
   label,
+  count = 0,
 }: {
   title: string;
   action: () => void;
@@ -298,6 +426,7 @@ export function Chip({
   disabled?: boolean;
   icon?: IconName;
   label?: string;
+  count?: number;
 }) {
   const styles = useStyles();
   const palette = usePalette();
@@ -327,14 +456,25 @@ export function Chip({
       <Text style={[styles.chipText, { color: selected ? palette.text : foreground }]}>
         {title}
       </Text>
+      <Count value={count} style={styles.chipCount} />
     </Pressable>
   );
 }
 
 const rowRingInset = Platform.isTV ? 6 : 0;
 
+export function LoadFailed({ retry }: { retry: () => void }) {
+  return (
+    <View style={{ padding: 32, alignItems: "center" }}>
+      <Button title="Try again" action={retry} />
+    </View>
+  );
+}
+
 export function Loading({ label = "Loading" }: { label?: string }) {
   const palette = usePalette();
+  const retry = useFailedLoad();
+  if (retry) return <LoadFailed retry={retry} />;
   return (
     <View style={{ padding: 32, alignItems: "center" }}>
       <ActivityIndicator color={palette.accent} size="large" accessibilityLabel={label} />
@@ -363,7 +503,7 @@ export function ChipRow({ children }: { children: ReactNode }) {
 
 export function ActionRow({ children }: { children: ReactNode }) {
   const styles = useStyles();
-  if (!Platform.isTV) return <View style={styles.row}>{children}</View>;
+  if (!Platform.isTV) return <View style={styles.actions}>{children}</View>;
   return (
     <ScrollView
       horizontal
@@ -372,6 +512,7 @@ export function ActionRow({ children }: { children: ReactNode }) {
       contentContainerStyle={{
         flexDirection: "row",
         alignItems: "center",
+        minHeight: styles.actions.minHeight + 8,
         paddingVertical: 4,
         paddingHorizontal: rowRingInset,
       }}
@@ -396,7 +537,13 @@ function createStyles(theme: Theme) {
     label: { color: palette.text, fontFamily, ...textStyles.label },
     muted: { color: palette.muted, fontFamily, ...textStyles.small },
     error: { color: palette.danger, fontFamily, ...textStyles.body },
-    heading: { color: palette.text, fontFamily, ...textStyles.title, marginVertical: 12 },
+    fieldError: { color: palette.danger, flex: 1, textAlign: "right" },
+    heading: {
+      color: palette.text,
+      fontFamily,
+      ...textStyles.title,
+      marginVertical: 12,
+    },
     section: { color: palette.text, fontFamily, ...textStyles.section },
     input: {
       borderWidth: 1,
@@ -412,6 +559,7 @@ function createStyles(theme: Theme) {
       minWidth: 0,
       minHeight: controlHeight,
       marginVertical: 6,
+      marginHorizontal: 1,
     },
     inputFocused: { borderColor: palette.accent },
     button: {
@@ -433,21 +581,37 @@ function createStyles(theme: Theme) {
       borderColor: palette.accent,
     },
     iconOnly: { width: controlHeight, paddingHorizontal: 0, borderRadius: controlHeight / 2 },
-    iconRevealed: { borderRadius: controlHeight / 2 },
+
+    labelBox: { flexShrink: 1, alignItems: "center" },
+    labelReserve: { height: 0, opacity: 0 },
     primaryFocused: { borderColor: palette.text },
     destructive: { borderColor: `${palette.danger}66` },
     selected: { backgroundColor: palette.accentSoft, borderColor: palette.accentBorder },
-    focused: { ...ring, backgroundColor: palette.surfaceHover },
+    focused: { ...ring, backgroundColor: palette.surfaceHover, elevation: 1 },
     iconButton: {
+      flexDirection: "row",
       width: controlHeight,
       height: controlHeight,
       borderRadius: controlHeight / 2,
       alignItems: "center",
       justifyContent: "center",
     },
-    iconFocused: { ...ring, backgroundColor: palette.hairlineStrong },
-    iconLabelled: { width: "auto", flexDirection: "row", gap: 8, paddingHorizontal: 10 },
-    iconCount: {
+    iconFocused: { ...ring, backgroundColor: palette.hairlineStrong, elevation: 1 },
+    focusLabel: {
+      ...ring,
+      position: "absolute",
+      alignItems: "center",
+      gap: 8,
+      height: controlHeight,
+      maxWidth: 360,
+      paddingHorizontal: (controlHeight - 18) / 2,
+      borderRadius: controlHeight / 2,
+      backgroundColor: palette.raised,
+    },
+    focusLabelLeft: { right: 0, flexDirection: "row-reverse" },
+    focusLabelRight: { left: 0, flexDirection: "row" },
+    chipCount: { top: -4, right: -2 },
+    count: {
       position: "absolute",
       top: 0,
       right: 0,
@@ -500,7 +664,14 @@ function createStyles(theme: Theme) {
     },
     pressed: { transform: [{ scale: 0.97 }] },
     disabled: { opacity: 0.45 },
+    hidden: { opacity: 0 },
     row: { flexDirection: "row", flexWrap: "wrap", alignItems: "center" },
+    actions: {
+      flexDirection: "row",
+      flexWrap: "wrap",
+      alignItems: "center",
+      minHeight: controlHeight + 8,
+    },
     item: {
       padding: metrics.padding,
       marginVertical: 6,

@@ -14,6 +14,7 @@ import {
   type AssistantRun,
   type AssistantTask,
 } from "@foxytail/features";
+import { ErrorNotice } from "./Notices";
 import { Text } from "./ThemedText";
 import { Choice } from "./Choice";
 import { Button, Chip, ChipRow, useStyles } from "./controls";
@@ -161,7 +162,7 @@ export function AssistantHistory({
           <Choice label="Task" chip options={taskOptions} value={task} change={setTask} />
         </ChipRow>
       )}
-      {error !== "" && <Text style={styles.error}>{error}</Text>}
+      {error !== "" && <ErrorNotice message={error} dismiss={() => setError("")} />}
       {runs && runs.length === 0 && !filtered && <Text style={styles.muted}>Nothing yet.</Text>}
       {runs && runs.length === 0 && filtered && (
         <View style={{ gap: 8, alignItems: "flex-start" }}>

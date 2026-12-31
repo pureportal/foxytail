@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { ScrollView, View } from "react-native";
+import { ScrollView, ToastAndroid, View } from "react-native";
 import { allPages, list_libraries, type Api } from "@foxytail/sdk";
 import type { Library } from "@foxytail/contracts";
 import { librarySections, startLibraryScan } from "@foxytail/features";
@@ -19,7 +19,7 @@ export function LibrarySettings({ api, run }: { api: Api; run: Run }) {
   const [metadataLibrary, setMetadataLibrary] = useState<Library | null>(null);
   const [scheduleLibrary, setScheduleLibrary] = useState<Library | null>(null);
   const [scanning, setScanning] = useState<string | null>(null);
-  const [scanned, setScanned] = useState<string | null>(null);
+
   const refresh = useCallback(async () => {
     setLibraries(await allPages((query) => list_libraries(api, query)));
   }, [api]);
@@ -28,11 +28,10 @@ export function LibrarySettings({ api, run }: { api: Api; run: Run }) {
   }, [run, refresh]);
   const scan = (all: Library[], library: Library) => {
     setScanning(library.id);
-    setScanned(null);
     void run(async () => {
       try {
         await startLibraryScan(api, all, library);
-        setScanned(library.id);
+        ToastAndroid.show("Scan started", ToastAndroid.SHORT);
         await refresh();
       } finally {
         setScanning(null);
@@ -61,7 +60,7 @@ export function LibrarySettings({ api, run }: { api: Api; run: Run }) {
               library={library}
               sections={librarySections(libraries, library)}
               scanning={scanning === library.id}
-              scanned={scanned === library.id}
+
               refresh={refresh}
               run={run}
               scan={() => scan(libraries, library)}

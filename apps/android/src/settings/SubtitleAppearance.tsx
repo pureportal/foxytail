@@ -101,6 +101,20 @@ export function SubtitleAppearance({
       <Text accessibilityRole="header" style={styles.section}>
         Subtitle style
       </Text>
+      <Choice
+        label="Style"
+        value={preferences.subtitleStyle}
+        options={
+          systemStyle ? styleOptions : styleOptions.filter((option) => option.id !== "system")
+        }
+        change={(subtitleStyle) => change({ ...preferences, subtitleStyle })}
+      />
+      <Choice
+        label="Position"
+        value={preferences.subtitlePosition}
+        options={positions}
+        change={(subtitlePosition) => change({ ...preferences, subtitlePosition })}
+      />
       {!system && <Preview preferences={preferences} />}
       {!system && (
         <Choice
@@ -118,20 +132,6 @@ export function SubtitleAppearance({
           }
         />
       )}
-      <Choice
-        label="Position"
-        value={preferences.subtitlePosition}
-        options={positions}
-        change={(subtitlePosition) => change({ ...preferences, subtitlePosition })}
-      />
-      <Choice
-        label="Style"
-        value={preferences.subtitleStyle}
-        options={
-          systemStyle ? styleOptions : styleOptions.filter((option) => option.id !== "system")
-        }
-        change={(subtitleStyle) => change({ ...preferences, subtitleStyle })}
-      />
       {!system && (
         <Choice
           label="Color"
