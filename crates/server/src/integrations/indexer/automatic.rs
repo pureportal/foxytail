@@ -90,11 +90,10 @@ pub(crate) async fn queue(
         decision::Decision::Review(reason @ "automatic_release_already_submitted") => {
             return Ok(Outcome::Unmatched(Some(reason)));
         }
-        decision::Decision::Review("automatic_identity_review")
-            if super::identity::schedule(&mut tx, request).await? =>
-        {
+        decision::Decision::Review(super::identity::REVIEW) => {
+            let progress = super::identity::schedule(&mut tx, request).await?;
             tx.commit().await?;
-            return Ok(Outcome::Settled(Some(super::identity::CHECKING)));
+            return Ok(Outcome::Settled(Some(progress)));
         }
         decision::Decision::Review(reason) => return Ok(Outcome::Settled(Some(reason))),
         decision::Decision::Select(candidate) => candidate,

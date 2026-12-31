@@ -32,6 +32,14 @@ pub(crate) enum Outcome<T> {
     Unavailable,
 }
 
+pub(crate) async fn autopilot_enabled(
+    connection: &mut sqlx::PgConnection,
+) -> Result<bool, sqlx::Error> {
+    sqlx::query_scalar("SELECT autopilot FROM ai_settings WHERE id")
+        .fetch_one(connection)
+        .await
+}
+
 pub(crate) async fn autopilot_active(
     connection: &mut sqlx::PgConnection,
 ) -> Result<bool, sqlx::Error> {
@@ -125,7 +133,12 @@ pub(crate) async fn complete<T: DeserializeOwned>(
             | ErrorCode::NotSignedIn
             | ErrorCode::MissingKey
             | ErrorCode::InvalidKey => {
+                tracing::warn!(provider = provider.id(), error_code = "ai_not_connected", cause = %error, "AI provider not connected");
                 attempt.status = AttemptStatus::SignedOut;
+                Ok(Outcome::Unavailable)
+            }
+            ErrorCode::ModelUnavailable => {
+                tracing::warn!(provider = provider.id(), error_code = "ai_model_unavailable", cause = %error, "AI model unavailable");
                 Ok(Outcome::Unavailable)
             }
             ErrorCode::UsageLimit | ErrorCode::RateLimited | ErrorCode::QuotaExceeded => {

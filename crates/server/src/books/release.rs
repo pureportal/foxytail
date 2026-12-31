@@ -1,5 +1,8 @@
 use crate::{
-    integrations::indexer::models::{IndexedRelease, ReleaseAssessment, ScoreLine},
+    integrations::indexer::{
+        identity::Verdict,
+        models::{IndexedRelease, ReleaseAssessment, ScoreLine},
+    },
     metadata::providers::Patch,
     text::words,
 };
@@ -128,6 +131,7 @@ pub(crate) fn assess(
     source: Option<&Patch>,
     kind: &str,
     wanted: &[String],
+    verdict: Option<Verdict>,
 ) {
     let tokens = words(&release.title);
     if tokens.iter().any(|token| {
@@ -179,13 +183,13 @@ pub(crate) fn assess(
         .iter()
         .filter(|(wanted, _)| wanted.iter().all(|word| tokens.contains(word)))
         .max_by_key(|(wanted, edition)| (wanted.len(), edition.is_some()));
-    let Some((matched_title, edition)) = matched else {
+    if matched.is_none() && verdict != Some(Verdict::Same) {
         assessment.eligible = false;
         assessment.reasons.push("title_mismatch".into());
         return;
-    };
-    let matched_title = Some(matched_title);
-    if !judge_language(assessment, release, *edition, wanted) {
+    }
+    let edition = matched.and_then(|(_, edition)| *edition);
+    if !judge_language(assessment, release, edition, wanted) {
         return;
     }
     let authors: Vec<Vec<String>> = source.fields["authors"]
@@ -208,9 +212,9 @@ pub(crate) fn assess(
                     || tokens[index - 1].len() <= 1)
         })
     });
-    let known: Vec<&String> = matched_title
-        .into_iter()
-        .flatten()
+    let known: Vec<&String> = matched
+        .iter()
+        .flat_map(|(title, _)| title)
         .chain(authors.iter().flatten())
         .collect();
     let extra = tokens
@@ -242,6 +246,9 @@ pub(crate) fn assess(
     if volume_conflict {
         assessment.eligible = false;
         assessment.reasons.push("volume_mismatch".into());
+        return;
+    }
+    if matched.is_none() {
         return;
     }
     if extra <= 1 && (author_matched || authors.is_empty()) {
@@ -317,6 +324,7 @@ mod tests {
             Some(&dune),
             "book",
             &[],
+            None,
         );
         assert!(matched.eligible);
         assert!(!matched.review_required);
@@ -328,6 +336,7 @@ mod tests {
             Some(&dune),
             "book",
             &[],
+            None,
         );
         assert!(!other.eligible);
         let mut sequel = assessment();
@@ -337,6 +346,7 @@ mod tests {
             Some(&dune),
             "book",
             &[],
+            None,
         );
         assert!(sequel.eligible && sequel.review_required);
         assert!(sequel.score < matched.score);
@@ -347,6 +357,7 @@ mod tests {
             Some(&dune),
             "book",
             &[],
+            None,
         );
         assert!(!catalogued.review_required);
         let mut audio = assessment();
@@ -356,6 +367,7 @@ mod tests {
             Some(&dune),
             "book",
             &[],
+            None,
         );
         assert_eq!(audio.reasons.last().unwrap(), "audiobook_release");
         let mut unknown_author = assessment();
@@ -365,6 +377,7 @@ mod tests {
             Some(&dune),
             "book",
             &[],
+            None,
         );
         assert!(unknown_author.eligible && unknown_author.review_required);
         let akira = source(json!({"title":"Akira","author":"Katsuhiro Otomo","volume_count":6}));
@@ -375,6 +388,7 @@ mod tests {
             Some(&akira),
             "manga",
             &[],
+            None,
         );
         assert_eq!(volume.reasons.last().unwrap(), "volume_mismatch");
         assert_eq!(
@@ -394,7 +408,14 @@ mod tests {
             let wanted: Vec<String> = wanted.iter().map(|code| (*code).to_owned()).collect();
             let mut judged = assessment();
             judged.traits = crate::integrations::indexer::release_name::parse(title);
-            assess(&mut judged, &release(title), Some(&hobbit), "book", &wanted);
+            assess(
+                &mut judged,
+                &release(title),
+                Some(&hobbit),
+                "book",
+                &wanted,
+                None,
+            );
             judged
         };
         let german = judged("J.R.R. Tolkien - Der kleine Hobbit (German) EPUB", &["de"]);
@@ -419,5 +440,37 @@ mod tests {
         let any = judged("J.R.R. Tolkien - The Hobbit (German) EPUB", &[]);
         assert!(any.eligible);
         assert!(!any.reasons.contains(&"requested_language".to_owned()));
+    }
+
+    #[test]
+    fn a_confirmed_book_under_another_name_only_has_to_fit_the_language() {
+        let habits = source(json!({
+            "title":"Lantern Habits","author":"Mara Linden","authors":["Mara Linden"]
+        }));
+        let judged = |title: &str, verdict: Option<Verdict>| {
+            let mut judged = assessment();
+            judged.traits = crate::integrations::indexer::release_name::parse(title);
+            assess(
+                &mut judged,
+                &release(title),
+                Some(&habits),
+                "book",
+                &["de".into()],
+                verdict,
+            );
+            judged
+        };
+        let german = "Mara.Linden-Die.1.Laternen.Methode.GERMAN.EPUB-GRP";
+        let unknown = judged(german, None);
+        assert!(!unknown.eligible);
+        assert_eq!(unknown.reasons.last().unwrap(), "title_mismatch");
+        let confirmed = judged(german, Some(Verdict::Same));
+        assert!(confirmed.eligible, "{:?}", confirmed.reasons);
+        assert!(!confirmed.reasons.contains(&"title_matched".to_owned()));
+        let spanish = judged(
+            "Mara.Linden-Habitos.Luminosos.SPANISH.EPUB-GRP",
+            Some(Verdict::Same),
+        );
+        assert_eq!(spanish.reasons.last().unwrap(), "language_mismatch");
     }
 }

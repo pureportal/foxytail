@@ -211,7 +211,7 @@ async fn automatic_selection_is_durable_reviewable_revocable_and_never_reposts_u
             } else if matches!(mode,"future-tv"|"missing"|"mismatch"|"truncated"|"repeated-page") {
                 assert_eq!(count,0,"{mode}");
                 let error:Option<String>=sqlx::query_scalar("SELECT last_error FROM request_search_monitors WHERE request_id=$1").bind(request).fetch_one(&state.db).await.unwrap();
-                assert_eq!(error.as_deref(),match mode{"missing"=>Some("automatic_identity_review"),"truncated"|"repeated-page"=>Some("indexer_pagination_stalled"),_=>None},"{mode}");
+                assert_eq!(error.as_deref(),match mode{"missing"=>Some("assistant_unavailable"),"truncated"|"repeated-page"=>Some("indexer_pagination_stalled"),_=>None},"{mode}");
                 assert_eq!(provider.grabs.load(Ordering::SeqCst),grabs);
             } else {
                 assert_eq!(count,1,"{mode}");

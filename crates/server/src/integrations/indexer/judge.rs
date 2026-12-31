@@ -1,4 +1,5 @@
 use super::{
+    identity::Verdict,
     models::{IndexedRelease, ReleaseAssessment, ReleaseCoverage, ReleasePolicy},
     policy,
     quality::{self, PackFit},
@@ -119,7 +120,11 @@ fn absolute_numbering(
     }
 }
 
-pub(crate) fn evaluate(release: &mut IndexedRelease, subject: &Subject<'_>) -> ReleaseAssessment {
+pub(crate) fn evaluate(
+    release: &mut IndexedRelease,
+    subject: &Subject<'_>,
+    verdict: Option<Verdict>,
+) -> ReleaseAssessment {
     let original_language = subject
         .source
         .and_then(|source| source.fields["original_language"].as_str())
@@ -170,9 +175,19 @@ pub(crate) fn evaluate(release: &mut IndexedRelease, subject: &Subject<'_>) -> R
             subject.source,
             subject.kind,
             subject.languages,
+            verdict,
         );
     } else {
-        request_identity::assess(&mut assessment, release, subject.source, subject.scope);
+        request_identity::assess(
+            &mut assessment,
+            release,
+            subject.source,
+            subject.scope,
+            verdict,
+        );
+    }
+    if let Some(verdict) = verdict {
+        request_identity::settle(&mut assessment, verdict);
     }
     assessment
 }
@@ -246,6 +261,7 @@ mod tests {
                 episodes,
                 languages: &[],
             },
+            None,
         );
         (item, assessment)
     }
@@ -367,6 +383,7 @@ mod tests {
                 episodes: &episodes,
                 languages: &[],
             },
+            None,
         );
         assert_eq!(item.episode, None);
         assert!(judged.eligible, "{:?}", judged.reasons);
@@ -427,6 +444,7 @@ mod tests {
                             episodes: &episodes,
                             languages: &[],
                         },
+                        None,
                     );
                     judged.eligible.then(|| ((*title).to_owned(), judged.score))
                 })
@@ -548,6 +566,7 @@ mod tests {
                 episodes: &[],
                 languages: &[],
             },
+            None,
         );
         assert!(!judged.eligible);
         assert!(
@@ -596,6 +615,7 @@ mod tests {
                     episodes: &episodes,
                     languages: &[],
                 },
+                None,
             );
             (
                 item.season,

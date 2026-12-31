@@ -4,7 +4,7 @@ pub(crate) mod history;
 mod settings;
 
 pub(crate) use api::ready;
-pub(crate) use complete::{Outcome, autopilot_active, complete};
+pub(crate) use complete::{Outcome, autopilot_active, autopilot_enabled, complete};
 pub(crate) use history::{RunResult, Subject, Task};
 pub(crate) use settings::service;
 

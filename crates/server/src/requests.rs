@@ -406,7 +406,6 @@ async fn change(
         crate::integrations::indexer::monitor::search_now(&mut tx, id).await?;
     }
     if old == "monitoring" && status == "monitoring" {
-        crate::integrations::indexer::identity::forget_unsure(&mut tx, id).await?;
         if crate::integrations::indexer::monitor::search_now(&mut tx, id).await? {
             crate::jobs::enqueue_in(
                 &mut tx,

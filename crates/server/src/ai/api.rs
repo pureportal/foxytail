@@ -100,11 +100,8 @@ pub async fn overview(
     auth::authenticate(&state, &headers)
         .await?
         .require_admin()?;
-    let autopilot: bool = sqlx::query_scalar("SELECT autopilot FROM ai_settings WHERE id")
-        .fetch_one(&state.db)
-        .await?;
     Ok(Json(AssistantOverview {
-        autopilot,
+        autopilot: super::autopilot_enabled(&mut *state.db.acquire().await?).await?,
         ready: ready(&state).await?,
         speech: state.speech.status(&state),
     }))

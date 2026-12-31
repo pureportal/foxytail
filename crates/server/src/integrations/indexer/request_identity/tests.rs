@@ -17,6 +17,7 @@ fn only_matching_provider_ids_clear_identity_review() {
             &release,
             Some(&source),
             &RequestScope::Title,
+            None,
         );
         assert_eq!(assessment.eligible, eligible);
         assert_eq!(assessment.review_required, review);
@@ -103,7 +104,7 @@ fn explicit_television_scopes_and_absolute_numbering_require_sufficient_evidence
     ] {
         let release:IndexedRelease=serde_json::from_value(json!({"title":"Show.1080p","size":1024,"categories":[5000],"passworded":false,"inner_archive":false,"imdb_id":"tt0012345","season":season,"episode":episode})).unwrap();
         let mut assessment = policy::assess(&release, &ReleasePolicy::default(), &[5000], None);
-        assess(&mut assessment, &release, Some(&source), &scope);
+        assess(&mut assessment, &release, Some(&source), &scope, None);
         assert_eq!(assessment.eligible, eligible, "{scope:?}");
         assert_eq!(assessment.review_required, review, "{scope:?}");
     }
@@ -120,6 +121,7 @@ fn translated_titles_and_country_suffixes_identify_a_release() {
             &release,
             Some(&source),
             &RequestScope::Title,
+            None,
         );
         assessment.eligible
     };
@@ -154,6 +156,7 @@ fn foreign_titles_reject_same_named_country_versions_and_other_years() {
             &release,
             Some(&source),
             &RequestScope::Title,
+            None,
         );
         (assessment.eligible, assessment.reasons)
     };
@@ -177,6 +180,7 @@ fn adult_movies_match_their_title_without_a_year_only_in_adult_categories() {
             &release,
             Some(&source),
             &RequestScope::Title,
+            None,
         );
         assessment
     };
@@ -206,6 +210,7 @@ fn provider_ids_on_a_differently_named_release_need_an_identity_check() {
             &release,
             Some(&source),
             &RequestScope::Title,
+            None,
         );
         assessment
     };
@@ -214,7 +219,6 @@ fn provider_ids_on_a_differently_named_release_need_an_identity_check() {
     let combined = check("The.Rise.and.Return.of.Tidekeeper.2019.German.DL.1080p.BluRay.AV1");
     assert!(combined.eligible);
     assert!(combined.review_required);
-    assert!(needs_identity_check(&combined));
     assert!(
         combined
             .reasons
@@ -223,26 +227,59 @@ fn provider_ids_on_a_differently_named_release_need_an_identity_check() {
 }
 
 #[test]
-fn assistant_verdicts_settle_identity_reviews() {
+fn assistant_verdicts_settle_every_review() {
     let release: IndexedRelease = serde_json::from_value(json!({"title":"Lodestar.Cubed.1992.1080p","size":1024,"categories":[2000],"passworded":false,"inner_archive":false})).unwrap();
     let pending = || policy::assess(&release, &ReleasePolicy::default(), &[2000], None);
     let mut same = pending();
-    apply_check(&mut same, "same");
+    same.reasons.push("episode_scope_requires_review".into());
+    settle(&mut same, Verdict::Same);
     assert!(same.eligible && !same.review_required);
-    assert!(!needs_identity_check(&same));
+    assert_eq!(same.reasons, ["identity_confirmed_by_assistant"]);
     let mut different = pending();
-    apply_check(&mut different, "different");
+    settle(&mut different, Verdict::Different);
     assert!(!different.eligible);
     assert!(
         different
             .reasons
             .contains(&"identity_rejected_by_assistant".to_owned())
     );
-    let mut unsure = pending();
-    apply_check(&mut unsure, "unsure");
-    assert!(unsure.eligible && unsure.review_required);
-    let mut scoped = pending();
-    scoped.reasons.push("episode_scope_requires_review".into());
-    apply_check(&mut scoped, "same");
-    assert!(scoped.review_required);
+}
+
+#[test]
+fn only_a_confirmed_release_gets_past_a_name_year_or_id_mismatch() {
+    let source: Patch = serde_json::from_value(json!({"provider":"tmdb","reference":{"entity":"tv","id":"1000004","locale":"en-US"},"fields":{"title":"Aurelia","original_language":"ja","year":2011},"aliases":[],"external_ids":{},"fetched_at":chrono::Utc::now(),"attribution":"TMDB"})).unwrap();
+    let check = |title: &str, tmdb_id: Option<&str>, verdict: Option<Verdict>| {
+        let release: IndexedRelease = serde_json::from_value(json!({"title":title,"size":1024,"categories":[5070],"passworded":false,"inner_archive":false,"season":1,"tmdb_id":tmdb_id})).unwrap();
+        let mut assessment = policy::assess(&release, &ReleasePolicy::default(), &[5070], None);
+        assess(
+            &mut assessment,
+            &release,
+            Some(&source),
+            &RequestScope::Season { season: 1 },
+            verdict,
+        );
+        assessment
+    };
+    for (title, tmdb_id, mismatch) in [
+        ("Aureria.S01.1080p.WEB.H264-GRP", None, "title_mismatch"),
+        ("Aurelia.2019.S01.1080p.WEB.H264-GRP", None, "year_mismatch"),
+        (
+            "Aurelia.S01.1080p.WEB.H264-GRP",
+            Some("77"),
+            "provider_identity_mismatch",
+        ),
+    ] {
+        for verdict in [None, Some(Verdict::Different)] {
+            let rejected = check(title, tmdb_id, verdict);
+            assert!(!rejected.eligible, "{title}");
+            assert!(
+                rejected.reasons.contains(&mismatch.to_owned()),
+                "{title} {:?}",
+                rejected.reasons
+            );
+        }
+        let confirmed = check(title, tmdb_id, Some(Verdict::Same));
+        assert!(confirmed.eligible, "{title} {:?}", confirmed.reasons);
+        assert!(!confirmed.reasons.contains(&mismatch.to_owned()), "{title}");
+    }
 }

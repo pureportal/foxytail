@@ -1,4 +1,5 @@
 use super::{
+    identity::Verdict,
     models::{IndexedRelease, ReleaseAssessment},
     release_name::normalized_title,
 };
@@ -15,38 +16,26 @@ fn clear_review(assessment: &mut ReleaseAssessment, release: &IndexedRelease) {
         .retain(|reason| reason != IDENTITY_REVIEW);
 }
 
-pub(crate) fn needs_identity_check(assessment: &ReleaseAssessment) -> bool {
-    assessment.eligible
-        && assessment
-            .reasons
-            .iter()
-            .any(|reason| reason == IDENTITY_REVIEW)
-}
-
-pub(crate) fn apply_check(assessment: &mut ReleaseAssessment, verdict: &str) {
-    if !needs_identity_check(assessment) {
+pub(super) fn settle(assessment: &mut ReleaseAssessment, verdict: Verdict) {
+    if !assessment.eligible || !assessment.review_required {
         return;
     }
     match verdict {
-        "same" => {
+        Verdict::Same => {
+            assessment.review_required = false;
             assessment
                 .reasons
-                .retain(|reason| reason != IDENTITY_REVIEW);
+                .retain(|reason| !reason.ends_with("_requires_review"));
             assessment
                 .reasons
                 .push("identity_confirmed_by_assistant".into());
-            assessment.review_required = assessment
-                .reasons
-                .iter()
-                .any(|reason| reason.ends_with("_requires_review"));
         }
-        "different" => {
+        Verdict::Different => {
             assessment.eligible = false;
             assessment
                 .reasons
                 .push("identity_rejected_by_assistant".into());
         }
-        _ => {}
     }
 }
 
@@ -75,7 +64,11 @@ fn title_matches(source: &Patch, parsed: &str) -> bool {
         })
 }
 
-fn verify_title(assessment: &mut ReleaseAssessment, release: &IndexedRelease, source: &Patch) {
+fn verify_title(
+    assessment: &mut ReleaseAssessment,
+    release: &IndexedRelease,
+    source: &Patch,
+) -> Option<&'static str> {
     let imdb = source.external_ids[format!("imdb:{}", source.reference.entity)]["id"].as_str();
     let imdb_state = imdb.zip(release.imdb_id.as_deref()).map(|(a, b)| a == b);
     let tmdb_state = (source.provider == "tmdb")
@@ -83,9 +76,7 @@ fn verify_title(assessment: &mut ReleaseAssessment, release: &IndexedRelease, so
         .flatten()
         .map(|actual| actual == source.reference.id);
     if imdb_state == Some(false) || tmdb_state == Some(false) {
-        assessment.eligible = false;
-        assessment.reasons.push("provider_identity_mismatch".into());
-        return;
+        return Some("provider_identity_mismatch");
     }
     let parsed = normalized_title(&assessment.traits.title);
     let title_matched = title_matches(source, &parsed);
@@ -102,9 +93,7 @@ fn verify_title(assessment: &mut ReleaseAssessment, release: &IndexedRelease, so
             .zip(expected_year)
             .is_some_and(|(actual, expected)| u64::from(actual).abs_diff(expected) > 1);
     if year_conflict {
-        assessment.eligible = false;
-        assessment.reasons.push("year_mismatch".into());
-        return;
+        return Some("year_mismatch");
     }
     if identity_matched {
         assessment.score += 200;
@@ -112,15 +101,15 @@ fn verify_title(assessment: &mut ReleaseAssessment, release: &IndexedRelease, so
         if !known_title || title_matched {
             clear_review(assessment, release);
         }
-        return;
+        return None;
     }
     if !known_title {
-        return;
+        return None;
     }
     if !title_matched {
-        assessment.eligible = false;
-        assessment.reasons.push("title_mismatch".into());
-    } else if !movie || assessment.traits.year.is_some() {
+        return Some("title_mismatch");
+    }
+    if !movie || assessment.traits.year.is_some() {
         assessment.score += 150;
         assessment.reasons.push("title_year_matched".into());
         clear_review(assessment, release);
@@ -133,6 +122,7 @@ fn verify_title(assessment: &mut ReleaseAssessment, release: &IndexedRelease, so
         assessment.reasons.push("title_matched".into());
         clear_review(assessment, release);
     }
+    None
 }
 
 pub(super) fn assess(
@@ -140,9 +130,13 @@ pub(super) fn assess(
     release: &IndexedRelease,
     source: Option<&Patch>,
     scope: &RequestScope,
+    verdict: Option<Verdict>,
 ) {
-    if let Some(source) = source {
-        verify_title(assessment, release, source);
+    if let Some(mismatch) = source.and_then(|source| verify_title(assessment, release, source))
+        && verdict != Some(Verdict::Same)
+    {
+        assessment.eligible = false;
+        assessment.reasons.push(mismatch.into());
     }
     let spans_seasons =
         assessment.traits.last_season.is_some() || assessment.traits.complete_series;

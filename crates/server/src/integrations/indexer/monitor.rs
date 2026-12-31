@@ -1,5 +1,6 @@
 use super::{
     automatic::Outcome,
+    identity,
     models::{ReleaseFormat, ReleasePolicy},
     priority::{self, Ranked},
     search,
@@ -291,7 +292,7 @@ async fn next_season_focus(
         matches!(pending.kind.as_str(), "series" | "anime") && pending.scope["type"] == "title";
     let continues = matches!(
         outcome,
-        None | Some("automatic_identity_review" | super::identity::CHECKING)
+        None | Some(identity::REVIEW | identity::CHECKING | identity::UNAVAILABLE)
     );
     if !whole_series || !continues {
         return Ok(None);

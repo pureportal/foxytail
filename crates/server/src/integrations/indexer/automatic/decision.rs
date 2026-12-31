@@ -1,6 +1,6 @@
 use crate::{
     integrations::indexer::{
-        judge,
+        identity, judge,
         models::{ReleaseCandidate, ReleasePolicy, ReleaseSearchResult},
     },
     wanted::models::resolution_class,
@@ -54,7 +54,7 @@ pub(super) fn choose(
         };
     };
     if best.assessment.review_required {
-        return Decision::Review("automatic_identity_review");
+        return Decision::Review(identity::REVIEW);
     }
     Decision::Select(best.id)
 }

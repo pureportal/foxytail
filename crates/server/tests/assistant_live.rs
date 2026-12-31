@@ -1,6 +1,9 @@
+#[path = "support/assistant.rs"]
+mod assistant;
 #[path = "support/job_dispatch.rs"]
 mod job_dispatch;
 
+use assistant::Harness;
 use axum::{
     extract::{Query, State},
     http::header,
@@ -8,13 +11,8 @@ use axum::{
     routing::get,
 };
 use futures_util::FutureExt;
-use media_server::{
-    AppState,
-    auth::{self, AccountInput},
-    config::Config,
-    jobs,
-};
-use reqwest::{Client, Method, Response};
+use media_server::{AppState, jobs};
+use reqwest::Method;
 use serde_json::{Value, json};
 use std::{
     collections::HashMap,
@@ -26,183 +24,48 @@ use std::{
 };
 use uuid::Uuid;
 
-struct Harness {
-    state: AppState,
-    origin: String,
-    token: String,
-    profile: Uuid,
-    directory: tempfile::TempDir,
-    schema: String,
-    server: tokio::task::JoinHandle<Result<(), std::io::Error>>,
+async fn connect_openai(harness: &Harness) {
+    let key = std::env::var("OPENAI_API_KEY").expect("OPENAI_API_KEY is required");
+    let overview = harness
+        .send(
+            Method::PUT,
+            "/api/v1/ai/settings/providers/openai/credential",
+            json!({"apiKey": key}),
+        )
+        .await;
+    let openai = overview["providers"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|provider| provider["provider"] == "openai")
+        .unwrap();
+    assert_eq!(openai["apiKey"], true, "{openai}");
+    let models = harness
+        .get("/api/v1/ai/settings/providers/openai/models")
+        .await;
+    assert!(models["models"].as_array().unwrap().len() > 1, "{models}");
+    let overview = harness
+        .send(
+            Method::PUT,
+            "/api/v1/ai/settings/tasks/assistant",
+            json!({"provider": "openai", "model": "gpt-6.1-terra", "effort": "low"}),
+        )
+        .await;
+    assert_eq!(overview["tasks"][0]["selection"]["model"], "gpt-6.1-terra");
 }
 
-impl Harness {
-    async fn start(name: &str) -> Self {
-        dotenvy::dotenv().ok();
-        let mut config = Config::load().unwrap();
-        config.schema = format!("{name}_{}", Uuid::new_v4().simple());
-        let schema = config.schema.clone();
-        let directory = tempfile::tempdir().unwrap();
-        config.data_root = directory.path().into();
-        config.library_roots = vec![directory.path().into()];
-        config.local_http = true;
-        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-        let origin = format!("http://{}", listener.local_addr().unwrap());
-        config.public_url = Some(origin.parse().unwrap());
-        let state = media_server::connect(config, true).await.unwrap();
-        let server = tokio::spawn(
-            axum::serve(listener, media_server::router(state.clone()).unwrap()).into_future(),
-        );
-        let account = auth::insert_account(
-            &state,
-            AccountInput {
-                name: "assistant-owner".into(),
-                child: false,
-                birth_year: None,
-                rating_offset: 0,
-                admin: true,
-                adult: true,
-            },
-        )
+async fn run_key(harness: &Harness, key: &str) {
+    let updated = sqlx::query("UPDATE jobs SET available_at=CASE WHEN idempotency_key=$1 THEN now() ELSE now()+interval '1 day' END WHERE state='queued'")
+        .bind(key)
+        .execute(&harness.state.db)
         .await
-        .unwrap();
-        let profile: Uuid = sqlx::query_scalar("SELECT id FROM profiles WHERE account_id=$1")
-            .bind(account)
-            .fetch_one(&state.db)
-            .await
-            .unwrap();
-        let token = auth::new_session(&state, account, profile, "Assistant live test", false)
-            .await
-            .unwrap()
-            .0;
-        sqlx::query("UPDATE sessions SET settings_until=now()+interval '1 hour'")
-            .execute(&state.db)
-            .await
-            .unwrap();
-        Self {
-            state,
-            origin,
-            token,
-            profile,
-            directory,
-            schema,
-            server,
-        }
-    }
-
-    async fn call(&self, method: Method, route: &str, body: Value) -> Response {
-        let builder = Client::new()
-            .request(method, format!("{}{route}", self.origin))
-            .bearer_auth(&self.token)
-            .timeout(Duration::from_secs(60));
-        let builder = if body.is_null() {
-            builder
-        } else {
-            builder.json(&body)
-        };
-        builder.send().await.unwrap()
-    }
-
-    async fn get(&self, route: &str) -> Value {
-        let response = self.call(Method::GET, route, Value::Null).await;
-        assert_eq!(response.status(), 200, "{route}");
-        response.json().await.unwrap()
-    }
-
-    async fn post(&self, route: &str, body: Value) -> Value {
-        self.send(Method::POST, route, body).await
-    }
-
-    async fn send(&self, method: Method, route: &str, body: Value) -> Value {
-        let response = self.call(method, route, body).await;
-        let status = response.status();
-        let text = response.text().await.unwrap();
-        assert!(status.is_success(), "{route}: {status} {text}");
-        serde_json::from_str(&text).unwrap_or(Value::Null)
-    }
-
-    async fn connect_openai(&self) {
-        let key = std::env::var("OPENAI_API_KEY").expect("OPENAI_API_KEY is required");
-        let overview = self
-            .send(
-                Method::PUT,
-                "/api/v1/ai/settings/providers/openai/credential",
-                json!({"apiKey": key}),
-            )
-            .await;
-        let openai = overview["providers"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .find(|provider| provider["provider"] == "openai")
-            .unwrap();
-        assert_eq!(openai["apiKey"], true, "{openai}");
-        let models = self
-            .get("/api/v1/ai/settings/providers/openai/models")
-            .await;
-        assert!(models["models"].as_array().unwrap().len() > 1, "{models}");
-        let overview = self
-            .send(
-                Method::PUT,
-                "/api/v1/ai/settings/tasks/assistant",
-                json!({"provider": "openai", "model": "gpt-6.1-terra", "effort": "low"}),
-            )
-            .await;
-        assert_eq!(overview["tasks"][0]["selection"]["model"], "gpt-6.1-terra");
-    }
-
-    async fn run_kind(&self, kind: &str) -> bool {
-        sqlx::query("UPDATE jobs SET available_at=CASE WHEN kind=$1 THEN now() ELSE now()+interval '1 day' END WHERE state='queued'")
-            .bind(kind)
-            .execute(&self.state.db)
-            .await
-            .unwrap();
-        let queued: bool = sqlx::query_scalar(
-            "SELECT EXISTS(SELECT 1 FROM jobs WHERE kind=$1 AND state='queued')",
-        )
-        .bind(kind)
-        .fetch_one(&self.state.db)
-        .await
-        .unwrap();
-        queued && job_dispatch::run_next(&self.state).await.unwrap()
-    }
-
-    async fn run_key(&self, key: &str) {
-        let updated = sqlx::query("UPDATE jobs SET available_at=CASE WHEN idempotency_key=$1 THEN now() ELSE now()+interval '1 day' END WHERE state='queued'")
-            .bind(key)
-            .execute(&self.state.db)
-            .await
-            .unwrap()
-            .rows_affected();
-        assert!(updated > 0, "{key} is not queued");
-        assert!(
-            job_dispatch::run_next(&self.state).await.unwrap(),
-            "{key} did not run"
-        );
-    }
-
-    async fn runs(&self) -> Vec<Value> {
-        self.get("/api/v1/ai/history").await["runs"]
-            .as_array()
-            .unwrap()
-            .clone()
-    }
-
-    async fn finish(self, outcome: std::thread::Result<()>) {
-        self.server.abort();
-        sqlx::query(sqlx::AssertSqlSafe(format!(
-            "DROP SCHEMA {} CASCADE",
-            self.schema
-        )))
-        .execute(&self.state.db)
-        .await
-        .unwrap();
-        self.state.db.close().await;
-        drop(self.directory);
-        if let Err(panic) = outcome {
-            std::panic::resume_unwind(panic);
-        }
-    }
+        .unwrap()
+        .rows_affected();
+    assert!(updated > 0, "{key} is not queued");
+    assert!(
+        job_dispatch::run_next(&harness.state).await.unwrap(),
+        "{key} did not run"
+    );
 }
 
 type Searches = Arc<Mutex<Vec<String>>>;
@@ -264,7 +127,7 @@ async fn ai_finds_a_series_released_under_its_romanized_title() {
         .with_state(searches.clone());
     let fixture = tokio::spawn(axum::serve(listener, router).into_future());
     let outcome = std::panic::AssertUnwindSafe(async {
-        harness.connect_openai().await;
+        connect_openai(&harness).await;
         harness
             .post(
                 "/api/v1/integrations",
@@ -505,9 +368,7 @@ async fn identity_review(
     )
     .await
     .unwrap();
-    harness
-        .run_key(&format!("acquisition_import:{acquisition}"))
-        .await;
+    run_key(harness, &format!("acquisition_import:{acquisition}")).await;
     let detail = harness.get(&format!("/api/v1/requests/{request}")).await;
     assert_eq!(
         detail["request"]["reason"], "import_quality_check",
@@ -521,9 +382,7 @@ async fn identity_review(
     )
     .await
     .unwrap();
-    harness
-        .run_key(&format!("ai_import_review:{acquisition}"))
-        .await;
+    run_key(harness, &format!("ai_import_review:{acquisition}")).await;
     (request, acquisition)
 }
 
@@ -532,7 +391,7 @@ async fn identity_review(
 async fn ai_imports_translated_movie_names_and_holds_other_movies() {
     let harness = Harness::start("assistant_imports").await;
     let outcome = std::panic::AssertUnwindSafe(async {
-        harness.connect_openai().await;
+        connect_openai(&harness).await;
         let root = harness.directory.path().join("movies");
         tokio::fs::create_dir_all(&root).await.unwrap();
         let root = tokio::fs::canonicalize(root).await.unwrap();
@@ -613,14 +472,10 @@ async fn ai_imports_translated_movie_names_and_holds_other_movies() {
         assert_eq!(result(translated), Some(json!("imported")));
         assert_eq!(result(other), Some(json!("review")));
         assert_eq!(result(below_minimum), Some(json!("imported")));
-        harness
-            .run_key(&format!("acquisition_import:{translated_acquisition}"))
-            .await;
+        run_key(&harness, &format!("acquisition_import:{translated_acquisition}")).await;
         let imported = harness.get(&format!("/api/v1/requests/{translated}")).await;
         assert_eq!(imported["request"]["status"], "available", "{imported}");
-        harness
-            .run_key(&format!("acquisition_import:{below_minimum_acquisition}"))
-            .await;
+        run_key(&harness, &format!("acquisition_import:{below_minimum_acquisition}")).await;
         let kept = harness.get(&format!("/api/v1/requests/{below_minimum}")).await;
         assert_eq!(kept["request"]["status"], "available", "{kept}");
         let held = harness.get(&format!("/api/v1/requests/{other}")).await;
@@ -723,7 +578,7 @@ async fn reader_explains_translates_and_summarizes_without_spoilers() {
             )
             .await;
         assert_eq!(unavailable.status(), 409);
-        harness.connect_openai().await;
+        connect_openai(&harness).await;
         let passage = "Why, my dear, you must know, Mrs. Long says that Netherfield is taken by a young man of large fortune from the north of England; that he came down on Monday in a chaise and four to see the place, and was so much delighted with it, that he agreed with Mr. Morris immediately; that he is to take possession before Michaelmas, and some of his servants are to be in the house by the end of next week.";
         let explained = ask(
             &harness,
@@ -889,7 +744,7 @@ async fn recommendations_prefer_the_library_skip_watched_titles_and_refine() {
         let request = json!({"question":"A mind-bending science fiction movie for tonight","language":"en","kind":"movie","previous":[]});
         let unavailable = harness.call(Method::POST, "/api/v1/recommendations", request.clone()).await;
         assert_eq!(unavailable.status(), 409);
-        harness.connect_openai().await;
+        connect_openai(&harness).await;
         let first = recommend(&harness, request.clone()).await;
         let picked = titles(&first);
         println!("first: {picked:?}\n{first}");
