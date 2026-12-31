@@ -1,5 +1,6 @@
 package net.foxytail.media
 
+import android.annotation.SuppressLint
 import android.app.AlertDialog
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -572,6 +573,7 @@ class PlaybackActivity : ComponentActivity() {
         video?.attended()
     }
 
+    @SuppressLint("RestrictedApi")
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         video?.attended()
         if (::remote.isInitialized && remote.handle(event)) return true
