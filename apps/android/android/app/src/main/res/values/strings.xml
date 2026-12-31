@@ -21,6 +21,8 @@
   <string name="playback_skip_intros">Skip intros</string>
   <string name="playback_transcript">Transcript</string>
   <string name="playback_save_frame">Save frame</string>
+  <string name="playback_more">More options</string>
+  <string name="playback_back">Back</string>
   <string name="offline_channel">Offline downloads</string>
   <string name="reader_translate">Translate</string>
   <string name="reader_explain">Explain</string>

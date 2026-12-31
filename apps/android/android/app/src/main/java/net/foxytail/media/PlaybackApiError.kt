@@ -1,12 +1,11 @@
 package net.foxytail.media
 
 import java.io.IOException
-import org.json.JSONException
-import org.json.JSONObject
 
 internal class PlaybackApiError(val code: String) : IOException(code) {
     companion object {
         const val STALE_REVISION = "stale_revision"
+        const val QUEUE_CHANGED = "queue_changed"
 
         val transientProgress =
             setOf(
@@ -29,14 +28,14 @@ internal class PlaybackApiError(val code: String) : IOException(code) {
 
         fun response(status: Int, text: String, queueAction: Boolean): PlaybackApiError {
             if (status == 409) {
-                val code =
-                    try {
-                        JSONObject(text).optString("code")
-                    } catch (_: JSONException) {
-                        return PlaybackApiError("playback_response_invalid")
-                    }
-                if (code == STALE_REVISION || queueAction && code in queueConflicts)
-                    return PlaybackApiError(code)
+                val reason =
+                    problemReason(text) ?: return PlaybackApiError("playback_response_invalid")
+                if (
+                    reason == STALE_REVISION ||
+                        reason == QUEUE_CHANGED ||
+                        queueAction && reason in queueConflicts
+                )
+                    return PlaybackApiError(reason)
             }
             return PlaybackApiError(
                 when (status) {

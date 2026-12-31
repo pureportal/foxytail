@@ -10,6 +10,8 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], application = Application::class, manifest = Config.NONE)
 class PlaybackApiErrorTest {
+    private fun conflict(reason: String) = """{"code":"conflict","reason":"$reason"}"""
+
     @Test
     fun queueConflictsPreserveOnlyKnownRecoveryCodes() {
         for (code in
@@ -19,15 +21,19 @@ class PlaybackApiErrorTest {
                 "video_queue_session_changed",
                 "video_completion_unverified",
             )) {
-            assertEquals(code, PlaybackApiError.response(409, "{\"code\":\"$code\"}", true).code)
+            assertEquals(code, PlaybackApiError.response(409, conflict(code), true).code)
         }
         assertEquals(
             "playback_conflict",
-            PlaybackApiError.response(409, "{\"code\":\"private_provider_token\"}", true).code,
+            PlaybackApiError.response(409, conflict("private_provider_token"), true).code,
         )
         assertEquals(
             "playback_conflict",
-            PlaybackApiError.response(409, "{\"code\":\"video_queue_changed\"}", false).code,
+            PlaybackApiError.response(409, conflict("video_queue_changed"), false).code,
+        )
+        assertEquals(
+            "queue_changed",
+            PlaybackApiError.response(409, conflict("queue_changed"), false).code,
         )
     }
 

@@ -30,11 +30,7 @@ internal class SubtitleStyleDialog(
                 }
                 .setNegativeButton("Close", null)
                 .create()
-                .also { shown ->
-                    shown.show()
-                    shown.listView.setSelection(0)
-                    shown.listView.requestFocus()
-                }
+                .also { it.showList() }
     }
 
     private fun choose(video: VideoController, field: StyleField) {
@@ -51,11 +47,7 @@ internal class SubtitleStyleDialog(
                 }
                 .setNegativeButton("Cancel", null)
                 .create()
-                .also { shown ->
-                    shown.show()
-                    shown.listView.setSelection(selected)
-                    shown.listView.requestFocus()
-                }
+                .also { it.showList(selected) }
     }
 
     private fun save(video: VideoController, next: PlaybackPreferences) {

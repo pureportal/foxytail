@@ -1,16 +1,15 @@
 package net.foxytail.media
 
-import android.app.Activity
 import android.app.AlertDialog
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
 import android.os.Bundle
-import android.text.TextUtils
-import android.util.TypedValue
 import android.view.Gravity
 import android.view.KeyEvent
+import android.view.SurfaceView
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
@@ -19,33 +18,43 @@ import android.widget.ImageButton
 import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
+import androidx.activity.ComponentActivity
+import androidx.activity.OnBackPressedCallback
 import androidx.media3.common.Player
 import androidx.media3.ui.DefaultTimeBar
+import androidx.media3.ui.PlayerControlView
 import androidx.media3.ui.PlayerView
 import androidx.media3.ui.R.drawable as Media3Drawables
+import kotlin.math.roundToInt
+import net.foxytail.media.PlayerAction.Place
 import net.foxytail.media.ambient.AmbientPlayerDialog
+import net.foxytail.media.ambient.AppFrames
 
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
-class PlaybackActivity : Activity() {
+class PlaybackActivity : ComponentActivity() {
     private lateinit var view: PlayerView
-    private lateinit var audio: ImageButton
-    private lateinit var videoTrack: ImageButton
-    private lateinit var subtitles: ImageButton
-    private lateinit var delay: ImageButton
-    private lateinit var chapters: ImageButton
-    private lateinit var version: ImageButton
-    private lateinit var sleep: ImageButton
-    private lateinit var quality: ImageButton
-    private lateinit var picture: ImageButton
-    private lateinit var stream: ImageButton
-    private lateinit var ambient: ImageButton
-    private lateinit var sound: ImageButton
-    private lateinit var options: ImageButton
-    private lateinit var speed: ImageButton
-    private lateinit var transcript: ImageButton
-    private lateinit var frame: ImageButton
-    private lateinit var title: TextView
+    private lateinit var audio: PlayerAction
+    private lateinit var videoTrack: PlayerAction
+    private lateinit var subtitles: PlayerAction
+    private lateinit var delay: PlayerAction
+    private lateinit var chapters: PlayerAction
+    private lateinit var version: PlayerAction
+    private lateinit var sleep: PlayerAction
+    private lateinit var quality: PlayerAction
+    private lateinit var picture: PlayerAction
+    private lateinit var stream: PlayerAction
+    private lateinit var ambient: PlayerAction
+    private lateinit var sound: PlayerAction
+    private lateinit var options: PlayerAction
+    private lateinit var speed: PlayerAction
+    private lateinit var transcript: PlayerAction
+    private lateinit var frame: PlayerAction
+    private lateinit var actions: PlayerActions
+    private lateinit var header: PlayerHeader
+    private lateinit var cover: MusicCover
+    private lateinit var systemBars: PlayerSystemBars
     private lateinit var remote: PlaybackRemote
+    private lateinit var gestures: PlaybackGestures
     private lateinit var pictureDialog: VideoPictureDialog
     private lateinit var streamDialog: VideoStreamDialog
     private lateinit var ambientDialog: AmbientPlayerDialog
@@ -53,6 +62,10 @@ class PlaybackActivity : Activity() {
     private lateinit var styleDialog: SubtitleStyleDialog
     private lateinit var captions: PlaybackPreferences
     private var controlsVisible = false
+    private val hideControls =
+        object : OnBackPressedCallback(false) {
+            override fun handleOnBackPressed() = view.hideController()
+        }
     private lateinit var frameCapture: VideoFrameCapture
     private lateinit var skip: VideoSkipButton
     private lateinit var preparing: ProgressBar
@@ -73,10 +86,16 @@ class PlaybackActivity : Activity() {
         object : Player.Listener {
             override fun onEvents(player: Player, events: Player.Events) {
                 keepScreenOn(player)
-                showTitle(player.mediaMetadata.title, view.isControllerFullyVisible)
+                showTitle()
+                if (events.contains(Player.EVENT_MEDIA_METADATA_CHANGED)) showCover()
+                if (events.contains(Player.EVENT_TIMELINE_CHANGED)) reservePosition()
+                if (PlayerStore.music?.failed == true) finish()
                 floating.update(player)
             }
         }
+
+    internal val videoSurface
+        get() = if (::view.isInitialized && PlayerStore.music == null) view.videoSurfaceView as? SurfaceView else null
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
@@ -90,6 +109,7 @@ class PlaybackActivity : Activity() {
                 useController = true
                 setShowSubtitleButton(false)
                 setShowBuffering(PlayerView.SHOW_BUFFERING_ALWAYS)
+                artworkDisplayMode = PlayerView.ARTWORK_DISPLAY_MODE_OFF
                 setShutterBackgroundColor(Color.BLACK)
                 setBackgroundColor(Color.BLACK)
                 resizeMode = PlayerStore.resizeMode
@@ -101,19 +121,15 @@ class PlaybackActivity : Activity() {
                 setAdMarkerColor(CHAPTER_MARKER_COLOR)
                 setPlayedAdMarkerColor(CHAPTER_MARKER_COLOR)
             }
-        title =
-            TextView(this).apply {
-                setTextColor(Color.WHITE)
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 22f)
-                setShadowLayer(8f, 0f, 2f, Color.BLACK)
-                maxLines = 1
-                ellipsize = TextUtils.TruncateAt.END
-                visibility = View.GONE
-            }
+        val touch = !packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK)
+        header = PlayerHeader(this, touch) { finish() }
+        cover = MusicCover(this)
         view.setControllerVisibilityListener(
             PlayerView.ControllerVisibilityListener { visibility ->
-                showTitle(title.text, visibility == View.VISIBLE)
                 controlsVisible = visibility == View.VISIBLE
+                hideControls.isEnabled = controlsVisible && !PlayerStore.listening
+                showTitle()
+                systemBars.show(controlsVisible)
                 styleSubtitles()
                 if (visibility != View.VISIBLE) {
                     skip.controlsHidden()
@@ -149,101 +165,138 @@ class PlaybackActivity : Activity() {
             PlaybackRemote(
                 view,
                 timeBar,
-                { if (audio.isShown) trackDialog?.audio() },
-                { if (subtitles.isShown) trackDialog?.subtitles() },
+                { if (audio.available) trackDialog?.audio() },
+                { if (subtitles.available) trackDialog?.subtitles() },
             )
+        addActions()
+        highlightFocus(view.findViewById(androidx.media3.ui.R.id.exo_controller))
+        returnFocusToPlay()
+        gestures = PlaybackGestures(this, view)
+        skip = VideoSkipButton(this, view)
+        preparing = ProgressBar(this).apply { visibility = View.GONE }
+        arrange(touch)
+        onBackPressedDispatcher.addCallback(this, hideControls)
+        bind()
+    }
+
+    private fun addActions() {
+        actions = PlayerActions(this, view)
         audio =
-            controlButton(R.string.playback_audio, Media3Drawables.exo_styled_controls_audiotrack) {
+            actions.add(
+                R.string.playback_audio,
+                Media3Drawables.exo_styled_controls_audiotrack,
+                Place.BAR,
+            ) {
                 trackDialog?.audio()
             }
-        videoTrack =
-            controlButton(R.string.playback_video, R.drawable.playback_video_track) {
-                trackDialog?.videoTrack()
-            }
         subtitles =
-            controlButton(
+            actions.add(
                 R.string.playback_subtitles,
                 Media3Drawables.exo_styled_controls_subtitle_off,
+                Place.BAR,
             ) {
                 trackDialog?.subtitles()
             }
-        delay =
-            controlButton(R.string.playback_subtitle_delay, R.drawable.playback_subtitle_delay) {
-                trackDialog?.delay()
-            }
         chapters =
-            controlButton(R.string.playback_chapters, R.drawable.playback_chapters) {
+            actions.add(
+                R.string.playback_chapters,
+                R.drawable.playback_chapters,
+                Place.WIDE_BAR,
+            ) {
                 chapterDialog?.open()
             }
-        version =
-            controlButton(R.string.playback_version, R.drawable.playback_versions) {
-                trackDialog?.version()
-            }
-        sleep =
-            controlButton(R.string.playback_sleep, R.drawable.playback_sleep) {
-                trackDialog?.sleep()
-            }
         quality =
-            controlButton(R.string.playback_quality, R.drawable.playback_quality) {
+            actions.add(
+                R.string.playback_quality,
+                R.drawable.playback_quality,
+                Place.WIDE_BAR,
+            ) {
                 trackDialog?.quality()
             }
-        stream =
-            controlButton(R.string.playback_stream, R.drawable.playback_info) {
-                PlayerStore.player?.let { streamDialog.open(it, video?.source) }
-            }
-        picture =
-            controlButton(R.string.playback_picture, R.drawable.playback_picture) {
-                pictureDialog.open()
-            }
-        ambient =
-            controlButton(R.string.ambient_light, R.drawable.playback_ambient) {
-                ambientDialog.open()
-            }
-        sound =
-            controlButton(R.string.playback_sound, R.drawable.playback_sound) {
-                optionsDialog.sound()
-            }
-        options =
-            controlButton(R.string.playback_options, R.drawable.playback_options) {
-                video?.let(optionsDialog::playback)
-            }
         speed =
-            controlButton(R.string.playback_speed, Media3Drawables.exo_styled_controls_speed) {
+            actions.add(
+                R.string.playback_speed,
+                Media3Drawables.exo_styled_controls_speed,
+                Place.WIDE_BAR,
+            ) {
                 PlayerStore.player?.let(optionsDialog::speed)
             }
+        version =
+            actions.add(R.string.playback_version, R.drawable.playback_versions, Place.MENU) {
+                trackDialog?.version()
+            }
+        videoTrack =
+            actions.add(R.string.playback_video, R.drawable.playback_video_track, Place.MENU) {
+                trackDialog?.videoTrack()
+            }
+        delay =
+            actions.add(
+                R.string.playback_subtitle_delay,
+                R.drawable.playback_subtitle_delay,
+                Place.MENU,
+            ) {
+                trackDialog?.delay()
+            }
         transcript =
-            controlButton(R.string.playback_transcript, R.drawable.playback_transcript) {
+            actions.add(
+                R.string.playback_transcript,
+                R.drawable.playback_transcript,
+                Place.MENU,
+            ) {
                 transcriptDialog?.open()
             }
+        picture =
+            actions.add(R.string.playback_picture, R.drawable.playback_picture, Place.MENU) {
+                pictureDialog.open()
+            }
+        sound =
+            actions.add(R.string.playback_sound, R.drawable.playback_sound, Place.MENU) {
+                optionsDialog.sound()
+            }
+        ambient =
+            actions.add(R.string.ambient_light, R.drawable.playback_ambient, Place.MENU) {
+                ambientDialog.open()
+            }
+        sleep =
+            actions.add(R.string.playback_sleep, R.drawable.playback_sleep, Place.MENU) {
+                trackDialog?.sleep()
+            }
+        options =
+            actions.add(R.string.playback_options, R.drawable.playback_options, Place.MENU) {
+                video?.let(optionsDialog::playback)
+            }
         frame =
-            controlButton(R.string.playback_save_frame, R.drawable.playback_frame) {
+            actions.add(R.string.playback_save_frame, R.drawable.playback_frame, Place.MENU) {
                 video?.let(frameCapture::capture)
             }
-        view.findViewById<ViewGroup>(androidx.media3.ui.R.id.exo_basic_controls).apply {
-            listOf(
-                    stream,
-                    frame,
-                    ambient,
-                    options,
-                    speed,
-                    sleep,
-                    sound,
-                    picture,
-                    quality,
-                    chapters,
-                    transcript,
-                    delay,
-                    subtitles,
-                    videoTrack,
-                    audio,
-                    version,
-                )
-                .forEach { addView(it, 0) }
-        }
-        highlightFocus(view.findViewById(androidx.media3.ui.R.id.exo_controller))
-        skip = VideoSkipButton(this, view)
-        preparing = ProgressBar(this).apply { visibility = View.GONE }
-        setContentView(
+        stream =
+            actions.add(R.string.playback_stream, R.drawable.playback_info, Place.MENU) {
+                PlayerStore.player?.let { streamDialog.open(it, video?.source) }
+            }
+    }
+
+    private fun arrange(touch: Boolean) {
+        val density = resources.displayMetrics.density
+        fun pixels(dp: Int) = (dp * density).toInt()
+        val headerPlace =
+            FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+                Gravity.TOP,
+            )
+        val skipPlace =
+            FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+                Gravity.BOTTOM or Gravity.END,
+            )
+        val feedbackPlace =
+            FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+                Gravity.TOP or Gravity.CENTER_HORIZONTAL,
+            )
+        val root =
             FrameLayout(this).apply {
                 setBackgroundColor(Color.BLACK)
                 addView(
@@ -253,30 +306,9 @@ class PlaybackActivity : Activity() {
                         FrameLayout.LayoutParams.MATCH_PARENT,
                     ),
                 )
-                addView(
-                    title,
-                    FrameLayout.LayoutParams(
-                            FrameLayout.LayoutParams.MATCH_PARENT,
-                            FrameLayout.LayoutParams.WRAP_CONTENT,
-                            Gravity.TOP,
-                        )
-                        .apply {
-                            val margin = (48 * resources.displayMetrics.density).toInt()
-                            setMargins(margin, margin / 2, margin, 0)
-                        },
-                )
-                addView(
-                    skip.button,
-                    FrameLayout.LayoutParams(
-                            FrameLayout.LayoutParams.WRAP_CONTENT,
-                            FrameLayout.LayoutParams.WRAP_CONTENT,
-                            Gravity.BOTTOM or Gravity.END,
-                        )
-                        .apply {
-                            val density = resources.displayMetrics.density
-                            setMargins(0, 0, (48 * density).toInt(), (120 * density).toInt())
-                        },
-                )
+                addView(cover)
+                addView(header.view, headerPlace)
+                addView(skip.button, skipPlace)
                 addView(
                     seekPreview.view,
                     FrameLayout.LayoutParams(
@@ -284,6 +316,7 @@ class PlaybackActivity : Activity() {
                         FrameLayout.LayoutParams.WRAP_CONTENT,
                     ),
                 )
+                addView(gestures.feedback, feedbackPlace)
                 addView(
                     preparing,
                     FrameLayout.LayoutParams(
@@ -293,23 +326,35 @@ class PlaybackActivity : Activity() {
                     ),
                 )
             }
-        )
-        bind()
+        systemBars =
+            PlayerSystemBars(this, root) { edge ->
+                val side = pixels(if (touch) 4 else 48)
+                val above = pixels(if (touch) 4 else 24)
+                headerPlace.setMargins(edge.left + side, edge.top + above, edge.right + side, 0)
+                skipPlace.setMargins(
+                    0,
+                    0,
+                    edge.right + pixels(if (touch) 16 else 48),
+                    edge.bottom + pixels(120),
+                )
+                feedbackPlace.topMargin = edge.top + pixels(72)
+                view.findViewById<View>(androidx.media3.ui.R.id.exo_controller)
+                    .setPadding(edge.left, edge.top, edge.right, edge.bottom)
+                root.requestLayout()
+            }
+        setContentView(root)
     }
 
-    private fun controlButton(label: Int, icon: Int, action: () -> Unit) =
-        ImageButton(
-                this,
-                null,
-                0,
-                androidx.media3.ui.R.style.ExoStyledControls_Button_Bottom,
-            )
-            .apply {
-            setImageResource(icon)
-            contentDescription = getString(label)
-            visibility = View.GONE
-            setOnClickListener { action() }
-        }
+    private fun returnFocusToPlay() {
+        val play = view.findViewById<View>(androidx.media3.ui.R.id.exo_play_pause)
+        listOf(androidx.media3.ui.R.id.exo_prev, androidx.media3.ui.R.id.exo_next)
+            .map { view.findViewById<View>(it) }
+            .forEach { button ->
+                button.setOnFocusChangeListener { _, focused ->
+                    if (!focused) button.post { if (!button.isEnabled) play.requestFocus() }
+                }
+            }
+    }
 
     private fun highlightFocus(group: ViewGroup) {
         for (index in 0 until group.childCount) {
@@ -325,12 +370,16 @@ class PlaybackActivity : Activity() {
         closeDialogs()
         trackDialog?.release()
         transcriptDialog?.release()
-        show(ambient, ambientDialog.available)
+        ambient.available = ambientDialog.available
         engine?.removeListener(screen)
         engine = PlayerStore.player
         engine?.addListener(screen)
         engine?.let(::keepScreenOn)
-        showTitle(engine?.mediaMetadata?.title, view.isControllerFullyVisible)
+        view.controllerShowTimeoutMs =
+            if (PlayerStore.listening) 0 else PlayerControlView.DEFAULT_SHOW_TIMEOUT_MS
+        view.controllerHideOnTouch = !PlayerStore.listening
+        showTitle()
+        showCover()
         video = PlayerStore.video
         video?.changed = changed
         trackDialog =
@@ -342,7 +391,9 @@ class PlaybackActivity : Activity() {
         skip.attach(video)
         floating.update(engine)
         view.player = PlayerStore.music?.controls ?: video?.controls ?: engine
+        if (PlayerStore.listening) view.post { view.showController() }
         view.setShowSubtitleButton(PlayerStore.offline != null)
+        AppFrames.attach()
         if (PlayerStore.sensitive || ProtectedScope.enabled)
             window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
@@ -358,6 +409,7 @@ class PlaybackActivity : Activity() {
         ambientDialog.close()
         optionsDialog.close()
         styleDialog.close()
+        actions.close()
     }
 
     private fun refresh() {
@@ -396,34 +448,31 @@ class PlaybackActivity : Activity() {
                 .show()
         }
         val source = current?.source
+        val music = PlayerStore.music != null
         val subtitle =
             source?.tracks?.selected(source.selection) != null || current?.loadedSubtitle != null
-        show(audio, source != null && source.tracks.audio.size > 1)
-        show(videoTrack, source != null && source.tracks.videos.size > 1)
-        show(version, source != null && source.versions.size > 1)
-        show(sleep, source != null)
-        show(sound, PlayerStore.sound?.let { it.boostAvailable || it.nightAvailable } == true)
-        show(options, current?.let(optionsDialog::hasPlaybackOptions) == true)
-        show(speed, PlayerStore.picture != null)
-        show(picture, source != null)
-        show(stream, engine != null && PlayerStore.music == null)
-        show(quality, source != null && source.tracks.qualities.isNotEmpty())
-        show(
-            subtitles,
+        audio.available = source != null && source.tracks.audio.size > 1
+        videoTrack.available = source != null && source.tracks.videos.size > 1
+        version.available = source != null && source.versions.size > 1
+        sleep.available = source != null
+        sound.available =
+            PlayerStore.sound?.let { it.boostAvailable || it.nightAvailable } == true
+        options.available = current?.let(optionsDialog::hasPlaybackOptions) == true
+        speed.available = source != null || music
+        picture.available = PlayerStore.picture != null
+        stream.available = engine != null && !music
+        quality.available = source != null && source.tracks.qualities.isNotEmpty()
+        subtitles.available =
             source != null &&
-                (source.tracks.subtitles.isNotEmpty() || trackDialog?.canLoadFiles == true),
-        )
-        subtitles.setImageResource(
+                (source.tracks.subtitles.isNotEmpty() || trackDialog?.canLoadFiles == true)
+        subtitles.icon =
             if (subtitle) Media3Drawables.exo_styled_controls_subtitle_on
             else Media3Drawables.exo_styled_controls_subtitle_off
-        )
-        show(
-            delay,
-            subtitle && source?.subtitleBurnIn == false && !source.subtitleEmbedded,
-        )
-        show(chapters, source != null && source.chapters.size > 1)
-        show(transcript, transcriptDialog?.available == true)
-        show(frame, frameCapture.available(source))
+        delay.available =
+            subtitle && source?.subtitleBurnIn == false && !source.subtitleEmbedded
+        chapters.available = source != null && source.chapters.size > 1
+        transcript.available = transcriptDialog?.available == true
+        frame.available = frameCapture.available(source)
         listOf(
                 audio,
                 videoTrack,
@@ -435,11 +484,17 @@ class PlaybackActivity : Activity() {
                 version,
                 sleep,
                 quality,
-                picture,
             )
-            .forEach { it.isEnabled = current?.busy == false }
-        view.setShowPreviousButton(current?.queued == true)
-        view.setShowNextButton(current?.queued == true)
+            .forEach { it.enabled = current?.busy == false }
+        actions.update()
+        reservePosition()
+        view.findViewById<View>(androidx.media3.ui.R.id.exo_settings).visibility =
+            if (PlayerStore.offline != null) View.VISIBLE else View.GONE
+        val queued = music || current?.queued == true
+        view.setShowPreviousButton(queued)
+        view.setShowNextButton(queued)
+        view.setShowRewindButton(!music)
+        view.setShowFastForwardButton(!music)
         val markers =
             source?.chapters.orEmpty().map { (it.start * 1000).toLong() }.filter { it > 0 }
         view.setExtraAdGroupMarkers(markers.toLongArray(), BooleanArray(markers.size))
@@ -486,10 +541,17 @@ class PlaybackActivity : Activity() {
         view.subtitleView?.let { SubtitleStyle.apply(it, captions, controlsVisible) }
     }
 
-    private fun showTitle(text: CharSequence?, controls: Boolean) {
-        title.text = text
-        title.visibility = if (controls && !text.isNullOrEmpty()) View.VISIBLE else View.GONE
+    private fun reservePosition() {
+        val hours = (view.player?.duration ?: 0) >= HOUR_MS
+        view.findViewById<TextView>(androidx.media3.ui.R.id.exo_position).apply {
+            minWidth = if (hours) paint.measureText("0:00:00").roundToInt() else 0
+        }
     }
+
+    private fun showTitle() = header.show(engine?.mediaMetadata, controlsVisible)
+
+    private fun showCover() =
+        cover.show(engine?.mediaMetadata?.takeIf { PlayerStore.listening })
 
     private fun keepScreenOn(player: Player) {
         view.keepScreenOn =
@@ -518,10 +580,7 @@ class PlaybackActivity : Activity() {
 
     private companion object {
         const val CHAPTER_MARKER_COLOR = 0xCCFFFFFF.toInt()
-    }
-
-    private fun show(button: ImageButton, visible: Boolean) {
-        button.visibility = if (visible) View.VISIBLE else View.GONE
+        const val HOUR_MS = 3_600_000L
     }
 
     override fun startActivityForResult(intent: Intent, requestCode: Int, options: Bundle?) {
@@ -556,6 +615,7 @@ class PlaybackActivity : Activity() {
 
     override fun onPause() {
         super.onPause()
+        if (::gestures.isInitialized) gestures.releaseHold()
         if (isFinishing) endPlayback()
     }
 

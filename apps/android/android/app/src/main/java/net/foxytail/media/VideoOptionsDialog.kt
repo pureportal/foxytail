@@ -43,11 +43,7 @@ internal class VideoOptionsDialog(private val activity: Activity) {
                 }
                 .setNegativeButton("Close", null)
                 .create()
-                .also { shown ->
-                    shown.show()
-                    shown.listView.setSelection(0)
-                    shown.listView.requestFocus()
-                }
+                .also { it.showList() }
     }
 
     private fun boost(player: PlayerSound) {
@@ -64,11 +60,7 @@ internal class VideoOptionsDialog(private val activity: Activity) {
                 }
                 .setNegativeButton("Cancel", null)
                 .create()
-                .also { shown ->
-                    shown.show()
-                    shown.listView.setSelection(current)
-                    shown.listView.requestFocus()
-                }
+                .also { it.showList(current) }
     }
 
     fun speed(player: Player) {
@@ -86,11 +78,7 @@ internal class VideoOptionsDialog(private val activity: Activity) {
                 }
                 .setNegativeButton("Cancel", null)
                 .create()
-                .also { shown ->
-                    shown.show()
-                    shown.listView.setSelection(current.coerceAtLeast(0))
-                    shown.listView.requestFocus()
-                }
+                .also { it.showList(current.coerceAtLeast(0)) }
     }
 
     fun playback(video: VideoController) {
@@ -114,11 +102,7 @@ internal class VideoOptionsDialog(private val activity: Activity) {
                 }
                 .setPositiveButton("Done", null)
                 .create()
-                .also { shown ->
-                    shown.show()
-                    shown.listView.setSelection(0)
-                    shown.listView.requestFocus()
-                }
+                .also { it.showList() }
     }
 
     fun hasPlaybackOptions(video: VideoController) = playbackOptions(video).isNotEmpty()

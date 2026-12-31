@@ -39,6 +39,7 @@ internal class MusicControllerFixture : AutoCloseable {
     var beforeApi: (Interceptor.Chain) -> Unit = {}
     var mediaStatus: (Interceptor.Chain, String) -> Int = { _, _ -> 200 }
     var responseBody: (String, String) -> ResponseBody = { _, text -> text.toResponseBody() }
+    var artwork: JSONObject? = null
     private val revisions = ConcurrentHashMap<String, Long>()
     @Volatile var queue = MusicQueueState(items, 0, "off", false, 0)
     private val transport =
@@ -49,6 +50,7 @@ internal class MusicControllerFixture : AutoCloseable {
                 val route = request.url.encodedPath
                 val body = Buffer().apply { request.body?.writeTo(this) }.readUtf8()
                 val input = if (body.isEmpty()) JSONObject() else JSONObject(body)
+                var status = 200
                 val output =
                     when {
                         route == "/api/v1/me" ->
@@ -87,6 +89,7 @@ internal class MusicControllerFixture : AutoCloseable {
                                 .put("protected", false)
                                 .put("title", "Track")
                                 .put("metadata", JSONObject())
+                                .put("artwork", artwork)
                                 .put("revision", revisions[request.url.pathSegments.last()] ?: 0)
                         route == "/api/v1/playback-sessions" -> {
                             val id = UUID.randomUUID().toString()
@@ -105,14 +108,14 @@ internal class MusicControllerFixture : AutoCloseable {
                         }
                         route.endsWith("/progress") -> {
                             val item = requireNotNull(sessionItems[request.url.pathSegments[3]])
-                            val revision =
-                                revisions.compute(item) { _, current ->
-                                    require((current ?: 0) == input.getLong("revision")) {
-                                        "Stale progress revision"
-                                    }
-                                    (current ?: 0) + 1
-                                }
-                            JSONObject().put("revision", revision)
+                            val current = revisions[item] ?: 0
+                            if (current == input.getLong("revision")) {
+                                revisions[item] = current + 1
+                                JSONObject().put("revision", current + 1)
+                            } else {
+                                status = 409
+                                JSONObject().put("code", PlaybackApiError.STALE_REVISION)
+                            }
                         }
                         request.method == "DELETE" -> {
                             val id = request.url.pathSegments.last()
@@ -125,7 +128,7 @@ internal class MusicControllerFixture : AutoCloseable {
                 Response.Builder()
                     .request(request)
                     .protocol(Protocol.HTTP_1_1)
-                    .code(200)
+                    .code(status)
                     .message("Fixture")
                     .body(responseBody(route, output.toString()))
                     .build()

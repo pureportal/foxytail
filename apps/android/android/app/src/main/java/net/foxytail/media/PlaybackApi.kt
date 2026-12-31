@@ -1,5 +1,6 @@
 package net.foxytail.media
 
+import java.io.File
 import java.util.UUID
 import java.util.concurrent.TimeUnit
 import okhttp3.MediaType.Companion.toMediaType
@@ -24,6 +25,7 @@ internal class PlaybackApi(
             .build(),
 ) {
     private val credential = DeviceCredentialSessions.current(origin, authorization)
+    private val covers = http.newBuilder().callTimeout(3, TimeUnit.SECONDS).build()
 
     init {
         require(serverAddress(origin).toString().removeSuffix("/") == origin)
@@ -100,6 +102,22 @@ internal class PlaybackApi(
             scope?.release(call)
         }
     }
+
+    fun cover(artwork: JSONObject): File =
+        ArtworkCache.file(
+            covers,
+            origin,
+            authorization,
+            ArtworkRequest(
+                artwork.getString("kind"),
+                artwork.getString("id"),
+                false,
+                artwork.getString("fingerprint"),
+                profileId,
+                permissionsVersion,
+                false,
+            ),
+        )
 
     fun verify(scope: PlaybackRequestScope? = null) {
         val identity = request("/api/v1/me", scope = scope)

@@ -8,6 +8,7 @@ import java.util.concurrent.TimeUnit
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Protocol
+import okhttp3.Request
 import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
 import okio.Buffer
@@ -172,6 +173,26 @@ class DeviceCredentialSessionTest {
         val failure = assertThrows(DeviceCredentialFailure::class.java) { session.authorization("a".repeat(64)) }
         assertEquals("server_mismatch", failure.code)
         assertFalse(sent)
+    }
+
+    @Test fun anExpiredAccessTokenIsRenewedDuringTheRequest() {
+        val initial = credential()
+        val vault = Vault(initial)
+        val session = DeviceCredentialSession(server, origin, initial, vault::read, vault::replace,
+            client { tokens("b", "d") })
+        val sent = mutableListOf<String?>()
+        val http = OkHttpClient.Builder()
+            .addInterceptor(DeviceAuthorizationInterceptor())
+            .addInterceptor { chain ->
+                sent += chain.request().header("Authorization")
+                val problem = JSONObject().put("code", "unauthorized").put("reason", "access_token_expired").toString()
+                Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1)
+                    .code(if (sent.size == 1) 401 else 200).message("OK")
+                    .body(problem.toResponseBody("application/problem+json".toMediaType())).build()
+            }.build()
+        val request = Request.Builder().url("$origin/api/v1/me").tag(DeviceCredentialSession::class.java, session).build()
+        http.newCall(request).execute().use { assertEquals(200, it.code) }
+        assertEquals(listOf("Bearer ${"a".repeat(64)}", "Bearer ${"b".repeat(64)}"), sent)
     }
 
     @Test fun aRevokedRefreshCredentialAsksToSignInAgain() {

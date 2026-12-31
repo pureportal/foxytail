@@ -1,12 +1,15 @@
 package net.foxytail.media
 
 import android.app.Application
+import java.io.File
 import java.io.IOException
 import java.net.ServerSocket
+import java.util.UUID
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.ExecutionException
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
+import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.ResponseBody
@@ -19,11 +22,35 @@ import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], application = Application::class, manifest = Config.NONE)
 class MusicSessionLifecycleTest {
+    @Test
+    fun tracksCarryTheirCoverAndPlayWithoutOne() {
+        ArtworkCache.install(File(RuntimeEnvironment.getApplication().cacheDir, "music-covers"))
+        val jpeg = byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 1, 2)
+        MusicControllerFixture().use { fixture ->
+            fixture.artwork =
+                JSONObject()
+                    .put("kind", "release")
+                    .put("id", UUID.randomUUID().toString())
+                    .put("fingerprint", "a".repeat(64))
+            val coverless = fixture.sessions.prepare(fixture.queue, 0)
+            assertNull(coverless.item.mediaMetadata.artworkUri)
+            fixture.responseBody = { route, text ->
+                if (route.startsWith("/api/v1/artwork/"))
+                    jpeg.toResponseBody("image/jpeg".toMediaType())
+                else text.toResponseBody()
+            }
+            val covered = fixture.sessions.prepare(fixture.queue, 1)
+            val cover = requireNotNull(covered.item.mediaMetadata.artworkUri?.path)
+            assertArrayEquals(jpeg, File(cover).readBytes())
+        }
+    }
+
     @Test
     fun cancellingPreparationMustDrainAnAlreadyIssuedCreationReceipt() {
         MusicControllerFixture().use { fixture ->

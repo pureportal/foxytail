@@ -39,6 +39,9 @@ object PlayerStore {
     var sensitive = false
         private set
 
+    internal var listening = false
+        private set
+
     var foreground = false
     internal var resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
     private var videoSpeed = 1f
@@ -78,7 +81,7 @@ object PlayerStore {
     }
 
     internal fun changeSpeed(speed: Float) {
-        videoSpeed = speed
+        if (!listening) videoSpeed = speed
         player?.setPlaybackSpeed(speed)
     }
 
@@ -126,6 +129,7 @@ object PlayerStore {
                 .apply { setWakeMode(C.WAKE_MODE_LOCAL) }
         player = next
         foreground = false
+        listening = true
         music = MusicController(next, api, sessions, queue, first, resume) { sessionId = it }
     }
 
@@ -149,6 +153,7 @@ object PlayerStore {
             }
         player = next
         foreground = !items[start].music
+        listening = items[start].music
         if (!items[start].music) sound = PlayerSound(context, next)
         offline = OfflineController(downloads, next)
         sessionId = offline?.id
@@ -178,6 +183,7 @@ object PlayerStore {
         player = null
         sensitive = false
         foreground = false
+        listening = false
         sessionId = null
         onExit?.invoke()
         return completion

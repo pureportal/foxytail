@@ -35,7 +35,10 @@ internal class MusicController(
     private val tracks = LinkedHashMap<String, MusicTrack>()
     @Volatile private var queue = initialQueue
     @Volatile private var closed = false
-    @Volatile private var failed = false
+    @Volatile
+    var failed = false
+        private set
+
     @Volatile private var errorCode: String? = null
     private var windowGeneration = 0L
     private var navigating = false
@@ -127,7 +130,10 @@ internal class MusicController(
     private fun fail(error: Exception) {
         if (closed || failed) return
         failed = true
-        errorCode = if (error is PlaybackApiError) error.code else "music_playback_failed"
+        errorCode =
+            musicError(error).let {
+                if (it == PlaybackApiError.QUEUE_CHANGED) "music_taken_over" else it
+            }
         main.post {
             if (!closed) {
                 sleepTimer.clear()
@@ -151,7 +157,10 @@ internal class MusicController(
         val duration =
             player.duration.takeIf { it != C.TIME_UNSET && it > 0 }?.toDouble()?.div(1000) ?: return
         track.duration = duration
-        val position = player.currentPosition.toDouble() / 1000
+        save(track, player.currentPosition.toDouble() / 1000, duration)
+    }
+
+    private fun save(track: MusicTrack, position: Double, duration: Double) =
         submit {
             try {
                 api.verify(requests)
@@ -163,7 +172,6 @@ internal class MusicController(
                 android.util.Log.w("FoxytailMedia", "Music progress save failed", error)
             }
         }
-    }
 
     private fun fill() {
         if (
@@ -272,9 +280,7 @@ internal class MusicController(
         )
             return
         val previous = oldPosition.mediaItem?.mediaId?.let(tracks::get) ?: return
-        val position = oldPosition.positionMs.toDouble() / 1000
-        val duration = previous.duration
-        submit { sessions.progress(previous, position, duration, requests) }
+        save(previous, oldPosition.positionMs.toDouble() / 1000, previous.duration)
     }
 
     override fun onMediaItemTransition(item: MediaItem?, reason: Int) {
@@ -347,7 +353,7 @@ internal class MusicController(
                 controls.refresh()
                 if (next.items.isEmpty()) {
                     navigating = false
-                    fail(PlaybackApiError("music_queue_changed"))
+                    fail(PlaybackApiError(PlaybackApiError.QUEUE_CHANGED))
                     return@post
                 }
                 val adjacent = player.currentMediaItemIndex + direction
@@ -488,7 +494,10 @@ internal class MusicController(
                 if (failure == null) failure = error else failure.addSuppressed(error)
             }
             if (failure == null) completion.complete(null)
-            else completion.completeExceptionally(failure)
+            else {
+                android.util.Log.w("FoxytailMedia", "Music cleanup failed", failure)
+                completion.completeExceptionally(failure)
+            }
             main.removeCallbacks(deadline)
         }
         work.shutdown()

@@ -1,5 +1,7 @@
 package net.foxytail.media
 
+import android.net.Uri
+import android.util.Log
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.MimeTypes
@@ -67,6 +69,14 @@ internal class MusicSessions(
             }
             .build()
 
+    private fun cover(artwork: JSONObject): Uri? =
+        try {
+            Uri.fromFile(api.cover(artwork))
+        } catch (error: Exception) {
+            Log.w("MusicSessions", "Album cover unavailable", error)
+            null
+        }
+
     fun prepare(
         queue: MusicQueueState,
         position: Int,
@@ -113,6 +123,7 @@ internal class MusicSessions(
                 (fields.opt("album") as? String)
                     ?.takeIf { it.isNotEmpty() }
                     ?.let(metadata::setAlbumTitle)
+                detail.optJSONObject("artwork")?.let(::cover)?.let(metadata::setArtworkUri)
                 val builder =
                     MediaItem.Builder()
                         .setUri(address.source.toString())
@@ -166,7 +177,7 @@ internal class MusicSessions(
         position: Double,
         duration: Double,
         scope: PlaybackRequestScope = PlaybackRequestScope(),
-    ) = active(scope) { writeProgress(track, position, duration, scope) }
+    ) = active(scope) { finishProgress(track, position, duration, scope) }
 
     fun finishProgress(
         track: MusicTrack,
@@ -174,29 +185,31 @@ internal class MusicSessions(
         duration: Double,
         scope: PlaybackRequestScope,
     ) {
-        writeProgress(track, position, duration, scope)
-    }
-
-    private fun writeProgress(
-        track: MusicTrack,
-        position: Double,
-        duration: Double,
-        scope: PlaybackRequestScope,
-    ) {
         if (duration <= 0 || !duration.isFinite() || position < 0 || !position.isFinite()) return
         addresses.computeIfPresent(track.sessionId) { _, address ->
-            val result =
+            val post = {
                 api.request(
-                    "/api/v1/playback-sessions/${track.sessionId}/progress",
-                    "POST",
-                    JSONObject()
-                        .put("position", position.coerceAtMost(duration))
-                        .put("duration", duration)
-                        .put("sequence", ++track.sequence)
-                        .put("revision", track.revision),
-                    scope,
-                )
-            track.revision = result.getLong("revision")
+                        "/api/v1/playback-sessions/${track.sessionId}/progress",
+                        "POST",
+                        JSONObject()
+                            .put("position", position.coerceAtMost(duration))
+                            .put("duration", duration)
+                            .put("sequence", ++track.sequence)
+                            .put("revision", track.revision),
+                        scope,
+                    )
+                    .getLong("revision")
+            }
+            track.revision =
+                try {
+                    post()
+                } catch (error: PlaybackApiError) {
+                    if (error.code != PlaybackApiError.STALE_REVISION) throw error
+                    track.revision =
+                        api.request("/api/v1/items/${track.itemId}", scope = scope)
+                            .optLong("revision", 0)
+                    post()
+                }
             address
         }
     }

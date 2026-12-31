@@ -5,6 +5,8 @@ import java.io.IOException
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.ExecutionException
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
+import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -114,6 +116,26 @@ class MusicControllerTest {
             } finally {
                 barrier.released.countDown()
             }
+        }
+    }
+
+    @Test
+    fun aSaveWithoutAnAnswerKeepsTheMusicPlayingAndStillStopsCleanly() {
+        MusicControllerFixture().use { fixture ->
+            val lost = AtomicBoolean()
+            fixture.responseBody = { route, text ->
+                if (route.endsWith("/progress") && lost.compareAndSet(false, true))
+                    throw IOException("Lost fixture response")
+                text.toResponseBody()
+            }
+            val controller = fixture.start()
+            fixture.await("Initial window did not fill") { fixture.player.mediaItemCount == 3 }
+            fixture.player.seekTo(5000)
+            fixture.await("Progress was not saved") { lost.get() }
+            assertTrue(controller.playerSnapshot().getBoolean("active"))
+            val stopped = controller.close()
+            fixture.await("Shutdown did not finish") { stopped.isDone }
+            stopped.get(1, TimeUnit.SECONDS)
         }
     }
 

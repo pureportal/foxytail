@@ -2,6 +2,7 @@ package net.foxytail.media
 
 import android.app.Activity
 import android.app.AlertDialog
+import android.view.View
 import android.widget.Toast
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
@@ -21,14 +22,7 @@ internal class VideoPictureDialog(private val activity: Activity, private val vi
                     PictureAdjustment.entries.map { adjustment ->
                         "${adjustment.label} · ${current.level(adjustment)}%" to
                             { level(current, adjustment) }
-                    } +
-                        listOfNotNull(
-                            ("Reset picture" to {
-                                    save { current.reset() }
-                                    open()
-                                })
-                                .takeIf { current.adjusted }
-                        )
+                    }
                 } ?: emptyList())
         dialog =
             AlertDialog.Builder(activity)
@@ -38,11 +32,15 @@ internal class VideoPictureDialog(private val activity: Activity, private val vi
                     entries[index].second()
                 }
                 .setNegativeButton("Close", null)
+                .setNeutralButton("Reset picture") { _, _ ->
+                    picture?.let { save(it::reset) }
+                    open()
+                }
                 .create()
-                .also { shown ->
-                    shown.show()
-                    shown.listView.setSelection(0)
-                    shown.listView.requestFocus()
+                .also {
+                    it.showList()
+                    it.getButton(AlertDialog.BUTTON_NEUTRAL).visibility =
+                        if (picture?.adjusted == true) View.VISIBLE else View.INVISIBLE
                 }
     }
 
@@ -71,11 +69,7 @@ internal class VideoPictureDialog(private val activity: Activity, private val vi
                 }
                 .setNegativeButton("Cancel", null)
                 .create()
-                .also { shown ->
-                    shown.show()
-                    shown.listView.setSelection(current)
-                    shown.listView.requestFocus()
-                }
+                .also { it.showList(current) }
     }
 
     private fun save(change: () -> Unit) {

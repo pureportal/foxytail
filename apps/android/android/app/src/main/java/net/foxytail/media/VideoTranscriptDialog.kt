@@ -8,10 +8,12 @@ import android.text.Editable
 import android.text.TextWatcher
 import android.widget.ArrayAdapter
 import android.widget.EditText
+import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ListView
 import android.widget.TextView
 import android.widget.Toast
+import androidx.core.view.doOnLayout
 import androidx.media3.common.Format
 import androidx.media3.common.MimeTypes
 import androidx.media3.extractor.text.DefaultSubtitleParserFactory
@@ -167,13 +169,17 @@ internal class VideoTranscriptDialog(
                     }
                 )
             }
+        val results =
+            FrameLayout(activity).apply {
+                addView(empty)
+                addView(list)
+            }
         val layout =
             LinearLayout(activity).apply {
                 orientation = LinearLayout.VERTICAL
                 setPadding(padding, padding / 2, padding, 0)
                 addView(search)
-                addView(empty)
-                addView(list)
+                addView(results)
             }
         val position = controller.controls.currentPosition
         val current = lines.indexOfLast { it.startMs <= position }.coerceAtLeast(0)
@@ -185,6 +191,7 @@ internal class VideoTranscriptDialog(
                 .create()
                 .also { shown ->
                     shown.show()
+                    results.doOnLayout { it.minimumHeight = it.height }
                     list.setSelection(current)
                     list.requestFocus()
                 }

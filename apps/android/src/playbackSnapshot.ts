@@ -19,6 +19,21 @@ export interface MusicSnapshot {
   playback: PlaybackSnapshot;
   sleep: { minutes: number; remaining_ms: number };
 }
+export function musicFailure(text: string): { id: string; code: string } | null {
+  const value: unknown = JSON.parse(text);
+  if (
+    !value ||
+    typeof value !== "object" ||
+    !("active" in value) ||
+    value.active !== false ||
+    !("playback_id" in value) ||
+    !("error_code" in value) ||
+    typeof value.error_code !== "string"
+  )
+    return null;
+  return { id: nativePlaybackId(value.playback_id), code: value.error_code };
+}
+
 export function musicPlaybackSnapshot(text: string): MusicSnapshot | null {
   const value: unknown = JSON.parse(text);
   if (!value || typeof value !== "object" || !("active" in value))

@@ -75,11 +75,7 @@ internal class VideoTrackDialog(
                 }
                 .setNegativeButton("Cancel", null)
                 .create()
-                .also { shown ->
-                    shown.show()
-                    shown.listView.setSelection(selected.coerceAtLeast(0))
-                    shown.listView.requestFocus()
-                }
+                .also { it.showList(selected.coerceAtLeast(0)) }
     }
 
     fun audio() {

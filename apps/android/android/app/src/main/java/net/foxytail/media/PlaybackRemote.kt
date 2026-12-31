@@ -15,13 +15,11 @@ internal class PlaybackRemote(
     private val subtitles: () -> Unit,
 ) {
     private val controls = view.findViewById<View>(androidx.media3.ui.R.id.exo_controller)
-    private var hidingControls = false
 
     fun handle(event: KeyEvent): Boolean {
         val player = view.player ?: return false
         val pressed = event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0
         return when (event.keyCode) {
-            KeyEvent.KEYCODE_BACK -> hideControls(event)
             KeyEvent.KEYCODE_DPAD_LEFT,
             KeyEvent.KEYCODE_DPAD_RIGHT -> scrub(player, event)
             in mediaKeys -> view.dispatchKeyEvent(event)
@@ -38,17 +36,6 @@ internal class PlaybackRemote(
                 seekToTenth(player, event.keyCode - KeyEvent.KEYCODE_0, pressed)
             else -> false
         }
-    }
-
-    private fun hideControls(event: KeyEvent): Boolean {
-        if (event.action == KeyEvent.ACTION_DOWN) {
-            hidingControls = event.repeatCount == 0 && controls.visibility == View.VISIBLE
-            if (hidingControls) view.hideController()
-            return hidingControls
-        }
-        val hidden = hidingControls
-        hidingControls = false
-        return hidden
     }
 
     private fun scrub(player: Player, event: KeyEvent): Boolean {

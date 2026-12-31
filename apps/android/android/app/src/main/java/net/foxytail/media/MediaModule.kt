@@ -7,10 +7,13 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.net.Uri
+import android.view.HapticFeedbackConstants
+import android.view.inputmethod.InputMethodManager
 import com.facebook.react.bridge.Promise
 import com.facebook.react.bridge.ReactApplicationContext
 import com.facebook.react.module.annotations.ReactModule
 import com.facebook.react.modules.blob.BlobModule
+import com.facebook.react.uimanager.UIManagerHelper
 import java.util.concurrent.Executors
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.TimeUnit
@@ -57,6 +60,19 @@ class MediaModule(private val context: ReactApplicationContext) : NativeMediaSpe
                 promise.resolve(null)
             } catch (error: Exception) {
                 promise.reject("copy_failed", "Text could not be copied.", error)
+            }
+        }
+    }
+    override fun longPressFeedback() {
+        context.runOnUiQueueThread {
+            context.currentActivity?.window?.decorView?.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+        }
+    }
+    override fun closeKeyboard(input: Double) {
+        context.runOnUiQueueThread {
+            val field = UIManagerHelper.getUIManagerForReactTag(context, input.toInt())?.resolveView(input.toInt())
+            if (field != null) {
+                context.getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(field.windowToken, 0)
             }
         }
     }
@@ -283,9 +299,7 @@ class MediaModule(private val context: ReactApplicationContext) : NativeMediaSpe
                 stopped.completeExceptionally(PlaybackApiError("playback_stopped"))
                 return@runOnUiQueueThread
             }
-            PlayerStore.stop().whenComplete { _, error ->
-                if (error == null) stopped.complete(null) else stopped.completeExceptionally(error)
-            }
+            PlayerStore.stop().whenComplete { _, _ -> stopped.complete(null) }
         }
         return stopped
     }

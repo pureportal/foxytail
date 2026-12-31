@@ -101,6 +101,8 @@ export interface Spec extends TurboModule {
   syncMusicQueue(): Promise<void>;
   stop(): Promise<void>;
   playbackForeground(): Promise<boolean>;
+  longPressFeedback(): void;
+  closeKeyboard(input: number): void;
   playerState(): Promise<string>;
   controlPlayer(command: string): Promise<void>;
   delay(millis: number): Promise<void>;

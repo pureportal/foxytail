@@ -10,6 +10,7 @@ import android.app.Activity
 import android.os.Bundle
 import android.view.KeyEvent
 import android.view.View
+import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.EditText
 import android.widget.ScrollView
 import androidx.core.view.ViewCompat
@@ -64,6 +65,9 @@ class MainActivity : ReactActivity() {
             else -> null
         }
         val focused = currentFocus
+        if (television && event.keyCode in menuKeys && event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0 &&
+            focused?.performAccessibilityAction(AccessibilityNodeInfo.ACTION_LONG_CLICK, null) == true
+        ) return true
         if (television && event.action == KeyEvent.ACTION_DOWN && direction != null && focused is EditText) {
             val insets = ViewCompat.getRootWindowInsets(window.decorView)
             if (insets != null && !insets.isVisible(WindowInsetsCompat.Type.ime())) {
@@ -96,6 +100,9 @@ class MainActivity : ReactActivity() {
     }
     override fun invokeDefaultOnBackPressed() {
         if (!LauncherApps(this).isDefaultHome()) super.invokeDefaultOnBackPressed()
+    }
+    private companion object {
+        val menuKeys = setOf(KeyEvent.KEYCODE_MENU, KeyEvent.KEYCODE_INFO)
     }
     override fun getMainComponentName() = "Foxytail"
     override fun createReactActivityDelegate(): ReactActivityDelegate = DefaultReactActivityDelegate(this, mainComponentName)

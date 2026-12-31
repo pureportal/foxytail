@@ -28,11 +28,7 @@ internal class VideoChapterDialog(
                 }
                 .setNegativeButton("Close", null)
                 .create()
-                .also { shown ->
-                    shown.show()
-                    shown.listView.setSelection(current)
-                    shown.listView.requestFocus()
-                }
+                .also { it.showList(current) }
     }
 
     fun close() {
