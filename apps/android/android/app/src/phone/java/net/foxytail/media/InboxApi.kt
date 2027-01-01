@@ -10,6 +10,7 @@ import org.json.JSONObject
 
 internal data class InboxEntry(
     val id: String,
+    val kind: String,
     val title: String,
     val text: String,
     val movieId: String?,
@@ -56,6 +57,7 @@ internal class InboxApi(private val origin: String, private val credential: Devi
         fun optional(name: String) = if (item.isNull(name)) null else item.getString(name)
         return InboxEntry(
             item.getString("id"),
+            item.getString("kind"),
             item.getString("title"),
             item.getString("text"),
             optional("movieId"),

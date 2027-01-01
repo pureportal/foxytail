@@ -2,10 +2,11 @@ use crate::{
     acquisition_import::autopilot, config::Config, integrations::indexer::identity, security,
 };
 use pureportal_ai::{
-    ApiProvider, Capability, Change, ChangeListener, Credential, Error, ErrorCode, LocalizedText,
-    Policy, Provider, Service, ServiceOptions, Settings, SettingsStore, Task, async_trait,
+    ApiProvider, Capability, Change, ChangeListener, CliProvider, Credential, Error, ErrorCode,
+    LocalizedText, Policy, Provider, Service, ServiceOptions, Settings, SettingsStore, SignInToken,
+    Task, async_trait,
 };
-use sqlx::PgPool;
+use sqlx::{PgPool, types::time::OffsetDateTime};
 use std::{collections::BTreeMap, sync::Arc};
 
 pub(crate) const TASK: &str = "assistant";
@@ -59,9 +60,22 @@ impl SettingsStore for Store {
                 },
             );
         }
+        let rows: Vec<(String, String, OffsetDateTime)> =
+            sqlx::query_as("SELECT provider,encrypted_token,expires_at FROM ai_sign_in_tokens")
+                .fetch_all(&self.db)
+                .await
+                .map_err(unavailable)?;
+        let mut tokens = BTreeMap::new();
+        for (provider, sealed, expires_at) in rows {
+            let provider: CliProvider =
+                serde_json::from_value(provider.into()).map_err(unavailable)?;
+            let value = security::decrypt(&sealed, &self.master_key).map_err(unavailable)?;
+            tokens.insert(provider, SignInToken { value, expires_at });
+        }
         Ok(Settings {
             selections: serde_json::from_value(selections).map_err(unavailable)?,
             credentials,
+            tokens,
         })
     }
 
@@ -94,6 +108,26 @@ impl SettingsStore for Store {
                 .bind(Provider::from(*provider).id())
                 .bind(api_key)
                 .bind(&credential.base_url)
+                .execute(&mut *transaction)
+                .await
+                .map_err(unavailable)?;
+        }
+        let providers: Vec<&str> = settings
+            .tokens
+            .keys()
+            .map(|provider| provider.id())
+            .collect();
+        sqlx::query("DELETE FROM ai_sign_in_tokens WHERE NOT provider=ANY($1)")
+            .bind(&providers)
+            .execute(&mut *transaction)
+            .await
+            .map_err(unavailable)?;
+        for (provider, token) in &settings.tokens {
+            let sealed = security::encrypt(&token.value, &self.master_key).map_err(unavailable)?;
+            sqlx::query("INSERT INTO ai_sign_in_tokens(provider,encrypted_token,expires_at) VALUES($1,$2,$3) ON CONFLICT(provider) DO UPDATE SET encrypted_token=EXCLUDED.encrypted_token,expires_at=EXCLUDED.expires_at")
+                .bind(provider.id())
+                .bind(sealed)
+                .bind(token.expires_at)
                 .execute(&mut *transaction)
                 .await
                 .map_err(unavailable)?;

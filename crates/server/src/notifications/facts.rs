@@ -1,11 +1,12 @@
 use super::{Notification, NotificationKind};
 use crate::requests::scope::RequestScope;
-use chrono::{DateTime, Utc};
+use chrono::{DateTime, NaiveDate, Utc};
+use pureportal_ai::Provider;
 use serde::Deserialize;
 use sqlx::types::Json;
 use uuid::Uuid;
 
-pub(super) const SELECT: &str = "SELECT n.id,n.kind,n.created_at,n.read_at IS NOT NULL AS read,n.episodes,n.request_id,r.kind AS media,r.scope,
+pub(super) const SELECT: &str = "SELECT n.id,n.kind,n.created_at,n.read_at IS NOT NULL AS read,n.episodes,n.request_id,n.ai_provider,n.renew_by,r.kind AS media,r.scope,
     coalesce(r.title,s.title) AS title,
     coalesce(r.source_metadata->'fields'->>'poster_file',(SELECT t.source->'fields'->>'poster_file' FROM tracked_series t WHERE t.tmdb_id=s.external_ids->'tmdb:tv'->>'id')) AS poster,
     (SELECT m.movie_id FROM request_items ri JOIN movie_items m ON m.item_id=ri.item_id WHERE n.kind='ready' AND ri.request_id=n.request_id ORDER BY m.movie_id LIMIT 1) AS movie_id,
@@ -30,7 +31,9 @@ pub(super) struct Facts {
     request_id: Option<Uuid>,
     media: Option<String>,
     scope: Option<Json<RequestScope>>,
-    title: String,
+    title: Option<String>,
+    ai_provider: Option<String>,
+    renew_by: Option<NaiveDate>,
     poster: Option<String>,
     movie_id: Option<Uuid>,
     series_id: Option<Uuid>,
@@ -73,6 +76,13 @@ fn arrived(episodes: &[ArrivedEpisode]) -> String {
 }
 
 impl Facts {
+    fn title(&self) -> String {
+        match self.ai_provider.as_deref().and_then(Provider::from_id) {
+            Some(provider) => format!("{} sign-in ends soon", provider.label()),
+            None => self.title.clone().unwrap_or_default(),
+        }
+    }
+
     fn text(&self) -> String {
         let news = match self.kind {
             NotificationKind::NewEpisode => return arrived(&self.episodes),
@@ -81,6 +91,12 @@ impl Facts {
                 Some(names) => format!("Requested by {names}"),
                 None => "Needs your approval".into(),
             },
+            NotificationKind::SignInEnding => {
+                return self
+                    .renew_by
+                    .map(|day| day.format("Sign in again by %B %-d").to_string())
+                    .unwrap_or_default();
+            }
         };
         match self.scope.as_ref().and_then(|scope| part(scope)) {
             Some(part) => format!("{part} · {news}"),
@@ -95,7 +111,7 @@ impl From<Facts> for Notification {
             id: facts.id,
             kind: facts.kind,
             text: facts.text(),
-            title: facts.title,
+            title: facts.title(),
             poster: facts.poster,
             movie_id: facts.movie_id,
             series_id: facts.series_id,
@@ -120,7 +136,9 @@ mod tests {
             request_id: None,
             media: Some("series".into()),
             scope: Some(Json(RequestScope::Title)),
-            title: "Severance".into(),
+            title: Some("Severance".into()),
+            ai_provider: None,
+            renew_by: None,
             poster: None,
             movie_id: None,
             series_id: None,
@@ -153,6 +171,16 @@ mod tests {
         assert_eq!(request.text(), "Needs your approval");
         request.requested_by = Some("Mia, Tom".into());
         assert_eq!(request.text(), "Requested by Mia, Tom");
+    }
+
+    #[test]
+    fn an_ending_sign_in_names_the_provider_and_the_day() {
+        let mut sign_in = facts(NotificationKind::SignInEnding);
+        sign_in.title = None;
+        sign_in.ai_provider = Some("claude".into());
+        sign_in.renew_by = NaiveDate::from_ymd_opt(2027, 1, 26);
+        assert_eq!(sign_in.title(), "Claude Code sign-in ends soon");
+        assert_eq!(sign_in.text(), "Sign in again by January 26");
     }
 
     #[test]

@@ -244,6 +244,47 @@ function SignInPrompt({
   );
 }
 
+function SecretField({
+  label,
+  placeholder,
+  busy,
+  save,
+  children,
+}: {
+  label: string;
+  placeholder?: string | undefined;
+  busy: boolean;
+  save: (secret: string, clear: () => void) => void;
+  children?: ReactNode;
+}) {
+  const styles = useStyles();
+  const [secret, setSecret] = useState("");
+  return (
+    <>
+      <Field
+        label={label}
+        placeholder={placeholder}
+        value={secret}
+        onChangeText={setSecret}
+        secureTextEntry
+        autoCapitalize="none"
+        autoCorrect={false}
+        maxLength={4096}
+      />
+      <View style={[styles.row, { gap: 8 }]}>
+        <Button
+          title="Save"
+          primary
+          busy={busy}
+          disabled={!secret.trim()}
+          action={() => save(secret.trim(), () => setSecret(""))}
+        />
+        {children}
+      </View>
+    </>
+  );
+}
+
 function ProviderCard({
   api,
   run,
@@ -257,7 +298,6 @@ function ProviderCard({
 }) {
   const styles = useStyles();
   const palette = usePalette();
-  const [key, setKey] = useState("");
   const [busy, setBusy] = useState(false);
   const path = providerPath(view.provider);
   const act = (work: () => Promise<AiSettingsOverview>) => {
@@ -270,12 +310,14 @@ function ProviderCard({
       }
     });
   };
-  const saveKey = (apiKey: string | null) =>
+  const save = (resource: "credential" | "token", body: object, saved?: () => void) =>
     act(async () => {
-      const next = await api.request<AiSettingsOverview>(`${path}/credential`, "PUT", { apiKey });
-      setKey("");
+      const next = await api.request<AiSettingsOverview>(`${path}/${resource}`, "PUT", body);
+      saved?.();
       return next;
     });
+  const signedIn = view.status?.signedIn ?? false;
+  const renewable = signedIn && view.status?.signInEndsAt !== null && !view.token;
   return (
     <View
       style={{
@@ -292,34 +334,20 @@ function ProviderCard({
         <Text style={styles.muted}>{statusLabel(view)}</Text>
       </View>
       {view.kind === "api" ? (
-        <>
-          <Field
-            label="API key"
-            value={key}
-            onChangeText={setKey}
-            secureTextEntry
-            autoCapitalize="none"
-            autoCorrect={false}
-            maxLength={4096}
-          />
-          <View style={[styles.row, { gap: 8 }]}>
+        <SecretField
+          label="API key"
+          busy={busy}
+          save={(apiKey, clear) => save("credential", { apiKey }, clear)}
+        >
+          {view.apiKey && (
             <Button
-              title="Save"
-              primary
-              busy={busy}
-              disabled={!key.trim()}
-              action={() => saveKey(key.trim())}
+              title="Remove"
+              label={`Remove ${view.label} API key`}
+              disabled={busy}
+              action={() => save("credential", { apiKey: null })}
             />
-            {view.apiKey && (
-              <Button
-                title="Remove"
-                label={`Remove ${view.label} API key`}
-                disabled={busy}
-                action={() => saveKey(null)}
-              />
-            )}
-          </View>
-        </>
+          )}
+        </SecretField>
       ) : view.signIn ? (
         <SignInPrompt api={api} run={run} view={view} signIn={view.signIn} update={update} />
       ) : !view.status?.installed ? (
@@ -328,24 +356,41 @@ function ProviderCard({
           busy={busy}
           action={() => act(() => api.request<AiSettingsOverview>(`${path}/install`, "POST", {}))}
         />
-      ) : view.status.signedIn ? (
-        <Button
-          title="Sign out"
-          busy={busy}
-          action={() => act(() => api.request<AiSettingsOverview>(`${path}/sign-out`, "POST", {}))}
-        />
       ) : (
-        <Button
-          title="Sign in"
-          primary
-          busy={busy}
-          action={() =>
-            act(async () => {
-              await api.request<AiSignInView>(`${path}/sign-in`, "POST", {});
-              return api.request<AiSettingsOverview>(base);
-            })
-          }
-        />
+        <>
+          <View style={[styles.row, { gap: 8 }]}>
+            {(!signedIn || renewable) && (
+              <Button
+                title={signedIn ? "Sign in again" : "Sign in"}
+                primary={!signedIn}
+                busy={busy}
+                action={() =>
+                  act(async () => {
+                    await api.request<AiSignInView>(`${path}/sign-in`, "POST", {});
+                    return api.request<AiSettingsOverview>(base);
+                  })
+                }
+              />
+            )}
+            {signedIn && (
+              <Button
+                title="Sign out"
+                busy={busy}
+                action={() =>
+                  act(() => api.request<AiSettingsOverview>(`${path}/sign-out`, "POST", {}))
+                }
+              />
+            )}
+          </View>
+          {view.token !== null && (
+            <SecretField
+              label="One-year token from claude setup-token"
+              placeholder={view.token ? "Saved" : undefined}
+              busy={busy}
+              save={(token, clear) => save("token", { token }, clear)}
+            />
+          )}
+        </>
       )}
     </View>
   );

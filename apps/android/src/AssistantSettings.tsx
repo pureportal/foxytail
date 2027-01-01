@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { ScrollView } from "react-native";
 import { ai_autopilot, ai_overview, type Api } from "@foxytail/sdk";
-import type { AssistantOverview } from "@foxytail/features";
+import { signInEndingMessage, type AssistantOverview } from "@foxytail/features";
 import { AiSettings } from "./AiSettings";
 import { AssistantHistory } from "./AssistantHistory";
 import { ErrorNotice } from "./Notices";
@@ -36,6 +36,9 @@ export function AssistantSettings({ api, run }: { api: Api; run: Run }) {
       )}
       {overview?.signed_out && (
         <ErrorNotice message="AI is not connected. Sign in under Providers." />
+      )}
+      {overview?.sign_in_ending && (
+        <ErrorNotice message={signInEndingMessage(overview.sign_in_ending)} />
       )}
       <AiSettings api={api} run={run} changed={refresh}>
         {overview?.ready && (

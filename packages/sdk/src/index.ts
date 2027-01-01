@@ -55,6 +55,7 @@ const browserTransport: Transport = (url, { body, ...options }) => {
 const monotonicClock = (globalThis as unknown as { performance: { now(): number } }).performance;
 const problemCode = (status: number, value: unknown) => {
   if (!value || typeof value !== "object") return "request_failed";
+  if ("error" in value && typeof value.error === "string") return value.error;
   if ("reason" in value && typeof value.reason === "string") return value.reason;
   if (!("code" in value) || typeof value.code !== "string") return "request_failed";
   return status === 401 && value.code === "unauthorized" ? "sign_in_required" : value.code;

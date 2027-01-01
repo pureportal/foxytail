@@ -14,7 +14,7 @@
 .settings-panel .pp-ai h2 {
   margin: 0;
 }
-.pp-ai > .pp-ai-error:not(:only-child) {
+.pp-ai > .pp-ai-message:not(:only-child) {
   position: fixed;
   inset: auto 1rem var(--floating-bottom);
   z-index: 40;
@@ -34,13 +34,12 @@
   align-content: start;
   align-items: flex-end;
   gap: 0.75rem;
-  position: relative;
-  padding: 0.875rem 1rem calc(1.125rem + 1lh);
+  padding: 0.875rem 1rem;
   border: 1px solid var(--hairline);
   border-radius: var(--radius-lg);
   background: var(--background);
 }
-.pp-ai-provider > :is(form, p:not(.pp-ai-error)) {
+.pp-ai-provider > :is(form, p) {
   flex: 1 1 100%;
   align-content: start;
   gap: 0.75rem;
@@ -52,7 +51,7 @@
   flex-wrap: wrap;
   align-items: flex-end;
 }
-.pp-ai-provider > p:not(.pp-ai-error) {
+.pp-ai-provider > p {
   display: grid;
   justify-items: start;
   color: var(--muted);
@@ -74,7 +73,7 @@
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr)) 6rem minmax(0, 1fr);
 }
-.pp-ai-task > h3 {
+.pp-ai-task > :is(h3, .pp-ai-message) {
   grid-column: 1 / -1;
 }
 .pp-ai-task > label:nth-of-type(2) {
@@ -116,8 +115,10 @@
   font-size: 1.1rem;
   letter-spacing: 0.1em;
 }
-.pp-ai-error {
+.pp-ai-provider > .pp-ai-message {
   flex-basis: 100%;
+}
+.pp-ai-error {
   margin: 0;
   padding: 0.875rem 1rem;
   border: 1px solid var(--danger-border);
@@ -126,12 +127,9 @@
   color: var(--danger);
 }
 :is(.pp-ai-task, .pp-ai-provider) .pp-ai-error {
-  position: absolute;
-  inset: auto 1rem 0.625rem;
   padding: 0;
   border: 0;
   background: none;
-  color: var(--danger);
 }
 @media (max-width: 600px) {
   .pp-ai-task {

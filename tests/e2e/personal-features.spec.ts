@@ -117,6 +117,98 @@ for (const viewport of sizes) {
       expect(unhandled).toEqual([]);
     });
 
+    test("an ending Claude sign-in is replaced with a one-year token", async ({ page }) => {
+      await designFixture(page);
+      const warning: Notification = {
+        id: "sign-in",
+        kind: "sign_in_ending",
+        title: "Claude Code sign-in ends soon",
+        text: "Sign in again by January 26",
+        createdAt: new Date().toISOString(),
+        read: false,
+      };
+      let token: unknown;
+      const settings = () => ({
+        cliEnabled: true,
+        privateNetwork: false,
+        tasks: [],
+        providers: [
+          {
+            provider: "claude",
+            kind: "cli",
+            label: "Claude Code",
+            vendor: "Anthropic",
+            capabilities: ["text"],
+            efforts: [],
+            voices: [],
+            apiKey: false,
+            apiKeyRequired: false,
+            baseUrl: null,
+            defaultBaseUrl: null,
+            regions: [],
+            region: null,
+            keySignIn: false,
+            token: token !== undefined,
+            status: {
+              provider: "claude",
+              ready: true,
+              enabled: true,
+              installed: true,
+              version: "2.1.337",
+              signedIn: true,
+              account: null,
+              plan: null,
+              signInEndsAt: token ? "2028-01-16T00:00:00Z" : "2027-01-29T08:45:00Z",
+              apiKey: false,
+              baseUrl: null,
+            },
+            signIn: null,
+          },
+        ],
+      });
+      await answer(page, "/notifications?limit", () => ({ items: [warning], nextCursor: null }));
+      await answer(page, "/notifications/read", () => ({ marked: 1 }));
+      await answer(page, "/ai", () => ({
+        autopilot: true,
+        ready: false,
+        signed_out: false,
+        sign_in_ending: token ? null : { provider: "claude", renew_by: "2027-01-26" },
+        speech: { state: "off", download_size: 0 },
+      }));
+      await answer(page, "/ai/settings", settings);
+      await page.route("**/api/v1/ai/settings/providers/claude/token", async (route) => {
+        const body = route.request().postDataJSON() as { token: string };
+        if (body.token !== "sk-ant-oat01-example") {
+          await route.fulfill({ status: 400, json: { error: "invalid_token" } });
+          return;
+        }
+        ({ token } = body);
+        await route.fulfill({ json: settings() });
+      });
+      await page.goto("/");
+      await page.getByRole("button", { name: "Notifications, 1 new" }).click();
+      await page.getByRole("button", { name: /Claude Code sign-in ends soon/ }).click();
+      await expect(page).toHaveURL(/\/settings\/ai$/);
+      const notice = page.getByRole("alert").filter({ hasText: "Sign in again by January 26." });
+      await expect(notice).toBeVisible();
+      const renew = page.getByRole("button", { name: "Sign in again", exact: true });
+      await expect(renew).toBeVisible();
+      await expectUsable(page);
+      await page.screenshot({ path: test.info().outputPath("sign-in-ending.png") });
+      const field = page.getByLabel("One-year token from claude setup-token");
+      const save = page.getByRole("button", { name: "Save", exact: true });
+      await field.fill("sk-ant-oat01-incomplete");
+      await save.click();
+      await expect(page.getByText("The token was rejected.")).toBeVisible();
+      await field.fill("sk-ant-oat01-example");
+      await save.click();
+      await expect(page.getByText("The token was rejected.")).toHaveCount(0);
+      await expect(notice).toHaveCount(0);
+      await expect(renew).toHaveCount(0);
+      await expect(field).toHaveValue("");
+      expect(token).toBe("sk-ant-oat01-example");
+    });
+
     test("Coming up lists what airs and stops following", async ({ page }) => {
       const unhandled = await designFixture(page);
       const today = new Date();

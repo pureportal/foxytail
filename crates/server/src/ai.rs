@@ -2,6 +2,7 @@ pub mod api;
 mod complete;
 pub(crate) mod history;
 mod settings;
+pub mod sign_in;
 
 pub(crate) use api::ready;
 pub(crate) use complete::{Outcome, autopilot_active, autopilot_enabled, complete};

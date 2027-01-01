@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AiSettingsPanel, createAiSettingsClient } from "@pureportal/ai-react";
 import { ai_overview, ApiError, type Api } from "@foxytail/sdk";
-import type { AssistantOverview as Overview } from "@foxytail/features";
+import { signInEndingMessage, type AssistantOverview as Overview } from "@foxytail/features";
 import { ErrorNotice } from "../ErrorNotice";
 import { PageSpinner } from "../Spinner";
 import { AssistantFeatures } from "./AssistantFeatures";
@@ -57,6 +57,9 @@ export function AssistantSettings({ api, run }: { api: Api; run: Run }) {
       {stale && <ErrorNotice message="Status could not be refreshed." />}
       {overview.signed_out && (
         <ErrorNotice message="AI is not connected. Sign in under Providers." />
+      )}
+      {overview.sign_in_ending && (
+        <ErrorNotice message={signInEndingMessage(overview.sign_in_ending)} />
       )}
       <AiSettingsPanel client={client} locale="en" />
       {overview.ready && (

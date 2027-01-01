@@ -2,6 +2,7 @@ use super::{
     WebSource,
     history::{RunAttempt, RunResult, Task},
     settings::TASK,
+    sign_in::{SignInEnding, ending},
 };
 use crate::{
     AppState, auth,
@@ -15,7 +16,7 @@ use axum::{
     response::{IntoResponse, Response},
 };
 use chrono::{DateTime, Utc};
-use pureportal_ai::Provider;
+use pureportal_ai::{Provider, Status};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use uuid::Uuid;
@@ -25,6 +26,7 @@ pub struct AssistantOverview {
     pub autopilot: bool,
     pub ready: bool,
     pub signed_out: bool,
+    pub sign_in_ending: Option<SignInEnding>,
     pub speech: crate::speech::SpeechStatus,
 }
 
@@ -97,14 +99,13 @@ pub(crate) async fn ready(state: &AppState) -> ApiResult<bool> {
     Ok(selected_provider(state).await?.is_some())
 }
 
-async fn signed_out(state: &AppState, provider: Provider) -> bool {
-    match state.ai.status(provider, false).await {
-        Ok(status) => !status.ready,
-        Err(error) => {
-            tracing::warn!(provider = provider.id(), error_code = "ai_status_unavailable", cause = %error, "AI provider status unavailable");
-            false
-        }
-    }
+async fn provider_status(state: &AppState, provider: Provider) -> Option<Status> {
+    state
+        .ai
+        .status(provider, false)
+        .await
+        .inspect_err(|error| tracing::warn!(provider = provider.id(), error_code = "ai_status_unavailable", cause = %error, "AI provider status unavailable"))
+        .ok()
 }
 
 #[utoipa::path(get, path = "/api/v1/ai", operation_id = "ai_overview", tag = "ai", responses((status = 200, body = AssistantOverview), (status = "default", body = crate::api::models::Error)), security(("bearer" = []), ("cookie" = [])))]
@@ -116,13 +117,17 @@ pub async fn overview(
         .await?
         .require_admin()?;
     let provider = selected_provider(&state).await?;
+    let status = match provider {
+        Some(provider) => provider_status(&state, provider).await,
+        None => None,
+    };
     Ok(Json(AssistantOverview {
         autopilot: super::autopilot_enabled(&mut *state.db.acquire().await?).await?,
         ready: provider.is_some(),
-        signed_out: match provider {
-            Some(provider) => signed_out(&state, provider).await,
-            None => false,
-        },
+        signed_out: status.as_ref().is_some_and(|status| !status.ready),
+        sign_in_ending: provider
+            .zip(status.filter(|status| status.ready))
+            .and_then(|(provider, status)| ending(provider, &status, Utc::now())),
         speech: state.speech.status(&state),
     }))
 }

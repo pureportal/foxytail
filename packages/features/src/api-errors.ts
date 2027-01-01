@@ -43,6 +43,7 @@ const errorText: Record<string, string> = {
   speech_remove_failed: "The speech model could not be removed. Check the server's storage.",
   missing_key: "Enter an API key.",
   invalid_key: "The provider rejected this API key. Check it and try again.",
+  invalid_token: "The token was rejected. Copy it again or create a new one.",
   unreachable: "The provider could not be reached. Try again.",
   not_installed: "Install it first.",
   not_signed_in: "Sign in first.",

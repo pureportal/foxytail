@@ -5889,7 +5889,7 @@ export interface components {
       newEpisode: boolean;
       ready: boolean;
     };
-    NotificationKind: "ready" | "new_episode" | "approval";
+    NotificationKind: "ready" | "new_episode" | "approval" | "sign_in_ending";
     NumberingHint: {
       absoluteEpisodes: number[];
       episodes: number[];

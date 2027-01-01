@@ -19,7 +19,7 @@
     "@foxytail/features": "workspace:*",
     "@foxytail/playback-contract": "workspace:*",
     "@foxytail/sdk": "workspace:*",
-    "@pureportal/ai-react": "0.37.2",
+    "@pureportal/ai-react": "0.38.0",
     "@pureportal/auth-react": "0.37.2",
     "@pureportal/catalog": "0.37.2",
     "@pureportal/integrations-react": "0.37.2",

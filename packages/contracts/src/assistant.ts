@@ -17,10 +17,13 @@ export type SpeechStatus = {
   download_size: number;
 };
 
+export type SignInEnding = { provider: string; renew_by: string };
+
 export type AssistantOverview = {
   autopilot: boolean;
   ready: boolean;
   signed_out: boolean;
+  sign_in_ending?: SignInEnding | null;
   speech: SpeechStatus;
 };
 

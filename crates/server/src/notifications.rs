@@ -1,7 +1,7 @@
 mod facts;
 pub mod push;
 
-use crate::{AppState, auth, error::ApiResult, requests::automatic_sql};
+use crate::{AppState, ai::sign_in::SignInEnding, auth, error::ApiResult, requests::automatic_sql};
 use axum::{
     Json,
     extract::{Query, State},
@@ -11,7 +11,7 @@ use chrono::{DateTime, Utc};
 use facts::Facts;
 use pureportal_api::cursor::Page;
 use serde::{Deserialize, Serialize};
-use sqlx::PgConnection;
+use sqlx::{PgConnection, PgPool};
 use uuid::Uuid;
 
 const INBOX_LIMIT: i64 = 200;
@@ -25,10 +25,13 @@ pub enum NotificationKind {
     Ready,
     NewEpisode,
     Approval,
+    SignInEnding,
 }
 
 impl NotificationKind {
-    const ALL: [Self; 3] = [Self::Ready, Self::NewEpisode, Self::Approval];
+    fn for_administrators(self) -> bool {
+        matches!(self, Self::Approval | Self::SignInEnding)
+    }
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize, utoipa::ToSchema)]
@@ -56,12 +59,12 @@ pub struct NotificationChoices {
 }
 
 impl NotificationChoices {
-    fn wanted(&self, kind: NotificationKind) -> bool {
-        match kind {
-            NotificationKind::Ready => self.ready,
-            NotificationKind::NewEpisode => self.new_episode,
-            NotificationKind::Approval => self.approval,
-        }
+    fn by_kind(&self) -> [(NotificationKind, bool); 3] {
+        [
+            (NotificationKind::Ready, self.ready),
+            (NotificationKind::NewEpisode, self.new_episode),
+            (NotificationKind::Approval, self.approval),
+        ]
     }
 }
 
@@ -82,7 +85,7 @@ fn wanted_sql(profile: &str, kind: &str) -> String {
     operation_id = "list_notifications",
     tag = "notifications",
     summary = "List notifications",
-    description = "Lists what is ready to watch, which followed series have new episodes and which requests need an administrator's approval, newest first.",
+    description = "Lists what is ready to watch, which followed series have new episodes, which requests need an administrator's approval and when the server's AI sign-in ends soon, newest first.",
     params(crate::api::Pagination),
     responses((status = 200, description = "OK", body = Page<Notification>)),
     extensions(("x-pureportal" = json!({"mcp": "tool", "area": "requests", "synonyms": ["inbox", "news", "what is new", "alerts"]})))
@@ -94,7 +97,7 @@ pub async fn list(
 ) -> ApiResult<Json<Page<Notification>>> {
     let identity = auth::authenticate(&state, &headers).await?;
     let sql = format!(
-        "{} WHERE n.profile_id=$1 AND (NOT n.protected OR $2) AND (n.kind<>'approval' OR $3) ORDER BY n.created_at DESC,n.id LIMIT $4",
+        "{} WHERE n.profile_id=$1 AND (NOT n.protected OR $2) AND (n.kind NOT IN ('approval','sign_in_ending') OR $3) ORDER BY n.created_at DESC,n.id LIMIT $4",
         facts::SELECT
     );
     let facts: Vec<Facts> = sqlx::query_as(sqlx::AssertSqlSafe(sql))
@@ -184,8 +187,8 @@ pub async fn update_choices(
 ) -> ApiResult<Json<NotificationChoices>> {
     let identity = auth::authenticate(&state, &headers).await?;
     let mut tx = state.db.begin().await?;
-    for kind in NotificationKind::ALL {
-        let query = if input.wanted(kind) {
+    for (kind, wanted) in input.by_kind() {
+        let query = if wanted {
             "DELETE FROM muted_notifications WHERE profile_id=$1 AND kind=$2"
         } else {
             "INSERT INTO muted_notifications(profile_id,kind) VALUES($1,$2) ON CONFLICT DO NOTHING"
@@ -250,6 +253,24 @@ pub(crate) async fn approval_settled(
         .execute(connection)
         .await?;
     Ok(())
+}
+
+pub(crate) async fn sign_in_ending(db: &PgPool, ending: Option<&SignInEnding>) -> sqlx::Result<()> {
+    let mut tx = db.begin().await?;
+    sqlx::query(
+        "DELETE FROM notifications WHERE kind='sign_in_ending' AND ai_provider IS DISTINCT FROM $1",
+    )
+    .bind(ending.map(|ending| ending.provider.id()))
+    .execute(&mut *tx)
+    .await?;
+    if let Some(ending) = ending {
+        sqlx::query("INSERT INTO notifications(id,profile_id,kind,ai_provider,renew_by) SELECT gen_random_uuid(),p.id,'sign_in_ending',$1,$2 FROM profiles p JOIN accounts a ON a.id=p.account_id WHERE a.admin ON CONFLICT(profile_id) WHERE ai_provider IS NOT NULL DO UPDATE SET renew_by=excluded.renew_by")
+            .bind(ending.provider.id())
+            .bind(ending.renew_by)
+            .execute(&mut *tx)
+            .await?;
+    }
+    tx.commit().await
 }
 
 pub(crate) async fn episodes_arrived(state: &AppState, library: Uuid) -> sqlx::Result<()> {

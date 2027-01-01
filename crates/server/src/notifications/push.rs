@@ -272,7 +272,7 @@ async fn deliver(
             Err(error) => return Err(error),
         };
         drop(connection);
-        if notification.kind == super::NotificationKind::Approval && !identity.admin {
+        if notification.kind.for_administrators() && !identity.admin {
             continue;
         }
         let delivery = match subscription.service.as_str() {

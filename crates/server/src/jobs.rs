@@ -218,6 +218,7 @@ pub async fn run(state: AppState) -> Result<()> {
         crate::artwork::maintenance::run(&state),
         crate::pairing::history::run(&state),
         crate::ai::history::run(&state),
+        crate::ai::sign_in::run(&state),
         crate::books::assistant::run(&state),
         crate::acquisition_import::autopilot::schedule(&state),
         crate::downloader::run(&state),

@@ -20,7 +20,7 @@ Generated from `openapi/foxytail.tools.json`.
 | `get_wanted_settings` | Get the wanted list settings | Read | Returns which kinds of media the server looks for on its own, such as upgrades and missing episodes, and in which quality. |
 | `list_event_types` | List event types | Read | Lists the events this app can send to a webhook subscription, with what each one means. |
 | `list_new_episodes` | List new episodes | Read | Lists the first unwatched new episode of every series the caller watches or follows, newest first. |
-| `list_notifications` | List notifications | Read | Lists what is ready to watch, which followed series have new episodes and which requests need an administrator's approval, newest first. |
+| `list_notifications` | List notifications | Read | Lists what is ready to watch, which followed series have new episodes, which requests need an administrator's approval and when the server's AI sign-in ends soon, newest first. |
 | `list_playback_devices` | List devices that can play | Read | Lists the household's TVs, phones and computers that are open and can be controlled remotely right now, with what each one is playing. |
 | `list_requests` | List requests | Read | Lists the media requests the caller can see, open ones first, then by last change. |
 | `list_upcoming_episodes` | List episodes that air soon | Read | Lists when the next episodes of the series the current person follows or requested air, soonest first. |

@@ -29,12 +29,12 @@ internal object OpenedNotification {
     private val identifiers = listOf("movieId", "seriesId")
     private var value: String? = null
 
-    fun describe(intent: Intent, movieId: String?, seriesId: String?): Intent =
-        intent.setAction(ACTION).putExtra("movieId", movieId).putExtra("seriesId", seriesId)
+    fun describe(intent: Intent, kind: String, movieId: String?, seriesId: String?): Intent =
+        intent.setAction(ACTION).putExtra("kind", kind).putExtra("movieId", movieId).putExtra("seriesId", seriesId)
 
     @Synchronized fun accept(intent: Intent): Boolean {
         if (intent.action != ACTION || intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return false
-        val opened = JSONObject()
+        val opened = JSONObject().put("kind", intent.getStringExtra("kind") ?: return false)
         for (name in identifiers) {
             val id = intent.getStringExtra(name) ?: continue
             if (runCatching { UUID.fromString(id).toString() }.getOrNull() != id) return false

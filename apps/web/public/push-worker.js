@@ -1,4 +1,5 @@
-function pathOf({ movieId, seriesId }) {
+function pathOf({ kind, movieId, seriesId }) {
+  if (kind === "sign_in_ending") return "/settings/ai";
   if (movieId) return `/movies/${movieId}`;
   return seriesId ? `/series/${seriesId}` : "/requests";
 }

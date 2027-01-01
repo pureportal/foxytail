@@ -1294,6 +1294,7 @@ export function App() {
     visit(tab, { person: name });
   }
   function openNotification(notification: NotificationTarget) {
+    if (notification.kind === "sign_in_ending") return openSettings("assistant");
     const target = notificationTitle(notification);
     if (target) openTitle(target);
     else selectTab("requests");

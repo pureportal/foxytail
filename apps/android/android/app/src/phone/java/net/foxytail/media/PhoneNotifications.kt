@@ -146,7 +146,7 @@ internal class PhoneNotifications(private val context: Context) : SystemNotifica
     @SuppressLint("MissingPermission", "NotificationPermission")
     private fun post(entry: InboxEntry) {
         val intent = OpenedNotification.describe(
-            Intent(context, MainActivity::class.java), entry.movieId, entry.seriesId,
+            Intent(context, MainActivity::class.java), entry.kind, entry.movieId, entry.seriesId,
         )
         val open = PendingIntent.getActivity(
             context, entry.id.hashCode(), intent,

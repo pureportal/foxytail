@@ -18,7 +18,12 @@ import Notifications from "../specs/NativeNotifications";
 import { useDeviceEvent } from "../useDeviceEvent";
 import { offerSystemNotifications } from "./systemNotifications";
 
-const icons = { ready: "play", new_episode: "series", approval: "requests" } as const;
+const icons = {
+  ready: "play",
+  new_episode: "series",
+  approval: "requests",
+  sign_in_ending: "sparkles",
+} as const;
 
 function Inbox({
   api,

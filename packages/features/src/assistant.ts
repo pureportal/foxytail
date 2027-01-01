@@ -5,6 +5,7 @@ import type {
   AssistantRun,
   AssistantTask,
   BookFile,
+  SignInEnding,
   components,
 } from "@foxytail/contracts";
 import { message } from "./api-errors.ts";
@@ -74,6 +75,15 @@ const providerNames: Record<string, string> = {
 
 export function assistantProviderName(provider: string) {
   return providerNames[provider] ?? provider;
+}
+
+export function signInEndingMessage({ provider, renew_by }: SignInEnding) {
+  const day = new Intl.DateTimeFormat("en", {
+    day: "numeric",
+    month: "long",
+    timeZone: "UTC",
+  }).format(new Date(`${renew_by}T00:00:00Z`));
+  return `${assistantProviderName(provider)} sign-in ends soon. Sign in again by ${day}.`;
 }
 
 export function assistantRunOutcome(run: AssistantRun) {

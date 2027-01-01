@@ -561,6 +561,7 @@ export function App() {
     else show("Music", musicDetailPath({ kind: "album", id: target.id }));
   }
   function openNotification(notification: Notification) {
+    if (notification.kind === "sign_in_ending") return show("Settings", "ai");
     const target = notificationTitle(notification);
     if (target) openTitle(target);
     else show("Requests");

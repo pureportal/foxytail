@@ -11,7 +11,7 @@ import org.robolectric.annotation.Config
 @Config(sdk = [35], application = android.app.Application::class)
 class NotificationStateTest {
     private fun entry(id: String, createdAt: String = "2026-12-01T10:00:00Z", read: Boolean = false) =
-        InboxEntry(id, "Title", "Text", null, null, createdAt, read)
+        InboxEntry(id, "ready", "Title", "Text", null, null, createdAt, read)
 
     @Test
     fun `the first check only remembers what is already there`() {

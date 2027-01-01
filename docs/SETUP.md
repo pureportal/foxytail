@@ -438,6 +438,8 @@ Music queue mutations return the updated queue and revision. `POST /api/v1/music
 
 Administrators set up AI under **Settings → AI**: the provider and model the assistant uses, and an API key for OpenAI, Anthropic or OpenRouter (or OpenRouter's sign-in), or a sign-in to their own Codex, Claude Code or GitHub Copilot subscription. The server installs and signs in the CLIs, the worker runs them; Foxytail never reads the CLI's credentials.
 
+A Claude sign-in lasts about four weeks. For a whole year, run `claude setup-token` on any computer with Claude Code and paste the token under **Claude Code**; it is stored encrypted. Administrators get a notification 10 days before the sign-in or the token ends.
+
 | Variable | Meaning |
 | --- | --- |
 | `PUREPORTAL_AI_CLI` | `enabled` (default) or `disabled`. Instances PurePortal hosts set `disabled` and offer API providers only. |

@@ -8335,7 +8335,8 @@
         "enum": [
           "ready",
           "new_episode",
-          "approval"
+          "approval",
+          "sign_in_ending"
         ],
         "type": "string"
       },
@@ -29692,7 +29693,7 @@
     },
     "/notifications": {
       "get": {
-        "description": "Lists what is ready to watch, which followed series have new episodes and which requests need an administrator's approval, newest first.",
+        "description": "Lists what is ready to watch, which followed series have new episodes, which requests need an administrator's approval and when the server's AI sign-in ends soon, newest first.",
         "operationId": "list_notifications",
         "parameters": [
           {

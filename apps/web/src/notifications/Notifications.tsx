@@ -10,7 +10,12 @@ import { SectionSpinner } from "../Spinner";
 import { browserPushSupported, renewBrowserPush } from "./browserPush";
 import "./notifications.css";
 
-const icons = { ready: "play", new_episode: "series", approval: "requests" } as const;
+const icons = {
+  ready: "play",
+  new_episode: "series",
+  approval: "requests",
+  sign_in_ending: "sparkles",
+} as const;
 
 function Inbox({
   api,

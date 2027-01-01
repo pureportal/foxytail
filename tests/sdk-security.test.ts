@@ -19,6 +19,18 @@ function deferred<T>() {
   return { promise, resolve, reject };
 }
 
+test("errors from the AI settings keep their code", async () => {
+  const api = new Api("https://media.example", "synthetic-token", async () => ({
+    ok: false,
+    status: 400,
+    json: async () => ({ error: "invalid_token" }),
+  }));
+  await assert.rejects(
+    api.request("/api/v1/ai/settings/providers/claude/token", "PUT", { token: "wrong" }),
+    (error: unknown) => error instanceof ApiError && error.code === "invalid_token",
+  );
+});
+
 test("changing identity rejects an earlier response", async () => {
   let complete!: (value: { ok: boolean; status: number; json(): Promise<unknown> }) => void;
   const transport: Transport = () =>

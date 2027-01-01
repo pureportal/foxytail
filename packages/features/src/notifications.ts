@@ -20,9 +20,12 @@ export function notificationChoicesFor({ admin, child }: Pick<Identity, "admin" 
 const inboxSize = 50;
 const refreshMillis = 60_000;
 
-export type NotificationTarget = Pick<Notification, "movieId" | "seriesId">;
+export type NotificationTarget = Pick<Notification, "kind" | "movieId" | "seriesId">;
 
-export function notificationTitle({ movieId, seriesId }: NotificationTarget): TitleTarget | null {
+export function notificationTitle({
+  movieId,
+  seriesId,
+}: Omit<NotificationTarget, "kind">): TitleTarget | null {
   if (movieId) return { type: "movie", id: movieId };
   return seriesId ? { type: "series", id: seriesId } : null;
 }

@@ -12,6 +12,7 @@ import {
   bookAssistantScope,
   formatAssistantSeconds,
   preferredTranslationLanguage,
+  signInEndingMessage,
   textFraction,
   type AssistantRun,
 } from "../packages/features/src/assistant.ts";
@@ -24,6 +25,13 @@ test("book features follow the reader and the text format", () => {
   assert.deepEqual(bookAssistantScope(mobi, true), { selection: true, reading: false });
   assert.deepEqual(bookAssistantScope(pdf, true), { selection: false, reading: false });
   assert.deepEqual(bookAssistantScope(epub, false), { selection: false, reading: false });
+});
+
+test("an ending sign-in names the provider and the same day everywhere", () => {
+  assert.equal(
+    signInEndingMessage({ provider: "claude", renew_by: "2027-01-26" }),
+    "Claude sign-in ends soon. Sign in again by January 26.",
+  );
 });
 
 test("translations default to a supported device language", () => {

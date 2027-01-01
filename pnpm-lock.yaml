@@ -283,8 +283,8 @@ importers:
         specifier: 7.29.20
         version: 7.29.20
       '@pureportal/ai':
-        specifier: 0.37.2
-        version: 0.37.2
+        specifier: 0.38.0
+        version: 0.38.0
       '@react-native-community/cli':
         specifier: 21.1.2
         version: 21.1.2(supports-color@10.2.2)(typescript@7.1.2)
@@ -334,8 +334,8 @@ importers:
         specifier: workspace:*
         version: link:../../packages/sdk
       '@pureportal/ai-react':
-        specifier: 0.37.2
-        version: 0.37.2(react@19.3.1)
+        specifier: 0.38.0
+        version: 0.38.0(react@19.3.1)
       '@pureportal/auth-react':
         specifier: 0.37.2
         version: 0.37.2(cors@2.8.6)(express@5.3.0(supports-color@10.2.2))(hono@4.13.27)(react@19.3.1)
@@ -1360,13 +1360,13 @@ packages:
     engines: {node: '>=20'}
     hasBin: true
 
-  '@pureportal/ai-react@0.37.2':
-    resolution: {integrity: sha512-Sbobn5v2KxEEA0A7xDS3Vao659Hbib2usNsoLhgG9nGUuiYPcsYuLaWxD0mOYKN1WcJZ7ZEP0m5xjP8URLSg6w==, tarball: https://npm.pkg.github.com/download/@pureportal/ai-react/0.37.2/ff1de5f81f8e7421ca8e40262b277ed5aebca702}
+  '@pureportal/ai-react@0.38.0':
+    resolution: {integrity: sha512-6drdCqNdT4KtJDnosFUY+aVXRl2SVL9SInpV9IXKVktIYUbDiTW8rQ1ovIs1iZI/QxewL3Sk4oKxjBQlfLdkog==, tarball: https://npm.pkg.github.com/download/@pureportal/ai-react/0.38.0/eec34e0e1ca3b112aa83951cca09fa9996036401}
     peerDependencies:
       react: ^18.3.0 || ^19.0.0
 
-  '@pureportal/ai@0.37.2':
-    resolution: {integrity: sha512-POP1+3niRLqklrCZueTzjNly9UqGp8FUqxct6ecJVCx/X+aWOJfX72moPvd2RETGdYCUF3J2BcBS/9tdOmLSAQ==, tarball: https://npm.pkg.github.com/download/@pureportal/ai/0.37.2/671934f603ce4c201a83180fc39fc4ceb195745e}
+  '@pureportal/ai@0.38.0':
+    resolution: {integrity: sha512-yDgOoqImwkvbSs6J0Lw2NTER5qX2tPNU7/TAxzp/eAB98BpESiYyvwyfJehTEbwDWCb8SLH4u3y9tFuxpME1EA==, tarball: https://npm.pkg.github.com/download/@pureportal/ai/0.38.0/cb236e471c6f4797dacdf045d01359d28a268b5e}
 
   '@pureportal/analytics@0.37.2':
     resolution: {integrity: sha512-U4oAbBrDdhujsmORriolxzDNkxRKgmNx1NPbsAuIGVavLboBO4zdMWTdxICfCovd/vqjffvZ68U277MqlGM6WQ==, tarball: https://npm.pkg.github.com/download/@pureportal/analytics/0.37.2/decf0c068a0ee044ac02e5e8f89c5d6e6b30c8b3}
@@ -1417,6 +1417,10 @@ packages:
 
   '@pureportal/net@0.37.2':
     resolution: {integrity: sha512-kBXc21jK7FIgYJ6oUbgCbjECULSwRCGkEQKF1IhgAazFH6dW0Pim1Pqrs0vbc8XQNeKufE3xqWawT2gOIVsZXg==, tarball: https://npm.pkg.github.com/download/@pureportal/net/0.37.2/853a73ffe09e78dde2dc8c7307cfdb0706b3749e}
+    engines: {node: '>=24.7.0'}
+
+  '@pureportal/net@0.38.0':
+    resolution: {integrity: sha512-DtcUrMg2z966imV7Ldjrq9VSxUHqQWQ0zQY2YA8LN1ADcc8Q+F3PFLgNQWBIOlq0S9L31OM/kudTwj5syWjdrg==, tarball: https://npm.pkg.github.com/download/@pureportal/net/0.38.0/23db1e980f336331cfd0fd22de684436688a2b62}
     engines: {node: '>=24.7.0'}
 
   '@pureportal/oauth@0.37.2':
@@ -5809,14 +5813,14 @@ snapshots:
     dependencies:
       playwright: 1.66.1
 
-  '@pureportal/ai-react@0.37.2(react@19.3.1)':
+  '@pureportal/ai-react@0.38.0(react@19.3.1)':
     dependencies:
-      '@pureportal/ai': 0.37.2
+      '@pureportal/ai': 0.38.0
       react: 19.3.1
 
-  '@pureportal/ai@0.37.2':
+  '@pureportal/ai@0.38.0':
     dependencies:
-      '@pureportal/net': 0.37.2
+      '@pureportal/net': 0.38.0
       cross-spawn: 7.1.2
 
   '@pureportal/analytics@0.37.2(react@19.3.1)':
@@ -5913,6 +5917,11 @@ snapshots:
       zod: 4.6.7
 
   '@pureportal/net@0.37.2':
+    dependencies:
+      ipaddr.js: 2.5.0
+      undici: 8.14.1
+
+  '@pureportal/net@0.38.0':
     dependencies:
       ipaddr.js: 2.5.0
       undici: 8.14.1
