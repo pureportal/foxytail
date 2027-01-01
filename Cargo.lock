@@ -1310,7 +1310,7 @@ dependencies = [
 
 [[package]]
 name = "foxytail-discovery"
-version = "0.58.2"
+version = "0.59.0"
 dependencies = [
  "anyhow",
  "if-addrs 0.16.0",
@@ -1322,7 +1322,7 @@ dependencies = [
 
 [[package]]
 name = "foxytail-downloader"
-version = "0.58.2"
+version = "0.59.0"
 dependencies = [
  "anyhow",
  "base64 0.22.1",
@@ -2373,7 +2373,7 @@ dependencies = [
 
 [[package]]
 name = "media-server"
-version = "0.58.2"
+version = "0.59.0"
 dependencies = [
  "anyhow",
  "async-trait",
