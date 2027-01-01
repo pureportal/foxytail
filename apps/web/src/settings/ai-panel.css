@@ -4,6 +4,7 @@
   margin-bottom: 1.25rem;
 }
 .pp-ai section {
+  container-type: inline-size;
   display: grid;
   gap: 0.75rem;
   padding: var(--panel-padding);
@@ -71,26 +72,30 @@
 }
 .pp-ai-task {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr)) 6rem minmax(0, 1fr);
+  grid-template: auto repeat(3, 1fr) auto / repeat(2, minmax(0, 1fr));
 }
 .pp-ai-task > :is(h3, .pp-ai-message) {
   grid-column: 1 / -1;
 }
+.pp-ai-task > label:first-of-type {
+  grid-area: 2 / 1 / auto / -1;
+}
 .pp-ai-task > label:nth-of-type(2) {
-  grid-area: 2 / 2;
+  grid-area: 3 / 1 / auto / -1;
 }
 .pp-ai-task > label + button[type="button"] {
-  grid-area: 2 / 3;
+  grid-area: 4 / 1;
+  justify-self: start;
 }
 .pp-ai-task > label:nth-of-type(3) {
-  grid-area: 2 / 4;
+  grid-area: 4 / 2;
 }
 .pp-ai-task > button[type="submit"] {
-  grid-area: 3 / 1;
+  grid-area: 5 / 1;
   justify-self: start;
 }
 .pp-ai-task > button[type="submit"] + button {
-  grid-area: 3 / 4;
+  grid-area: 5 / 2;
   justify-self: end;
 }
 .pp-ai select,
@@ -131,22 +136,28 @@
   border: 0;
   background: none;
 }
-@media (max-width: 600px) {
+@container (min-width: 38rem) {
   .pp-ai-task {
-    grid-template: auto 1fr 1fr auto / repeat(2, minmax(0, 1fr));
+    grid-template: none / repeat(2, minmax(0, 1fr)) 6rem minmax(0, 1fr);
+  }
+  .pp-ai-task > label:first-of-type {
+    grid-area: 2 / 1;
+  }
+  .pp-ai-task > label:nth-of-type(2) {
+    grid-area: 2 / 2;
   }
   .pp-ai-task > label + button[type="button"] {
-    grid-area: 3 / 1;
-    justify-self: start;
+    grid-area: 2 / 3;
+    justify-self: stretch;
   }
   .pp-ai-task > label:nth-of-type(3) {
-    grid-area: 3 / 2;
+    grid-area: 2 / 4;
   }
   .pp-ai-task > button[type="submit"] {
-    grid-area: 4 / 1;
+    grid-area: 3 / 1;
   }
   .pp-ai-task > button[type="submit"] + button {
-    grid-area: 4 / 2;
+    grid-area: 3 / 4;
   }
 }
 @media (min-width: 960px) {

@@ -31,15 +31,19 @@ function settingsClient(api: Api, changed: () => void) {
 
 export function AssistantSettings({ api, run }: { api: Api; run: Run }) {
   const [overview, setOverview] = useState<Overview | null>(null);
+  const [panelLoaded, setPanelLoaded] = useState(false);
   const [stale, setStale] = useState(false);
   const refresh = useCallback(async () => {
     setOverview(await ai_overview(api));
     setStale(false);
   }, [api]);
-  const client = useMemo(
-    () => settingsClient(api, () => void refresh().catch(() => setStale(true))),
-    [api, refresh],
-  );
+  const client = useMemo(() => {
+    const settings = settingsClient(api, () => void refresh().catch(() => setStale(true)));
+    return {
+      ...settings,
+      overview: () => settings.overview().finally(() => setPanelLoaded(true)),
+    };
+  }, [api, refresh]);
   const downloading = overview?.speech.state === "downloading";
   useEffect(() => {
     void run(refresh);
@@ -51,23 +55,26 @@ export function AssistantSettings({ api, run }: { api: Api; run: Run }) {
     );
     return () => window.clearInterval(timer);
   }, [refresh, downloading]);
-  if (!overview) return <PageSpinner label="Loading AI settings" />;
+  const loaded = overview !== null && panelLoaded;
   return (
-    <div className="settings-list assistant-settings">
-      {stale && <ErrorNotice message="Status could not be refreshed." />}
-      {overview.signed_out && (
-        <ErrorNotice message="AI is not connected. Sign in under Providers." />
-      )}
-      {overview.sign_in_ending && (
-        <ErrorNotice message={signInEndingMessage(overview.sign_in_ending)} />
-      )}
-      <AiSettingsPanel client={client} locale="en" />
-      {overview.ready && (
-        <>
-          <AssistantFeatures api={api} run={run} refresh={refresh} overview={overview} />
-          <AssistantHistory api={api} />
-        </>
-      )}
-    </div>
+    <>
+      {!loaded && <PageSpinner label="Loading AI settings" />}
+      <div className="settings-list assistant-settings" hidden={!loaded}>
+        {stale && <ErrorNotice message="Status could not be refreshed." />}
+        {overview?.signed_out && (
+          <ErrorNotice message="AI is not connected. Sign in under Providers." />
+        )}
+        {overview?.sign_in_ending && (
+          <ErrorNotice message={signInEndingMessage(overview.sign_in_ending)} />
+        )}
+        <AiSettingsPanel client={client} locale="en" />
+        {overview?.ready && (
+          <>
+            <AssistantFeatures api={api} run={run} refresh={refresh} overview={overview} />
+            <AssistantHistory api={api} />
+          </>
+        )}
+      </div>
+    </>
   );
 }

@@ -181,11 +181,6 @@ export function NamingSettings({
           )}
         </div>
         {problem && <ErrorNotice message={problem} />}
-        <ul className="naming-preview" aria-label="Preview" hidden={!preview?.samples.length}>
-          {preview?.samples.map((sample) => (
-            <li key={sample.path}>{sample.path}</li>
-          ))}
-        </ul>
         <div className="form-actions">
           <button className="primary" disabled={busy || !dirty || Boolean(issue)}>
             Save
@@ -203,6 +198,11 @@ export function NamingSettings({
           </button>
           <FormStatus shown={saved}>Saved</FormStatus>
         </div>
+        <ul className="naming-preview" aria-label="Preview" hidden={!preview?.samples.length}>
+          {preview?.samples.map((sample) => (
+            <li key={sample.path}>{sample.path}</li>
+          ))}
+        </ul>
       </form>
     </section>
   );

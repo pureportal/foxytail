@@ -1,12 +1,25 @@
 .activity-heading select {
   width: auto;
 }
+.activity-now {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  height: 21rem;
+}
+.activity-now-streams {
+  display: grid;
+  overflow-y: auto;
+}
+.activity-now-streams > :not(.activity-streams) {
+  place-self: center;
+  margin: 0;
+}
 .activity-server {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem 1rem;
-  margin-bottom: 1rem;
+  margin-top: 1rem;
   color: var(--muted);
   font-size: 0.875rem;
 }
@@ -167,6 +180,15 @@
 .activity-outcome span {
   color: var(--warning);
   font-size: 0.8125rem;
+}
+@media (max-width: 600px) {
+  .activity-now {
+    height: 24rem;
+  }
+  .activity-server {
+    align-content: start;
+    min-height: 4.5rem;
+  }
 }
 @media (max-width: 52rem) {
   .activity-record {
