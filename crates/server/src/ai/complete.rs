@@ -32,6 +32,22 @@ pub(crate) enum Outcome<T> {
     Unavailable,
 }
 
+impl<T> Outcome<T> {
+    pub(crate) fn map<U>(self, convert: impl FnOnce(T) -> U) -> Outcome<U> {
+        match self {
+            Self::Answered(decision) => Outcome::Answered(Decision {
+                run: decision.run,
+                provider: decision.provider,
+                model: decision.model,
+                value: convert(decision.value),
+                sources: decision.sources,
+            }),
+            Self::Wait(delay) => Outcome::Wait(delay),
+            Self::Unavailable => Outcome::Unavailable,
+        }
+    }
+}
+
 pub(crate) async fn autopilot_enabled(
     connection: &mut sqlx::PgConnection,
 ) -> Result<bool, sqlx::Error> {

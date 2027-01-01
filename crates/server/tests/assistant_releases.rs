@@ -70,6 +70,13 @@ fn answer(evidence: &Value) -> Value {
             .collect();
         return json!({"releases": verdicts, "reason": "One release is only a summary.", "sources": []});
     }
+    if let Some(episodes) = evidence["episodes_requested"].as_array() {
+        let first = episodes
+            .iter()
+            .find(|episode| episode["number"] == 1)
+            .unwrap();
+        return json!({"verdict": "same", "quality": "fine", "files": [{"file_index": 0, "episode_indexes": [first["episode_index"]]}], "reason": "It is the first episode.", "sources": []});
+    }
     if evidence["files"].is_array() {
         return json!({"verdict": "different", "quality": "fine", "file_index": 0, "reason": "It is another film.", "sources": []});
     }
@@ -279,6 +286,88 @@ impl Case {
         key
     }
 
+    async fn download_episode(&self) -> Uuid {
+        let state = &self.harness.state;
+        let root = self.harness.directory.path().join("anime");
+        tokio::fs::create_dir_all(&root).await.unwrap();
+        let root = tokio::fs::canonicalize(root).await.unwrap();
+        let (request, acquisition, library) = (Uuid::new_v4(), Uuid::new_v4(), Uuid::new_v4());
+        sqlx::query("WITH library AS (INSERT INTO libraries(id,name) VALUES($1,'Anime') RETURNING id) INSERT INTO library_folders(id,library_id,kind,path,section,root) SELECT gen_random_uuid(),id,'anime',$2,'series/anime',$2 FROM library")
+            .bind(library)
+            .bind(root.to_str().unwrap())
+            .execute(&state.db)
+            .await
+            .unwrap();
+        let source = state
+            .config
+            .downloads_directory()
+            .join(format!("foxytail-{acquisition}"));
+        tokio::fs::create_dir_all(&source).await.unwrap();
+        let recorded = tokio::process::Command::new(&state.config.ffmpeg)
+            .args(["-loglevel", "error", "-f", "lavfi", "-i"])
+            .arg("testsrc2=size=128x72:rate=10:duration=1")
+            .args(["-c:v", "libx264", "-pix_fmt", "yuv420p"])
+            .arg(source.join("blog.Laternen.no.Odori.01.1920x1080..mp4"))
+            .status()
+            .await
+            .unwrap();
+        assert!(recorded.success());
+        sqlx::query("INSERT INTO requests(id,profile_id,kind,title,status,scope,source_metadata) VALUES($1,$2,'anime','Lantern Parade','validating','{\"type\":\"title\"}',$3)")
+            .bind(request)
+            .bind(self.harness.profile)
+            .bind(json!({
+                "provider": "anilist",
+                "reference": {"entity": "anime", "id": "7002", "locale": "en-US"},
+                "fields": {"title": "Lantern Parade"},
+                "external_ids": {"anilist:anime": {"entity": "anime", "id": "7002"}},
+                "fetched_at": chrono::Utc::now(),
+                "attribution": "AniList"
+            }))
+            .execute(&state.db)
+            .await
+            .unwrap();
+        sqlx::query(
+            "INSERT INTO request_episodes(request_id,season,episode) VALUES($1,0,1),($1,0,2)",
+        )
+        .bind(request)
+        .execute(&state.db)
+        .await
+        .unwrap();
+        sqlx::query("INSERT INTO acquisitions(id,request_id,library_id,fingerprint,download_id,status,source_directory) VALUES($1,$2,$3,$4,$4,'validating',$5)")
+            .bind(acquisition)
+            .bind(request)
+            .bind(library)
+            .bind(acquisition.to_string())
+            .bind(source.to_str().unwrap())
+            .execute(&state.db)
+            .await
+            .unwrap();
+        jobs::enqueue(
+            state,
+            "acquisition_import",
+            json!({"acquisition_id": acquisition, "library_id": library}),
+            format!("acquisition_import:{acquisition}"),
+        )
+        .await
+        .unwrap();
+        request
+    }
+
+    async fn reason(&self, request: Uuid) -> Value {
+        self.harness
+            .get(&format!("/api/v1/requests/{request}"))
+            .await["request"]["reason"]
+            .clone()
+    }
+
+    async fn imported_episodes(&self, request: Uuid) -> Vec<i32> {
+        sqlx::query_scalar("SELECT episode FROM request_episode_items WHERE request_id=$1 AND item_id IS NOT NULL ORDER BY episode")
+            .bind(request)
+            .fetch_all(&self.harness.state.db)
+            .await
+            .unwrap()
+    }
+
     async fn job_queued(&self, key: &str) -> bool {
         sqlx::query_scalar("SELECT state='queued' FROM jobs WHERE idempotency_key=$1")
             .bind(key)
@@ -416,6 +505,62 @@ async fn ai_checks_a_held_import_again_once_it_is_connected() {
         let runs = case.harness.runs().await;
         assert_eq!(runs[0]["attempts"][0]["status"], "answered", "{runs:?}");
         assert_eq!(runs[0]["summary"], "It is another film.");
+    })
+    .catch_unwind()
+    .await;
+    case.finish(outcome).await;
+}
+
+#[tokio::test]
+#[ignore = "Uses configured PostgreSQL/Redis, FFmpeg and controlled Newznab/AI HTTP boundaries; needs PUREPORTAL_AI_PRIVATE_NETWORK=enabled"]
+async fn ai_decides_held_downloads_once_the_server_starts() {
+    let case = Case::start(&[], &["en"]).await;
+    let outcome = std::panic::AssertUnwindSafe(async {
+        case.sign_in().await;
+        case.choose_model().await;
+        case.world.lock().unwrap().refusal = Some(StatusCode::NOT_FOUND);
+        case.hold_import().await;
+        assert!(case.harness.run_kind("ai_import_review").await);
+        let runs = case.harness.runs().await;
+        assert_eq!(runs[0]["state"], "failed", "{runs:?}");
+        case.world.lock().unwrap().refusal = None;
+
+        let anime = case.download_episode().await;
+        assert!(case.harness.run_kind("acquisition_import").await);
+        assert_eq!(case.reason(anime).await, "import_quality_check");
+
+        let worker = tokio::spawn(jobs::run(case.harness.state.clone()));
+        tokio::time::timeout(Duration::from_secs(60), async {
+            while case.imported_episodes(anime).await.is_empty()
+                || case
+                    .harness
+                    .runs()
+                    .await
+                    .iter()
+                    .any(|run| run["state"] == "running")
+                || case.world.lock().unwrap().questions.len() < 2
+            {
+                tokio::time::sleep(Duration::from_millis(200)).await;
+            }
+        })
+        .await
+        .expect("both downloads are decided without the owner");
+        worker.abort();
+        assert_eq!(case.imported_episodes(anime).await, [1]);
+        let runs = case.harness.runs().await;
+        let summary = |title: &str| {
+            runs.iter()
+                .find(|run| run["title"] == title && run["state"] == "answered")
+                .map(|run| run["summary"].clone())
+        };
+        assert_eq!(
+            summary("Lantern Parade"),
+            Some(json!("It is the first episode."))
+        );
+        assert_eq!(
+            summary("Lantern Dancer"),
+            Some(json!("It is another film."))
+        );
     })
     .catch_unwind()
     .await;

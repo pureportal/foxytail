@@ -366,13 +366,13 @@ async fn run_mode(state: &AppState, id: Uuid, inspect_only: bool) -> Result<()> 
                 "validating" | "importing" | "needs_attention"
             )
         {
-            requests::record_change(
-                &mut tx,
-                request,
-                "needs_attention",
-                outcome.as_ref().err().map(failure_reason),
-            )
-            .await?;
+            let mut reason = outcome.as_ref().err().map(failure_reason);
+            if reason == Some("import_identity_review")
+                && autopilot::takes_over(&mut tx, id).await?
+            {
+                reason = Some(autopilot::CHECKING);
+            }
+            requests::record_change(&mut tx, request, "needs_attention", reason).await?;
         }
         tx.commit().await?;
     }
